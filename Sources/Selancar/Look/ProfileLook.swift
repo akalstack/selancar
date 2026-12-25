@@ -115,7 +115,7 @@ final class ProfileLook {
         change { $0 = look }
     }
 
-    /// Back to the look Selancar comes with. Sites chosen by hand and the picture are kept, only not in view.
+    /// Back to the look Selancar comes with. The own picture is kept, only not in view.
     func goBackToOriginal() {
         didGoBack()
         change { $0 = original }
@@ -124,9 +124,7 @@ final class ProfileLook {
 
     private var original: Look {
         var original = Look.standard
-        look.newTab.chosen.forEach { original.newTab.add($0) }
         original.newTab.picture = look.newTab.picture
-        original.newTab.sites = look.newTab.sites
         return original
     }
 

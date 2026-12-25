@@ -89,57 +89,14 @@ public struct NewTabLook: Equatable, Sendable {
         case picture
     }
 
-    public enum Sites: String, CaseIterable, Sendable, Codable {
-        case pinned, chosen, visited
-    }
-
-    public struct Site: Identifiable, Equatable, Sendable, Codable {
-        public let id: UUID
-        public var name: String
-        public var url: URL
-
-        public init(id: UUID = UUID(), name: String, url: URL) { (self.id, self.name, self.url) = (id, name, url) }
-    }
-
     public var background = Background.glow
     /// It stays also while another background is chosen.
     public var picture: ThemePicture?
-    public var showsLogo = true, showsSites = true
-    public var sites = Sites.pinned
-    /// Chosen by hand.
-    public private(set) var chosen: [Site] = []
-
-    public static let mostSites = 8
+    public var showsLogo = true
+    /// Skills, routines and the rest below the input.
+    public var showsFeatures = true
 
     public init() {}
-
-    /// Only web pages. False when there is no room, or it is there already.
-    @discardableResult
-    public mutating func add(_ site: Site) -> Bool {
-        guard Self.isAllowed(site.url), chosen.count < Self.mostSites, !chosen.contains(where: { $0.url == site.url })
-        else { return false }
-        chosen.append(site)
-        return true
-    }
-
-    public mutating func rename(_ id: Site.ID, _ name: String) {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, let index = chosen.firstIndex(where: { $0.id == id }) else { return }
-        chosen[index].name = String(name.prefix(60))
-    }
-
-    public mutating func remove(_ id: Site.ID) { chosen.removeAll { $0.id == id } }
-
-    /// - Parameter index: Its place among the others afterwards.
-    public mutating func move(_ id: Site.ID, to index: Int) {
-        guard let old = chosen.firstIndex(where: { $0.id == id }) else { return }
-        let site = chosen.remove(at: old)
-        chosen.insert(site, at: min(max(index, 0), chosen.count))
-    }
-
-    private static func isAllowed(_ url: URL) -> Bool {
-        ["https", "http"].contains(url.scheme?.lowercased()) && url.host()?.isEmpty == false
-    }
 }
 
 /// Where a picture lies in its frame. It always fills it.
@@ -283,7 +240,7 @@ public struct Lenient<Value: Decodable>: Decodable {
 }
 
 extension NewTabLook: Codable {
-    private enum Key: String, CodingKey { case background, picture, logo, sitesShown, sites, chosen }
+    private enum Key: String, CodingKey { case background, picture, logo, features }
 
     public init(from decoder: any Decoder) throws {
         let file = try decoder.container(keyedBy: Key.self)
@@ -295,9 +252,7 @@ extension NewTabLook: Codable {
         case nil: break
         }
         func isOn(_ key: Key) -> Bool { (try? file.decode(Bool.self, forKey: key)) ?? true }
-        (showsLogo, showsSites) = (isOn(.logo), isOn(.sitesShown))
-        sites = (try? file.decode(Sites.self, forKey: .sites)) ?? .pinned
-        for site in (try? file.decode([Site].self, forKey: .chosen)) ?? [] { add(site) }
+        (showsLogo, showsFeatures) = (isOn(.logo), isOn(.features))
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -312,8 +267,6 @@ extension NewTabLook: Codable {
         try file.encode(name, forKey: .background)
         try file.encodeIfPresent(picture, forKey: .picture)
         try file.encode(showsLogo, forKey: .logo)
-        try file.encode(showsSites, forKey: .sitesShown)
-        try file.encode(sites, forKey: .sites)
-        try file.encode(chosen, forKey: .chosen)
+        try file.encode(showsFeatures, forKey: .features)
     }
 }

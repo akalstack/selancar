@@ -16,18 +16,19 @@ extension AppTests {
             (shell, window) = testWindow(ai: .temporary(api: PretendAI.shared.api))
             shell.ai.set(.all)
             window.pretendsToBeActive = true
-            shell.space.look.change { look in
-                look.newTab.sites = .chosen
-                for site in 0..<NewTabLook.mostSites {
-                    look.newTab.add(.init(name: "Site \(site)", url: URL(string: "https://site\(site).example/")!))
-                }
-            }
         }
 
-        /// The middle of each site below the input. The open list lies on the first ones, and the others can be seen beside it.
-        private var sites: [CGPoint] {
-            let input = layout.input(height: shell.inputHeight)
-            return (0..<NewTabLook.mostSites).map { CGPoint(x: input.midX + (CGFloat($0) - 3.5) * 60, y: input.maxY + 52) }
+        /// The middle of each feature below the input. The open list lies on the first ones, and the others can be seen beside it.
+        private var features: [CGPoint] {
+            let input = layout.input(height: shell.inputHeight), gap: CGFloat = 8
+            let widths = shell.startFeatures.map {
+                NSHostingView(rootView: StartFeatureLabel(feature: $0).words(12.5, .medium).fixedSize()).fittingSize.width + 24
+            }
+            var x = input.midX - (widths.reduce(0, +) + gap * CGFloat(widths.count - 1)) / 2
+            return widths.map { width in
+                defer { x += width + gap }
+                return CGPoint(x: x + width / 2, y: input.maxY + 42)
+            }
         }
 
         /// What is brighter or darker than without a pointer, and is not the text cursor.
@@ -35,23 +36,24 @@ extension AppTests {
             try differences(from: dark, above: 0.005).filter { $0.width > 8 }
         }
 
-        @Test func `the sites behind an open list stay dark`() async throws {
+        @Test func `the features behind an open list stay dark`() async throws {
+            try await until("every feature") { shell.startFeatures == StartFeature.allCases }
             window.makeFirstResponder(nil)
             await window.rest()
             let pointer = RealPointer(in: window), without = try #require(Film.now(of: window))
-            await pointer.move(to: sites[0])
+            await pointer.move(to: features[0])
             await window.rest()
-            #expect(try !lights(from: without).isEmpty, "a site lights up")
+            #expect(try !lights(from: without).isEmpty, "a feature lights up")
             shell.togglePicker(.providers)
             await window.rest()
             window.makeFirstResponder(nil)
             let list = PickerView.frame(in: layout, shell: shell)
-            try #require(list.contains(sites[0]) && !list.contains(sites[7]))
+            try #require(list.contains(features[0]) && features.last.map(list.contains) == false)
             await pointer.move(to: nil)
             await window.rest()
             let dark = try #require(Film.now(of: window))
-            // From a site that can still be seen onto the list.
-            for place in sites.reversed() {
+            // From a feature that can still be seen onto the list.
+            for place in features.reversed() {
                 await pointer.move(to: place)
                 await window.rest(quiet: .milliseconds(60))
                 let lights = try lights(from: dark)
@@ -64,6 +66,7 @@ extension AppTests {
         }
 
         @Test func `a list that opens over a pointer that rests takes the light from what it covers`() async throws {
+            try await until("every feature") { shell.startFeatures == StartFeature.allCases }
             window.makeFirstResponder(nil)
             await window.rest()
             let pointer = RealPointer(in: window)
@@ -72,7 +75,7 @@ extension AppTests {
             window.makeFirstResponder(nil)
             let list = PickerView.frame(in: layout, shell: shell), dark = try #require(Film.now(of: window))
             shell.togglePicker(.providers)
-            await pointer.move(to: sites[0])
+            await pointer.move(to: features[0])
             await window.rest()
             shell.togglePicker(.providers)
             await window.rest()

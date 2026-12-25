@@ -2,7 +2,7 @@ import SelancarAssistant
 import SelancarCore
 import SwiftUI
 
-/// Around the input of a new tab: the logo above it, pinned sites and suggestions below. The input itself
+/// Around the input of a new tab: the logo above it, a few features below. The input itself
 /// belongs to the stage, because it travels.
 struct StartView: View {
     let shell: ShellModel
@@ -47,7 +47,9 @@ struct StartView: View {
                         }
                         .frame(width: min(input.width, 460)).padding(.top, 8)
                     }
-                    if shell.hasStartSites, card.size.height > 480 { StartSites(shell: shell, isOnPicture: isOnPicture) }
+                    if tab.showsFeatures, card.size.height > 480 {
+                        StartFeatures(shell: shell, isOnPicture: isOnPicture).frame(maxWidth: input.width)
+                    }
                 }
                 .offset(y: input.maxY + 28)
                 // Matches appear here while typing.
@@ -70,101 +72,79 @@ struct StartView: View {
     }
 }
 
-extension ShellModel {
-    /// Without any, no gap stays.
-    fileprivate var hasStartSites: Bool {
-        let tab = space.look.look.newTab
-        guard tab.showsSites else { return false }
-        return switch tab.sites {
-        case .pinned: !store.tabs.pinned.isEmpty
-        case .chosen: !tab.chosen.isEmpty
-        case .visited: !visitedMost.isEmpty
+/// What Selancar can do beside searching and asking, in a word each below the input. Sites are in the sidebar already.
+enum StartFeature: CaseIterable, Identifiable {
+    case skills, routines, tasks, gallery
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .skills: say("Skills")
+        case .routines: say("Routines")
+        case .tasks: say("Tasks")
+        case .gallery: say("Gallery")
         }
     }
 
-    /// A private window has no history, so nothing of it can get here.
-    fileprivate var visitedMost: [URL] {
-        guard !space.isPrivate else { return [] }
-        return space.library.frequentSites.prefix(NewTabLook.mostSites).compactMap { URL(string: "https://\($0)/") }
+    var command: BrowserCommand {
+        switch self {
+        case .skills: .showSkills
+        case .routines: .showRoutines
+        case .tasks: .showTasks
+        case .gallery: .showGallery
+        }
+    }
+    var symbol: String { command.symbol }
+}
+
+extension ShellModel {
+    /// Only what works now: without AI most of them are not there.
+    var startFeatures: [StartFeature] {
+        StartFeature.allCases.filter { isAvailable($0.command) && ($0 != .skills || !usableSkills.isEmpty) }
+    }
+
+    func open(_ feature: StartFeature) {
+        // The same list as with "/", so what is chosen waits in the input of this tab.
+        if feature == .skills { togglePicker(.skills) } else { perform(feature.command, from: .pointer) }
     }
 }
 
-/// A row of sites, large enough to hit without looking: pinned tabs, chosen by hand, or visited most. The icon says which
-/// one it is, and its name comes below the pointer.
-private struct StartSites: View {
+private struct StartFeatures: View {
     let shell: ShellModel
     let isOnPicture: Bool
 
     var body: some View {
-        let _ = WorkCount.built("Apps")
-        let tab = shell.space.look.look.newTab
-        HStack(spacing: 12) {
-            switch tab.sites {
-            case .pinned:
-                ForEach(shell.store.tabs.pinned.prefix(NewTabLook.mostSites)) { tab in
-                    let name = (tab.home ?? tab.url)?.siteName ?? tab.title
-                    StartSite(name: name, isOnPicture: isOnPicture, unread: shell.store.models[tab.id]?.page?.unread) {
-                        shell.run(.switchTo(tab.id), from: .pointer)
-                    } icon: {
-                        if let icon = shell.store.icon(of: tab.id) {
-                            SitePicture(icon: icon, size: 26)
-                        } else {
-                            SiteTile(name: name, size: 26)
-                        }
-                    }
+        let _ = WorkCount.built("StartFeatures")
+        // A narrow window has room for the symbols only.
+        ViewThatFits(in: .horizontal) {
+            row(hasWords: true)
+            row(hasWords: false)
+        }
+    }
+
+    private func row(hasWords: Bool) -> some View {
+        HStack(spacing: 8) {
+            ForEach(shell.startFeatures) { feature in
+                Button {
+                    shell.open(feature)
+                } label: {
+                    if hasWords { StartFeatureLabel(feature: feature) } else { Sign(feature.symbol).help(feature.title) }
                 }
-            case .chosen: ForEach(tab.chosen) { site($0.url, $0.name) }
-            case .visited: ForEach(shell.visitedMost, id: \.self) { url in site(url, url.siteName) }
+                .buttonStyle(.quiet).fixedSize()
+                .background { if isOnPicture { Rounded(Theme.buttonRadius).fill(Theme.surface.opacity(0.75)) } }
+                .accessibilityLabel(feature.title)
             }
         }
     }
-
-    private func site(_ url: URL, _ name: String) -> some View {
-        StartSite(name: name, isOnPicture: isOnPicture) {
-            shell.openSite(url)
-        } icon: {
-            StartSiteIcon(shell: shell, url: url, name: name, size: 26)
-        }
-    }
 }
 
-private struct StartSite<Icon: View>: View {
-    let name: String
-    let isOnPicture: Bool
-    var unread: Unread?
-    let open: () -> Void
-    @ViewBuilder let icon: Icon
-    @State private var isHovering = false
+struct StartFeatureLabel: View {
+    let feature: StartFeature
 
     var body: some View {
-        let shape = Rounded(13)
-        Button(action: open) {
-            icon.frame(width: 48, height: 48)
-                .background(shape.fill(isHovering ? Theme.hover : Theme.field)).background {
-                    if isOnPicture { shape.fill(Theme.surface.opacity(0.75)) }
-                }
-                .overlay(alignment: .topTrailing) { if let unread { UnreadBadge(unread: unread).offset(x: 4, y: -4) } }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressStyle(scale: 0.94, radius: 13))
-        .onHover { isHovering = $0 }
-        .hoverLabel(name)
-        .accessibilityLabel(name)
-    }
-}
-
-/// The icon the profile has already. Nothing is fetched for it.
-struct StartSiteIcon: View {
-    let shell: ShellModel
-    let url: URL
-    let name: String
-    let size: CGFloat
-
-    var body: some View {
-        if let icon = shell.space.icons[url.siteName] {
-            SitePicture(icon: icon, size: size)
-        } else {
-            SiteTile(name: name, size: size + 2)
+        HStack(spacing: 6) {
+            Sign(feature.symbol).font(.system(size: 12)).foregroundStyle(Theme.symbol).accessibilityHidden(true)
+            Text(feature.title)
         }
     }
 }

@@ -107,10 +107,10 @@ Asked for by the owner on 2026-12-24. After opening `example.atlassian.net/brows
 - Never while typing, and never by itself: no letter goes to AI before Enter or a click.
 
 ### New tab
-- The logo, one large centered input with **Add tabs** and the choice of AI, and pinned Apps. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
+- The logo, one large centered input with **Add tabs** and the choice of AI, and a few features in a word each. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
 - **No greeting.** "Good evening. Where to?" was removed by the owner on 2026-12-23. The page starts with the logo, a little larger than before and close above the input, and the two sit as one group slightly above the middle. The text inside the input says what can be typed.
-- **Below the input:** only the row of sites. Without it, nothing takes its place.
+- **Below the input:** **Skills**, **Routines**, **Tasks** and **Gallery** as small buttons, asked for by the owner on 2026-12-25 instead of the icons of pinned sites, because the sidebar has those already. **Skills** opens the same list as "/", in the input of this tab. The others open where they always do. Only what works now is there, so without AI most of them are gone, and a narrow window shows only the symbols.
 - **Font:** titles in setup use the logo's font (Plus Jakarta Sans, medium). Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license.
 - Ready to type at once. The animation never delays typing.
 - **No suggestions on the new tab.** The owner had them removed on 2026-12-24. Recent chats are in the list of the AI panel, in the command bar and in the chat history.
@@ -122,8 +122,7 @@ Asked for by the owner on 2026-12-24. After opening `example.atlassian.net/brows
 - A quiet **Customize** button in the corner opens the editor for themes as a sheet of its own on the right, see "Themes that change the whole browser". The new tab makes room for it, so every change shows at once on the real one. Only a narrow window has it over the page. It has **Undo**, **Discard** and **Back to the Original**.
 - **Background:** the quiet glow (default), plain, one of a small set of calm backgrounds made for Selancar, or the person's own picture.
 - **An own picture** is copied into the profile and stays on this Mac. It can be moved and made larger to fit. Selancar darkens or lightens it just enough, so text always keeps its contrast, and offers a theme in its colors.
-- **Parts:** the logo and the row of sites can each be shown or hidden. The input always stays.
-- **Sites:** the pinned Apps, sites chosen by hand, or the ones visited most. Add, rename, sort by dragging and remove.
+- **Parts:** the logo and the features below the input can each be shown or hidden. The input always stays. The choice of sites went with their row on 2026-12-25.
 - Each profile has its own. A private window always has its own plain look, and says **Private** in a word at the left of its toolbar.
 - Still no news and no ads, and nothing is loaded from the internet for it. Ready within 100 ms with every background.
 
@@ -1717,7 +1716,7 @@ Starts after Stage 4H, which makes the light theme softer.
 
 - The new tab without its greeting, arranged again around the logo and the input. This comes first
 - Ready themes and the theme from an own color, for each profile
-- **Customize** on the new tab, with backgrounds, an own picture, parts and sites
+- **Customize** on the new tab, with backgrounds, an own picture and parts
 
 **Pass when:** every ready theme and 200 colors chosen by chance keep the contrast on every surface in tests, light and dark, also with Increase Contrast; pictures of all main screens in every theme were looked at; a very bright, dark or colorful picture leaves all text readable; changing a theme drops no frames and leaves no old color behind; and a new tab with a large picture is ready within 100 ms and uses no processor time at rest.
 

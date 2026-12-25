@@ -14,8 +14,7 @@ import Testing
         look.newTab.picture = PlacedPicture(file: "a.jpg", scale: 2, x: 0.1, y: 0.9).map { ThemePicture($0) }
         look.newTab.background = .picture
         look.newTab.showsLogo = false
-        look.newTab.sites = .chosen
-        look.newTab.add(.init(name: "News", url: URL(string: "https://news.test")!))
+        look.newTab.showsFeatures = false
         #expect(try again(look) == look)
         look.newTab.background = .drawn(.waves)
         look.colors = .ready(.sand)
@@ -24,29 +23,13 @@ import Testing
 
     @Test func `what a file says wrongly is as in the standard look, and the rest stays`() throws {
         let file = """
-            {"theme": "neon", "amount": 7, "newTab": {"background": "picture", "logo": false, "sites": 3,
-             "picture": {"file": "../../secret", "scale": 1, "x": 0, "y": 0},
-             "chosen": [{"id": "5E0B0E0C-1111-4222-8333-444444444444", "name": "x", "url": "javascript:alert(1)"}]}}
+            {"theme": "neon", "amount": 7, "newTab": {"background": "picture", "logo": false, "features": 3,
+             "picture": {"file": "../../secret", "scale": 1, "x": 0, "y": 0}}}
             """
         let look = try JSONDecoder().decode(Look.self, from: Data(file.utf8))
         #expect(look.colors == .ready(.selancar) && look.amount == PaletteMaker.usualAmount)
         #expect(look.newTab.background == .glow && look.newTab.picture == nil && !look.newTab.showsLogo)
-        #expect(look.newTab.sites == .pinned && look.newTab.chosen.isEmpty)
-    }
-
-    @Test func `sites can be added once, moved, renamed and removed`() {
-        var tab = NewTabLook()
-        let sites = (0..<10).map { NewTabLook.Site(name: "\($0)", url: URL(string: "https://\($0).test")!) }
-        for site in sites { tab.add(site) }
-        #expect(tab.chosen.count == NewTabLook.mostSites)
-        let isAddedAgain = tab.add(sites[0])
-        #expect(!isAddedAgain)
-        tab.move(sites[0].id, to: 2)
-        #expect(tab.chosen.prefix(3).map(\.name) == ["1", "2", "0"])
-        tab.rename(sites[0].id, "  Home ")
-        tab.rename(sites[1].id, " ")
-        tab.remove(sites[2].id)
-        #expect(tab.chosen.prefix(2).map(\.name) == ["1", "Home"])
+        #expect(look.newTab.showsFeatures)
     }
 
     @Test func `a picture always fills its frame, however it is moved`() throws {
@@ -250,18 +233,18 @@ import Testing
 
     @Test func `a theme keeps what belongs to the person`() throws {
         var own = Look.standard
-        own.newTab.add(.init(name: "One", url: try #require(URL(string: "https://one.test/"))))
+        own.newTab.showsFeatures = false
         own.newTab.showsLogo = false
         own.setPicture(ThemePicture(try #require(PlacedPicture(file: "own.jpg"))), at: .newTab)
         let theme = ThemeScene.arcade.theme([.sidebar: ThemePicture(try #require(PlacedPicture(file: "s.jpg")))])
         let worn = own.wearing(theme)
         #expect(worn.isWearing(theme) == false || worn.newTab.background == theme.look.newTab.background)
         #expect(worn.style == theme.look.style && worn.pictures.keys.contains(.sidebar))
-        #expect(worn.newTab.chosen.count == 1 && !worn.newTab.showsLogo && worn.newTab.picture?.light.file == "own.jpg")
+        #expect(!worn.newTab.showsFeatures && !worn.newTab.showsLogo && worn.newTab.picture?.light.file == "own.jpg")
         #expect(worn.isWearing(theme))
         #expect(
             !BrowserTheme(name: "x", look: own).look.files.isEmpty
-                && BrowserTheme(name: "x", look: own).look.newTab.chosen.isEmpty)
+                && BrowserTheme(name: "x", look: own).look.newTab.showsFeatures)
     }
 
     @Test func `a theme goes through its file and gets its own name`() throws {

@@ -118,7 +118,7 @@ struct WindowPicture: View {
     }
 
     private func newTab(_ layout: ShellLayout, _ ai: AISettings) -> some View {
-        let input = layout.input(), sites: [TabGroup.Color] = [.blue, .orange, .purple, .teal]
+        let input = layout.input()
         return ZStack(alignment: .topLeading) {
             let light = min(660, layout.card.width)
             RadialGradient(colors: [Theme.glow.color(palette), .clear], center: .center, startRadius: 0, endRadius: light / 2)
@@ -140,13 +140,13 @@ struct WindowPicture: View {
             .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
             .frame(width: input.width, height: input.height)
             .background(inputGround).offset(x: input.minX, y: input.minY)
-            HStack(spacing: 20) {
-                ForEach(sites, id: \.self) { color in
-                    Rounded(8).fill(Theme.group(color)).frame(width: 28, height: 28)
-                        .frame(width: 44, height: 44).background(Rounded(Theme.cardRadius).fill(Theme.field))
+            HStack(spacing: 8) {
+                ForEach(StartFeature.allCases.filter { $0.command.feature.map(ai.isOn) ?? true }) { feature in
+                    StartFeatureLabel(feature: feature).words(12.5, .medium).foregroundStyle(Theme.ink).fixedSize()
+                        .padding(.horizontal, 12).frame(height: 28).background { QuietField() }.transition(.opacity)
                 }
             }
-            .frame(width: input.width).offset(x: input.minX, y: input.maxY + 32)
+            .frame(width: input.width).offset(x: input.minX, y: input.maxY + 28)
         }
     }
 

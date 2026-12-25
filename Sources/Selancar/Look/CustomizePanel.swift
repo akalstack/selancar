@@ -140,7 +140,6 @@ private struct CustomizeView: View {
                     CustomizePart(say("New tab")) {
                         BackgroundChoice(look: look)
                         PartSwitches(look: look)
-                        if look.look.newTab.showsSites { SiteChoice(shell: shell, look: look) }
                     }
                     CustomizePart(say("Letters, icons and corners")) { StyleChoice(look: look) }
                     CustomizePart(say("Pictures")) { PicturesChoice(look: look, customizer: shell.customizer) }
@@ -340,7 +339,7 @@ private struct DrawnPicture: NSViewRepresentable {
     }
 }
 
-// MARK: Parts and sites
+// MARK: Parts
 
 private struct PartSwitches: View {
     let look: ProfileLook
@@ -349,7 +348,7 @@ private struct PartSwitches: View {
         let tab = look.look.newTab
         VStack(spacing: 10) {
             row(say("Logo"), tab.showsLogo) { isOn in look.change { $0.newTab.showsLogo = isOn } }
-            row(say("Sites"), tab.showsSites) { isOn in look.change { $0.newTab.showsSites = isOn } }
+            row(say("Features below the input"), tab.showsFeatures) { isOn in look.change { $0.newTab.showsFeatures = isOn } }
         }
     }
 
@@ -358,115 +357,6 @@ private struct PartSwitches: View {
             Text(title).words(13).foregroundStyle(Theme.ink).accessibilityHidden(true)
             Spacer(minLength: 8)
             SwitchButton(title: title, isOn: isOn, set: set)
-        }
-    }
-}
-
-private struct SiteChoice: View {
-    let shell: ShellModel
-    let look: ProfileLook
-    @State private var address = ""
-    @State private var isRefused = false
-
-    private var tab: NewTabLook { look.look.newTab }
-
-    var body: some View {
-        ChoiceRow(name: say("Which sites"), all: NewTabLook.Sites.allCases, chosen: tab.sites, title: \.title) { sites in
-            look.change { $0.newTab.sites = sites }
-        }
-        switch tab.sites {
-        case .pinned: hint(say("The tabs you pinned."))
-        case .visited: hint(say("The sites you open most, from the history of this profile. It stays on this Mac."))
-        case .chosen:
-            VStack(spacing: 4) {
-                ForEach(Array(tab.chosen.enumerated()), id: \.element.id) { index, site in
-                    ChosenSite(shell: shell, look: look, site: site, index: index, count: tab.chosen.count)
-                }
-            }
-            if tab.chosen.count < NewTabLook.mostSites {
-                HStack(spacing: 8) {
-                    PromptField(say("Address"), text: $address, prompt: say("Add an address")).textFieldStyle(.plain)
-                        .labelsHidden()
-                        .words(13).foregroundStyle(Theme.ink).autocorrectionDisabled()
-                        .accessibilityLabel(say("Add an address")).onSubmit(add)
-                    Button(say("Add"), action: add).disabled(address.isEmpty)
-                }
-                .padding(.leading, 10).padding(.trailing, 3).frame(height: 34).background { QuietField() }
-                if isRefused { hint(say("This is no address of a website, or it is there already.")) }
-            }
-        }
-    }
-
-    private func hint(_ words: String) -> some View {
-        Text(words).words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
-    }
-
-    private func add() {
-        guard case .address(let url) = AddressInput(address) else {
-            isRefused = true
-            return
-        }
-        var isAdded = false
-        look.change { isAdded = $0.newTab.add(.init(name: url.siteName, url: url)) }
-        isRefused = !isAdded
-        if isAdded { address = "" }
-    }
-}
-
-private struct ChosenSite: View {
-    let shell: ShellModel
-    let look: ProfileLook
-    let site: NewTabLook.Site
-    let index: Int
-    let count: Int
-    @State private var name = ""
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Sign("line.3.horizontal").font(.system(size: 11)).foregroundStyle(Theme.symbol).accessibilityHidden(true)
-            StartSiteIcon(shell: shell, url: site.url, name: site.name, size: 16).frame(width: 18)
-            TextField(say("Name"), text: $name).textFieldStyle(.plain).labelsHidden().words(13).foregroundStyle(
-                Theme.ink
-            )
-            .accessibilityLabel(say("Name of \(site.name)"))
-            .onSubmit(rename)
-            IconButton(symbol: "minus.circle", label: say("Remove \(site.name)"), size: 24, iconSize: 12) {
-                look.change { $0.newTab.remove(site.id) }
-            }
-        }
-        .padding(.leading, 6).frame(height: 32)
-
-        .contentShape(Rectangle())
-        .draggable(site.id.uuidString)
-        .dropDestination(for: String.self) { ids, _ in
-            guard let id = ids.first.flatMap(UUID.init), look.look.newTab.chosen.contains(where: { $0.id == id }) else {
-                return false
-            }
-            look.change { $0.newTab.move(id, to: index) }
-            return true
-        }
-        .accessibilityAction(named: "Move up") { look.change { $0.newTab.move(site.id, to: index - 1) } }
-        .accessibilityAction(named: "Move down") { look.change { $0.newTab.move(site.id, to: index + 1) } }
-        .contextMenu {
-            Button(say("Move Up")) { look.change { $0.newTab.move(site.id, to: index - 1) } }.disabled(index == 0)
-            Button(say("Move Down")) { look.change { $0.newTab.move(site.id, to: index + 1) } }.disabled(index == count - 1)
-            Button(say("Remove")) { look.change { $0.newTab.remove(site.id) } }
-        }
-        .onChange(of: site.name, initial: true) { name = site.name }
-    }
-
-    private func rename() {
-        look.change { $0.newTab.rename(site.id, name) }
-        name = look.look.newTab.chosen.first { $0.id == site.id }?.name ?? site.name
-    }
-}
-
-extension NewTabLook.Sites {
-    fileprivate var title: String {
-        switch self {
-        case .pinned: say("Pinned")
-        case .chosen: say("My sites")
-        case .visited: say("Most visited")
         }
     }
 }
