@@ -64,6 +64,13 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 - **One look:** the same box, text size and corners as the input of a new tab, with the list below it in the same surface. The page behind it gets only a little darker and stays readable. It is not blurred and does not move.
 - **Its place:** centered across the window, with its top edge at about a fifth of the height. The top edge stays there while the list gets longer or shorter, so what is typed never moves. In a small window it keeps its distance to the edges, and the list scrolls.
 - **Before anything is typed** it shows a few commands that fit now: often used ones, and those for this page. Rows have an icon, a name and their shortcut, in short groups.
+- **Order of what is found** (the owner, 2026-12-25, after "google.com" listed five skills first and the address last: "it should its link first right?"):
+  1. **An address that was typed is always the first row,** chosen already, so Return opens it. So is a site that is visited often, unless a command, macro or skill has a name that begins with what was typed.
+  2. For an address: open tabs, bookmarks and pages of that site come next, then its skills, at most two.
+  3. For other words: commands, settings, macros and skills by their own name first, then tabs, bookmarks, pages and chats, then Search and Ask AI.
+  - A skill that fits only because of its site never stands above a place to go or a name that fits.
+  - **Each page is listed once.** With or without "www", "http" and a slash at the end it is the same page, and the row shows its name, such as "Google".
+  - The first row does not change under the person's fingers: what is found later only joins below it.
 - **From the keyboard** it is there at once, and the first letter is never lost. Escape, a click beside it or the same shortcut closes it, and the keyboard goes back to where it was.
 - What happens after Return is in section 4, "Where the command goes".
 
