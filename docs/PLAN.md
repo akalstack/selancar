@@ -1298,6 +1298,7 @@ Decided on 2026-12-23, and made new on 2026-12-25 after the owner tried it: like
 - **Keys:** space plays, left and right go by step, Home and End to both ends, J, K and L as in video apps, Escape closes. VoiceOver reads the steps as a list and does not need the film.
 
 **What can be done with it**
+- **A button leads to what it opens** (the owner, 2026-12-25: "Open Page" left Replay standing in front of the page). **Open Page** pauses the film and shows the page in front at once: the tab of that address when it is still open in the profile of the chat, else one new tab beside Replay. A second click makes no second tab. Replay stays as a tab at the same step, and closing the page leads back to it. While Replay is a window of its own, that window closes. The same holds for **Make a Macro**.
 - **Open Page** and **Make a Macro** stay in view for the step. **Save as Video** and **What Went Wrong** are in the menu.
 - **Save as Video** makes an MP4 on this Mac, with the pointer, the words and the address, from the same covered pictures. Before it saves, it says which sites are in it and asks the person to look through it once. The person can leave out steps. Only the person can start it, never AI, a macro or another app, and nothing is uploaded.
 
