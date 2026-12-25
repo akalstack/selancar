@@ -20,14 +20,14 @@ extension AppTests {
 
         /// The middle of each feature below the input. The open list lies on the first ones, and the others can be seen beside it.
         private var features: [CGPoint] {
-            let input = layout.input(height: shell.inputHeight), gap: CGFloat = 8
+            let input = layout.input(height: shell.inputHeight), gap = StartFeatureLabel.gap
             let widths = shell.startFeatures.map {
-                NSHostingView(rootView: StartFeatureLabel(feature: $0).words(12.5, .medium).fixedSize()).fittingSize.width + 24
+                NSHostingView(rootView: StartFeatureLabel(feature: $0).fixedSize()).fittingSize.width
             }
             var x = input.midX - (widths.reduce(0, +) + gap * CGFloat(widths.count - 1)) / 2
             return widths.map { width in
                 defer { x += width + gap }
-                return CGPoint(x: x + width / 2, y: input.maxY + 42)
+                return CGPoint(x: x + width / 2, y: input.maxY + 60)
             }
         }
 

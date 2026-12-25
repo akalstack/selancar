@@ -95,6 +95,14 @@ The washes alone are too close to each other in many themes, so each has its own
 
 The toolbar has two ends. At the start: the window, back, forward and reload. At the other: extensions, what was kept (an update, downloads, what plays) and AI. Buttons that come and go stand there, so nothing at the start ever moves.
 
+## The new tab
+
+Skills, Routines, Tasks and Gallery are small pictures with a word below, in one row, 92 wide each (`FeaturePictureView`, `StartFeatureLabel`). All are made the same way on 48 by 48 points: a soft shape in the accent color behind, a light card with a small shadow in front, quiet lines, and one thing in the full accent color. That one moves, once, in half a second, when the pointer or the keyboard comes. A theme with an icon set of its own shows the symbols of that set, which stand still.
+
+A narrow window has pictures of 34 points, and the words go last.
+
+The line about the default browser stands 12 above the lower edge, in quiet ink and without a ground. It is only there while Selancar is not the default (`DefaultBrowserOffer`).
+
 ## Lists
 
 A row of a list that floats is 40 high. Its icon stands 16 from the edge of the panel and its words 44, below the words in the input above. The row lights up in one shape with 6 around it. Beside the title stands what tells two of them apart, in the quiet ink. At the end stands one thing: the keys of a command (`KeyCaps`), a small sign, or one word. There are no lines between rows: a heading or 8 points of space say what belongs together.

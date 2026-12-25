@@ -141,10 +141,9 @@ struct WindowPicture: View {
             .padding(.leading, 16).padding(.top, 16).padding([.trailing, .bottom], Theme.sendButton.gap)
             .frame(width: input.width, height: input.height)
             .background(inputGround).offset(x: input.minX, y: input.minY)
-            HStack(spacing: 8) {
+            HStack(spacing: StartFeatureLabel.gap) {
                 ForEach(StartFeature.allCases.filter { $0.command.feature.map(ai.isOn) ?? true }) { feature in
-                    StartFeatureLabel(feature: feature).words(12.5, .medium).foregroundStyle(Theme.ink).fixedSize()
-                        .padding(.horizontal, 12).frame(height: 28).background { QuietField() }.transition(.opacity)
+                    StartFeatureLabel(feature: feature).fixedSize().transition(.opacity)
                 }
             }
             .frame(width: input.width).offset(x: input.minX, y: input.maxY + 28)

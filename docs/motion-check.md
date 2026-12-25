@@ -145,6 +145,7 @@ Color changes at once when the pointer comes. Something new waits until the poin
 | Movement | Where | How | Fault | Fixed in |
 |---|---|---|---|---|
 | The S arrives in setup | `LogoView` | measured | None | |
+| The pictures of Skills, Routines, Tasks and Gallery, below the pointer or with the keyboard on them | `FeaturePictureView` | test written, not measured yet | Core Animation moves one part inside each picture, once, in 0.5 s, and back to its first look. Leaving early takes 0.16 s from where it is. The word, the neighbors and the input stand still. Not with Reduce Motion, on battery saving or in a window behind | |
 | The S of a new tab | `LogoView` | measured | It swayed for 14 seconds each time. The owner did not like it, so it stands still | 2026-12-25 |
 | The arc around the symbol of a chat at work | `WorkArcView` | measured, as the turning S it replaced | It ran on in a window nobody saw | 71a67d5 |
 | The light behind a new tab | `GlowView` | measured | It jumped when the window changed its keyboard | 71a67d5 |

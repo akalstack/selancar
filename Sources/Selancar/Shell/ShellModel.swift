@@ -116,6 +116,8 @@ final class ShellModel {
     let ai: AISettings
     let look: LookSettings
     let customizer = Customizer()
+    /// The one of this Mac. A test puts another one here.
+    var defaultBrowser = DefaultBrowser.shared
     /// Scrolls the tab list.
     let list = ListScroller()
     let bar = CommandBarModel()

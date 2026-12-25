@@ -59,6 +59,20 @@ struct StartView: View {
                 .transaction(value: shell.store.activeID) { $0.animation = nil }
                 .animation(motion.fade, value: isTyping)
 
+                if !shell.space.isPrivate, card.size.height > 540 {
+                    DefaultBrowserLine(browser: shell.defaultBrowser, isOnPicture: isOnPicture)
+                        // Beside the button in the corner.
+                        .padding(.horizontal, 56).padding(.bottom, 12)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                        .opacity(isTyping ? 0 : 1).allowsHitTesting(!isTyping).accessibilityHidden(isTyping)
+                        .animation(motion.fade, value: isTyping)
+                        .onAppear { shell.defaultBrowser.look() }
+                        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                            // It can be changed in System Settings, and a week can end meanwhile.
+                            shell.defaultBrowser.look()
+                        }
+                }
+
                 if !shell.space.look.isFixed {
                     CustomizeButton(shell: shell, isOnPicture: isOnPicture)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
@@ -115,37 +129,71 @@ private struct StartFeatures: View {
 
     var body: some View {
         let _ = WorkCount.built("StartFeatures")
-        // A narrow window has room for the symbols only.
+        // In a narrow window they are smaller, and the words go last.
         ViewThatFits(in: .horizontal) {
-            row(hasWords: true)
-            row(hasWords: false)
+            ForEach(StartFeatureLabel.Size.allCases, id: \.self) { row($0) }
         }
     }
 
-    private func row(hasWords: Bool) -> some View {
-        HStack(spacing: 8) {
+    private func row(_ size: StartFeatureLabel.Size) -> some View {
+        HStack(spacing: StartFeatureLabel.gap) {
             ForEach(shell.startFeatures) { feature in
-                Button {
-                    shell.open(feature)
-                } label: {
-                    if hasWords { StartFeatureLabel(feature: feature) } else { Sign(feature.symbol).help(feature.title) }
-                }
-                .buttonStyle(.quiet).fixedSize()
-                .background { if isOnPicture { Rounded(Theme.buttonRadius).fill(Theme.surface.opacity(0.75)) } }
-                .accessibilityLabel(feature.title)
+                StartFeatureButton(feature: feature, size: size, isOnPicture: isOnPicture) { shell.open(feature) }
             }
         }
+        .fixedSize()
     }
 }
 
-struct StartFeatureLabel: View {
+/// Only the ground changes below the pointer, and the picture moves once inside its place. The word stands still.
+private struct StartFeatureButton: View {
     let feature: StartFeature
+    let size: StartFeatureLabel.Size
+    let isOnPicture: Bool
+    let action: () -> Void
+    @State private var isHovering = false
+    @FocusState private var isFocused: Bool
 
     var body: some View {
-        HStack(spacing: 6) {
-            Sign(feature.symbol).font(.system(size: 12)).foregroundStyle(Theme.symbol).accessibilityHidden(true)
-            Text(feature.title)
+        let shape = Rounded(Theme.cardRadius)
+        Button(action: action) {
+            StartFeatureLabel(feature: feature, size: size, isLit: isHovering || isFocused)
+                .background {
+                    if isOnPicture { shape.fill(Theme.surface.opacity(0.75)) }
+                    shape.fill(isHovering ? Theme.hover : .clear)
+                }
+                .contentShape(Rectangle())
+                .contentShape(.focusEffect, shape)
         }
+        .buttonStyle(PressStyle(scale: 0.97, radius: Theme.cardRadius))
+        .focused($isFocused)
+        .onHover { isHovering = $0 }
+        .help(size == .plain ? feature.title : "")
+        .accessibilityLabel(feature.title)
+    }
+}
+
+/// A picture with its word below.
+struct StartFeatureLabel: View {
+    enum Size: CaseIterable {
+        case usual, small, plain
+        var picture: CGFloat { self == .usual ? FeaturePictureView.side : 34 }
+        /// All of them are as wide as this at least, so they stand in even steps.
+        var width: CGFloat { self == .usual ? 92 : self == .small ? 68 : 50 }
+    }
+    static let gap: CGFloat = 8
+    let feature: StartFeature
+    var size = Size.usual
+    var isLit = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            FeaturePicture(feature: feature, side: size.picture, isLit: isLit)
+            if size != .plain {
+                Text(feature.title).words(size == .usual ? 12.5 : 12, .medium).foregroundStyle(Theme.ink).lineLimit(1).fixedSize()
+            }
+        }
+        .padding(8).frame(minWidth: size.width)
     }
 }
 
