@@ -112,6 +112,7 @@ Asked for by the owner on 2026-12-24. After opening `example.atlassian.net/brows
 - **No greeting.** "Good evening. Where to?" was removed by the owner on 2026-12-23. The page starts with the logo, a little larger than before and close above the input, and the two sit as one group slightly above the middle. The text inside the input says what can be typed.
 - **Below the input:** **Skills**, **Routines**, **Tasks** and **Gallery** as small buttons, asked for by the owner on 2026-12-25 instead of the icons of pinned sites, because the sidebar has those already. **Skills** opens the same list as "/", in the input of this tab. The others open where they always do. Only what works now is there, so without AI most of them are gone, and a narrow window shows only the symbols.
 - **Font:** titles in setup use the logo's font (Plus Jakarta Sans, medium). Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license.
+- **The logo stands still** (the owner, 2026-12-25: "remove the slow movement of the selancar icon on new tab i dont like it"). It is there with the page and does not tilt, float or arrive. It moves only in setup, once.
 - Ready to type at once. The animation never delays typing.
 - **No suggestions on the new tab.** The owner had them removed on 2026-12-24. Recent chats are in the list of the AI panel, in the command bar and in the chat history.
 - **Suggestions beside a page** are made on the Mac with simple rules, see "The list is the start" under "Tasks". Nothing is sent to AI until one is chosen. **Suggestions** is a switch of its own beside the other AI switches, in Settings and in setup, on by default. A right-click on one offers **Hide Suggestions**. Skills behind "/" and completions of addresses stay.
@@ -748,7 +749,7 @@ Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right,
 - **In a full chat the live picture is at the top right,** below the buttons, in the free space beside the text (the owner, 2026-12-24). It is about 280 points wide, smaller in a narrower window, and stays there while the text scrolls.
   - It never covers or moves the text. Where less than about 180 points are free, **Watch** takes its place.
   - While it shows the page that **Show page** leads to, that button is gone, because both do the same. When AI is done, the picture fades out and **Show page** comes back.
-  - When a page beside the chat gives way to the full chat, it shrinks into the picture, and grows out of it the same way back. Otherwise the picture only fades in, in its place.
+  - It fades in, in its place, once the chat has arrived. The page does not shrink into it and does not grow out of it, see **Between page and full chat** in section 4.
 - **Open the page:** a click on the picture shows the real page with the chat beside it, to watch or take over. Closing the panel or choosing a tab leads back to the person's own page.
 - **A click on a task always opens its chat,** decided on 2026-12-23, also when its page was already opened with **Show page**. What is beside it follows from what is in view:
 
@@ -1286,7 +1287,7 @@ This is the main thing that should make Selancar feel special.
 | Send from a new tab | The input glides from the center to the bottom, and the transcript appears above it |
 | Send a message | The text leaves the input and becomes the person's bubble in the chat. The input is empty and ready at once |
 | Answer a question | The chosen answer lifts out of the card, travels to its place and becomes the person's bubble, while the other choices fade and the question stays. A typed answer does the same from the input |
-| AI opens a page | The page slides in while the transcript becomes the side panel |
+| AI opens a page | The edge of the chat draws back and the page is there, see **Between page and full chat** |
 | Open AI | The panel slides in from the right while the page makes room, like the sidebar on the left |
 | Click the address | It can be typed in where it stands, and the list opens below it |
 | Send from the command window or a new tab | The box travels to where the work goes on, see "Where the command goes" |
@@ -1297,7 +1298,7 @@ This is the main thing that should make Selancar feel special.
 | Watching the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
 | A task starts, ends or needs an answer | The AI button changes in place. The number and **Needs you** slide out beside its symbol, and nothing else moves |
 | Open a task | The list slides aside for its chat, and back again. The live picture is there at once |
-| Open the page from the live picture | The picture grows into the page while the chat becomes the side panel, and the same way back |
+| Open the page from the live picture | Beside a page, the picture grows into the page while the panel stands still. From a full chat only the edge moves, see **Between page and full chat** |
 | The live picture shows another page | A short fade in its place. The icons below do not move, only their marks change |
 | Show all | The live picture grows into its place in the grid and the others fade in, finished. The same way back |
 | Peek | The panel grows from the link, and shrinks back to it when closed. **Open as Tab** lets it grow into the page while its tab appears in the list |
@@ -1325,13 +1326,28 @@ Going to something that is already open is not opening it. It shows at once, fin
 | Tab to tab, each with its own chat | Page and chat change together in one step. The panel itself does not move |
 | A tab with the panel to one without, and back | The panel is there or not, in the same step as the page. It does not slide |
 | A page with its chat to the chat in full, by choosing a tab | At once, at the same place in the chat |
-| The same by the button that makes the chat larger or smaller | The chat moves as one thing from its place to the new one. The text is laid out once, and the line being read stays in view |
+| The same by the button that makes the chat larger or smaller, by **Show page** or by the live picture | One edge moves, see **Between page and full chat**. The line being read stays in view |
 | The person opens or closes the panel | It slides, like the sidebar |
 | Window to window, or back from another app | Nothing moves |
 
 - **One step:** page, chat, address bar, tab list and input never change one after the other, and no old or empty content flashes in between.
 - **Fast switching** through many tabs shows only the last one. Nothing queues up.
 - What was typed, selected or scrolled stays with its tab and chat.
+
+**Between page and full chat**, decided on 2026-12-25 after the owner said that it is not good for the eye.
+
+The reason: everything moved at once and in different directions. The chat travelled over the window while its text got new lines and faded, the page shrank into the small picture on the other side, and the address, the input and the buttons changed too. The eye had nothing to hold on to. Each movement was smooth when it was measured alone, so measuring did not find it.
+
+Now **one edge moves, and everything else stands still:**
+
+- **To the full chat:** the left edge of the panel glides over the page, like a sheet that is pulled across. The page below stays as it is: it does not shrink, move, dim or get another size.
+- **Back to the page:** the same edge draws back to the right. The page is below it already, finished, in its final size and at its place.
+- **The text never travels while it gets new lines.** The old lines fade out where they are, in the first third. The new ones fade in where they stay, in the last third. The line being read is at the same height before and after.
+- **The input is what the eye can follow.** It glides with the edge to its new place, as one piece, and what is typed in it does not move against it.
+- **The rest changes in place,** together, with one short fade in the middle: the name and address, and the buttons at the top. The live picture, its icons and **Show page** come last, by a fade.
+- **About a quarter of a second,** without a bounce. Pressing again on the way turns it around from where it is. By keyboard, by choosing a tab and by a click on a task it is there at once.
+- **With Reduce Motion** the two change by one short fade.
+- No empty or white area, no old text over new text, and no brightness that goes down and up again, also from a white page to a dark chat.
 
 **Where the command goes**, decided on 2026-12-23
 
