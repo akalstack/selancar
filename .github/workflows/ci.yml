@@ -73,7 +73,9 @@ jobs:
     name: Style, rules, AI core and windows
     needs: changes
     if: ${{ !cancelled() && (needs.changes.outputs.rules != 'false' || needs.changes.outputs.core != 'false' || needs.changes.outputs.app != 'false') }}
-    runs-on: xcode-27
+    # Not xcode-27: GitHub has too few of them, and gave up on four of nine jobs after half an hour of waiting. What needs
+    # macOS 27 stands behind "#if compiler(>=6.4)", so this also keeps the app building with the Xcode before.
+    runs-on: macos-26
     timeout-minutes: 120
     env:
       # Only useful when the same folder builds again, and most of what would have to be kept.

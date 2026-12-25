@@ -224,6 +224,7 @@ On 2026-12-26 on the same Mac, which nobody else used:
 - **What a change cannot touch is skipped**, by the same map as `make test`. Compared with the last run on main that passed, not with the last push.
 - **Texts, scripts and layers** run on Linux, which is there in seconds and tells most mistakes within a minute.
 - **All that needs a Mac is one job on one Mac**: style, rules, the core, building, and all tests with a window. All repositories of an account share its few free Macs, and on 2026-12-26 each job waited 10 to 60 minutes for one, whatever Mac it asked for. Six jobs, the last three after the first, took over two hours and worked for 11 minutes each at most. A failure does not stop the steps after it, so one wait tells everything.
+- **With macOS 26 and its Xcode**, not `xcode-27`: GitHub gave up on four of nine such jobs, because it had no Mac for them for half an hour. The Mac you work on has Xcode 27, so both are tried. What only macOS 27 has stands behind `#if compiler(>=6.4)`.
 - **The core stays on a Mac**, although Rust runs on Linux: it uses the sandbox, the signatures and the archives of macOS, and its tests look at exactly those.
 - **Only main writes the caches**, of the finished core, of Rust and of Swift. Pull requests read them.
 - Its Macs have three cores, a screen 1024 points wide, and ask for less motion and transparency. Tests set what they need themselves (`DisplayNeeds`), so none may read it from the Mac.

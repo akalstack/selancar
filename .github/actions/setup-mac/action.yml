@@ -1,11 +1,11 @@
-name: Set up the Mac with Xcode 27
-description: The Xcode this project is built with, and what main compiled before.
+name: Set up the Mac
+description: The newest Xcode it has, and what main compiled before.
 runs:
   using: composite
   steps:
     - shell: bash
       run: |
-        sudo xcode-select -s /Applications/Xcode_27.3.app
+        sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1)"
         swift --version
         # Not optimized: the core has the same code then, and much less to compile.
         printf '%s\n' "SELANCAR_CACHE=$RUNNER_TEMP/swift" SELANCAR_CACHE_SIZE=3G SELANCAR_CORE=fast >> "$GITHUB_ENV"
