@@ -2,6 +2,8 @@
 
 The calm browser that works with your own AI. Free, open source. For Mac, by akalstack.
 
+Selancar (se-lan-char), Indonesian for surfing.
+
 Selancar is at an early stage. The native interface, the everyday browser and the chat with a real AI work. It browses real sites with Selancar's own build of Chromium ([findings](docs/stage-0b-findings.md)), or, without that build, with the engine that comes with macOS. The [complete plan](docs/PLAN.md) says what comes when, and the findings of [Stage 0A](docs/stage-0a-findings.md), [Stage 0C](docs/stage-0c-findings.md), [Stage 1](docs/stage-1-findings.md), [Stage 2](docs/stage-2-findings.md) and [Stage 3](docs/stage-3-findings.md) say what works, what was measured and what was not tested.
 
 **Not ready for daily use.** It is young, and much will still change. AI answers with Claude Code, Codex or OpenCode if they are installed, or with a local model or API you add in Settings. Large added models work through [OpenCode](https://github.com/anomalyco/opencode) (MIT license), which Selancar can fetch after you click.
