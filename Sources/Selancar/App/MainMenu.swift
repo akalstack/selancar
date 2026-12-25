@@ -173,6 +173,8 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             for name in [BrowserCommand.movePageLeft, .movePageRight, .movePageUp, .movePageDown] { command(name, in: menu) }
             menu.addItem(.separator())
             for name in [BrowserCommand.widenPage, .narrowPage, .equalPages] { command(name, in: menu) }
+            menu.addItem(.separator())
+            for name in [BrowserCommand.foldPage, .unfoldPages] { command(name, in: menu) }
         }
         add(say("Window"), to: main) { menu in
             menu.addItem(withTitle: say("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")

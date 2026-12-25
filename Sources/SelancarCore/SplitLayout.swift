@@ -31,6 +31,8 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
     public private(set) var columns: [Column]
     /// The page to go to when the item is clicked in the tab list.
     public internal(set) var lastActive: TabID?
+    /// Nil when there are none, as in everything that was saved before pages could be folded.
+    private var foldedIDs: Set<TabID>?
 
     /// Two or three in a row, four in a grid.
     public init(_ ids: [TabID]) {
@@ -45,6 +47,93 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
     }
 
     public func contains(_ id: TabID) -> Bool { columns.contains { $0.panes.contains(id) } }
+
+    // MARK: Folding
+
+    /// How wide a folded page is.
+    public static let strip: CGFloat = 36
+
+    public func isFolded(_ id: TabID) -> Bool { foldedIDs?.contains(id) == true }
+    public var folded: [TabID] { panes.filter(isFolded) }
+    public var open: [TabID] { panes.filter { !isFolded($0) } }
+
+    /// One page always stays open.
+    public func canFold(_ id: TabID) -> Bool { contains(id) && !isFolded(id) && open.count > 1 }
+
+    /// It keeps its place and its share of the room, so it comes back as it was.
+    public mutating func fold(_ id: TabID) { if canFold(id) { foldedIDs = (foldedIDs ?? []).union([id]) } }
+
+    public mutating func unfold(_ id: TabID) {
+        foldedIDs?.remove(id)
+        if foldedIDs?.isEmpty == true { foldedIDs = nil }
+    }
+
+    /// Who is active once this one is folded: the open page nearest to it.
+    public func openNeighbor(of id: TabID) -> TabID? {
+        [SplitEdge.right, .left, .bottom, .top].lazy.compactMap { neighbor(of: id, $0) }.first { !isFolded($0) }
+            ?? open.first { $0 != id }
+    }
+
+    private func open(in column: Column) -> [TabID] { column.panes.filter { !isFolded($0) } }
+    /// Nothing of it is open, so all of it is one strip.
+    private func isStrip(_ column: Column) -> Bool { open(in: column).isEmpty }
+    /// One of two is folded, and stands beside the other one.
+    private func hasStrip(_ column: Column) -> Bool { column.panes.count == 2 && open(in: column).count == 1 && wide == nil }
+
+    /// In a grid a folded page gives its room to the one beside it, which then has the whole row. This is the column of
+    /// that one. Nil when a whole row or a whole column is folded: then the others simply share the window.
+    private var wide: Int? {
+        guard foldedIDs != nil, columns.count == 2, columns.allSatisfy({ $0.panes.count == 2 && !isStrip($0) }) else {
+            return nil
+        }
+        let rows = (0...1).map { row in columns.indices.filter { !isFolded(columns[$0].panes[row]) } }
+        guard rows.allSatisfy({ !$0.isEmpty }) else { return nil }
+        return rows.first { $0.count == 1 }?.first
+    }
+
+    /// At the edge of the window where there is one.
+    private func strip(at index: Int, in frame: CGRect) -> CGRect {
+        let isLast = index > 0 && index == columns.count - 1
+        return CGRect(
+            x: isLast ? frame.maxX - Self.strip : frame.minX, y: frame.minY, width: Self.strip, height: frame.height)
+    }
+    private func beside(stripAt index: Int, in frame: CGRect) -> CGRect {
+        let isLast = index > 0 && index == columns.count - 1, width = Self.strip + Self.gap
+        return CGRect(
+            x: isLast ? frame.minX : frame.minX + width, y: frame.minY, width: max(0, frame.width - width), height: frame.height)
+    }
+
+    /// Where the folded pages stand, as high as their row with its bar.
+    public func strips(in area: CGRect) -> [TabID: CGRect] {
+        guard foldedIDs != nil else { return [:] }
+        var result: [TabID: CGRect] = [:]
+        if let rows = rows(in: area) {
+            for (index, column) in columns.enumerated() {
+                for (row, id) in column.panes.enumerated() where isFolded(id) { result[id] = strip(at: index, in: rows[row]) }
+            }
+            return result
+        }
+        for (index, frame) in columnFrames(in: area).enumerated() {
+            let column = columns[index]
+            if isStrip(column) {
+                let height = (frame.height - Self.gap * CGFloat(column.panes.count - 1)) / CGFloat(column.panes.count)
+                for (row, id) in column.panes.enumerated() {
+                    result[id] = CGRect(
+                        x: frame.minX, y: frame.minY + (height + Self.gap) * CGFloat(row), width: frame.width, height: height)
+                }
+            } else if let id = column.panes.first(where: isFolded) {
+                result[id] = strip(at: index, in: frame)
+            }
+        }
+        return result
+    }
+
+    /// The two rows with their bars, while a page has one of them alone.
+    private func rows(in area: CGRect) -> [CGRect]? {
+        guard let wide else { return nil }
+        let (top, rest) = area.divided(atDistance: topHeight(of: wide, in: area), from: .minYEdge)
+        return [top, rest.divided(atDistance: Self.gap, from: .minYEdge).remainder]
+    }
 
     // MARK: Changing
 
@@ -95,6 +184,7 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
         for index in columns.indices { columns[index].panes.removeAll { $0 == id } }
         columns.removeAll { $0.panes.isEmpty }
         if lastActive == id { lastActive = nil }
+        unfold(id)
         if !columns.isEmpty { normalize() }
     }
 
@@ -114,6 +204,7 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
         next.remove(id)
         next.insert(id, edge, of: target)
         next.lastActive = lastActive
+        next.foldedIDs = foldedIDs
         // Dropped where it already was, nothing changes, also not the sizes.
         if next.columns.map(\.panes) != columns.map(\.panes) { self = next }
     }
@@ -123,9 +214,26 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
     /// The pages, without their bars.
     public func frames(in area: CGRect) -> [TabID: CGRect] {
         var result: [TabID: CGRect] = [:]
-        for (index, column) in columnFrames(in: area).enumerated() {
-            let panes = columns[index].panes
-            guard panes.count > 1 else { result[panes[0]] = column; continue }
+        let across = columnFrames(in: area)
+        if let rows = rows(in: area) {
+            for (row, frame) in rows.enumerated() {
+                let open = columns.indices.filter { !isFolded(columns[$0].panes[row]) }
+                for index in open {
+                    var page = open.count == 1 ? beside(stripAt: 1 - index, in: frame) : frame
+                    if open.count > 1 { (page.origin.x, page.size.width) = (across[index].minX, across[index].width) }
+                    if row > 0 { page = page.divided(atDistance: Self.barHeight, from: .minYEdge).remainder }
+                    result[columns[index].panes[row]] = page
+                }
+            }
+            return result
+        }
+        for (index, column) in across.enumerated() {
+            let panes = open(in: columns[index])
+            guard let first = panes.first else { continue }
+            guard panes.count > 1 else {
+                result[first] = hasStrip(columns[index]) ? beside(stripAt: index, in: column) : column
+                continue
+            }
             let height = topHeight(of: index, in: column), start = height + Self.gap + Self.barHeight
             result[panes[0]] = CGRect(x: column.minX, y: column.minY, width: column.width, height: height)
             result[panes[1]] = CGRect(
@@ -134,15 +242,12 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
         return result
     }
 
-    /// Each page with the bar above it, as far as that is in the same area.
+    /// Each page with the bar above it, as far as that is in the same area. The folded ones too.
     public func places(in area: CGRect) -> [TabID: CGRect] {
-        var result = frames(in: area)
-        for id in columns.compactMap({ $0.panes.count > 1 ? $0.panes[1] : nil }) {
-            guard let page = result[id] else { continue }
-            result[id] = CGRect(
-                x: page.minX, y: page.minY - Self.barHeight, width: page.width, height: page.height + Self.barHeight)
-        }
-        return result
+        frames(in: area).mapValues { page in
+            guard page.minY > area.minY else { return page }
+            return CGRect(x: page.minX, y: page.minY - Self.barHeight, width: page.width, height: page.height + Self.barHeight)
+        }.merging(strips(in: area)) { page, _ in page }
     }
 
     /// What two pages above each other share. Their bar is not part of it, so equal ones are equally high.
@@ -151,41 +256,61 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
         (Self.room(in: column.height) * columns[index].top).rounded()
     }
 
+    /// What the columns share: everything but the gaps and the strips.
+    private func room(across width: CGFloat) -> CGFloat {
+        max(0, width - Self.gap * CGFloat(columns.count - 1) - Self.strip * CGFloat(columns.count(where: isStrip)))
+    }
+    private var openWidth: Double { columns.reduce(0) { $0 + (isStrip($1) ? 0 : $1.width) } }
+
     func columnFrames(in area: CGRect) -> [CGRect] {
-        let room = max(0, area.width - Self.gap * CGFloat(columns.count - 1))
-        var share = 0.0
+        let room = room(across: area.width), total = openWidth
+        let last = columns.lastIndex { !isStrip($0) }
+        var share = 0.0, strips: CGFloat = 0
         return columns.enumerated().map { index, column in
-            let left = (room * share).rounded()
-            share += column.width
-            let right = index == columns.count - 1 ? room : (room * share).rounded()
-            return CGRect(
-                x: area.minX + left + Self.gap * CGFloat(index), y: area.minY, width: max(0, right - left), height: area.height)
+            let left = (room * share).rounded(), x = area.minX + left + strips + Self.gap * CGFloat(index)
+            guard !isStrip(column) else {
+                strips += Self.strip
+                return CGRect(x: x, y: area.minY, width: Self.strip, height: area.height)
+            }
+            share += column.width / total
+            let right = index == last ? room : (room * share).rounded()
+            return CGRect(x: x, y: area.minY, width: max(0, right - left), height: area.height)
         }
     }
 
+    private func leastWidth(of column: Column) -> CGFloat {
+        isStrip(column) ? Self.strip : Self.minimumPane.width + (hasStrip(column) ? Self.strip + Self.gap : 0)
+    }
+    /// Two pages share its height.
+    private func isDivided(_ index: Int) -> Bool { wide.map { $0 == index } ?? (open(in: columns[index]).count > 1) }
+
     /// Whether every page can have a useful size, if the lines between them are moved.
     public func fits(in size: CGSize) -> Bool {
-        let count = CGFloat(columns.count)
-        let hasRows = columns.contains { $0.panes.count > 1 }
-        return size.width >= Self.minimumPane.width * count + Self.gap * (count - 1)
-            && (hasRows ? Self.room(in: size.height) / 2 : size.height) >= Self.minimumPane.height
+        let hasRows = columns.indices.contains(where: isDivided)
+        let gaps = Self.gap * CGFloat(columns.count - 1)
+        // In a grid with one page of each row folded, no two pages are beside each other.
+        let width =
+            wide != nil && folded.count > 1
+            ? Self.minimumPane.width + Self.gap + Self.strip : columns.reduce(gaps) { $0 + leastWidth(of: $1) }
+        return size.width >= width && (hasRows ? Self.room(in: size.height) / 2 : size.height) >= Self.minimumPane.height
     }
 
     /// The same pages, with none of them too small for this window.
     public func fitted(in size: CGSize) -> SplitLayout {
         guard fits(in: size) else { return self }
         var next = self
-        let room = size.width - Self.gap * CGFloat(columns.count - 1)
-        let least = Double(Self.minimumPane.width / room)
+        let room = Double(room(across: size.width)), total = openWidth, open = columns.indices.filter { !isStrip(columns[$0]) }
+        let least = columns.map { Double(leastWidth(of: $0)) / room * total }
         // What is too narrow takes the missing part from the others, by how much each can give.
-        let missing = columns.reduce(0) { $0 + max(0, least - $1.width) }
-        let spare = columns.reduce(0) { $0 + max(0, $1.width - least) }
-        for index in columns.indices where spare > 0 {
+        let missing = open.reduce(0) { $0 + max(0, least[$1] - columns[$1].width) }
+        let spare = open.reduce(0) { $0 + max(0, columns[$1].width - least[$1]) }
+        for index in open where spare > 0 {
             let width = columns[index].width
-            next.columns[index].width = width < least ? least : width - missing * (width - least) / spare
+            next.columns[index].width =
+                width < least[index] ? least[index] : width - missing * (width - least[index]) / spare
         }
         let lowest = Double(Self.minimumPane.height / Self.room(in: size.height))
-        for index in columns.indices where columns[index].panes.count > 1 {
+        for index in columns.indices where isDivided(index) {
             next.columns[index].top = min(max(columns[index].top, lowest), 1 - lowest)
         }
         return next
@@ -201,16 +326,26 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
         public var isVertical: Bool { if case .column = self { true } else { false } }
     }
 
-    /// The gaps between pages, where they can be dragged.
+    /// The next column that has a width to share.
+    private func next(after index: Int) -> Int? { columns.indices.first { $0 > index && !isStrip(columns[$0]) } }
+
+    /// The gaps between pages, where they can be dragged. There is none beside a strip, except where pages go on behind it.
     public func dividers(in area: CGRect) -> [(divider: Divider, frame: CGRect)] {
         let frames = columnFrames(in: area)
         var result: [(Divider, CGRect)] = []
+        if let wide, let rows = rows(in: area) {
+            for (row, frame) in rows.enumerated() where columns.allSatisfy({ !isFolded($0.panes[row]) }) {
+                result.append((.column(0), CGRect(x: frames[0].maxX, y: frame.minY, width: Self.gap, height: frame.height)))
+            }
+            result.append((.row(wide), CGRect(x: area.minX, y: rows[0].maxY, width: area.width, height: Self.gap)))
+            return result
+        }
         for index in columns.indices {
-            if index < columns.count - 1 {
+            if !isStrip(columns[index]), next(after: index) != nil {
                 result.append(
                     (.column(index), CGRect(x: frames[index].maxX, y: area.minY, width: Self.gap, height: area.height)))
             }
-            if columns[index].panes.count > 1 {
+            if isDivided(index) {
                 let y = frames[index].minY + topHeight(of: index, in: frames[index])
                 result.append((.row(index), CGRect(x: frames[index].minX, y: y, width: frames[index].width, height: Self.gap)))
             }
@@ -222,14 +357,14 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
     public mutating func move(_ divider: Divider, to position: CGFloat, in area: CGRect) {
         switch divider {
         case .column(let index):
-            guard columns.indices.contains(index + 1) else { return }
+            guard columns.indices.contains(index), let other = next(after: index) else { return }
             let frames = columnFrames(in: area)
-            let pair = frames[index].width + frames[index + 1].width
-            let least = min(Self.minimumPane.width, pair / 2)
-            let left = min(max(position - Self.gap / 2 - frames[index].minX, least), pair - least)
-            let both = columns[index].width + columns[index + 1].width
+            let pair = frames[index].width + frames[other].width
+            let least = (min(leastWidth(of: columns[index]), pair / 2), min(leastWidth(of: columns[other]), pair / 2))
+            let left = min(max(position - Self.gap / 2 - frames[index].minX, least.0), pair - least.1)
+            let both = columns[index].width + columns[other].width
             columns[index].width = both * Double(left / pair)
-            columns[index + 1].width = both - columns[index].width
+            columns[other].width = both - columns[index].width
         case .row(let index):
             guard columns.indices.contains(index), columns[index].panes.count > 1 else { return }
             let height = Self.room(in: area.height)
@@ -275,13 +410,17 @@ public enum SplitDrop: Equatable, Sendable {
     ///   - panes: Where the pages were before any of them made room.
     ///   - current: What was found last, and where the held page would land. It stays while the pointer is there,
     ///     so the pages do not jump back and forth.
+    ///   - strips: Those that are folded.
     public static func target(
-        at point: CGPoint, panes: [TabID: CGRect], current: (drop: SplitDrop, landing: CGRect)?, allowsSwap: Bool = false
+        at point: CGPoint, panes: [TabID: CGRect], current: (drop: SplitDrop, landing: CGRect)?, allowsSwap: Bool = false,
+        strips: Set<TabID> = []
     ) -> SplitDrop? {
         if let current, current.landing.contains(point) { return current.drop }
         guard let (id, frame) = panes.first(where: { $0.value.contains(point) }), frame.width > 0, frame.height > 0 else {
             return nil
         }
+        // Too narrow for more than its two sides.
+        if strips.contains(id) { return .beside(id, point.x < frame.midX ? .left : .right) }
         let x = (point.x - frame.minX) / frame.width, y = (point.y - frame.minY) / frame.height
         let distances: [(SplitEdge, CGFloat)] = [
             (.left, x / reach.width), (.right, (1 - x) / reach.width), (.top, y / reach.height),

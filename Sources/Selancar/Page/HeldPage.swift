@@ -68,7 +68,8 @@ final class PageHolder {
         } else if shell.view == .page, !panes.isEmpty {
             let current = preview.map { ($0.drop, $0.landing) }
             let isPane = if case .pane = item { true } else { false }
-            if let drop = SplitDrop.target(at: point, panes: panes, current: current, allowsSwap: isPane) {
+            let strips = Set(panes.keys.filter { store.tabs.split(of: $0)?.isFolded($0) == true })
+            if let drop = SplitDrop.target(at: point, panes: panes, current: current, allowsSwap: isPane, strips: strips) {
                 next = make(drop, item, in: area)
             }
         }
@@ -274,7 +275,8 @@ final class PageHolder {
             shell.showSplit(activating: id)
         case (.pane(let id), _):
             store.arrange { $0.setLayout(done.layout) }
-            shell.showSplit(activating: id)
+            // A strip only has another place now. It stays folded.
+            shell.showSplit(activating: done.layout.isFolded(id) ? store.tabs.activeID ?? id : id)
         default: break
         }
         return true

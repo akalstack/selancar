@@ -9,6 +9,7 @@ final class PagesView: NSView {
     /// Made when they are needed, and used again for other tabs.
     private var hosts: [PageHostView]
     private(set) var dividers: [DividerView] = []
+    private(set) var strips: [FoldedPageView] = []
     private let landing = SurfaceView(fill: Theme.accent.opacity(0.16), radius: Theme.buttonRadius)
     /// The pages as they are shown now, also while something is held over them.
     private(set) var split: SplitLayout?
@@ -63,6 +64,7 @@ final class PagesView: NSView {
         host.stopMoving()
         host.grow(from: start, radius: LivePicture.radius, with: spring)
         below = old
+        arrangeStrips([:], .none)
         arrangeDividers(nil, .none)
         // It begins over the panel.
         layer?.zPosition = 1
@@ -99,13 +101,14 @@ final class PagesView: NSView {
             // The toolbar has its address now, in the same place.
             host.bar.leave()
             host.isHeld = false
+            arrangeStrips([:], movement)
             for other in hosts where other !== host && (other !== below || movement.spring == nil) { leave(other, movement) }
             return arrangeDividers(nil, movement)
         }
 
         let frames = split.frames(in: area), bars = layout.paneBars
         let place: PageHostView.Place = layout.tabs == .vertical ? .card : .alone
-        let shown = split.panes.filter { store.models[$0] != nil && preview?.held.contains($0) != true }
+        let shown = split.open.filter { store.models[$0] != nil && preview?.held.contains($0) != true }
         // Pages that are here already keep their place in the window, the others take what is free.
         // A held page only turns invisible: its bar still has the mouse, and a hidden view would lose it.
         let held = hosts.filter { host in !host.isHidden && host.pane.tab.map { preview?.held.contains($0) == true } == true }
@@ -137,6 +140,8 @@ final class PagesView: NSView {
                 addSubview(host, positioned: .below, relativeTo: first)
             }
         }
+        let strips = split.strips(in: area).filter { store.models[$0.key] != nil && preview?.held.contains($0.key) != true }
+        arrangeStrips(strips, movement)
         arrangeDividers(preview == nil ? split : nil, movement)
     }
 
@@ -179,6 +184,32 @@ final class PagesView: NSView {
         if shell.view == .chat, shell.chat?.isRunning != true { for host in hosts { host.isHidden = true } }
     }
 
+    // MARK: Folded pages
+
+    /// One that is held keeps the mouse, so it only turns invisible.
+    private func arrangeStrips(_ places: [TabID: CGRect], _ movement: PageHostView.Movement) {
+        for view in strips where view.tab.map({ places[$0] == nil }) ?? true {
+            if isPreviewed, let tab = view.tab, shell.store.tabs.split(of: tab)?.isFolded(tab) == true {
+                view.alphaValue = 0
+            } else {
+                view.alphaValue = 1
+                view.leave()
+            }
+        }
+        for (tab, frame) in places {
+            let view =
+                strips.first { $0.tab == tab } ?? strips.first { $0.isHidden }
+                ?? {
+                    let view = FoldedPageView(shell: shell)
+                    strips.append(view)
+                    addSubview(view)
+                    return view
+                }()
+            view.alphaValue = 1
+            view.arrange(tab, frame: frame, with: movement.spring)
+        }
+    }
+
     // MARK: Lines between pages
 
     private func arrangeDividers(_ split: SplitLayout?, _ movement: PageHostView.Movement) {
@@ -212,7 +243,7 @@ final class PagesView: NSView {
     /// For tests, rehearsals and measurements.
     func host(of tab: TabID) -> PageHostView? { hosts.first { !$0.isHidden && $0.pane.tab == tab } }
 
-    /// Also of the bar above it.
+    /// Also of the bar above it. Not of a folded one: pressing the button there is no yes yet, it may be dragged.
     func tab(at point: CGPoint) -> TabID? {
         hosts.first {
             !$0.isHidden && !$0.isHeld && ($0.frame.contains(point) || !$0.bar.isHidden && $0.bar.frame.contains(point))

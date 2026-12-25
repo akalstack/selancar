@@ -80,19 +80,21 @@ extension ShellLayout {
     /// The bars of the pages side by side, by their tabs. Empty for one page.
     public var paneBars: [TabID: PaneBar] {
         guard let split, view == .page else { return [:] }
-        let pages = split.frames(in: page), top = topBars(over: split.columnFrames(in: page))
-        var bars: [TabID: PaneBar] = [:]
-        for (index, column) in split.columns.enumerated() {
-            for (row, id) in column.panes.enumerated() {
-                guard let page = pages[id] else { continue }
+        let pages = split.frames(in: page)
+        // A folded page has none. The one below it may be at the top now.
+        let onTop = pages.filter { $0.value.minY == page.minY }.sorted { $0.value.minX < $1.value.minX }
+        let top = Dictionary(uniqueKeysWithValues: zip(onTop.map(\.key), topBars(over: onTop.map(\.value))))
+        return Dictionary(
+            uniqueKeysWithValues: pages.map { id, page in
                 let below = CGRect(
                     x: page.minX, y: page.minY - SplitLayout.barHeight, width: page.width, height: SplitLayout.barHeight)
-                bars[id] = PaneBar(
-                    frame: row == 0 ? top[index] : below, isOnTop: row == 0, buttons: paneButtons, page: page,
-                    meets: (index > 0, index < split.columns.count - 1))
-            }
-        }
-        return bars
+                return (
+                    id,
+                    PaneBar(
+                        frame: top[id] ?? below, isOnTop: top[id] != nil, buttons: paneButtons, page: page,
+                        meets: (pages.values.contains { $0.maxX <= page.minX }, pages.values.contains { $0.minX >= page.maxX }))
+                )
+            })
     }
 
     /// The toolbar divides where the pages do. What belongs to the window stays at its ends, and the bars beside that get

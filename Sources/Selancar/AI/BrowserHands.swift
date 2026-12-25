@@ -288,7 +288,7 @@ final class BrowserHands {
 
     /// In view, also when the window is not.
     private func isShown(_ tab: TabID, in store: BrowserStore) -> Bool {
-        tab == store.tabs.activeID || store.tabs.split(of: store.tabs.activeID)?.panes.contains(tab) == true
+        tab == store.tabs.activeID || store.tabs.split(of: store.tabs.activeID)?.open.contains(tab) == true
     }
 
     func forget(_ chat: String) {

@@ -121,7 +121,11 @@ public struct TabList: Equatable, Sendable {
     /// the page that opened it, the next
     /// tab in the list, or the one before.
     private func neighbor(ofClosing id: TabID, _ gone: Set<TabID>) -> TabID? {
-        if let unit = tree.unit(of: id), let mate = unit.ids.first(where: { !gone.contains($0) }) { return mate }
+        if let unit = tree.unit(of: id) {
+            let mates = unit.ids.filter { !gone.contains($0) }
+            // A folded one opens only when there is no other.
+            if let mate = mates.first(where: { unit.split?.isFolded($0) != true }) ?? mates.first { return mate }
+        }
         if self[id]?.url?.isEngineSettings == true,
             let settings = tabs.first(where: { $0.url?.isSettings == true && !gone.contains($0.id) })
         {
@@ -231,6 +235,8 @@ public struct TabList: Equatable, Sendable {
             guard unit.ids.contains(id) else { return unit }
             var unit = unit
             unit.split?.lastActive = id
+            // The active page is never a folded one.
+            unit.split?.unfold(id)
             for index in unit.tabs.indices {
                 unit.tabs[index].isEarlier = false
                 unit.tabs[index].lastUsed = now
@@ -248,7 +254,7 @@ public struct TabList: Equatable, Sendable {
     public func landing(for id: TabID) -> TabID {
         guard let split = split(of: id) else { return id }
         if let activeID, split.contains(activeID) { return id }
-        return split.lastActive ?? id
+        return split.lastActive ?? (split.isFolded(id) ? split.open.first : nil) ?? id
     }
 
     /// Cmd+1 to Cmd+8 pick what stands there in the list, Cmd+9 always the last one.

@@ -333,6 +333,37 @@ extension AppTests {
             #expect(stage.pages.split == nil && store.tabs.activeID == ids[0])
         }
 
+        @Test func `a folded page is a strip, keeps its page and its size, and comes back by a click`() async throws {
+            let ids = open(3)
+            shell.openSideBySide(ids, from: .keyboard)
+            await window.rest()
+            let page = try #require(store.models[ids[0]]?.page?.engine), size = page.view.frame.size
+            shell.activate(ids[0])
+            shell.perform(.foldPage, from: .keyboard)
+            await window.rest()
+            #expect(store.tabs.activeID == ids[1], "its neighbour is the active one")
+            #expect(stage.pages.host(of: ids[0]) == nil && !store.isInView(ids[0]))
+            let strip = try #require(stage.pages.strips.first { !$0.isHidden })
+            #expect(strip.tab == ids[0] && strip.frame.width == SplitLayout.strip)
+            #expect(store.models[ids[0]]?.page?.engine === page && page.view.frame.size == size, "it is not laid out again")
+            #expect(strip.accessibilityPerformPress())
+            await window.rest()
+            #expect(store.tabs.activeID == ids[0] && strip.isHidden)
+            #expect(stage.pages.host(of: ids[0])?.frame.size == size && page.view.frame.size == size)
+        }
+
+        @Test func `the pages of a split are never all folded, and one command opens them again`() async throws {
+            let ids = open(2)
+            shell.openSideBySide(ids, from: .keyboard)
+            await window.rest()
+            shell.foldPage(ids[1], from: .pointer)
+            #expect(!shell.isAvailable(.foldPage) && shell.isAvailable(.unfoldPages))
+            shell.foldPage(ids[0], from: .pointer)
+            #expect(shell.split?.open == [ids[0]])
+            shell.perform(.unfoldPages, from: .keyboard)
+            #expect(shell.split?.folded.isEmpty == true)
+        }
+
         @Test func `where the pages do not fit, only the active one shows and nothing is lost`() throws {
             let ids = open(4)
             shell.openSideBySide(ids, from: .keyboard)

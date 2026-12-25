@@ -127,6 +127,7 @@ final class StageView: NSView, ShellStage {
         super.init(frame: .zero)
         labelArea.clickArea = { .zero }
         for view in [notice, tools, bar, picker, sitePanel, labelArea] { view.isLate = true }
+        dragArea.folds = { [unowned self] in foldsPage(at: $0) }
         wantsLayer = true
         layer?.cornerCurve = .continuous
 
@@ -826,6 +827,15 @@ final class StageView: NSView, ShellStage {
 
     var pageArea: CGRect { layout.page }
 
+    /// The bars of the upper pages are parts of the toolbar, so their empty space belongs to the window.
+    private func foldsPage(at point: CGPoint) -> Bool {
+        guard let split = layout.split,
+            let id = layout.paneBars.first(where: { $0.value.isOnTop && $0.value.frame.contains(point) })?.key, split.canFold(id)
+        else { return false }
+        shell.foldPage(id, from: .pointer)
+        return true
+    }
+
     /// Only the pages and their bars.
     func arrangePages(_ movement: PageHostView.Movement) {
         let old = layout
@@ -1180,7 +1190,11 @@ final class PanelShadow: SurfaceView {
 
 /// Empty toolbar space moves the window, as in any Mac app.
 final class WindowDragView: NSView {
+    /// Whether two clicks there are for a page and not for the window.
+    var folds: (CGPoint) -> Bool = { _ in false }
+
     override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2, folds(convert(event.locationInWindow, from: nil)) { return }
         (window as? BrowserWindow)?.lastEmptyClick = event.timestamp
         if event.clickCount == 2 { window?.performZoom(nil) } else { window?.performDrag(with: event) }
     }

@@ -1186,6 +1186,8 @@ final class ShellModel {
         case .movePageUp: movedPage(.top) != nil
         case .movePageDown: movedPage(.bottom) != nil
         case .widenPage, .narrowPage, .equalPages: split != nil
+        case .foldPage: store.tabs.activeID.map { split?.canFold($0) == true } ?? false
+        case .unfoldPages: split?.folded.isEmpty == false
         case .sharePage: page?.url?.host() != nil
         case .find, .findNext, .findPrevious, .printPage, .takePicture: page != nil && page?.failure == nil
         case .developerTools: page?.engine.hasDeveloperTools == true
@@ -1254,6 +1256,8 @@ final class ShellModel {
         case .widenPage: resizePage(by: 40)
         case .narrowPage: resizePage(by: -40)
         case .equalPages: equalizeAll(from: origin)
+        case .foldPage: if let id = store.tabs.activeID { foldPage(id, from: origin) }
+        case .unfoldPages: unfoldPages(from: origin)
         case .widenSidebar: stepSidebar(by: 20)
         case .narrowSidebar: stepSidebar(by: -20)
         case .switchSidebarSide: look.set(look.side == .left ? SidebarSide.right : .left)

@@ -115,7 +115,11 @@ final class PaneBarView: SurfaceView {
     }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { takesPretendMouse }
     override var mouseDownCanMoveWindow: Bool { false }
-    override func mouseDown(with event: NSEvent) { drag.began(event) }
+    /// Beside the address and the buttons. A second click there folds the page.
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 2, let tab = pane.tab { return shell.foldPage(tab, from: .pointer) }
+        drag.began(event)
+    }
     override func mouseDragged(with event: NSEvent) { drag.moved(event) }
     override func mouseUp(with event: NSEvent) { _ = drag.ended(event) }
 
@@ -142,6 +146,7 @@ final class PaneBarView: SurfaceView {
             if menu.items.last?.isSeparatorItem == false { menu.addItem(.separator()) }
         }
         add(shell.pageButtons.filter { !pane.buttons.contains($0) }.map(\.command))
+        add([.foldPage, .unfoldPages])
         add([.movePageLeft, .movePageRight, .movePageUp, .movePageDown, .equalPages])
         menu.add(say("Take Out of Split View")) { [shell] in shell.takeOut(tab, from: .pointer) }
         menu.add(BrowserCommand.separatePages.title) { [shell] in shell.perform(.separatePages, from: .pointer) }

@@ -6,7 +6,7 @@ import SwiftUI
 /// What the SwiftUI parts of a pane and of its bar follow.
 @Observable
 final class PaneModel {
-    fileprivate(set) var tab: TabID?
+    var tab: TabID?
     // Of its bar.
     var isActive = false
     var isOnTop = true

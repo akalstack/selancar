@@ -76,6 +76,23 @@ struct PaneBarTests {
         }
     }
 
+    @Test func `a folded page has no bar, and the bars of the others follow their pages`() throws {
+        for count in 2...4 {
+            for id in ids[0..<count] {
+                var layout = layout(count)
+                layout.split!.fold(id)
+                let bars = layout.paneBars, pages = layout.split!.frames(in: layout.page)
+                #expect(Set(bars.keys) == Set(layout.split!.open))
+                for (id, bar) in bars {
+                    let page = try #require(pages[id])
+                    #expect(bar.isOnTop == (page.minY == layout.page.minY))
+                    if !bar.isOnTop { #expect(bar.frame.maxY == page.minY && bar.frame.width == page.width) }
+                    #expect(bars.allSatisfy { $0.key == id || !$0.value.frame.intersects(bar.frame) })
+                }
+            }
+        }
+    }
+
     @Test func `every bar shows the site, and its parts stay apart`() {
         for layout in all {
             for bar in layout.paneBars.values {

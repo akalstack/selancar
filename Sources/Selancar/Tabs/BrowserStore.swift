@@ -241,10 +241,13 @@ final class BrowserStore {
     private(set) var activeID: TabID?
     /// The pages side by side in view, the active one among them. Empty when there is only one.
     private(set) var panes: [TabID] = []
+    /// Those that are not folded.
+    private(set) var openPanes: [TabID] = []
     private(set) var peek: Peek?
     /// All pages the person sees now, the one they look at first.
     var idsInView: [TabID] {
-        let below = panes.isEmpty ? [activeID].compactMap { $0 } : panes
+        // A folded page is a strip.
+        let below = panes.isEmpty ? [activeID].compactMap { $0 } : openPanes
         return peek.map { isInView($0.id) ? [$0.id] : [] }.map { $0 + below } ?? below
     }
 
@@ -369,8 +372,9 @@ final class BrowserStore {
 
     private func listChanged() {
         if activeID != list.activeID { activeID = list.activeID }
-        let split = list.split(of: list.activeID)?.panes ?? []
-        if panes != split { panes = split }
+        let split = list.split(of: list.activeID)
+        if panes != split?.panes ?? [] { panes = split?.panes ?? [] }
+        if openPanes != split?.open ?? [] { openPanes = split?.open ?? [] }
         didChange()
     }
 
@@ -394,11 +398,11 @@ final class BrowserStore {
         if let last, last !== window { engine.detach(from: last) }
     }
 
-    /// The active tab, and the ones beside it in a split view.
+    /// The active tab, and the ones beside it in a split view that are not folded.
     func isInView(_ id: TabID) -> Bool {
         guard let active = tabs.activeID else { return false }
         if let peek, peek.id == id { return isInView(peek.opener) }
-        return id == active || tabs.split(of: active)?.panes.contains(id) == true
+        return id == active || tabs.split(of: active)?.open.contains(id) == true
     }
 
     private func didChangeView() {
@@ -612,7 +616,7 @@ final class BrowserStore {
     /// What comes into view has an address and no page yet. That is every page of a split view.
     func wakeActive() {
         guard let id = tabs.activeID else { return }
-        for id in tabs.split(of: id)?.panes ?? [id] {
+        for id in tabs.split(of: id)?.open ?? [id] {
             guard let model = models[id], model.page == nil, model.place.view == .page, let url = tabs[id]?.url else { continue }
             load(url, in: id)
         }
@@ -1085,7 +1089,7 @@ final class BrowserStore {
         else {
             return false
         }
-        let inView = tabs.split(of: tabs.activeID)?.panes ?? [tabs.activeID].compactMap { $0 }
+        let inView = tabs.split(of: tabs.activeID)?.open ?? [tabs.activeID].compactMap { $0 }
         let isLoading = downloads[id].map { space.downloads.list[$0]?.isRunning == true } ?? false
         return !inView.contains(id) && !needsPage(id) && !isLoading
     }

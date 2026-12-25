@@ -149,6 +149,31 @@ extension ShellModel {
         announce(say("\(store.tabs[id]?.displayTitle ?? say("Page")) moved"))
     }
 
+    // MARK: Folding
+
+    /// The page becomes a strip, and the others take its room in the same movement. It goes on with what it does.
+    func foldPage(_ id: TabID, from origin: ActionOrigin) {
+        guard var next = split, next.canFold(id) else { return }
+        let neighbor = next.openNeighbor(of: id)
+        next.fold(id)
+        // Only the ink of the bars changes with this, so nothing moves twice.
+        if id == store.tabs.activeID, let neighbor { store.select(neighbor, from: .keyboard) }
+        store.arrange(from: origin) { $0.setLayout(next) }
+        stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
+        let name = name(ofPage: id) ?? say("Page")
+        announce(say("\(name) folded"))
+    }
+
+    /// It comes back in its old size and is the active one.
+    func unfoldPage(_ id: TabID, from origin: ActionOrigin) { showSplit(activating: id, from: origin) }
+
+    func unfoldPages(from origin: ActionOrigin) {
+        guard var next = split, let active = store.tabs.activeID else { return }
+        for id in next.folded { next.unfold(id) }
+        store.arrange(from: origin) { $0.setLayout(next) }
+        showSplit(activating: active, from: origin)
+    }
+
     // MARK: Lines between pages
 
     func drag(_ divider: SplitLayout.Divider, to position: CGFloat) {
@@ -180,9 +205,14 @@ extension ShellModel {
     func resizePage(by distance: CGFloat) {
         guard let split, let id = store.tabs.activeID, let column = split.columns.firstIndex(where: { $0.panes.contains(id) })
         else { return }
-        if split.columns.count > 1 {
-            let isLast = column == split.columns.count - 1
-            nudge(.column(isLast ? column - 1 : column), by: isLast ? -distance : distance)
+        // A strip beside it has no width to give.
+        let lines = split.dividers(in: stage?.pageArea ?? .zero).compactMap { line -> Int? in
+            if case .column(let index) = line.divider { index } else { nil }
+        }
+        if lines.contains(column) {
+            nudge(.column(column), by: distance)
+        } else if let before = lines.last(where: { $0 < column }) {
+            nudge(.column(before), by: -distance)
         } else {
             nudge(.row(column), by: split.columns[column].panes.first == id ? distance : -distance)
         }

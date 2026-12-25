@@ -59,7 +59,7 @@ public enum SleepPlan {
         guard var idle = byChromium ? saving.chromiumIdle : saving.idle else { return [] }
         if pressure == .short { idle = min(idle, 5 * 60) }
         if pressure == .critical { idle = min(idle, 30) }
-        let units = list.units.filter { unit in
+        let units = list.unitsForSleep.filter { unit in
             !unit.contains { tab in
                 tab.isPinned || tab.id == list.activeID || rules.staysAwake(tab.url) || now.timeIntervalSince(tab.lastUsed) < idle
             } && unit.contains { loaded.contains($0.id) }
@@ -73,13 +73,22 @@ public enum SleepPlan {
 
     /// "Sleep other tabs": everything that is not in view and not pinned, however recently it was used.
     public static func others(in list: TabList, loaded: Set<TabID>, rules: SiteRules = SiteRules()) -> [TabID] {
-        list.units.filter { unit in
+        list.unitsForSleep.filter { unit in
             !unit.contains { $0.isPinned || $0.id == list.activeID || rules.staysAwake($0.url) }
         }.flatMap { $0.map(\.id).filter(loaded.contains) }
     }
 }
 
 extension TabList {
+    /// A folded page is out of sight, so it sleeps alone, also while the others are in view.
+    fileprivate var unitsForSleep: [[BrowserTab]] {
+        units.flatMap { unit in
+            let folded = Set(split(of: unit.first?.id)?.folded ?? [])
+            guard !folded.isEmpty else { return [unit] }
+            return [unit.filter { !folded.contains($0.id) }] + unit.filter { folded.contains($0.id) }.map { [$0] }
+        }
+    }
+
     /// Every item of the list with its tabs: one, or the pages of a split view. The tabs of tasks come last.
     public var units: [[BrowserTab]] {
         var units: [[BrowserTab]] = []

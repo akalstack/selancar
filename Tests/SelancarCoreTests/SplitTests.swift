@@ -134,6 +134,104 @@ struct SplitLayoutTests {
         #expect(grid.neighbor(of: ids[0], .left) == nil && grid.neighbor(of: ids[2], .bottom) == nil)
     }
 
+    // MARK: Folding
+
+    /// Two, three and four pages, in a row, stacked and in a grid.
+    private var shapes: [SplitLayout] {
+        var stack = SplitLayout([ids[0]])
+        stack.insert(ids[1], .bottom, of: ids[0])
+        var corner = SplitLayout([ids[0], ids[1]]), other = corner
+        corner.insert(ids[2], .bottom, of: ids[0])
+        other.insert(ids[2], .bottom, of: ids[1])
+        var grid = SplitLayout(Array(ids[0..<4]))
+        grid.move(.row(1), to: area.minY + 300, in: area)
+        grid.move(.column(0), to: area.minX + 500, in: area)
+        return (2...4).map { SplitLayout(Array(ids[0..<$0])) } + [stack, corner, other, grid]
+    }
+
+    /// Every way to fold some of them.
+    private var folds: [(before: SplitLayout, after: SplitLayout)] {
+        shapes.flatMap { shape in
+            (1..<(1 << shape.panes.count) - 1).map { bits in
+                var next = shape
+                for (index, id) in shape.panes.enumerated() where bits & 1 << index != 0 { next.fold(id) }
+                return (shape, next)
+            }
+        }
+    }
+
+    @Test func `however pages are folded, the others and the strips fill the window and never overlap`() {
+        for (_, layout) in folds {
+            let places = layout.places(in: area), strips = layout.strips(in: area)
+            #expect(Set(places.keys) == Set(layout.panes) && Set(strips.keys) == Set(layout.folded))
+            #expect(strips.values.allSatisfy { $0.width == SplitLayout.strip })
+            var gaps: CGFloat = 0
+            for (id, frame) in places {
+                #expect(area.contains(frame))
+                #expect(places.allSatisfy { $0.key == id || !$0.value.intersects(frame) })
+                gaps += frame.width * frame.height
+            }
+            #expect(gaps > area.width * area.height * 0.97, "nothing stays empty: \(layout.folded.count) folded")
+            for (_, line) in layout.dividers(in: area) { #expect(places.values.allSatisfy { !$0.intersects(line) }) }
+            #expect(layout.fits(in: area.size) && layout.fitted(in: area.size) == layout)
+        }
+    }
+
+    @Test func `a page that is opened again is where it was, in its old size`() {
+        for (before, after) in folds {
+            var layout = after
+            for id in after.folded { layout.unfold(id) }
+            #expect(layout == before)
+        }
+    }
+
+    @Test func `in a grid the page beside a folded one gets the whole row, and the strip stands at the edge`() {
+        var grid = SplitLayout(Array(ids[0..<4]))
+        grid.fold(ids[1])
+        let pages = grid.frames(in: area), strip = grid.strips(in: area)[ids[1]]!
+        #expect(strip.maxX == area.maxX && strip.minY == area.minY && strip.height == pages[ids[0]]!.height)
+        #expect(pages[ids[0]]!.minX == area.minX && pages[ids[0]]!.maxX == strip.minX - SplitLayout.gap)
+        #expect(pages[ids[2]]!.width == pages[ids[3]]!.width, "the other row is as it was")
+    }
+
+    @Test func `one page always stays open`() {
+        var pair = SplitLayout([ids[0], ids[1]])
+        pair.fold(ids[0])
+        #expect(!pair.canFold(ids[1]))
+        pair.fold(ids[1])
+        #expect(pair.open == [ids[1]])
+        #expect(SplitLayout(Array(ids[0..<3])).openNeighbor(of: ids[2]) == ids[1])
+    }
+
+    @Test func `a strip that moves stays folded, and a line beside it still moves pages`() {
+        var row = SplitLayout(Array(ids[0..<3]))
+        row.fold(ids[1])
+        let before = row.frames(in: area)[ids[0]]!.width
+        #expect(row.dividers(in: area).map(\.divider) == [.column(0)])
+        row.move(.column(0), to: area.minX + before + 80, in: area)
+        #expect(abs(row.frames(in: area)[ids[0]]!.width - before - 77) <= 1)
+        row.move(ids[1], .left, of: ids[0])
+        #expect(row.panes == [ids[1], ids[0], ids[2]] && row.isFolded(ids[1]))
+        #expect(row.strips(in: area)[ids[1]]!.minX == area.minX)
+    }
+
+    @Test func `folded pages come back after a restart, and what was saved before has none`() throws {
+        var row = SplitLayout(Array(ids[0..<3]))
+        let old = try JSONEncoder().encode(row)
+        #expect(!String(decoding: old, as: UTF8.self).contains("folded"))
+        #expect(try JSONDecoder().decode(SplitLayout.self, from: old).folded.isEmpty)
+        row.fold(ids[2])
+        #expect(try JSONDecoder().decode(SplitLayout.self, from: JSONEncoder().encode(row)) == row)
+    }
+
+    @Test func `beside a strip a page is dropped left or right, never above`() {
+        let strip = CGRect(x: 100, y: 0, width: 36, height: 800)
+        func target(_ x: CGFloat) -> SplitDrop? {
+            SplitDrop.target(at: CGPoint(x: x, y: 5), panes: [ids[0]: strip], current: nil, allowsSwap: true, strips: [ids[0]])
+        }
+        #expect(target(105) == .beside(ids[0], .left) && target(130) == .beside(ids[0], .right))
+    }
+
     // MARK: Dropping
 
     @Test func `the middle of a page does nothing, its sides do`() {
@@ -169,6 +267,37 @@ struct SplitTabTests {
     init() { ids = "abcdef".map { list.open(url: nil, title: String($0)) } }
 
     private var titles: String { list.tabs.map(\.title).joined() }
+
+    /// Side by side, and the first one folded.
+    private mutating func fold() {
+        list.select(ids[1])
+        list.openSideBySide([ids[0], ids[1], ids[2]])
+        var layout = list.split(of: ids[1])!
+        layout.fold(ids[0])
+        list.setLayout(layout)
+    }
+
+    @Test mutating func `going to a folded page opens it, and going to another one does not`() {
+        fold()
+        list.select(ids[2])
+        #expect(list.split(of: ids[1])?.folded == [ids[0]])
+        list.select(ids[0])
+        #expect(list.split(of: ids[1])?.folded == [])
+    }
+
+    @Test mutating func `closing the active page goes to an open one, and a folded one opens only when it is the last`() {
+        fold()
+        list.close([ids[1]])
+        #expect(list.activeID == ids[2] && list.split(of: ids[2])?.folded == [ids[0]])
+        list.close([ids[2]])
+        #expect(list.activeID == ids[0])
+    }
+
+    @Test mutating func `a folded page may sleep while the others are in view`() {
+        fold()
+        let loaded = Set(ids[0..<3])
+        #expect(SleepPlan.others(in: list, loaded: loaded) == [ids[0]])
+    }
 
     @Test mutating func `side by side makes one item where the first tab was`() {
         list.select(ids[4])

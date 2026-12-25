@@ -6,6 +6,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case nextTab, previousTab, focusTabs, togglePin, toggleApp, moveTabUp, moveTabDown
     case groupTabs, ungroupTabs, nameGroup, foldGroup, tidyTabs
     case splitView, separatePages, movePageLeft, movePageRight, movePageUp, movePageDown, widenPage, narrowPage, equalPages
+    case foldPage, unfoldPages
     case toggleSidebar, switchSidebarSide, widenSidebar, narrowSidebar, toggleTabLayout, toggleTabSize
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
@@ -99,6 +100,16 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             )
         case .equalPages:
             (say("Make Pages Equal"), "equal.square", Shortcut("0", [.control, .command]), say(search: "split resize same size"))
+        case .foldPage:
+            (
+                say("Fold Page"), "rectangle.leadingthird.inset.filled", Shortcut("\\", [.control, .command]),
+                say(search: "split minimize collapse strip")
+            )
+        case .unfoldPages:
+            (
+                say("Open Folded Pages"), "rectangle.split.3x1",
+                Shortcut("\\", [.control, .shift, .command]), say(search: "split unfold expand restore")
+            )
         case .toggleSidebar: (say("Show or Hide Sidebar"), "sidebar.left", Shortcut("s"), "")
         case .switchSidebarSide:
             (say("Move Sidebar to Other Side"), "arrow.left.arrow.right.square", nil, say(search: "left right"))
@@ -286,7 +297,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
             .tabs
         case .groupTabs, .ungroupTabs, .nameGroup, .foldGroup, .tidyTabs: .groups
         case .splitView, .separatePages, .movePageLeft, .movePageRight, .movePageUp, .movePageDown, .widenPage, .narrowPage,
-            .equalPages:
+            .equalPages, .foldPage, .unfoldPages:
             .split
         case .openAddress, .back, .forward, .reload, .copyAddress, .makeQuickLink, .showMacros, .recordMacro, .newMacro,
             .toggleBookmark, .readerView, .translatePage,

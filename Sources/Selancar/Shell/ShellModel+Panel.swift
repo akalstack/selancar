@@ -421,7 +421,7 @@ extension ShellModel {
     private var pageOfWork: TabID? {
         guard let chats, hasPanel || view == .chat, let id = isListOpen ? hoveredTask : chatID,
             let tab = chats.places[id], chats.models[id]?.isRunning == true, tab != store.activeID || view != .page,
-            store.tabs.split(of: store.activeID)?.panes.contains(tab) != true,
+            store.tabs.split(of: store.activeID)?.open.contains(tab) != true,
             let page = profile.model(tab)?.page, page.failure == nil, chats.checks.open?.tab != tab, allPages == nil
         else { return nil }
         return tab
