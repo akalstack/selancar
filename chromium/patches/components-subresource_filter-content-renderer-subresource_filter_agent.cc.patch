@@ -1,8 +1,28 @@
 diff --git a/components/subresource_filter/content/renderer/subresource_filter_agent.cc b/components/subresource_filter/content/renderer/subresource_filter_agent.cc
-index fd8479fe6c..be1ae33b9d 100644
+index fd8479fe6c..e9e8dba37d 100644
 --- a/components/subresource_filter/content/renderer/subresource_filter_agent.cc
 +++ b/components/subresource_filter/content/renderer/subresource_filter_agent.cc
-@@ -350,8 +350,8 @@ void SubresourceFilterAgent::ConstructFilter(
+@@ -123,6 +123,19 @@ void SubresourceFilterAgent::Initialize() {
+ 
+ SubresourceFilterAgent::~SubresourceFilterAgent() = default;
+ 
++url::Origin SubresourceFilterAgent::GetFilterOrigin(const GURL& url) {
++  if (!ShouldInheritActivation(url)) {
++    return url::Origin::Create(url);
++  }
++  // Selancar: "about:blank" and "about:srcdoc" have no origin in their address,
++  // and what the site around them sends itself would count as third-party.
++  const url::Origin origin = render_frame()->GetWebFrame()->GetSecurityOrigin();
++  return origin.opaque() ? url::Origin::Create(
++                               origin.GetTupleOrPrecursorTupleIfOpaque()
++                                   .GetURL())
++                         : origin;
++}
++
+ GURL SubresourceFilterAgent::GetDocumentURL() {
+   return render_frame()->GetWebFrame()->GetDocument().Url();
+ }
+@@ -350,12 +363,12 @@ void SubresourceFilterAgent::ConstructFilter(
      return;
    }
  
@@ -13,8 +33,17 @@ index fd8479fe6c..be1ae33b9d 100644
                           SignalFirstSubresourceDisallowedForCurrentDocument,
                       weak_ptr_factory_.GetWeakPtr()));
    auto filter = std::make_unique<WebDocumentSubresourceFilterImpl>(
-@@ -393,7 +393,7 @@ void SubresourceFilterAgent::WillCreateWorkerFetchContext(
-           url::Origin::Create(GetDocumentURL()),
+-      url::Origin::Create(url), activation_state, std::move(ruleset),
++      GetFilterOrigin(url), activation_state, std::move(ruleset),
+       std::move(first_disallowed_load_callback));
+   filter_for_last_created_document_ = filter->AsWeakPtr();
+   SetSubresourceFilterForCurrentDocument(std::move(filter));
+@@ -390,10 +403,10 @@ void SubresourceFilterAgent::WillCreateWorkerFetchContext(
+ 
+   worker_fetch_context->SetSubresourceFilterBuilder(
+       std::make_unique<WebDocumentSubresourceFilterImpl::BuilderImpl>(
+-          url::Origin::Create(GetDocumentURL()),
++          GetFilterOrigin(GetDocumentURL()),
            filter_for_last_created_document_->filter().activation_state(),
            std::move(ruleset_file),
 -          base::BindOnce(&SubresourceFilterAgent::

@@ -1,5 +1,5 @@
 diff --git a/components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.cc b/components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.cc
-index bee91374de..2d209ec9ee 100644
+index bee91374de..73d76ea228 100644
 --- a/components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.cc
 +++ b/components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.cc
 @@ -24,6 +24,7 @@
@@ -48,9 +48,9 @@ index bee91374de..2d209ec9ee 100644
 +  }
 +};
 +
-+void TellBlocked(content::WebContents* contents) {
-+  if (selancar::GetHooks().ad_blocked) {
-+    selancar::GetHooks().ad_blocked(contents);
++void TellBlocked(content::Page* page) {
++  if (page && selancar::GetHooks().ad_blocked) {
++    selancar::GetHooks().ad_blocked(*page);
 +  }
 +}
 +
@@ -64,8 +64,8 @@ index bee91374de..2d209ec9ee 100644
    ad_evidence.UpdateFilterListResult(
        InterpretLoadPolicyAsEvidence(load_policy));
 +
-+  if (load_policy == LoadPolicy::DISALLOW && page_ && page_->IsPrimary()) {
-+    TellBlocked(navigation_handle->GetWebContents());
++  if (load_policy == LoadPolicy::DISALLOW) {
++    TellBlocked(page_);
 +  }
  }
  
@@ -97,14 +97,11 @@ index bee91374de..2d209ec9ee 100644
    if (current_committed_load_has_notified_disallowed_load_) {
      return;
    }
-@@ -840,6 +891,10 @@ ContentSubresourceFilterThrottleManager::GetAdEvidenceForFrame(
+@@ -840,6 +891,7 @@ ContentSubresourceFilterThrottleManager::GetAdEvidenceForFrame(
  }
  
  void ContentSubresourceFilterThrottleManager::DidDisallowFirstSubresource() {
-+  if (page_ && page_->IsPrimary()) {
-+    TellBlocked(content::WebContents::FromRenderFrameHost(
-+        &receiver_.CurrentTargetFrame()));
-+  }
++  TellBlocked(page_);
    MaybeShowNotification(&receiver_.CurrentTargetFrame());
  }
  

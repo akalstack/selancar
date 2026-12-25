@@ -12,6 +12,7 @@ class GURL;
 
 namespace content {
 class NavigationHandle;
+class Page;
 class WebContents;
 }  // namespace content
 
@@ -42,7 +43,10 @@ class Blocking {
 
   // Hooks.
   static bool IsOn(content::NavigationHandle& navigation);
-  static void Blocked(content::WebContents* contents);
+  static void Blocked(content::Page& page);
+
+  // Of the page in view. It belongs to the page, so it is right again after Back.
+  static int Count(content::WebContents* contents);
 };
 
 }  // namespace selancar

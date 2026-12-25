@@ -531,7 +531,7 @@ void Page::DidFinishNavigation(content::NavigationHandle* navigation) {
       !navigation->IsSameDocument()) {
     wants_protection_ = needs_protection_ = false;
     troubles_.clear();
-    http_status_ = retry_after_ = refused_ = blocked_ = 0;
+    http_status_ = retry_after_ = refused_ = 0;
     if (const net::HttpResponseHeaders* headers = navigation->GetResponseHeaders()) {
       http_status_ = headers->response_code();
       base::TimeDelta wait;

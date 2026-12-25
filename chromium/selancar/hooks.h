@@ -42,6 +42,7 @@ class JavaScriptDialogManager;
 class LoginDelegate;
 class NavigationHandle;
 class NavigationThrottleRegistry;
+class Page;
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
@@ -102,7 +103,7 @@ struct Hooks {
   // Whether ads and trackers are blocked on the page that opens. Asked before anything of it is loaded.
   bool (*blocks_ads)(content::NavigationHandle& navigation) = nullptr;
   // One request of a page was blocked.
-  void (*ad_blocked)(content::WebContents* contents) = nullptr;
+  void (*ad_blocked)(content::Page& page) = nullptr;
   // Returns what Chromium should call with its own decision.
   base::OnceCallback<void(bool)> (*check_download)(content::WebContents* contents,
                                                    const GURL& url,

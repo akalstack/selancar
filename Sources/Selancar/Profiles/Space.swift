@@ -40,7 +40,8 @@ final class Space {
         profile: Profile, isPrivate: Bool, engine: any BrowserEngine, folder: URL?, bookmarks: BookmarkShelf? = nil,
         passwords: Passwords? = nil, extensions: Extensions? = nil, downloads: DownloadCenter? = nil,
         playback: PlaybackChoices? = nil, search: SearchSettings? = nil, quickLinks: QuickLinks? = nil,
-        skillMemory: SkillMemory? = nil, packages: Packages? = nil, macros: Macros? = nil, proxy: ProfileProxy? = nil
+        skillMemory: SkillMemory? = nil, packages: Packages? = nil, macros: Macros? = nil, proxy: ProfileProxy? = nil,
+        blocking: Blocking? = nil
     ) {
         self.profile = profile
         self.isPrivate = isPrivate
@@ -67,7 +68,8 @@ final class Space {
         }
         self.proxy = proxy ?? .of(profile, folder: folder)
         self.proxy.lead(engine)
-        blocking = Blocking(engine: engine.blocking, file: folder?.appending(path: "blocking.json"), isPrivate: isPrivate)
+        self.blocking =
+            blocking ?? Blocking(engine: engine.blocking, file: folder?.appending(path: "blocking.json"), isPrivate: isPrivate)
         maker.proxy = { [proxy = self.proxy] in proxy.engineProxy }
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
         sites.tellPermissions(engine, isPrivate: isPrivate)
@@ -118,7 +120,8 @@ final class Space {
             passwords: space.passwords, extensions: space.extensions, playback: space.playback?.choices,
             search: space.search, quickLinks: QuickLinks(copying: space.quickLinks),
             skillMemory: SkillMemory(copying: space.skillMemory),
-            packages: Packages(copying: space.packages), macros: Macros(copying: space.macros), proxy: space.proxy)
+            packages: Packages(copying: space.packages), macros: Macros(copying: space.macros), proxy: space.proxy,
+            blocking: space.blocking.ofPrivateWindow(engine.blocking))
     }
 
     /// For tests: in memory, with any engine. Own pictures need a folder.

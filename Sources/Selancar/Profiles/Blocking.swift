@@ -11,18 +11,37 @@ final class Blocking {
     /// Private windows always do it, whatever the profile says. A site that was turned off there is on again in the next one.
     let isPrivate: Bool
     @ObservationIgnored private let file: URL?
-    @ObservationIgnored private weak var engine: (any BlockingEngine)?
+    /// More than one only for private windows: all of a profile share one engine, and so this.
+    @ObservationIgnored private var engines: [() -> (any BlockingEngine)?] = []
+    @ObservationIgnored private weak var hidden: Blocking?
+    @ObservationIgnored private let lists: BlockLists
     /// False with an engine that cannot do it.
     let isPossible: Bool
 
     init(engine: (any BlockingEngine)?, file: URL?, isPrivate: Bool, lists: BlockLists = .shared) {
-        (self.engine, self.file, self.isPrivate, isPossible) = (engine, file, isPrivate, engine != nil)
+        (self.file, self.isPrivate, self.lists, isPossible) = (file, isPrivate, lists, engine != nil)
         // Read at once, before the first page. One that is missing or broken is what everybody begins with.
         let saved = isPrivate ? nil : file.flatMap { try? Data(contentsOf: $0) }
         choice = saved.flatMap { try? JSONDecoder().decode(BlockingChoice.self, from: $0) } ?? BlockingChoice()
-        guard let engine else { return }
+        if let engine { lead(engine) }
+    }
+
+    private func lead(_ engine: any BlockingEngine) {
+        engines.removeAll { $0() == nil }
+        engines.append { [weak engine] in engine }
         tell()
         lists.lead(self, engine)
+    }
+
+    /// The one of all private windows of this profile that are open. The next one after the last begins anew.
+    func ofPrivateWindow(_ engine: (any BlockingEngine)?) -> Blocking {
+        if let hidden {
+            if let engine { hidden.lead(engine) }
+            return hidden
+        }
+        let new = Blocking(engine: engine, file: nil, isPrivate: true, lists: lists)
+        hidden = new
+        return new
     }
 
     var isOn: Bool { choice.isOn }
@@ -47,7 +66,10 @@ final class Blocking {
         try? data.write(to: file, options: .atomic)
     }
 
-    private func tell() { engine?.setBlocking(isOn: choice.isOn, off: choice.off.sorted()) }
+    /// They may stand for the same one, so one word is enough.
+    private func tell() {
+        engines.lazy.compactMap { $0() }.first?.setBlocking(isOn: choice.isOn, off: choice.off.sorted())
+    }
 }
 
 /// The public lists behind it. They come with the app, and newer ones are fetched every few days without a word about the
@@ -75,6 +97,11 @@ final class BlockLists {
     /// Nothing is fetched in tests and test copies.
     var mayFetch = !AppFolders.isApart
     var pause = Duration.seconds(60 * 60)
+    /// The version that was given last, and how often before.
+    private var tries: String {
+        get { Preferences.load("blockingTries", "") }
+        set { Preferences.save(newValue, "blockingTries") }
+    }
 
     private nonisolated static func make(_ renews: Bool) async -> BlockingRules? {
         let (brought, folder) = await (Self.brought, Self.folder)
@@ -123,7 +150,19 @@ final class BlockLists {
         if renews, !mayFetch || !members.contains(where: { $0.blocking?.isOn == true }) { return }
         guard let found = await make(renews), found != rules, !Task.isCancelled else { return }
         rules = found
-        members.lazy.compactMap(\.engine).first?.useBlockingRules(path: found.path, version: found.version)
+        guard let engine = members.lazy.compactMap(\.engine).first else { return }
+        let ready = await engine.blockingVersion()
+        guard ready != found.version, !ready.hasPrefix(found.version + "-") else { return }
+        engine.useBlockingRules(path: found.path, version: name(of: found.version))
+    }
+
+    /// Chromium never tries a version again that was not finished, such as when the Mac lost power meanwhile. So another try
+    /// has another name, up to a point.
+    private func name(of version: String) -> String {
+        let last = tries.split(separator: " ")
+        let count = last.first.map(String.init) == version ? min(9, (last.last.flatMap { Int($0) } ?? 0) + 1) : 0
+        tries = "\(version) \(count)"
+        return count == 0 ? version : "\(version)-\(count)"
     }
 }
 

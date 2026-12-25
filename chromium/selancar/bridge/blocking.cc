@@ -11,13 +11,25 @@
 #include "chrome/browser/profiles/profile.h"
 #include "components/subresource_filter/content/browser/ruleset_service.h"
 #include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page.h"
+#include "content/public/browser/page_user_data.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "selancar/bridge/engine.h"
-#include "selancar/bridge/page.h"
 #include "url/gurl.h"
 
 namespace selancar {
+
+namespace {
+
+struct BlockedCount : public content::PageUserData<BlockedCount> {
+  explicit BlockedCount(content::Page& page) : PageUserData(page) {}
+  int count = 0;
+  PAGE_USER_DATA_KEY_DECL();
+};
+PAGE_USER_DATA_KEY_IMPL(BlockedCount);
+
+}  // namespace
 
 bool Blocking::Choice::Covers(const GURL& page) const {
   if (!is_on || !page.SchemeIsHTTPOrHTTPS()) {
@@ -63,10 +75,14 @@ bool Blocking::IsOn(content::NavigationHandle& navigation) {
 }
 
 // static
-void Blocking::Blocked(content::WebContents* contents) {
-  if (Page* page = contents ? Engine::Get().Find(contents) : nullptr) {
-    page->CountBlocked();
-  }
+void Blocking::Blocked(content::Page& page) {
+  ++BlockedCount::GetOrCreateForPage(page)->count;
+}
+
+// static
+int Blocking::Count(content::WebContents* contents) {
+  const BlockedCount* found = BlockedCount::GetForPage(contents->GetPrimaryPage());
+  return found ? found->count : 0;
 }
 
 }  // namespace selancar

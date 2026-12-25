@@ -581,7 +581,7 @@ const SelancarEngine kTable = {
     },
     .page_blocked = [](SelancarPageID id) -> int {
       Page* page = Engine::Get().Find(id);
-      return page ? page->blocked() : 0;
+      return page ? Blocking::Count(page->contents()) : 0;
     },
     .passwords_set_place = [](SelancarProfileID id, SelancarPasswordPlace place) {
       Engine::Get().SetPasswordPlace(id, place);

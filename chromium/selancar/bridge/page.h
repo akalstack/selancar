@@ -79,8 +79,6 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   Offers* offers();
   void StopOffer(bool tells_page);
   // Then nothing about passwords is shown in it.
-  void CountBlocked() { ++blocked_; }
-  int blocked() const { return blocked_; }
   bool is_used_by_ai() const { return guard_ || control_; }
   // For a page that does not answer.
   static bool Hangs(content::WebContents* contents, base::RepeatingClosure wait);
@@ -142,7 +140,6 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   int http_status_ = 0;
   int retry_after_ = 0;
   int refused_ = 0;
-  int blocked_ = 0;
   std::string failure_reason_;
   Warning warning_;
   // What is shown while something else is on its way.

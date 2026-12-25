@@ -64,13 +64,43 @@ extension AppTests {
         @Test func `a private window always blocks, and leaves nothing behind`() {
             defer { try? FileManager.default.removeItem(at: folder) }
             blocking().set(false)
-            let hidden = blocking(isPrivate: true)
-            #expect(engine.said.suffix(2) == ["off", "on"])
+            let hidden = blocking().ofPrivateWindow(engine)
+            #expect(engine.said.last == "on")
             hidden.set(false)
             #expect(hidden.isOn, "there is no switch for it")
             hidden.set(false, on: news)
             #expect(engine.said.last == "on news.example")
             #expect(blocking().choice == BlockingChoice(isOn: false), "nothing of it is in the file")
+        }
+
+        @Test func `private windows of a profile share their sites, and the last one takes them along`() {
+            let profile = Blocking(engine: engine, file: nil, isPrivate: false, lists: lists)
+            var first: Blocking? = profile.ofPrivateWindow(engine), second: Blocking? = profile.ofPrivateWindow(engine)
+            first?.set(false, on: news)
+            #expect(second?.choice.blocks(on: news) == false && second === first)
+            #expect(profile.choice == BlockingChoice(), "nothing of it gets into the profile")
+            (first, second) = (nil, nil)
+            #expect(profile.ofPrivateWindow(engine).choice == BlockingChoice())
+        }
+
+        @Test func `rules that were never finished get another name, and finished ones are not made again`() async throws {
+            let rules = BlockingRules(path: "/lists", version: UUID().uuidString, count: 3)
+            for expected in [rules.version, rules.version + "-1", rules.version + "-2"] {
+                // As after a new start.
+                let lists = BlockLists(), engine = BlockingPretender()
+                lists.make = { _ in rules }
+                let blocking = Blocking(engine: engine, file: nil, isPrivate: false, lists: lists)
+                try await until("the rules") { !engine.rules.isEmpty }
+                #expect(engine.rules == [expected] && blocking.isOn)
+                lists.stop()
+            }
+            let lists = BlockLists(), engine = BlockingPretender()
+            engine.rules = [rules.version + "-2"]
+            lists.make = { _ in rules }
+            let blocking = Blocking(engine: engine, file: nil, isPrivate: false, lists: lists)
+            for _ in 0..<20 { await Task.yield() }
+            #expect(engine.rules.count == 1 && blocking.isOn)
+            lists.stop()
         }
 
         @Test func `a broken file is like none`() throws {

@@ -123,6 +123,14 @@ fn is_site(name: &str) -> bool {
         && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
 }
 
+/// Whether what comes after `||` is more than an ending such as "com".
+fn names_a_site(pattern: &str) -> bool {
+    let end = pattern.find(['^', '/', ':', '?', '*']).unwrap_or(pattern.len());
+    let host = &pattern[..end];
+    // "adserver." goes on with any ending.
+    host.ends_with('.') || psl::domain_str(&host.to_ascii_lowercase()).is_some()
+}
+
 /// None for what is not taken: comments, rules that hide or change parts of a page, and those that need more than
 /// Chromium's filter can do. A rule that is not fully understood is left out, never guessed.
 fn rule(line: &str) -> Option<Rule> {
@@ -160,16 +168,19 @@ fn rule(line: &str) -> Option<Rule> {
             // They are about hiding, which is not done here.
             ("elemhide" | "generichide" | "specifichide" | "ehide" | "ghide" | "shide", false) if allows => is_only_window = true,
             _ if !is_not && name.starts_with("domain=") => {
+                let (mut wants, mut has) = (false, false);
                 for site in name["domain=".len()..].split('|') {
                     let (is_out, site) = site.strip_prefix('~').map_or((false, site), |site| (true, site));
+                    wants |= !is_out;
                     if is_site(site) {
+                        has |= !is_out;
                         sites.push((site.to_ascii_lowercase(), is_out));
                     } else if is_out {
                         return None; // it would then count where the list says it must not
                     }
                 }
                 // Without the sites that are not understood it would count everywhere.
-                if sites.is_empty() {
+                if wants && !has || sites.is_empty() {
                     return None;
                 }
             }
@@ -210,6 +221,10 @@ fn rule(line: &str) -> Option<Rule> {
     if !counts_somewhere && told.bytes().filter(u8::is_ascii_alphanumeric).count() < 2 {
         return None;
     }
+    // Neither would "||com^" or "||co.id^".
+    if !counts_somewhere && at_name && !names_a_site(pattern) {
+        return None;
+    }
     let pattern = if exact_case { pattern.to_owned() } else { pattern.to_ascii_lowercase() };
     Some(Rule { allows, party, kinds, pages, sites, at_name, at_start, at_end, exact_case, pattern })
 }
@@ -230,19 +245,42 @@ fn read(data: &[u8]) -> Result<Vec<Rule>, &'static str> {
     Ok(text.lines().filter_map(rule).take(MOST_RULES).collect())
 }
 
-/// `! Version: 202612250951`, or 0. The day it was made, and a number.
-fn version(data: &[u8]) -> u64 {
-    String::from_utf8_lossy(&data[..data.len().min(2_000)]).lines().find_map(|line| line.strip_prefix("! Version:")?.trim().parse().ok()).unwrap_or(0)
+/// `! Version: 202612250951`, the minute it was made. 0 without one, and for one from the future: nothing could ever
+/// take its place.
+fn version(data: &[u8], now: u64) -> u64 {
+    String::from_utf8_lossy(&data[..data.len().min(2_000)])
+        .lines()
+        .find_map(|line| line.strip_prefix("! Version:")?.trim().parse().ok())
+        .filter(|made| *made <= minute(now + 2 * 24 * 60 * 60))
+        .unwrap_or(0)
+}
+
+/// Seconds since 1970 as a number like 202612250951.
+fn minute(time: u64) -> u64 {
+    let (days, rest) = (time / 86_400 + 719_468, time % 86_400);
+    let (era, day) = (days / 146_097, days % 146_097);
+    let year = (day - day / 1_460 + day / 36_524 - day / 146_096) / 365;
+    let in_year = day - (365 * year + year / 4 - year / 100);
+    let part = (5 * in_year + 2) / 153;
+    let month = if part < 10 { part + 3 } else { part - 9 };
+    let year = year + era * 400 + u64::from(month <= 2);
+    let day = in_year - (153 * part + 2) / 5 + 1;
+    (((year * 100 + month) * 100 + day) * 100 + rest / 3_600) * 100 + rest / 60 % 60
+}
+
+fn seconds() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs())
 }
 
 /// Whether a new list may take the place of the old one. One that lost more than half of its rules is more likely broken
 /// than right, and an older one is no news.
-fn may_replace(new: &[u8], old: &[u8]) -> bool {
+fn may_replace(new: &[u8], old: &[u8], now: u64) -> bool {
     let Ok(rules) = read(new) else { return false };
     let blocks = |rules: &[Rule]| rules.iter().filter(|rule| !rule.allows).count();
     let before = read(old).map_or(0, |rules| blocks(&rules));
-    let now = blocks(&rules);
-    now > 0 && now * 2 >= before && version(new) >= version(old)
+    let after = blocks(&rules);
+    let made = version(new, now);
+    made > 0 && after > 0 && after * 2 >= before && made >= version(old, now)
 }
 
 // MARK: - Writing it for Chromium
@@ -329,18 +367,18 @@ fn encoded(rules: &[Rule]) -> Vec<u8> {
 /// Two of them would write the same files.
 static WORK: Mutex<()> = Mutex::new(());
 
-/// When it was looked for new lists, and what the servers call the ones that are here. In the folder beside them.
+/// When it is time to look for new lists, and what was made of the ones that are here. In the folder beside them.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Notes {
     next: u64,
-    marks: std::collections::BTreeMap<String, String>,
     made: Option<(String, u32)>,
 }
 
 struct House<'a> {
     brought: &'a Path,
     folder: &'a Path,
+    now: u64,
 }
 
 impl House<'_> {
@@ -363,7 +401,7 @@ impl House<'_> {
         let brought = fs::read(self.brought.join(source.file)).ok();
         let kept = fs::read(self.folder.join(source.file)).ok().filter(|data| read(data).is_ok());
         match (kept, brought) {
-            (Some(kept), Some(brought)) if version(&brought) > version(&kept) => Some(brought),
+            (Some(kept), Some(brought)) if version(&brought, self.now) > version(&kept, self.now) => Some(brought),
             (Some(kept), _) => Some(kept),
             (None, brought) => brought.filter(|data| read(data).is_ok()),
         }
@@ -413,50 +451,28 @@ impl House<'_> {
     }
 
     /// Fetches what is due. A list that is not there, not whole or much too short changes nothing.
-    async fn renew(&self, now: u64, address: impl Fn(&Source) -> String) {
-        let mut notes = self.notes();
+    async fn renew(&self, address: impl Fn(&Source) -> String) {
+        let (mut notes, now) = (self.notes(), self.now);
         // A clock that was wrong once must not stop it for years.
         if now < notes.next && notes.next - now <= PAUSE.as_secs() {
             return;
         }
         let mut is_whole = true;
         for source in &SOURCES {
-            let kept = self.folder.join(source.file);
-            let mark = notes.marks.get(source.file).filter(|_| kept.exists()).cloned();
-            match fetch(&address(source), mark.as_deref()).await {
-                Ok(Some((data, mark))) => {
-                    let old = self.list(source).unwrap_or_default();
-                    if may_replace(&data, &old) && self.write(source.file, &data) {
-                        match mark {
-                            Some(mark) => notes.marks.insert(source.file.into(), mark),
-                            None => notes.marks.remove(source.file),
-                        };
-                    } else {
-                        is_whole = false;
-                    }
-                }
-                Ok(None) => {}
-                Err(_) => is_whole = false,
-            }
+            let new = fetch(&address(source)).await.unwrap_or_default();
+            let old = self.list(source).unwrap_or_default();
+            is_whole &= may_replace(&new, &old, now) && self.write(source.file, &new);
         }
         notes.next = now + if is_whole { PAUSE } else { RETRY }.as_secs();
         self.keep(&notes);
     }
 }
 
-/// Asks for one file and says nothing about who asks: no cookie, no sign-in, no number of this Mac. None when it has not
-/// changed since `mark`, which is a word of the server about the file.
-async fn fetch(address: &str, mark: Option<&str>) -> Result<Option<(Vec<u8>, Option<String>)>, reqwest::Error> {
+/// Asks for one file and says nothing about who asks: no cookie, no sign-in, no number of this Mac. Also not which list is
+/// here already: a server could give everybody another name for it, and know them by it the next time.
+async fn fetch(address: &str) -> Result<Vec<u8>, reqwest::Error> {
     let client = reqwest::Client::builder().user_agent("Selancar").timeout(PATIENCE).redirect(reqwest::redirect::Policy::none()).build()?;
-    let mut request = client.get(address);
-    if let Some(mark) = mark {
-        request = request.header(reqwest::header::IF_NONE_MATCH, mark);
-    }
-    let mut answer = request.send().await?.error_for_status()?;
-    if answer.status() == reqwest::StatusCode::NOT_MODIFIED {
-        return Ok(None);
-    }
-    let mark = answer.headers().get(reqwest::header::ETAG).and_then(|mark| mark.to_str().ok()).filter(|mark| mark.len() < 200).map(str::to_owned);
+    let mut answer = client.get(address).send().await?.error_for_status()?;
     let mut data = vec![];
     while let Some(piece) = answer.chunk().await? {
         data.extend_from_slice(&piece);
@@ -464,7 +480,7 @@ async fn fetch(address: &str, mark: Option<&str>) -> Result<Option<(Vec<u8>, Opt
             break; // `read` refuses it
         }
     }
-    Ok(Some((data, mark)))
+    Ok(data)
 }
 
 /// The rules of the lists that are here. Reads and writes files, so never on the main thread.
@@ -474,7 +490,7 @@ async fn fetch(address: &str, mark: Option<&str>) -> Result<Option<(Vec<u8>, Opt
 #[uniffi::export]
 pub fn blocking_rules(brought: String, folder: String) -> Option<BlockingRules> {
     let _one = lock(&WORK);
-    House { brought: Path::new(&brought), folder: Path::new(&folder) }.rules()
+    House { brought: Path::new(&brought), folder: Path::new(&folder), now: seconds() }.rules()
 }
 
 /// The same after a look for newer lists, when it is time for one. Takes as long as the network does.
@@ -482,10 +498,9 @@ pub fn blocking_rules(brought: String, folder: String) -> Option<BlockingRules> 
 pub fn renew_blocking_rules(brought: String, folder: String) -> Option<BlockingRules> {
     let _one = lock(&WORK);
     let (brought, folder) = (PathBuf::from(brought), PathBuf::from(folder));
-    let house = House { brought: &brought, folder: &folder };
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |time| time.as_secs());
+    let house = House { brought: &brought, folder: &folder, now: seconds() };
     if let Ok(runtime) = tokio::runtime::Builder::new_current_thread().enable_all().build() {
-        runtime.block_on(house.renew(now, |source| source.address.to_owned()));
+        runtime.block_on(house.renew(|source| source.address.to_owned()));
     }
     house.rules()
 }
@@ -494,6 +509,9 @@ pub fn renew_blocking_rules(brought: String, folder: String) -> Option<BlockingR
 mod tests {
     use super::*;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// 2026-12-25 09:51.
+    const NOW: u64 = 1_798_192_260;
 
     fn list(version: u64, rules: &str) -> Vec<u8> {
         format!("[Adblock Plus 2.0]\n! Version: {version}\n{rules}\n").into_bytes()
@@ -543,6 +561,7 @@ mod tests {
             "||ads.example^$script,something-new",
             "||ads.example^$domain=news.*",
             "||ads.example^$domain=~news.*",
+            "||ads.example^$domain=news.*|~shop.example",
             "@@||news.example^$generichide",
             "||bänner.example^",
         ] {
@@ -552,7 +571,7 @@ mod tests {
 
     #[test]
     fn no_list_can_close_the_whole_web() {
-        for line in ["*", "||", "|https://", "http", "://", "||*^", "/", "^", "*$script", "https://www."] {
+        for line in ["*", "||", "|https://", "http", "://", "||*^", "/", "^", "*$script", "https://www.", "||com^", "||co.id^$script", "||ads^", "||com/x"] {
             assert_eq!(rule(line), None, "{line}");
         }
         // For one site it is meant.
@@ -590,14 +609,14 @@ mod tests {
     #[test]
     fn a_broken_list_does_not_replace_the_old_one() {
         let old = list(5, "||a.example^\n||b.example^\n||c.example^");
-        assert!(may_replace(&list(6, "||a.example^\n||b.example^"), &old));
-        assert!(!may_replace(&list(4, "||a.example^\n||b.example^\n||c.example^"), &old), "older");
-        assert!(!may_replace(&list(6, "||a.example^"), &old), "much too short");
-        assert!(!may_replace(&list(6, "@@||a.example^\n@@||b.example^\n@@||c.example^"), &old), "it only opens");
-        assert!(!may_replace(b"<html>Sign in to this network</html>\n", &old));
-        assert!(!may_replace(b"[Adblock Plus 2.0]\n! Version: 6\n||a.example^\n||b.exam", &old), "cut off");
-        assert!(!may_replace(&[0xff; 100], &old));
-        assert!(!may_replace(&vec![b'a'; LARGEST + 1], &old));
+        assert!(may_replace(&list(6, "||a.example^\n||b.example^"), &old, NOW));
+        assert!(!may_replace(&list(4, "||a.example^\n||b.example^\n||c.example^"), &old, NOW), "older");
+        assert!(!may_replace(&list(6, "||a.example^"), &old, NOW), "much too short");
+        assert!(!may_replace(&list(6, "@@||a.example^\n@@||b.example^\n@@||c.example^"), &old, NOW), "it only opens");
+        assert!(!may_replace(b"<html>Sign in to this network</html>\n", &old, NOW));
+        assert!(!may_replace(b"[Adblock Plus 2.0]\n! Version: 6\n||a.example^\n||b.exam", &old, NOW), "cut off");
+        assert!(!may_replace(&[0xff; 100], &old, NOW));
+        assert!(!may_replace(&vec![b'a'; LARGEST + 1], &old, NOW));
     }
 
     struct Place {
@@ -617,8 +636,11 @@ mod tests {
     }
 
     impl Place {
+        fn at(&self, now: u64) -> House<'_> {
+            House { brought: &self.brought, folder: &self.folder, now }
+        }
         fn house(&self) -> House<'_> {
-            House { brought: &self.brought, folder: &self.folder }
+            self.at(NOW)
         }
     }
 
@@ -642,7 +664,7 @@ mod tests {
         fs::create_dir(&place.folder).unwrap();
         fs::write(place.folder.join("easylist.txt"), b"nothing").unwrap();
         assert_eq!(place.house().rules().unwrap().count, 6);
-        assert!(House { brought: Path::new("/nowhere"), folder: &place.folder }.rules().is_none());
+        assert!(House { brought: Path::new("/nowhere"), folder: &place.folder, now: NOW }.rules().is_none());
     }
 
     /// Answers every request with what `answer` says, and keeps what was asked.
@@ -678,25 +700,18 @@ mod tests {
     #[tokio::test]
     async fn new_lists_are_fetched_every_few_days_without_a_word_about_the_person() {
         let place = place();
-        let (address, asked) = server(|request| {
-            if request.contains("if-none-match") {
-                return b"HTTP/1.1 304 Not Modified\r\nConnection: close\r\n\r\n".to_vec();
-            }
-            page(&list(7, "||one.example^\n||two.example^\n||three.example^"))
-        })
-        .await;
+        let (address, asked) = server(|_| page(&list(7, "||one.example^\n||two.example^\n||three.example^"))).await;
         let at = |source: &Source| format!("{address}/{}", source.file);
-        place.house().renew(1_000, at).await;
+        place.at(NOW).renew(at).await;
         assert_eq!(place.house().rules().unwrap().count, 3, "the same rules of three lists are there once");
-        place.house().renew(2_000, at).await;
+        place.at(NOW + 1_000).renew(at).await;
         assert_eq!(lock(&asked).len(), 3, "not before its time");
-        place.house().renew(1_000 + PAUSE.as_secs(), at).await;
+        place.at(NOW + PAUSE.as_secs()).renew(at).await;
         assert_eq!(lock(&asked).len(), 6);
-        assert_eq!(place.house().rules().unwrap().count, 3);
         for request in lock(&asked).iter() {
+            // Nothing that a server said before, such as a name for the file, comes back to it.
             for line in request.lines().skip(1).filter(|line| !line.is_empty()) {
-                let name = line.split(':').next().unwrap();
-                assert!(["host", "user-agent", "accept", "if-none-match"].contains(&name), "{line}");
+                assert!(["host", "user-agent", "accept"].contains(&line.split(':').next().unwrap()), "{line}");
             }
             assert!(request.contains("user-agent: selancar\r\n"));
         }
@@ -711,9 +726,9 @@ mod tests {
             let before = place.house().rules().unwrap();
             let (address, asked) = server(move |_| answer.clone()).await;
             let at = |source: &Source| format!("{address}/{}", source.file);
-            place.house().renew(1_000, at).await;
+            place.at(NOW).renew(at).await;
             assert_eq!(place.house().rules().unwrap(), before);
-            place.house().renew(1_000 + RETRY.as_secs(), at).await;
+            place.at(NOW + RETRY.as_secs()).renew(at).await;
             assert_eq!(lock(&asked).len(), 6, "it tries again the same day");
         }
     }
@@ -723,9 +738,23 @@ mod tests {
         let place = place();
         let (address, asked) = server(|_| page(&list(7, "||one.example^\n||two.example^"))).await;
         let at = |source: &Source| format!("{address}/{}", source.file);
-        place.house().renew(4_000_000_000, at).await;
-        place.house().renew(1_000_000_000, at).await;
+        place.at(4_000_000_000).renew(at).await;
+        place.at(NOW).renew(at).await;
         assert_eq!(lock(&asked).len(), 6);
+    }
+
+    #[test]
+    fn a_list_from_the_future_is_not_there_for_ever() {
+        assert_eq!(minute(NOW), 202612250951);
+        assert_eq!(minute(1_709_164_800), 202402290000);
+        let future = list(999999999999, "||a.example^\n||b.example^");
+        assert!(!may_replace(&future, &list(5, "||a.example^"), NOW));
+        // One that was kept somehow gives way to the one of the app.
+        let place = place();
+        fs::create_dir(&place.folder).unwrap();
+        fs::write(place.folder.join("easylist.txt"), future).unwrap();
+        assert_eq!(place.house().rules().unwrap().count, 6);
+        assert!(place.house().list(&SOURCES[0]).unwrap().starts_with(b"[Adblock Plus 2.0]\n! Version: 5\n"));
     }
 
     /// The real lists, as the app brings them.
