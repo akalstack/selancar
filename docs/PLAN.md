@@ -455,7 +455,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **Settings open in a tab,** the owner's wish of 2026-12-24, instead of a window of their own as decided the day before. So there is as much room as the browser has.
   - Command-comma, the menu and the command bar open it. When it is open already, that tab comes into view, also in another window. A link to one setting opens the right page.
   - Still native and in Selancar's look, not a web page. The pages stand on the left with small icons, instead of one bar with all names, and the settings on the right.
-  - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI and Macros; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
+  - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI, Apps and Macros; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
   - A large window gives more air, not longer lines: the settings stay in a column of at most about 760 points. Models, passwords and shortcuts may use more. In a narrow pane the list of pages becomes a menu.
   - **Choices show themselves.** Light or dark, themes, and where the tabs are, are small pictures of the Selancar window. The buttons of the toolbar are chosen from the buttons themselves. A choice changes the browser around the settings at once, so nobody has to imagine it.
   - **Calm rows.** A large title, small headings, and rows on the page with a fine line between them. No boxes around groups. Words for a choice, a switch for on and off, and one short line below only where the name is not enough.
@@ -930,20 +930,22 @@ Selancar does not have its own plugin format. It uses what already exists.
 - **Connectors:** the person adds existing MCP servers and chooses which ones each chat may use.
 - **Safety:** App actions are on by default and run only when chosen. A connector works only after the person adds it. When a task mixes private data, such as email, with other websites, AI asks before using that data, because a bad page could try to get it sent out.
 
-**Apps in the Gallery**
-Asked for by the owner on 2026-12-25, after Dia's page "Apps" in its Settings. The Gallery has this list already, so it gets better there and Settings gets no second one: it keeps one row, **Apps**, with how many are connected, that opens it.
+**Apps in Settings**
+Asked for by the owner on 2026-12-25, after Dia's page of the same name, in Selancar's own design. It changes "Settings only links to the Gallery" from the day before. The page is short, and the Gallery has the complete list.
 
-- **The word is Apps,** in the Gallery, in Settings and in the **+** list. "Connector" stays in the code and where somebody adds one by its address. A website in the sidebar is a pinned site, so the word means one thing only.
-- **The part Apps of the Gallery,** for the profile in use: icon, name, one line on what AI can do there, one button.
-- **Order:** first what needs the person, such as signing in again, then **Connected**, then **You use these**, then **All apps** by name. **You use these** are apps whose site is pinned or open in this profile. That is looked up on this Mac, never sent, and connects nothing.
+- **The word is Apps,** in Settings, in the Gallery and in the **+** list. "Connector" stays in the code and where somebody adds one by its address. A website in the sidebar is a pinned site, so the word means one thing only.
+- **A page of its own beside AI,** for the profile whose name stands at the top. One calm list: icon, name and one button, with a second line only where something has to be said, such as the account or "Sign in again". No boxes, as everywhere in Settings, and quiet buttons, so that a column of them does not shout.
+- **Order:** first what needs the person, such as signing in again, then **Connected**, then **You use these**, then **Popular**, at most eight that can really be connected and are not shown above. A part with nothing in it is not there. The Gallery has the same order with **All apps** by name in place of **Popular**. **You use these** are apps whose site is pinned or open in this profile. That is looked up on this Mac, never sent, and connects nothing.
 - **What the button says is true:**
   - **Connect** only where Selancar can really sign in. It opens the sign-in in a tab and comes back with "Connected".
   - **Open** where the service lets in no new apps yet. The line says "Works on its website while you are signed in", because AI uses the open page there.
-  - **Connected** shows the account when the service tells it. A click opens the app's page with what AI may do, **Use in new chats** and **Sign Out**.
+  - **Connected** shows the account when the service tells it. A click opens the app's page in the Gallery with what AI may do, **Use in new chats** and **Sign Out**.
   - **Beta** stands behind a name until a real sign-in and one real task have worked with it.
 - **Nothing connects by itself.** Dia's switch "Automatically connect my logged-in apps" is left out: being signed in to a site is not a yes for AI to read it. Instead **You use these** makes it one click for each.
 - **One sentence at the top:** "A connected app lets AI look things up there and, after your yes, change them. What it reads goes to the AI you chose." Connecting gives no permission for changes, as said under **Gallery**.
-- **At the end of the list:** **Add by Address**, for every other MCP server, and **Request an App**, which opens a prepared issue in the public repository. It holds only the name of the app, and the person sends it.
+- **See All in Gallery** stands below the list with the number of apps, and opens the part **Apps** of the Gallery in a tab. The search of the page looks through all apps, also those only the Gallery shows, so nobody has to know where one is.
+- **At the end, on the page and in the Gallery:** **Add by Address**, for every other MCP server, and **Request an App**, which opens a prepared issue in the public repository. It holds only the name of the app, and the person sends it.
+- **One list, two places.** The page and the Gallery read the same signed file and show the same state. The Gallery is for looking around: every app, one line on what AI can do there, packages and skills. This page is for connecting and signing out quickly.
 - **Which apps:** all of Dia's list, each with the state that is true. Seen on 2026-12-25 from the public answers of the services, without signing in:
   - Already there: Notion, Linear, Atlassian, and GitHub with a key.
   - They let a new app register by itself, so they come next once their rules were read: Amplitude, Granola, Miro, monday.com and GitLab.
@@ -1115,7 +1117,7 @@ A skill can use a macro, and a routine can run either.
 **A skill's own page** is part of the Gallery, see below. **Use** always works there: it opens a new tab with the skill in the input and the text cursor behind it. When it is off in this profile, the button is **Turn On**. **Edit** is beside it, and earlier versions are in the menu.
 
 ### Gallery
-Decided again on 2026-12-24, asked for by the owner: one good-looking place like the stores of other apps. One page in one tab, for everything that can be added and everything that was. It replaces the windows for skills and for the Gallery, and the list of connectors in Settings. Settings only links to it, see **Apps in the Gallery**. Dia, Raycast, ClawHub and Claude were looked at. The common parts are one page, a few kinds as tabs, real icons, and one button for each row.
+Decided again on 2026-12-24, asked for by the owner: one good-looking place like the stores of other apps. One page in one tab, for everything that can be added and everything that was. It replaces the windows for skills and for the Gallery, and the list of connectors in Settings. Since 2026-12-25 Settings has the page **Apps** again, for connecting quickly, see **Apps in Settings**. Dia, Raycast, ClawHub and Claude were looked at. The common parts are one page, a few kinds as tabs, real icons, and one button for each row.
 
 **The page**
 - **A list beside the page,** as in Settings: search over everything, **Discover**, **Skills**, **Apps**, **Themes** and **Added**, and **Add your own** for a new theme or skill, a connector by address, a file or a GitHub address. Macros get their part when there are some. In a narrow window it is a row of words above the page.
@@ -2056,15 +2058,15 @@ Needs the Chromium version, after Stage 4AG and before 4AD. See **For people who
 
 **Pass when:** each of the four places works with tabs in the sidebar and on top, side by side, with the AI panel, in full screen and at the smallest window; going through all four keeps the chosen element, the console and breakpoints; a paused page and a crashed one leave the window usable; clicks, keys, the caret, menus, dragging and the pointer land where they are seen, also in the device toolbar and on a second screen with another scale; closing the tab, the pane or the window leaves no tools behind; the place and size return after a restart; and AI's own work in a tab goes on while they are open.
 
-### Stage 4AJ: More apps in the Gallery
-After Stage 4AH and before 4AI. See **Apps in the Gallery**.
+### Stage 4AJ: Apps in Settings
+After Stage 4AH and before 4AI. See **Apps in Settings**.
 
-- The word **Apps** everywhere, the order of the list, its true buttons, and the row in Settings that opens it
+- The short page in Settings with **See All in Gallery**, the complete list in the Gallery, the word **Apps** everywhere, and the same state in both
 - The rules of each service on the list, read and noted with their address, and the entries that follow from them
 - **Add by Address** and **Request an App**
 - A list for the owner: where Selancar has to be registered or approved, what each asks for, and what it costs
 
-**Pass when:** with made-up services an app can be connected, signed in again and signed out; a service that refuses, is slow or is closed halfway says so in plain words and leaves nothing behind; no row says **Connect** where Selancar is not let in; nothing is connected and nothing is sent when the list opens; two profiles never share a sign-in; every address is in the service's own documentation; and it works in a narrow window, in both languages, light and dark, by keyboard and VoiceOver.
+**Pass when:** with made-up services an app can be connected, signed in again and signed out from both places, and both always show the same; the search in Settings finds an app that only the Gallery shows; a service that refuses, is slow or is closed halfway says so in plain words and leaves nothing behind; no row says **Connect** where Selancar is not let in; nothing is connected and nothing is sent when the page opens; two profiles never share a sign-in; every address is in the service's own documentation; and it works in a narrow window, in both languages, light and dark, by keyboard and VoiceOver.
 
 ### Stage 4AI: Passwords and passkeys that can move
 Needs the Chromium version and the profile from Apple. After Stage 4AJ and before 4AD. See **Passwords and passkeys that can move**.
