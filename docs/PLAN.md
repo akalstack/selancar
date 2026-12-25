@@ -90,7 +90,7 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
   - **On from the start** (the owner, 2026-12-25: "default on"). The engine gets the words while they are typed, and Selancar says so: the switch stands right below the engines in setup, with that sentence and the engine's name, and in Settings beside the engine. Nothing is sent before an engine was chosen. Each profile has its own.
   - **What is sent:** only words that would go to a search, after a short pause. Never an address, a question that would go to AI, pasted text, text with an @ or a long number, or anything typed in a private window, a page, a chat or Settings. Without cookies, without a sign-in and without anything that tells who asks.
   - **How they look:** up to five rows below the first ones, with the typed words normal and what was added in bold. What the Mac finds by itself comes first and at once. Suggestions only join below: no row changes its place or its height, Return keeps its meaning, and a slow or missing answer shows nothing.
-  - **With Google, DuckDuckGo suggests and Google searches** (the owner, 2026-12-25), because Google does not open its own suggestions to other browsers. Setup and Settings say it in one sentence: "Suggestions come from DuckDuckGo. Your search goes to Google." The button still says "Google", and DuckDuckGo never gets the finished search. This holds only as long as DuckDuckGo's terms allow it.
+  - **Google has no switch,** and its row says why: Google does not open its suggestions to other browsers. The owner chose "DuckDuckGo suggests, Google searches" on 2026-12-25, but DuckDuckGo's rules do not allow it: nobody may "frame, inline link, or similarly display any portion of the services within another service" (https://duckduckgo.com/acceptable-use, read that day). It can come when DuckDuckGo says yes, see `docs/DEFERRED.md`. What the Mac finds by itself still shows while typing.
   - An engine without such a service, or one that does not allow it, has no switch, and the row says why. For an engine of one's own a second address can be given.
   - With it off, the search engine gets the words only after Enter, as before. AI, macros and extensions cannot turn it on again.
 - A website or extension cannot change it without a clear yes.
@@ -455,8 +455,8 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **Settings open in a tab,** the owner's wish of 2026-12-24, instead of a window of their own as decided the day before. So there is as much room as the browser has.
   - Command-comma, the menu and the command bar open it. When it is open already, that tab comes into view, also in another window. A link to one setting opens the right page.
   - Still native and in Selancar's look, not a web page. The pages stand on the left with small icons, instead of one bar with all names, and the settings on the right.
-  - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI, Apps and Macros; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
-  - A large window gives more air, not longer lines: the settings stay in a column of at most about 760 points. Models, passwords and shortcuts may use more. In a narrow pane the list of pages becomes a menu.
+  - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI, Macros and Gallery; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
+  - A large window gives more air, not longer lines: the settings stay in a column of at most about 760 points. Models, passwords, shortcuts and the Gallery may use more. In a narrow pane the list of pages becomes a menu.
   - **Choices show themselves.** Light or dark, themes, and where the tabs are, are small pictures of the Selancar window. The buttons of the toolbar are chosen from the buttons themselves. A choice changes the browser around the settings at once, so nobody has to imagine it.
   - **Calm rows.** A large title, small headings, and rows on the page with a fine line between them. No boxes around groups. Words for a choice, a switch for on and off, and one short line below only where the name is not enough.
   - **Search** finds every setting, and it can be changed right in the results. It uses the same list as the command bar.
@@ -930,22 +930,20 @@ Selancar does not have its own plugin format. It uses what already exists.
 - **Connectors:** the person adds existing MCP servers and chooses which ones each chat may use.
 - **Safety:** App actions are on by default and run only when chosen. A connector works only after the person adds it. When a task mixes private data, such as email, with other websites, AI asks before using that data, because a bad page could try to get it sent out.
 
-**Apps in Settings**
-Asked for by the owner on 2026-12-25, after Dia's page of the same name, in Selancar's own design. It changes "Settings only links to the Gallery" from the day before. The page is short, and the Gallery has the complete list.
+**Apps in the Gallery**
+Asked for by the owner on 2026-12-25, after Dia's page "Apps". The same day the owner chose one place instead of two, after "Connections" in Claude's app: there is no page only for apps. The Gallery stands in Settings and holds them, see **Gallery**.
 
-- **The word is Apps,** in Settings, in the Gallery and in the **+** list. "Connector" stays in the code and where somebody adds one by its address. A website in the sidebar is a pinned site, so the word means one thing only.
-- **A page of its own beside AI,** for the profile whose name stands at the top. One calm list: icon, name and one button, with a second line only where something has to be said, such as the account or "Sign in again". No boxes, as everywhere in Settings, and quiet buttons, so that a column of them does not shout.
-- **Order:** first what needs the person, such as signing in again, then **Connected**, then **You use these**, then **Popular**, at most eight that can really be connected and are not shown above. A part with nothing in it is not there. The Gallery has the same order with **All apps** by name in place of **Popular**. **You use these** are apps whose site is pinned or open in this profile. That is looked up on this Mac, never sent, and connects nothing.
+- **The word is Apps,** in the Gallery and in the **+** list. "Connector" stays in the code and where somebody adds one by its address. A website in the sidebar is a pinned site, so the word means one thing only.
+- **Choosing Apps in the Gallery** shows this list, for the profile in use: icon, name, one line on what AI can do there, and one quiet button, so that a column of them does not shout.
+- **Order:** first what needs the person, such as signing in again, then **Connected**, then **You use these**, then **All apps** by name. A part with nothing in it is not there. **You use these** are apps whose site is pinned or open in this profile. That is looked up on this Mac, never sent, and connects nothing.
 - **What the button says is true:**
   - **Connect** only where Selancar can really sign in. It opens the sign-in in a tab and comes back with "Connected".
   - **Open** where the service lets in no new apps yet. The line says "Works on its website while you are signed in", because AI uses the open page there.
-  - **Connected** shows the account when the service tells it. A click opens the app's page in the Gallery with what AI may do, **Use in new chats** and **Sign Out**.
+  - **Connected** shows the account when the service tells it. A click opens the app's page with what AI may do, **Use in new chats** and **Sign Out**.
   - **Beta** stands behind a name until a real sign-in and one real task have worked with it.
 - **Nothing connects by itself.** Dia's switch "Automatically connect my logged-in apps" is left out: being signed in to a site is not a yes for AI to read it. Instead **You use these** makes it one click for each.
 - **One sentence at the top:** "A connected app lets AI look things up there and, after your yes, change them. What it reads goes to the AI you chose." Connecting gives no permission for changes, as said under **Gallery**.
-- **See All in Gallery** stands below the list with the number of apps, and opens the part **Apps** of the Gallery in a tab. The search of the page looks through all apps, also those only the Gallery shows, so nobody has to know where one is.
-- **At the end, on the page and in the Gallery:** **Add by Address**, for every other MCP server, and **Request an App**, which opens a prepared issue in the public repository. It holds only the name of the app, and the person sends it.
-- **One list, two places.** The page and the Gallery read the same signed file and show the same state. The Gallery is for looking around: every app, one line on what AI can do there, packages and skills. This page is for connecting and signing out quickly.
+- **At the end of the list:** **Add by Address**, for every other MCP server, and **Request an App**, which opens a prepared issue in the public repository. It holds only the name of the app, and the person sends it.
 - **Which apps:** all of Dia's list, each with the state that is true. Seen on 2026-12-25 from the public answers of the services, without signing in:
   - Already there: Notion, Linear, Atlassian, and GitHub with a key.
   - They let a new app register by itself, so they come next once their rules were read: Amplitude, Granola, Miro, monday.com and GitLab.
@@ -1117,10 +1115,12 @@ A skill can use a macro, and a routine can run either.
 **A skill's own page** is part of the Gallery, see below. **Use** always works there: it opens a new tab with the skill in the input and the text cursor behind it. When it is off in this profile, the button is **Turn On**. **Edit** is beside it, and earlier versions are in the menu.
 
 ### Gallery
-Decided again on 2026-12-24, asked for by the owner: one good-looking place like the stores of other apps. One page in one tab, for everything that can be added and everything that was. It replaces the windows for skills and for the Gallery, and the list of connectors in Settings. Since 2026-12-25 Settings has the page **Apps** again, for connecting quickly, see **Apps in Settings**. Dia, Raycast, ClawHub and Claude were looked at. The common parts are one page, a few kinds as tabs, real icons, and one button for each row.
+Decided again on 2026-12-24, asked for by the owner: one good-looking place like the stores of other apps. One page in one tab, for everything that can be added and everything that was. It replaces the windows for skills and for the Gallery, and the list of connectors in Settings. Since 2026-12-25 it stands inside Settings, as one entry in the list of pages, so there is one place and one tab for all of it (the owner, after "Connections" in Claude's app). Dia, Raycast, ClawHub and Claude were looked at. The common parts are one page, a few kinds as tabs, real icons, and one button for each row.
 
 **The page**
-- **A list beside the page,** as in Settings: search over everything, **Discover**, **Skills**, **Apps**, **Themes** and **Added**, and **Add your own** for a new theme or skill, a connector by address, a file or a GitHub address. Macros get their part when there are some. In a narrow window it is a row of words above the page.
+- **One row on top:** the name, **Discover** and **Added** to switch between, search over everything, and **+** for a new theme or skill, a connector by address, a file or a GitHub address. The list on the left is the one of Settings, so there are never two lists side by side.
+- **What is shown** is chosen in one small menu below the cards: **All**, **Apps**, **Skills**, **Packages**, **Themes**, and **Macros** when there are some. With one kind chosen the cards go and the list begins at once. A link can open the Gallery with a kind chosen.
+- **The cards** are calm dark or light areas in a color that fits, with the icon, the name, one line and a small drawing of our own that says what it is for. They stand still, and only the drawing moves a little under the pointer. No row of cards that runs by itself, and no button for something random. A list can be hidden with **Hide**, and comes back from the menu.
 - **Discover:** three large cards that are good to start with, two themes and **Make your own**, then **For the apps you use** with their icons, then short lists by what people want to do. Chosen by hand, the same for everybody. Nothing about the person is counted or sent.
 - **An app's page is a package,** such as GitHub: its connector and its skills together, set up in one go (the owner, 2026-12-24).
   - **Set Up** shows what is in it, "1 connector and 3 skills", all ticked, with what each one may do. The person can untick any of it. One click adds the skills and then opens the sign-in of the connector.
@@ -1136,7 +1136,7 @@ Decided again on 2026-12-24, asked for by the owner: one good-looking place like
   - **An update** that adds a part or changes what one may do waits for a yes. Nothing is added by itself.
   - The first ones: GitHub, Notion, Atlassian (Jira and Confluence), Linear, Todoist, Slack, Google (Gmail and Calendar) and Outlook. One without a connector we have read is a package of skills only.
   - A package is only a list in the Gallery's file. It holds nothing that its parts do not have, and one skill can be in several.
-- **A row:** icon, name, one line, one button. **Add** or **Connect** turns into **Use**. The kinds stand below their part in the list beside the page.
+- **A row:** icon, name, one line, one button. **Add** or **Connect** turns into **Use**. With **All** chosen, a row says its kind in small letters, and a package shows the icons of its tools.
 - **One page for each item,** the same before and after adding it: a large icon, the button, who made it, where it works, who checked it, an example that can be tried, what AI may do by itself and what it asks first, and for a skill **What it tells AI** in full.
 - **Added:** first what needs the person, such as signing in again or an update with its changes, then the theme in use, connectors with their state, and skills with a switch for this profile.
 - In a narrow window a page takes the whole width, with Back. All of it works with the keyboard and VoiceOver.
@@ -1146,7 +1146,7 @@ Decided on 2026-12-24 by the owner, after Claude's package "Engineering". It rep
 
 - **The first four:** **Engineering** (standup, review a pull request, what waits for me, look into an error, write a ticket, release notes), **Product** (feedback summed up, a short spec, status of a project, compare competitors), **Office** (my morning, mail that waits, prepare a meeting, notes to tasks) and **Study** (explain, quiz, check a claim, notes from pages). Four to six skills each, every one made for work in a browser. Few and good, more later.
 - **Tools have a role, not a fixed name:** Code, Tickets, Chat, Docs, Mail, Calendar, Errors. For Tickets the person chooses Jira or Linear once, and every skill of the package uses it. Changing it later is one click and changes no skill.
-- **On Discover** they are a row of their own, **For your work**: name, one line, and the icons of the tools. In the list beside the page they stand under **Packages**, together with those of single apps.
+- **On Discover** they are a row of their own, **For your work**: name, one line, and the icons of the tools. In the menu they stand under **Packages**, together with those of single apps.
 - **Its page, from top to bottom:** what it is good for in one sentence and one button, **Set Up**. **What you can do:** the skills, each with an example that can be read in full. **Your tools:** one row for each role with the icons to choose from. What is connected already, pinned or visited often is chosen beforehand. That is looked up on this Mac and never sent. A role can be **None**.
 - **Setting up happens on that same page,** without a window over it and without steps to click through. The rows do it one after the other: "Sign in to GitHub" opens a tab, and after signing in the page comes back by itself, the row shows a check and the next one begins. **Skip** is on every row. Leaving is fine, and it goes on where it was.
 - **It works before anything is connected.** The skills are there after the first click and use the websites. A connector makes them faster and lets them look up more. The page says this in one line, so nobody thinks that all sign-ins are needed.
@@ -1171,7 +1171,7 @@ Decided on 2026-12-24 by the owner, after Claude's package "Engineering". It rep
 - **Before adding:** the full text, the maker, the sites and what it may do. Updates to an added item show what changed and wait for a yes.
 - **Works offline:** a starter set comes with the app.
 - **Share:** save as a file. Sending something to the Gallery is a pull request.
-- **Name:** Gallery. It opens from the sidebar menu, the command bar, the `/` list and Settings.
+- **Name:** Gallery. The sidebar menu, the new tab, the command bar and the `/` list open it, always in the tab of Settings, on the Gallery. When that tab is open already, it comes into view, and Back leads to the page of Settings that was there.
 
 ### Macros
 A macro repeats clicks without AI, so it is instant, free and works with AI turned off. Example: press **Skip** on YouTube as soon as the button is there.
@@ -2058,15 +2058,16 @@ Needs the Chromium version, after Stage 4AG and before 4AD. See **For people who
 
 **Pass when:** each of the four places works with tabs in the sidebar and on top, side by side, with the AI panel, in full screen and at the smallest window; going through all four keeps the chosen element, the console and breakpoints; a paused page and a crashed one leave the window usable; clicks, keys, the caret, menus, dragging and the pointer land where they are seen, also in the device toolbar and on a second screen with another scale; closing the tab, the pane or the window leaves no tools behind; the place and size return after a restart; and AI's own work in a tab goes on while they are open.
 
-### Stage 4AJ: Apps in Settings
-After Stage 4AH and before 4AI. See **Apps in Settings**.
+### Stage 4AJ: One Gallery, inside Settings
+After Stage 4AH and before 4AI. See **Gallery** and **Apps in the Gallery**.
 
-- The short page in Settings with **See All in Gallery**, the complete list in the Gallery, the word **Apps** everywhere, and the same state in both
+- The Gallery as an entry of Settings with **Discover**, **Added**, search, the menu of kinds and the cards; every way to it leads there, and its own tab and its own list on the left are gone
+- The word **Apps** everywhere, and the order and the true buttons of their list
 - The rules of each service on the list, read and noted with their address, and the entries that follow from them
 - **Add by Address** and **Request an App**
 - A list for the owner: where Selancar has to be registered or approved, what each asks for, and what it costs
 
-**Pass when:** with made-up services an app can be connected, signed in again and signed out from both places, and both always show the same; the search in Settings finds an app that only the Gallery shows; a service that refuses, is slow or is closed halfway says so in plain words and leaves nothing behind; no row says **Connect** where Selancar is not let in; nothing is connected and nothing is sent when the page opens; two profiles never share a sign-in; every address is in the service's own documentation; and it works in a narrow window, in both languages, light and dark, by keyboard and VoiceOver.
+**Pass when:** with made-up services an app can be connected, signed in again and signed out; everything the Gallery could do before still works; a second tab for it never opens, and one kept from before opens the new place; the search in Settings finds apps, skills and themes too; a service that refuses, is slow or is closed halfway says so in plain words and leaves nothing behind; no row says **Connect** where Selancar is not let in; nothing is connected and nothing is sent when the page opens; two profiles never share a sign-in; every address is in the service's own documentation; and it works in a narrow window, in both languages, light and dark, by keyboard and VoiceOver.
 
 ### Stage 4AI: Passwords and passkeys that can move
 Needs the Chromium version and the profile from Apple. After Stage 4AJ and before 4AD. See **Passwords and passkeys that can move**.
