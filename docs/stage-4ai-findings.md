@@ -21,9 +21,9 @@ With each comes who asks: the page, its own address and the kind of request.
 
 The app makes keys and signs with CryptoKit of macOS. The private key never crosses the bridge, never reaches a renderer and is held only while it signs or is exported. An ID counts only for the site it was made for, and the app checks that itself as well.
 
-**A click in Selancar's own sheet comes first, always.** Chromium goes straight to the passkey when it knows that only one fits, and a page needs no click for that. So a page could make Touch ID appear by itself. Our authenticator waits for the click, and shows the sheet itself when Chromium left it out. The sheet names the site, also the address of the page when the two differ, and every passkey that fits, with the day it was made and whether it was brought in.
+**A click in Selancar's own sheet comes first, always.** Chromium goes straight to the passkey when it knows that only one fits, and a page needs no click for that. So a page could make Touch ID appear by itself. Our authenticator waits for the click, and shows the sheet itself when Chromium left it out. The sheet names the site, also the address of the page when the two differ, and every passkey that fits, with the day it was made.
 
-**Touch ID** follows, for each making and each use, with the name of the site, in a new context every time. A yes for one thing is never a yes for the next. For using a passkey macOS itself wants it before it gives out the key. For making, deleting, bringing in and moving out it is Selancar that asks, and nobody else can, because no other program gets into that part of the Keychain.
+**Touch ID** follows, for each making and each use, with the name of the site, in a new context every time. A yes for one thing is never a yes for the next. For using a passkey macOS itself wants it before it gives out the key. For making and deleting it is Selancar that asks, and nobody else can, because no other program gets into that part of the Keychain.
 
 **One question at a time** in the whole app. It ends when the page goes elsewhere, closes or is no longer in view.
 
@@ -37,13 +37,13 @@ The app makes keys and signs with CryptoKit of macOS. The private key never cros
 
 **Deleting** happens only in Settings, by the person. A site can tell a browser that a passkey is unknown (`signalUnknownCredential`), and Selancar does nothing on it.
 
-**A second passkey for the same account** does not replace the first, because nobody knows whether the site got the new one. Both are offered, with their dates. Selancar's own dates count, never those of a file, or a made-up file could put its passkey in front of the real one.
+**A second passkey for the same account** does not replace the first, because nobody knows whether the site got the new one. Both are offered, with their dates. The one used last comes first.
 
 **Each profile has its own passkeys.** Deleting the profile deletes them, and the question before that says so.
 
 **What the entry protects contains the site, the ID, the account and the public key** once more, and they are compared after it was opened.
 
-**A counter** is only kept for passkeys that came with one. Some sites refuse a passkey whose number goes back.
+**The counter** of each passkey stays at zero, as the standard allows for passkeys that can be in two places.
 
 ### Moving out
 The person chooses all or some, and where to. Then Touch ID, each time. Then the place for the file.
@@ -56,7 +56,10 @@ The person chooses all or some, and where to. Then Touch ID, each time. Then the
 - **The transfer of macOS 26** needs an extension inside the app with a right and a profile of its own. It waits for the owner, see DEFERRED.
 
 ### Moving in
-A Bitwarden file, open or with a password. It is read in memory, at most 50 MB. The count of rounds it names is limited, so a made-up file cannot keep the Mac busy, and kinds of locking we do not know are refused with plain words. Every passkey is checked: P-256, a private key that fits, an ID and a site of an allowed length, a site that can be one. One that does not fit is named and left out. One that is already there is not touched, and the same ID with another key is named. The list of sites is shown before anything comes in. What locks the file is checked before anything in it is read. Touch ID is asked before passkeys come in.
+Not built. The owner decided on 2026-12-25: "dont add password import since chrome passwords and other has it built in to save time". What was there before stays: other browsers on this Mac, and a CSV file. So a passkey that was moved out can be used in Bitwarden, and does not come back into Selancar.
+
+### The person's password extension
+A password extension answers a site before the browser does, and offers "use another device" to go on to Selancar's sheet. So nothing had to be built for it, and the sheet itself has two places: Selancar, and a phone or security key.
 
 ### What could go wrong
 
@@ -69,15 +72,17 @@ A Bitwarden file, open or with a password. It is read in memory, at most 50 MB. 
 | A page that asks again and again | Tire the person | One question at a time for each page, as with the others |
 | AI, a macro, an extension | Export, delete, or say yes | No way in, and macOS asks |
 | Someone at an open Mac | Export everything | Touch ID or the password, each time |
-| A made-up file | Bring in a passkey for a site that is not its own, or crash the app | Checked one by one. It could only sign the person in to an account of somebody else, which the person has chosen to bring in |
 | A crash or a full disk in the middle | Leave a readable rest | New file beside the target, only for the person, removed on failure or at the next start |
 | Another program that starts Selancar with orders | Open sites with the person's sign-ins, attach a debugger to Chromium | A build with our certificate takes no such options, see below |
 | The same, with a copy of the app that it changed | Get our rights with other contents | Selancar looks at its own signature before it opens its parts of the Keychain |
 | Logs, Replay, crash reports | Keep a key | Types that cannot be printed. Nothing of it is logged |
 
 ## The first review, before building it
-A second reader compared the design with the source of Chromium. The core held. What it found is in the text above: the click that Chromium does not always want, payments and extensions, tabs of AI, passkeys from a file in front of real ones, and the rest that a crash can leave.
+A second reader compared the design with the source of Chromium. The core held. What it found is in the text above: the click that Chromium does not always want, payments and extensions, tabs of AI, and the rest that a crash can leave.
 
 It also found **a hole that was there before**: the options for trying the app worked in every build. Another program of the same person could start Selancar with their data, open a page and read it, or let Chromium open its port for a debugger. Now `scripts/sign.sh` takes the note `SelancarTakesOptions` out of each app that gets our certificate. Such a build knows five harmless words and addresses, and gives Chromium nothing of what it was started with. For trying things `make dev` with options makes an app without our certificate.
 
 **What stays open:** a program that runs as the same person can change the files of a browser's profile, in every browser. It cannot use a passkey without the person.
+
+## What was checked, and what was not
+Written on 2026-12-25, together with tests for the key, the file for Bitwarden, the safe writing, the vault and the sheets, a part of the check in the real app (`passkeys`), and one with the signed app (`scripts/check-keychain.sh`: macOS keeps the key back from Selancar itself while nobody is asked). **None of it was built or run yet.** That happens once, when all parts are written.

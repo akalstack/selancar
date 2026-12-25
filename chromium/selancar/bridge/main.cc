@@ -16,6 +16,7 @@
 #include "selancar/bridge/page.h"
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_menu.h"
+#include "selancar/bridge/passkeys.h"
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/permission_prompt.h"
 #include "selancar/bridge/share.h"
@@ -94,6 +95,8 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .ask_to_save_address = &selancar::Forms::AskToSaveAddress,
                           .ask_to_save_card = &selancar::Forms::AskToSaveCard,
                           .create_passkey_sheet = &selancar::CreatePasskeySheet,
+                          .create_passkeys = &selancar::Passkeys::Create,
+                          .can_keep_passkeys = &selancar::Passkeys::CanKeep,
                           .show_device_sheet = &selancar::ShowDeviceSheet,
                           .ask_about_extension = &selancar::ExtensionCenter::Ask,
                           .extension_failed = &selancar::ExtensionCenter::Failed,

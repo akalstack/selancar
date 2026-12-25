@@ -95,3 +95,16 @@ public enum PasswordFile {
         return rows
     }
 }
+
+extension PasswordFile {
+    /// As Chrome and most password apps write and read it. Everybody who opens it can read it.
+    public static func write(_ logins: [FoundLogin]) -> Data {
+        func field(_ text: String) -> String {
+            text.contains { ",\"".contains($0) || $0.isNewline } ? "\"" + text.replacing("\"", with: "\"\"") + "\"" : text
+        }
+        let rows = logins.map { [URL(string: $0.url)?.host() ?? $0.url, $0.url, $0.username, $0.password, $0.note] }
+        return Data(
+            ([["name", "url", "username", "password", "note"]] + rows).map { $0.map(field).joined(separator: ",") + "\r\n" }
+                .joined().utf8)
+    }
+}

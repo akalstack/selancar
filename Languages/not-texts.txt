@@ -33,6 +33,7 @@ Alt
 Answer with JSON only, in this form: {"groups": [{"name": "Surf trip", "tabs": [1, 4]}]}
 Anthropic
 Antigravity
+App: {0}
 Apple
 AppleLanguages
 Application Support/
@@ -55,6 +56,7 @@ Chrome Safe Storage
 Chromium Framework.framework
 Claude
 Claude Code
+ClickUp
 Cloudflare
 Codex
 Comma
@@ -82,10 +84,12 @@ Firefox
 Fix the spelling and grammar of this text, and change nothing else.
 Folder
 GitHub
+GitLab
 Gmail
 Google
 Google Calendar
-Google Calendar
+Google Chat
+Google Drive
 Google Gemini
 Google/Chrome
 Grok Build
@@ -94,6 +98,7 @@ Hanya yang diperlukan
 Home
 Host
 Instagram
+HubSpot
 IsRelative
 Ja
 Jira and Confluence
@@ -166,10 +171,12 @@ Selancar
 Selancar (https://selancar.akalstack.com/)
 Selancar API key
 Selancar Chromium 1\n
+Selancar passkey
 Selancar proxy
 Selancar sign-in for AI
 Selancar warns of this site and did not open it. Only the person can go past the warning. Tell them, and do not try another way.
 Selancar {0}
+Selancar {0}.{1}
 SelancarGalleryAddress
 SelancarGalleryKey
 SelancarGetEngine
@@ -208,6 +215,7 @@ YouTube
 Zen
 a file
 a group
+a passkey
 a password
 a switch that is off
 a switch that is on
@@ -316,13 +324,6 @@ xxxxx  x
 {0} for everything
 {0} icons
 {0} {1} ai skill
-{0} ai skill
 {0} {1} {2} engine
 {0}/{1}/Chromium Framework
 {\n  "mcpServers": {\n    "{0}": {1}\n  }\n}
-App: {0}
-ClickUp
-GitLab
-Google Chat
-Google Drive
-HubSpot

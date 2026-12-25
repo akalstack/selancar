@@ -61,6 +61,7 @@
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_tools.h"
 #include "selancar/bridge/paper.h"
+#include "selancar/bridge/passkeys.h"
 #include "selancar/bridge/passwords.h"
 #include "selancar/bridge/profile_tools.h"
 #include "selancar/bridge/proxy.h"
@@ -573,6 +574,7 @@ const SelancarEngine kTable = {
     .password_fill = &Passwords::FillOther,
     .form_answer = &Forms::Answer,
     .sheet_act = &Sheet::Act,
+    .passkey_answer = &Passkeys::Answer,
     .forms_list =
         [](SelancarProfileID id, SelancarTextDone done, void* context) {
           Forms::List(Engine::Get().ProfileOf(id), done, context);

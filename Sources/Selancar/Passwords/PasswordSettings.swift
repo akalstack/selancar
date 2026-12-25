@@ -15,6 +15,7 @@ struct PasswordSettings: View {
             if passwords.isPossible {
                 PlaceSection(passwords: passwords, title: title)
                 SavedSection(passwords: passwords)
+                MovingSection(passwords: passwords)
                 if shell.ai.isOn(.browsing) { SignInForAISection(passwords: passwords) }
                 ImportSection(shell: shell, passwords: passwords)
                 if let forms = shell.space.engine.forms { FormSettings(engine: forms) }
@@ -76,7 +77,7 @@ private struct PlaceSection: View {
 }
 
 /// One of the places. A check and a filled ring say which, not only a color.
-private struct PlaceRow: View {
+struct PlaceRow: View {
     let title: String
     let detail: String
     let isChosen: Bool
@@ -202,7 +203,7 @@ private struct SignInForAISection: View {
 private struct SavedSection: View {
     let passwords: Passwords
     @State private var search = ""
-    @State private var open: SavedLogin.ID?
+    @State private var open: SavedEntry.ID?
     @State private var edited: Edited?
 
     /// More would be slow, and nobody reads them all.
@@ -214,7 +215,7 @@ private struct SavedSection: View {
     }
 
     var body: some View {
-        Section(say("Saved passwords")) {
+        Section(say("Passwords and passkeys")) {
             if passwords.isUnlocked {
                 HStack {
                     PromptField(say("Search"), text: $search, prompt: say("Search")).accessibilityLabel(say("Search passwords"))
@@ -226,11 +227,17 @@ private struct SavedSection: View {
                 if found.isEmpty {
                     Text(search.isEmpty ? say("Nothing is saved yet.") : say("Nothing found.")).foregroundStyle(Theme.quiet)
                 }
-                ForEach(found.prefix(Self.most)) { login in
-                    LoginRow(passwords: passwords, login: login, isOpen: open == login.id) {
-                        open = open == login.id ? nil : login.id
-                    } edit: {
-                        edited = Edited(login: login)
+                ForEach(found.prefix(Self.most)) { entry in
+                    let isOpen = open == entry.id
+                    switch entry {
+                    case .login(let login):
+                        LoginRow(passwords: passwords, login: login, isOpen: isOpen) {
+                            open = isOpen ? nil : entry.id
+                        } edit: {
+                            edited = Edited(login: login)
+                        }
+                    case .passkey(let passkey):
+                        PasskeyRow(vault: passwords.passkeys, passkey: passkey, isOpen: isOpen) { open = isOpen ? nil : entry.id }
                     }
                 }
                 if found.count > Self.most {
@@ -255,11 +262,74 @@ private struct SavedSection: View {
         }
     }
 
-    private var found: [SavedLogin] {
-        guard !search.isEmpty else { return passwords.logins.saved }
-        return passwords.logins.saved.filter {
-            $0.site.localizedCaseInsensitiveContains(search) || $0.username.localizedCaseInsensitiveContains(search)
+    private var found: [SavedEntry] {
+        SavedEntry.list(passwords.logins.saved, passwords.passkeys.passkeys).filter {
+            search.isEmpty || $0.words.contains { $0.localizedCaseInsensitiveContains(search) }
         }
+    }
+}
+
+/// A password or a passkey, together by site.
+enum SavedEntry: Identifiable, Equatable {
+    case login(SavedLogin)
+    case passkey(Passkey)
+
+    var id: String {
+        switch self {
+        case .login(let login): "password " + login.id
+        case .passkey(let passkey): "passkey " + passkey.id.base64EncodedString()
+        }
+    }
+    var site: String {
+        switch self {
+        case .login(let login): URL(string: login.site)?.siteName ?? login.site
+        case .passkey(let passkey): passkey.site
+        }
+    }
+    /// What a search looks through.
+    var words: [String] {
+        switch self {
+        case .login(let login): [login.site, login.username]
+        case .passkey(let passkey): [passkey.site, passkey.label, passkey.name, say("Passkey")]
+        }
+    }
+
+    static func list(_ logins: [SavedLogin], _ passkeys: [Passkey]) -> [SavedEntry] {
+        // In the order they came in where the site is the same: names of passwords, then the newest passkey.
+        let all = logins.map(SavedEntry.login) + passkeys.map(SavedEntry.passkey)
+        return all.enumerated().map { (place: $0.offset, site: $0.element.site, entry: $0.element) }.sorted {
+            let order = $0.site.localizedStandardCompare($1.site)
+            return order == .orderedSame ? $0.place < $1.place : order == .orderedAscending
+        }
+        .map(\.entry)
+    }
+}
+
+/// Selancar keeps nobody: what is here can go to another app.
+private struct MovingSection: View {
+    let passwords: Passwords
+    @State private var moving: PasswordMoving?
+
+    var body: some View {
+        Section {
+            SettingRow(say("Move to another app")) {
+                Button(say("Move…")) {
+                    Task {
+                        await passwords.unlock()
+                        if passwords.isUnlocked { moving = PasswordMoving(passwords) }
+                    }
+                }
+                .accessibilityLabel(say("Move passwords and passkeys to another app"))
+            }
+        } footer: {
+            Text(
+                say(
+                    "Passkeys that Selancar makes are kept on this Mac only. A file is the way to have them on another device too, or after you lose this Mac."
+                )
+            )
+            .modifier(SettingsFooter())
+        }
+        .sheet(item: $moving) { MovingSheet(moving: $0) }
     }
 }
 

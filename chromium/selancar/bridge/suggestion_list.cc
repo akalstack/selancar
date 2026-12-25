@@ -16,6 +16,7 @@
 #include "content/public/browser/web_contents.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/page.h"
+#include "selancar/bridge/passkeys.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/rect.h"
@@ -124,6 +125,8 @@ void SuggestionList::Accept(SelancarPageID page, int index) {
   Page* found = Engine::Get().Find(page);
   if (list && found && !found->is_used_by_ai() && index >= 0 &&
       index < static_cast<int>(list->rows_.size())) {
+    // It may be a passkey.
+    Passkeys::PersonChose(found->contents());
     list->controller_->AcceptSuggestion(
         list->rows_[index], autofill::AutofillMetrics::SuggestionAcceptedMethod::kMouse,
         /*was_obscured=*/false);

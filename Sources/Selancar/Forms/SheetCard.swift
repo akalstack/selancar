@@ -17,9 +17,32 @@ extension ShellModel {
     }
 
     func take(_ shown: PageSheet, id: UInt64, of page: PageModel) {
+        let shown = shown.inOurWords
         let isNew = page.sheet?.id != id || page.sheet?.shown.title != shown.title
         withAnimation(motion.morph(.entry)) { page.sheet = PageModel.Sheet(id: id, shown: shown) }
         if isNew, shown.isElsewhere != true { announce(shown.title) }
+    }
+}
+
+extension PageSheet {
+    /// Our own passkeys say what they are in our words, and in all others Selancar goes by its name.
+    var inOurWords: PageSheet {
+        var new = self
+        for index in new.rows.indices where new.rows[index].kind == .mac { new.rows[index].title = "Selancar" }
+        let asks = caller.map { say("Asked by \($0)") }
+        switch kind {
+        case .passkey, .device: return new
+        case .newPasskey:
+            new.title = say("Keep a passkey for \(title)?")
+            new.staysHere = true
+            new.accept = say("Continue")
+        case .ownPasskey:
+            new.title = say("Sign in to \(title) with a passkey")
+            if rows.count == 1 { new.accept = say("Continue") }
+        }
+        new.canAccept = true
+        new.detail = [detail, asks].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "\n")
+        return new
     }
 }
 
@@ -47,8 +70,15 @@ struct SheetCard: View {
 
     static func detail(_ shown: PageSheet) -> String {
         var lines = [problem(shown), shown.detail].compactMap(\.self).filter { !$0.isEmpty }
-        if shown.staysHere == true { lines.append(say("This passkey stays on this Mac. It is not on your other devices.")) }
+        if shown.staysHere == true { lines.append(keptHere) }
         return lines.joined(separator: "\n")
+    }
+
+    /// Before the first one is made, and not after a Mac was lost.
+    private static var keptHere: String {
+        say(
+            "Kept on this Mac. You can move it to another app. If you lose this Mac before that, you need another way to sign in."
+        )
     }
 
     private static func problem(_ shown: PageSheet) -> String? {

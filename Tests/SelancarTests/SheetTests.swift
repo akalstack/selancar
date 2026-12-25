@@ -53,9 +53,9 @@ extension AppTests {
 
         @Test func `a passkey that stays on this Mac says so`() {
             var shown = PageSheet(kind: .passkey, title: "Create a passkey")
-            #expect(!SheetCard.detail(shown).contains("stays on this Mac"))
+            #expect(!SheetCard.detail(shown).contains("Kept on this Mac"))
             shown.staysHere = true
-            #expect(SheetCard.detail(shown).contains("stays on this Mac"))
+            #expect(SheetCard.detail(shown).contains("Kept on this Mac"))
         }
 
         @Test func `the card is there for the page in view, and not while macOS asks`() async throws {

@@ -22,6 +22,7 @@ final class Passwords {
         var warned: [String: Date]?
     }
 
+    let passkeys: PasskeyVault
     /// What the person allowed for AI.
     let forAI: SignInForAI
 
@@ -65,12 +66,15 @@ final class Passwords {
     let apple: ApplePasswords
 
     init(
-        engine: (any PasswordEngine)?, file: URL?, apple: ApplePasswords = .shared, forAI: SignInForAI = SignInForAI()
+        engine: (any PasswordEngine)?, file: URL?, apple: ApplePasswords = .shared, forAI: SignInForAI = SignInForAI(),
+        passkeys: PasskeyVault = PasskeyVault()
     ) {
+        self.passkeys = passkeys
         self.forAI = forAI
         self.engine = engine
         self.apple = apple
         self.file = SavedFile(file)
+        (engine as? any PasskeyEngine)?.passkeys = passkeys
         engine?.passwordsChanged = { [weak self] in Task { await self?.refresh() } }
         Task {
             if let saved = await self.file.load(), !isChanged { choices = saved }
@@ -95,6 +99,7 @@ final class Passwords {
         privateEngines.removeAll { $0.engine == nil }
         privateEngines.append(Weak(engine: privateEngine))
         privateEngine?.setPasswordPlace(place)
+        (privateEngine as? any PasskeyEngine)?.passkeys = passkeys
     }
 
     /// Nothing is deleted by this. What was saved can still be looked up, and works again when it is turned back on.
@@ -181,6 +186,7 @@ final class Passwords {
         guard !isUnlocked, await identify() else { return }
         isUnlocked = true
         stayUnlocked()
+        await passkeys.read()
         await refresh()
     }
 
@@ -255,6 +261,10 @@ final class Passwords {
         }
         await take(found, failed: 0, from: nil)
         if case .done = importing { leftover = url }
+    }
+
+    static func short(_ names: [String]) -> [String] {
+        names.count <= 6 ? names : Array(names.prefix(5)) + [say("\(names.count - 5) more")]
     }
 
     /// - Parameter profile: Of the other browser, to know the next time what changed on which side. Nil for a file, which says nothing

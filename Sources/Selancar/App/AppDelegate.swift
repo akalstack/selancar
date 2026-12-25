@@ -48,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func start() {
         if LaunchOptions.isMeasured { HandsOff.begin(staysBehind: LaunchOptions.staysBehind) }
         Usage.launching()
+        // What an end in the middle of moving passwords left.
+        let files = PasswordMoving.files
+        Task.detached(priority: .utility) { files.cleanUp() }
         EdgeHandles.make = { ResizeHandle() }
         center.look.appearance.apply()
         AppIcon.shared.start()

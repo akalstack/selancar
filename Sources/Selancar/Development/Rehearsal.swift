@@ -1,5 +1,6 @@
 import AppKit
 import SelancarAI
+import LocalAuthentication
 import SelancarCore
 import SelancarEngine
 import SwiftUI
@@ -10,6 +11,17 @@ import SwiftUI
 enum Rehearsal {
     /// Where the pretend pointer is while it holds something.
     private static var held = CGPoint.zero
+
+    /// Whether macOS keeps the key of a made-up passkey back from Selancar itself while nobody is asked.
+    private static func asksForPasskey(in group: String) -> String {
+        let place = KeychainPasskeys(group: group, name: "check"), key = PasskeyKey(site: "tides.example", user: Data([1]))
+        defer { place.removeAll() }
+        let passkey = Passkey(id: key.id, site: key.site, user: key.user, name: "made-up", made: .now)
+        guard place.add(passkey, key), place.all()?.map(\.id) == [key.id] else { return "not kept" }
+        let nobody = LAContext()
+        nobody.interactionNotAllowed = true
+        return place.key(of: key.id, nobody) == nil ? "asks" : "open"
+    }
 
     static func startIfRequested(center: WindowCenter, shell: ShellModel, window: BrowserWindow) {
         guard let steps = LaunchOptions.value(after: "--steps") else { return }
@@ -122,6 +134,7 @@ enum Rehearsal {
             let keys = KeychainKeys(service: "com.akalstack.selancar.check", label: "Selancar check", group: group)
             if words[0] == "write" { print("guarded write", keys.write(id: "made-up", key: "Harbour")) }
             if words[0] == "remove" { keys.remove(id: "made-up") }
+            if words[0] == "ask" { return print("guarded", asksForPasskey(in: group)) }
             print("guarded", keys.read(id: "made-up") ?? "nothing")
         case "type":
             for character in value {

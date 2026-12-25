@@ -22,6 +22,20 @@ extension ChromiumPage: PasswordPage {
     }
 }
 
+extension ChromiumEngine: PasskeyEngine {}
+
+/// Asks who keeps the passkeys of this engine. Without a keeper, or a question nobody understands, it is a no.
+func answer(_ json: Data, id: UInt64, for engine: ChromiumEngine?, _ bridge: SelancarEngine) {
+    guard let engine, let keeper = engine.passkeys, let question = try? JSONDecoder().decode(PasskeyQuestion.self, from: json)
+    else { return bridge.passkey_answer(id, "") }
+    let isPrivate = engine.isPrivate
+    Task {
+        let answer = await keeper.answer(question, id: id, isPrivate: isPrivate)
+        let json = (try? JSONEncoder().encode(answer)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        bridge.passkey_answer(id, json)
+    }
+}
+
 extension ChromiumEngine: PasswordEngine {
     public func setPasswordPlace(_ place: PasswordPlace) {
         let place =

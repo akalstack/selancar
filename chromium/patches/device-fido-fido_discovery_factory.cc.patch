@@ -1,0 +1,14 @@
+diff --git a/device/fido/fido_discovery_factory.cc b/device/fido/fido_discovery_factory.cc
+index 6224ff6fb7..1c05cb1361 100644
+--- a/device/fido/fido_discovery_factory.cc
++++ b/device/fido/fido_discovery_factory.cc
+@@ -190,6 +190,9 @@ FidoDiscoveryFactory::MaybeCreateWinWebAuthnApiDiscovery() {
+ std::vector<std::unique_ptr<FidoDiscoveryBase>>
+ FidoDiscoveryFactory::MaybeCreatePlatformDiscovery() const {
+   std::vector<std::unique_ptr<FidoDiscoveryBase>> ret;
++  if (own_passkeys_) {
++    ret.push_back(std::move(own_passkeys_));
++  }
+   if (mac_touch_id_config_) {
+     ret.emplace_back(std::make_unique<fido::mac::FidoTouchIdDiscovery>(
+         *mac_touch_id_config_));

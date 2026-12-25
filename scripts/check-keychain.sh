@@ -65,4 +65,7 @@ for part in sign-in passkeys; do
   guarded remove nothing "the entry could not be removed"
 done
 echo "ok    another program can neither read nor write what only Selancar may use"
+part=passkeys
+guarded ask asks "macOS gave out the key of a passkey without asking the person"
+echo "ok    macOS asks before it gives out the key of a passkey, also when Selancar wants it"
 echo "Now sign the app again without SELANCAR_TAKES_OPTIONS, or delete it: other programs can give this one orders."

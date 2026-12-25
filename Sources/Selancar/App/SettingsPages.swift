@@ -317,7 +317,12 @@ struct ProfileSettings: View {
                     Button(say("Proxy…")) { proxied = profile }.accessibilityLabel(say("Proxy of \(profile.displayName)"))
                     Button(say("Open")) { center.show(profile.id) }.accessibilityLabel(say("Open \(profile.displayName)"))
                     if center.hasSeveralProfiles {
-                        Button(say("Delete…")) { removed = profile }.accessibilityLabel(say("Delete \(profile.displayName)"))
+                        Button(say("Delete…")) {
+                            Task {
+                                await center.readWhatGoes(with: profile.id)
+                                removed = profile
+                            }
+                        }.accessibilityLabel(say("Delete \(profile.displayName)"))
                     }
                 }
             }

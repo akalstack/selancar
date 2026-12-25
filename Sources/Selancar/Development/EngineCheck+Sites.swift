@@ -305,6 +305,7 @@ extension EngineCheck {
         if let sheet = page.sheet { shell.answer(sheet, of: page, .cancel) }
         check("the card goes when it is answered", await wait { self.page.sheet == nil })
         check("Cancel ends it", await eventually { await self.said.hasPrefix("NotAllowedError") }, await said)
+        await ownPasskeys()
 
         guard let folder = LaunchOptions.value(after: "--user-data-dir"),
             let line = await ToolsLine(folder: URL(filePath: folder), page: "/studio")
@@ -321,6 +322,52 @@ extension EngineCheck {
             check("a passkey is \(wanted.prefix(4))", await eventually { await self.said == wanted }, await said)
         }
         line.close()
+    }
+
+    /// The ones Selancar keeps, with a made-up yes instead of Touch ID and in memory instead of the Keychain.
+    private func ownPasskeys() async {
+        let vault = store.space.passwords.passkeys, real = vault.identify
+        var asked: [String] = [], says = true
+        vault.identify = { _, reason, _ in
+            asked.append(reason)
+            return says
+        }
+        defer { vault.identify = real }
+        await tap("makekey")
+        check("a new passkey first shows a card", await wait { self.shell.sheetInView != nil } && asked.isEmpty)
+        check("it says where the passkey stays", page.sheet.map { SheetCard.detail($0.shown).isEmpty } == false)
+        await clickThrough { !asked.isEmpty }
+        check("a passkey is made here", await eventually { await self.said == "made public-key" }, await said)
+        check("macOS was asked once, for this site", asked.count == 1 && asked[0].contains("localhost"), "\(asked)")
+        check("it is in the list", vault.passkeys.map(\.site) == ["localhost"])
+        for (isYes, wanted) in [(false, "NotAllowedError"), (true, "used public-key")] {
+            (asked, says) = ([], isYes)
+            await tap("usekey")
+            check("using it shows a card before macOS asks", await wait { self.shell.sheetInView != nil } && asked.isEmpty)
+            await clickThrough { !asked.isEmpty }
+            let isDone = await eventually {
+                if self.page.sheet != nil, asked.count == 1, !isYes, let sheet = self.page.sheet {
+                    self.shell.answer(sheet, of: self.page, .cancel)
+                }
+                return await self.said.hasPrefix(wanted)
+            }
+            check(isYes ? "it signs in" : "a no signs in nowhere", isDone, await said)
+        }
+        await vault.deleteAll()
+    }
+
+    /// Takes Selancar's row or the main button of each card, until macOS would ask.
+    private func clickThrough(_ isDone: () -> Bool) async {
+        for _ in 0..<40 where !isDone() {
+            if let sheet = page.sheet, sheet.shown.isElsewhere != true, sheet.shown.isBusy != true {
+                if let row = sheet.shown.rows.firstIndex(where: { $0.kind == .mac || $0.kind == .passkey }) {
+                    shell.answer(sheet, of: page, .row(row))
+                } else if sheet.shown.canAccept == true {
+                    shell.answer(sheet, of: page, .accept(Secret("")))
+                }
+            }
+            await pause(0.2)
+        }
     }
 }
 

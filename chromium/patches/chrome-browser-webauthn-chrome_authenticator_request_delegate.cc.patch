@@ -1,0 +1,28 @@
+diff --git a/chrome/browser/webauthn/chrome_authenticator_request_delegate.cc b/chrome/browser/webauthn/chrome_authenticator_request_delegate.cc
+index 2f16d24262..ac02f808a9 100644
+--- a/chrome/browser/webauthn/chrome_authenticator_request_delegate.cc
++++ b/chrome/browser/webauthn/chrome_authenticator_request_delegate.cc
+@@ -107,6 +107,7 @@
+ #include "extensions/common/url_pattern.h"
+ #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+ #include "net/base/url_util.h"
++#include "selancar/hooks.h"
+ #include "third_party/blink/public/mojom/credentialmanagement/credential_type_flags.mojom.h"
+ #include "third_party/icu/source/common/unicode/locid.h"
+ #include "ui/base/page_transition_types.h"
+@@ -748,6 +749,15 @@ void ChromeAuthenticatorRequestDelegate::ConfigureDiscoveries(
+     return;
+   }
+ 
++#if BUILDFLAG(IS_MAC)
++  // Selancar: not for payments, which name a site that is not the page's.
++  if (selancar::GetHooks().create_passkeys && !IsVirtualEnvironmentEnabled() &&
++      request_source == RequestSource::kWebAuthentication) {
++    discovery_factory->set_own_passkeys(selancar::GetHooks().create_passkeys(
++        GetRenderFrameHost(), origin, rp_id, request_type));
++  }
++#endif
++
+   if (browser_provided_passkeys_available && !IsVirtualEnvironmentEnabled() &&
+       request_source == RequestSource::kWebAuthentication) {
+     ConfigureGpm(rp_id, request_type, user_verification_requirement,

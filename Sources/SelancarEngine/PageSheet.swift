@@ -3,7 +3,12 @@ import Foundation
 /// A question of the engine that has steps: signing in with a passkey, or the choice of a device. Only the person answers
 /// it. AI has no way to.
 public struct PageSheet: Equatable, Decodable, Sendable {
-    public enum Kind: String, Decodable, Sendable { case passkey, device }
+    public enum Kind: String, Decodable, Sendable {
+        case passkey, device
+        /// Whether a new one is kept here, and which one of ours signs in. The words are ours: `title` is the site and
+        /// `detail` the account.
+        case newPasskey, ownPasskey
+    }
     public enum Field: String, Decodable, Sendable {
         /// The number of a security key.
         case pin
@@ -30,6 +35,8 @@ public struct PageSheet: Equatable, Decodable, Sendable {
     public var isElsewhere: Bool?
     /// The passkey is only on this Mac.
     public var staysHere: Bool?
+    /// The page, when it is not from the site of the passkey.
+    public var caller: String?
     /// The names of the buttons that are there.
     public var accept: String?
     public var canAccept: Bool?

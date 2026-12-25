@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 19
+#define SELANCAR_BRIDGE_VERSION 20
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -392,11 +392,22 @@ typedef struct SelancarClient {
                     const char* text);
   void (*form_question_ended)(void* context, uint64_t id);
   // A question with steps, for a passkey or a device. Again with the same id when it changes. As JSON: "kind" is
-  // "passkey" or "device"; "title", "detail", "problem"; "accept", "cancel" and "other" are names of buttons that are
+  // "passkey" or "device", or "newPasskey" or "ownPasskey", where "title" is the site, "detail" the account and "caller"
+  // another site that asks; "title", "detail", "problem"; "accept", "cancel" and "other" are names of buttons that are
   // there; "canAccept", "isBusy"; "field" is "pin" or "newPin"; "code" is for a QR code; "isElsewhere" when macOS asks by
   // itself; "staysHere" when the passkey stays on this Mac; "rows": [{"title", "detail", "kind", "isConnected"}].
   void (*sheet_shown)(void* context, SelancarPageID page, uint64_t id, const char* json);
   void (*sheet_closed)(void* context, uint64_t id);
+  // The interface keeps the passkeys and signs with them. No private key comes here. Whether this profile can have any:
+  bool (*has_passkeys)(void* context, SelancarProfileID profile);
+  // Needs one passkey_answer. The engine has checked that `caller` may ask for `site`, and for "make" and "use" that the
+  // person clicked. As JSON with bytes in base64, "kind" is one of these, and each has "site" and "caller":
+  // "look": "hasList" and "ids", what the site allows. Answer: {"found": [{"id", "user", "name", "display", "detail"}]}.
+  // "make": "user", "name", "display", "excluded". Answer: {"id", "key"}, or {"problem"} with "no" or "excluded".
+  // "use": "id" and "hash". Answer: {"data", "signature", "id", "user", "name", "display"}, or {"problem"}.
+  void (*passkey_asked)(void* context, SelancarPageID page, uint64_t id, const char* json);
+  // The page is gone or hidden, so nobody has to answer.
+  void (*passkey_ended)(void* context, uint64_t id);
   // What is saved, or never saved, has changed.
   void (*passwords_changed)(void* context, SelancarProfileID profile);
   // With SELANCAR_PASSWORDS_OTHER only. The person is in a field for signing in to `site`. `request` is for
@@ -702,6 +713,8 @@ typedef struct SelancarEngine {
   void (*form_answer)(uint64_t id, bool yes);
   // Only for a press of the person.
   void (*sheet_act)(uint64_t id, SelancarSheetAction action, int index, const char* text);
+  // For passkey_asked, once. JSON without what was wanted, or null, is a no.
+  void (*passkey_answer)(uint64_t id, const char* json);
   // {"addresses": [{"id", "name", "company", "street", "postal", "city", "state", "country", "phone", "email"}],
   //  "cards": [{"id", "title", "holder", "month", "year"}]}. No numbers of cards.
   void (*forms_list)(SelancarProfileID profile, SelancarTextDone done, void* context);

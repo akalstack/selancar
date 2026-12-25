@@ -634,6 +634,8 @@ final class WindowCenter {
         spaces[profile.id]?.profile = profile
     }
 
+    @ObservationIgnored private var passkeyCounts: [Profile.ID: Int] = [:]
+
     /// What to say before one is deleted.
     func whatGoes(with id: Profile.ID) -> String {
         let ai = profileAIs[id]?.center, routines = profileAIs[id]?.routines?.all ?? []
@@ -641,10 +643,25 @@ final class WindowCenter {
             ai.map { _ in say("chats") }, ai?.connectors.all.isEmpty == false ? say("connected apps") : nil,
             !routines.isEmpty ? say("routines") : nil,
         ].compactMap { $0 }
+        let passkeys = passkeyCounts[id] ?? 0
         let parts = say(all: [say("tabs"), say("history"), say("bookmarks"), say("sign-ins")] + own)
-        return routines.contains { $0.isRunning }
+        let text =
+            routines.contains { $0.isRunning }
             ? say("Its \(parts) are gone for good. A routine that works now stops. Downloaded files stay.")
             : say("Its \(parts) are gone for good. Downloaded files stay.")
+        guard passkeys > 0 else { return text }
+        return text + " "
+            + say(
+                passkeys, "Its passkey goes too. Make sure that you can sign in to that site in another way.",
+                "Its \(passkeys) passkeys go too. Make sure that you can sign in to those sites in another way.")
+    }
+
+    /// Before the question, so it can name the passkeys.
+    func readWhatGoes(with id: Profile.ID) async {
+        guard let profile = profiles[id] else { return }
+        let vault = spaces[id]?.passwords.passkeys ?? .of(profile, folder: AppFolders.profile(id))
+        await vault.read()
+        passkeyCounts[id] = vault.passkeys.count
     }
 
     /// With everything in it: history, bookmarks, data of sites, open tabs, chats, connectors and routines. Downloaded
@@ -666,6 +683,7 @@ final class WindowCenter {
         if mine.count == windows.count { open(profiles.first) }
         for open in mine { close(open) }
         await space.engine.deleteProfile()
+        await space.passwords.passkeys.deleteAll()
         await space.flush()
         space.proxy.forget()
         spaces[id] = nil

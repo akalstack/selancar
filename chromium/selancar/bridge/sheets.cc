@@ -26,6 +26,7 @@
 #include "device/fido/public/fido_transport_protocol.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/page.h"
+#include "selancar/bridge/passkeys.h"
 #include "ui/display/types/display_constants.h"
 
 namespace selancar {
@@ -69,7 +70,7 @@ class PasskeySheet : public Sheet,
                      public AuthenticatorRequestDialogViewController,
                      public Model::Observer {
  public:
-  PasskeySheet(content::WebContents* contents, Model* model) : Sheet(contents), model_(model) {
+  PasskeySheet(content::WebContents* contents, Model* model) : Sheet(contents), contents_(contents->GetWeakPtr()), model_(model) {
     observation_.Observe(model);
   }
   ~PasskeySheet() override = default;
@@ -178,9 +179,14 @@ class PasskeySheet : public Sheet,
           return;
         }
         if (step == Step::kMechanismSelection && index < static_cast<int>(model_->mechanisms.size())) {
+          const std::string_view kind = KindOf(model_->mechanisms[index]);
+          if (kind == "mac" || kind == "passkey") {
+            Passkeys::PersonChose(contents_.get());
+          }
           base::RepeatingClosure go = model_->mechanisms[index].callback;
           go.Run();
         } else if (index < static_cast<int>(model_->creds.size())) {
+          Passkeys::PersonChose(contents_.get());
           if (step == Step::kSelectAccount) {
             model_->OnAccountSelected(index);
           } else if (step == Step::kPreSelectAccount) {
@@ -195,6 +201,9 @@ class PasskeySheet : public Sheet,
           pin->SetPinConfirmation(text);
         }
         if (sheet->GetAcceptButtonState() == AuthenticatorRequestSheetModel::AcceptButtonState::kEnabled) {
+          if (step == Step::kChromeProfileCreatePasskey) {
+            Passkeys::PersonChose(contents_.get());
+          }
           sheet->OnAccept();
         }
         return;
@@ -209,6 +218,7 @@ class PasskeySheet : public Sheet,
     }
   }
 
+  base::WeakPtr<content::WebContents> contents_;
   raw_ptr<Model> model_;
   std::unique_ptr<AuthenticatorRequestSheetView> view_;
   base::ScopedObservation<Model, Model::Observer> observation_{this};

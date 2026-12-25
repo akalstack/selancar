@@ -44,6 +44,11 @@ class RenderFrameHost;
 class WebContents;
 }  // namespace content
 
+namespace device {
+class FidoDiscoveryBase;
+enum class FidoRequestType : uint8_t;
+}  // namespace device
+
 namespace extensions {
 class InstallPromptData;
 }
@@ -63,6 +68,10 @@ class ChooserController;
 
 namespace ui {
 class MenuModel;
+}
+
+namespace url {
+class Origin;
 }
 
 namespace password_manager {
@@ -136,6 +145,11 @@ struct Hooks {
   // Instead of Chromium's dialogs for passkeys and for the choice of a device.
   std::unique_ptr<AuthenticatorRequestDialogViewController> (*create_passkey_sheet)(
       content::WebContents* contents, AuthenticatorRequestDialogModel* model) = nullptr;
+  // The passkeys that the browser keeps itself. Chromium has checked that `caller` may ask for `rp_id`. Can be null.
+  std::unique_ptr<device::FidoDiscoveryBase> (*create_passkeys)(content::RenderFrameHost* frame,
+                                                                const url::Origin& caller, const std::string& rp_id,
+                                                                device::FidoRequestType type) = nullptr;
+  bool (*can_keep_passkeys)(content::BrowserContext* context) = nullptr;
   base::OnceClosure (*show_device_sheet)(content::RenderFrameHost* owner,
                                          std::unique_ptr<permissions::ChooserController> controller) = nullptr;
 
