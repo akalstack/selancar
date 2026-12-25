@@ -22,6 +22,9 @@ final class ChatSurface: SurfaceView {
     private var reachable = CGRect.zero
     /// The text, and all that belongs to the window around it. Both keep their place in the window while the edge moves.
     private let words: StillView, frameOfWords: StillView
+    /// What keeps them there. A layer that changes as one picture shows its old one where the layer was in its parent, so
+    /// that layer itself may not get another place.
+    private let held: [StillView]
     /// How far their content lies from where it would be in the surface.
     private var shift = CGPoint.zero
     /// The transcript was laid out or scrolled.
@@ -43,10 +46,11 @@ final class ChatSurface: SurfaceView {
         reach = host(ReachButtons(shell: shell, chats: chats) { places.changed?($0) }, isCalm: true)
         words = StillView([transcript])
         frameOfWords = StillView([status, reach, title, actions])
+        held = [StillView([words]), StillView([frameOfWords])]
         super.init(
             fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true, ground: .pageLayer)
         rim.isHidden = true
-        for view in [paper, ground, words, frameOfWords, rim] { addSubview(view) }
+        for view in [paper, ground, held[0], held[1], rim] { addSubview(view) }
         places.changed = { [weak self] in self?.reachable = $0 }
         reach.clickArea = { [weak self] in self?.reachable ?? .zero }
         transcript.laidOut = { [unowned self] in
@@ -102,9 +106,8 @@ final class ChatSurface: SurfaceView {
         if isShown || layout.view == .page { isHidden = isHidden && !isShown }
 
         move(to: target, with: spring)
-        for view in [words, frameOfWords] {
-            view.fill(CGRect(origin: CGPoint(x: -shift.x, y: -shift.y), size: layout.window))
-        }
+        for view in held { view.fill(CGRect(origin: CGPoint(x: -shift.x, y: -shift.y), size: layout.window)) }
+        for view in [words, frameOfWords] { view.fill(CGRect(origin: .zero, size: layout.window)) }
         // Beside a page it is a sheet of its own. Full it is the lower part of the one with the toolbar.
         let isInSheet = layout.view != .page
         corners = isInSheet ? .lower : .all
@@ -199,8 +202,8 @@ final class ChatSurface: SurfaceView {
     private let rim = SurfaceView(border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true)
 
     /// One edge moves, like a sheet that is pulled over the page or back. The text does not travel: the old lines fade out
-    /// where they are, and once the edge has passed the new ones fade in where they stay. The rest changes in place between
-    /// the two.
+    /// where they are, and then the new ones fade in where they stay. What is around them changes with
+    /// the old lines.
     func cross(_ layout: ShellLayout, from old: ShellLayout, with spring: LayerSpring, motion: MotionSettings) {
         let isFull = layout.view == .chat
         let (page, full) = isFull ? (old, layout) : (layout, old)
@@ -256,8 +259,8 @@ final class ChatSurface: SurfaceView {
 
         let third = spring.duration / 3
         words.dissolve(over: third)
-        transcript.fadeIn(over: third, after: third * 2)
-        frameOfWords.dissolve(over: spring.duration, .middle)
+        transcript.fadeIn(over: third * 2, after: third)
+        frameOfWords.dissolve(over: third)
         // The way back to the page is there, among them, comes last.
         if isFull { actions.fadeIn(over: MotionToken.fade, after: spring.duration) }
     }

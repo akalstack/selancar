@@ -40,6 +40,8 @@ final class PageHostView: SurfaceView {
     /// The page that was here before. It stays on top until the new one has drawn, or an empty frame shows between them.
     private var leaving: NSView?
     private let cover = SnapshotView()
+    /// The page whose color is not known yet.
+    private weak var waitsForColor: PageModel?
     /// Goes up with every new size or page, so late snapshot work can tell that it is outdated.
     private var generation = 0
     /// How often a page got a new size. Read by the measurements.
@@ -148,10 +150,24 @@ final class PageHostView: SurfaceView {
     }
 
     /// The bar changes with the page: while the old one is still seen, its color stays.
-    private func showTint() {
+    private func showTint(waits: Bool = true) {
         guard leaving == nil else { return }
-        let color = model.flatMap { $0.engine is OwnTab || $0.trouble != nil ? nil : $0.edge?.color }
+        let page = model.flatMap { $0.engine is OwnTab || $0.trouble != nil ? nil : $0 }
+        let color = page?.edge?.color
         guard pane.tint != color else { return }
+        // Seen for the first time, and its color is found in a moment. The one of the theme would only flash in between.
+        if waits, let page, page.edge == nil {
+            guard waitsForColor !== page else { return }
+            waitsForColor = page
+            Task { [weak self, weak page] in
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, let page, waitsForColor === page else { return }
+                waitsForColor = nil
+                if model === page { showTint(waits: false) }
+            }
+            return
+        }
+        waitsForColor = nil
         pane.tint = color
         bar.showTint()
         shell.stage?.showTint()
