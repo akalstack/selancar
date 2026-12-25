@@ -100,6 +100,7 @@ final class EngineCheck {
             ("hidden", hiddenControl),
             ("sleeping", sleeping),
             ("tabs", manyTabs), ("extensions", tabExtension), ("blocker", adBlocker), ("panel", panelExtension),
+            ("together", extensionsInWindow),
             ("bitwarden", bitwarden), ("language", language),
         ]
         // `--parts input,crash` runs only these, after the first page has loaded.

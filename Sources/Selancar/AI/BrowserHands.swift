@@ -381,11 +381,19 @@ final class BrowserHands {
         guard let page = model.page?.engine as? any PageActions & PageEngine else {
             throw BrowserError.NotPossible(reason: say("This page is not loaded."))
         }
+        try leaveToExtension(page)
         // The gate says no before. This holds when a tab goes there in between.
         guard Self.isForAI(page.documentURL ?? page.state.url) else {
             throw BrowserError.NotPossible(reason: "Pages of extensions and of the browser are only for the person.")
         }
         return page
+    }
+
+    /// One at a time. The person decides who, with Stop in the line above the page.
+    private func leaveToExtension(_ page: any PageEngine) throws {
+        guard page.state.isDriven else { return }
+        throw BrowserError.NotPossible(
+            reason: say("An extension controls this tab. The person has to stop it first, above the page."))
     }
 
     /// Extensions, among them the ones that keep passwords, and the browser's own pages are not.
@@ -564,6 +572,7 @@ final class BrowserHands {
         // The first step of a run may come before the first word about it.
         await chats?.core?.meet(chat)
         let place = Self.page(of: action)
+        if let place, let page = host.model(place.tab)?.page?.engine { try leaveToExtension(page) }
         if let place { begin(place.tab, place.doing, chat) }
         defer {
             if let place { end(place.tab, chat) }

@@ -15,6 +15,9 @@ public final class ChromiumEngine: BrowserEngine {
         weak var extensionDelegate: (any ExtensionEngineDelegate)?
         var order: [ChromiumPage] = []
         var pinnedCount = 0
+        var groups: [EngineTabGroup] = []
+        /// The engine had some the last time, so it must hear when there are none any more.
+        var hadGroups = false
         weak var active: ChromiumPage?
         var isButtonUpdatePlanned = false
         /// What its page shows over the whole screen.
@@ -327,6 +330,8 @@ public final class ChromiumEngine: BrowserEngine {
         afterListening { [weak self, weak row] in if let row { self?.apply(row) } }
     }
 
+    public func setGroups(_ groups: [EngineTabGroup], in window: NSWindow) { row(window)?.groups = groups }
+
     /// Cheap when nothing changed: Chromium ignores a move to the same place.
     private func apply(_ row: Row) {
         listen {
@@ -335,8 +340,48 @@ public final class ChromiumEngine: BrowserEngine {
                 bridge.page_move(page.id, row.id, Int32(index), isPinned)
                 page.window = row.id
             }
+            group(row)
             if let active = row.active, active.id != 0 { bridge.page_activate(active.id) }
         }
+    }
+
+    private func group(_ row: Row) {
+        let groups = row.groups.compactMap { group -> GroupMessage? in
+            let pages = group.pages.compactMap { ($0 as? ChromiumPage)?.id }.filter { $0 != 0 }
+            return pages.isEmpty
+                ? nil
+                : GroupMessage(
+                    id: group.id.engineText, name: group.name, color: group.color, folded: group.isFolded, pages: pages)
+        }
+        guard !groups.isEmpty || row.hadGroups else { return }
+        row.hadGroups = !groups.isEmpty
+        let message = RowMessage(order: row.order.map(\.id).filter { $0 != 0 }, groups: groups)
+        if let json = try? JSONEncoder().encode(message) { bridge.window_group(row.id, String(decoding: json, as: UTF8.self)) }
+    }
+
+    private struct RowMessage: Encodable {
+        let order: [SelancarPageID]
+        let groups: [GroupMessage]
+    }
+
+    fileprivate struct GroupMessage: Codable {
+        let id: String
+        let name: String
+        let color: Int
+        let folded: Bool
+        let pages: [SelancarPageID]
+    }
+
+    /// An extension made something else of them.
+    fileprivate func grouped(_ groups: [GroupMessage], in row: Row) {
+        row.hadGroups = !groups.isEmpty
+        row.delegate?.engineDidGroup(
+            groups.compactMap { group in
+                UUID(engineText: group.id).map {
+                    EngineTabGroup(
+                        id: $0, name: group.name, color: group.color, isFolded: group.folded, pages: group.pages.compactMap(page))
+                }
+            })
     }
 
     private func afterListening(_ body: @escaping @MainActor @Sendable () -> Void) {
@@ -625,6 +670,24 @@ private final class Session {
         client.page_replaced = { context, old, new in
             Session.from(context).engines.values.forEach { $0.replaced(old, by: new) }
         }
+        client.groups_changed = { context, window, json in
+            guard let json,
+                let groups = try? JSONDecoder().decode([ChromiumEngine.GroupMessage].self, from: Data(String(cString: json).utf8))
+            else { return }
+            Session.window(context, window) { $0.grouped(groups, in: $1) }
+        }
+        client.page_driven = { context, id, extensionID, name, state in
+            guard let extensionID else { return }
+            let driving: ExtensionDriving? =
+                switch state {
+                case SELANCAR_DRIVING_BEGAN: .began
+                case SELANCAR_DRIVING_WANTED: .wanted
+                default: nil
+                }
+            let driver = PageDriver(
+                id: String(cString: extensionID), name: name.map { String(cString: $0) } ?? "", state: driving ?? .began)
+            Session.page(context, id) { $0.driven(by: driving == nil ? nil : driver, extension: driver.id) }
+        }
         client.page_changed = { context, id, state in
             guard let state = state?.pointee else { return }
             Session.page(context, id) { $0.changed(state) }
@@ -755,12 +818,12 @@ private final class Session {
             }
         }
         client.popup_closed = { Session.window($0, $1) { $1.extensionDelegate?.extensionPopupDidClose() } }
-        client.side_panel_opened = { context, window, id, name, view in
+        client.side_panel_opened = { context, window, id, name, view, isByTab in
             guard let id, let name, let view else { return }
             Session.window(context, window) {
                 $1.extensionDelegate?.extensionDidOpenSidePanel(
                     String(cString: id), name: String(cString: name),
-                    view: Unmanaged<NSView>.fromOpaque(view).takeUnretainedValue())
+                    view: Unmanaged<NSView>.fromOpaque(view).takeUnretainedValue(), isByTab: isByTab)
             }
         }
         client.side_panel_closed = { Session.window($0, $1) { $1.extensionDelegate?.extensionSidePanelDidClose() } }
@@ -789,5 +852,17 @@ private final class Session {
         }
         client.extensions_list_changed = { Session.from($0).engines[$1]?.extensionEvent(.listChanged) }
         return client
+    }
+}
+
+/// 32 hexadecimal digits, as Chromium writes the number of a group.
+extension UUID {
+    fileprivate var engineText: String { uuidString.replacingOccurrences(of: "-", with: "") }
+
+    fileprivate init?(engineText text: String) {
+        guard text.count == 32, text.allSatisfy(\.isHexDigit) else { return nil }
+        var dashed = Array(text)
+        for place in [20, 16, 12, 8] { dashed.insert("-", at: place) }
+        self.init(uuidString: String(dashed))
     }
 }

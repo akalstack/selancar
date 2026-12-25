@@ -92,7 +92,7 @@ final class MacroWatcher {
         case .later(let time): return await pause(time)
         case .go: break
         }
-        guard actions.guardian == nil else { return await pause(2) }
+        guard actions.guardian == nil, !page.engine.state.isDriven else { return await pause(2) }
         let went = await run(macro)
         if went, case .click(let target)? = macro.steps.first?.act, await isStillThere(id, target, actions) {
             // Once more, since a page that is still building itself does not listen yet.

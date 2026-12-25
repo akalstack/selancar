@@ -9,7 +9,7 @@ struct AssistantButton: View {
 
     var body: some View {
         AIItem(.chat, "button", shell.ai) {
-            let isOpen = shell.hasPanel, sign = isOpen ? .rest : shell.sign
+            let isOpen = shell.hasPanel || shell.isExtensionOpen, sign = isOpen ? .rest : shell.sign
             let shape = Rounded(Theme.buttonRadius)
             Button {
                 shell.pressAssistantButton()
@@ -83,6 +83,7 @@ struct AssistantButton: View {
     }
 
     private func label(_ isOpen: Bool, _ sign: AssistantSign) -> String {
+        if shell.isExtensionOpen { return say("Close Side Panel") }
         if isOpen { return say("Close AI panel") }
         let what = shell.view == .page ? say("Open AI panel") : say("Show all tasks")
         return switch sign {

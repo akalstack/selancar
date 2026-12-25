@@ -73,6 +73,16 @@ final class EnginePair: BrowserEngine {
         if let madeSystem { tell(madeSystem) { $0.playsProtected } }
     }
 
+    /// Only for extensions, and those live in the first engine.
+    func setGroups(_ groups: [EngineTabGroup], in window: NSWindow) {
+        main.setGroups(
+            groups.map {
+                var group = $0
+                group.pages.removeAll(where: \.playsProtected)
+                return group
+            }, in: window)
+    }
+
     func attach(to window: NSWindow) {
         windows[ObjectIdentifier(window)] = { [weak window] in window }
         main.attach(to: window)

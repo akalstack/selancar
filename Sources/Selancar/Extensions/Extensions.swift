@@ -7,12 +7,8 @@ import SelancarEngine
 /// Only the person installs, allows or changes one. Nothing here is given to AI.
 @Observable
 final class Extensions {
-    nonisolated struct Choices: Codable, Equatable, Sendable {
-        /// Only in the menu, not in the toolbar.
-        var hidden: Set<String> = []
-    }
-
-    private(set) var choices = Choices()
+    /// The ones in the toolbar.
+    private(set) var kept = KeptExtensions()
     private(set) var list: [InstalledExtension] = []
     /// The oldest is answered first.
     private(set) var questions: [ExtensionQuestion] = []
@@ -30,16 +26,20 @@ final class Extensions {
     @ObservationIgnored let choicesChanged = Signal()
 
     @ObservationIgnored let engine: (any ExtensionEngine)?
-    @ObservationIgnored let file: SavedFile<Choices>
+    @ObservationIgnored let file: SavedFile<KeptExtensions>
     @ObservationIgnored private var isChanged = false
+    @ObservationIgnored private var isLoaded = false
+    /// What the windows show buttons for.
+    @ObservationIgnored private var known: [String] = []
 
     init(engine: (any ExtensionEngine)?, file: URL?) {
         self.engine = engine
         self.file = SavedFile(file)
         engine?.extensionEvent = { [weak self] in self?.take($0) }
         Task {
-            guard let saved = await self.file.load(), !isChanged else { return }
-            choices = saved
+            if let saved = await self.file.load(), !isChanged { kept = saved }
+            isLoaded = true
+            found(known)
             choicesChanged()
         }
     }
@@ -49,6 +49,8 @@ final class Extensions {
     func take(_ event: ExtensionEvent) {
         switch event {
         case .asks(let question):
+            // A new one is never kept by itself.
+            settle()
             questions.append(question)
             questionsChanged()
         case .questionEnded(let id):
@@ -85,17 +87,35 @@ final class Extensions {
 
     func remove(_ id: String) {
         engine?.removeExtension(id)
-        change { $0.hidden.remove(id) }
+        change { $0.set(id, isKept: false) }
     }
 
-    func set(_ id: String, isInToolbar: Bool) {
-        change { if isInToolbar { $0.hidden.remove(id) } else { $0.hidden.insert(id) } }
+    func set(_ id: String, isKept: Bool) {
+        settle()
+        change { $0.set(id, isKept: isKept) }
         choicesChanged()
     }
 
-    private func change(_ body: (inout Choices) -> Void) {
+    func move(_ id: String, by steps: Int) {
+        change { $0.move(id, by: steps) }
+        choicesChanged()
+    }
+
+    /// A window has buttons for these. The first time that decides which ones stay outside.
+    func found(_ ids: [String]) {
+        known = ids
+        if isLoaded, !ids.isEmpty { settle() }
+    }
+
+    /// Before a folder is loaded or a question is asked: what comes now is new.
+    func settle() {
+        guard !kept.isSettled else { return }
+        change { $0.settle(before: known) }
+    }
+
+    private func change(_ body: (inout KeptExtensions) -> Void) {
         isChanged = true
-        body(&choices)
-        file.save(choices)
+        body(&kept)
+        file.save(kept)
     }
 }

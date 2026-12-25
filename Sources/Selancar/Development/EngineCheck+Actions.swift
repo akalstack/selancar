@@ -141,7 +141,7 @@ extension EngineCheck {
     }
 }
 
-private final class CheckGuardian: PageGuardian {
+final class CheckGuardian: PageGuardian {
     /// Paths that may be opened.
     var allowed: [String] = []
     var allowsDownload = false

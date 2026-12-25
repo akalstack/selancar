@@ -132,7 +132,7 @@ struct PageTools: View {
 
 extension ShellModel {
     /// The page the cards are about: the one in front, or one of several side by side.
-    fileprivate func pageForTools(_ layout: ShellLayout, _ tab: TabID?) -> CGRect {
+    func pageForTools(_ layout: ShellLayout, _ tab: TabID?) -> CGRect {
         let page = layout.page
         if peek != nil { return LinkPeekView.page(in: page.size).offsetBy(dx: page.minX, dy: page.minY) }
         return tab.flatMap { layout.split?.frames(in: page)[$0] } ?? page

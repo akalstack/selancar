@@ -8,8 +8,10 @@
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "chrome/browser/extensions/extension_tab_util.h"
 #include "chrome/browser/extensions/extension_view.h"
 #include "chrome/browser/extensions/extension_view_host.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/extensions/extension_action_delegate.h"
 #include "chrome/browser/ui/extensions/extension_action_view_model.h"
@@ -21,7 +23,14 @@
 #include "selancar/bridge/browser_window.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/image.h"
+#include "extensions/browser/extension_action.h"
+#include "extensions/browser/extension_action_manager.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/manifest_handlers/icons_handler.h"
 #include "selancar/bridge/native.h"
+#include "selancar/bridge/side_panel.h"
+#include "selancar/bridge/site_access.h"
 #include "ui/base/models/image_model.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_skia_rep.h"
@@ -178,6 +187,10 @@ void ExtensionButtons::Visit(SelancarExtensionVisitor visitor, void* context) {
   if (!contents || !window) {
     return;
   }
+  Profile* profile = browser_->GetProfile();
+  const auto* registry = extensions::ExtensionRegistry::Get(profile);
+  const auto* actions = extensions::ExtensionActionManager::Get(profile);
+  SidePanel* panel = window->side_panel();
   for (const auto& id : model_->GetAllActionIds()) {
     ToolbarActionViewModel* action = model_->GetActionModelForId(id);
     if (!action) {
@@ -187,13 +200,25 @@ void ExtensionButtons::Visit(SelancarExtensionVisitor visitor, void* context) {
     const std::string tooltip = base::UTF16ToUTF8(action->GetTooltip(contents));
     const gfx::ImageSkia icon =
         action->GetIcon(contents, gfx::Size(28, 28)).Rasterize(window->GetColorProvider());
-    const SharedImage image(icon.isNull() ? SkBitmap() : icon.GetRepresentation(2.0f).GetBitmap());
+    const extensions::Extension* known = registry->enabled_extensions().GetByID(id);
+    const extensions::ExtensionAction* button = known ? actions->GetExtensionAction(*known) : nullptr;
+    const int tab = contents ? extensions::ExtensionTabUtil::GetTabId(contents) : -1;
+    // Chromium draws a letter of its own. The interface has a quieter one.
+    const bool has_icon = (known && !extensions::IconsInfo::GetIcons(known).empty()) || (button && button->HasIcon(tab)) ||
+                          (button && button->default_icon());
+    const SharedImage image(icon.isNull() || !has_icon ? SkBitmap() : icon.GetRepresentation(2.0f).GetBitmap());
+    const std::string badge = button ? button->GetDisplayBadgeText(tab) : std::string();
+    const auto [access, can_change] = known ? SiteAccess::Of(*known, contents) : SiteAccess::Now{};
     const SelancarExtension extension = {
         .id = id.c_str(),
         .name = name.c_str(),
         .tooltip = tooltip.c_str(),
         .enabled = action->IsEnabled(contents),
         .icon = image.get() ? *image.get() : SelancarImage{},
+        .badge = badge.c_str(),
+        .has_panel = panel && panel->Has(id),
+        .access = access,
+        .can_change_access = can_change,
     };
     visitor(context, &extension);
   }
@@ -204,6 +229,16 @@ void ExtensionButtons::Press(const std::string& id) {
     HideActivePopup();
   } else if (model_->GetActionModelForId(id)) {
     model_->ExecuteUserAction(id, ToolbarActionViewModel::InvocationSource::kToolbarButton);
+  }
+}
+
+void ExtensionButtons::SetAccess(const std::string& id, SelancarSiteAccess access) {
+  content::WebContents* contents = browser_->GetTabStripModel()->GetActiveWebContents();
+  const extensions::Extension* extension =
+      extensions::ExtensionRegistry::Get(browser_->GetProfile())->enabled_extensions().GetByID(id);
+  if (extension && contents) {
+    SiteAccess::Set(*extension, contents, access);
+    Changed();
   }
 }
 

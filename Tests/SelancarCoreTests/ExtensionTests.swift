@@ -7,30 +7,68 @@ import Testing
         let id: Int
     }
 
-    private func row(_ count: Int, hidden: Set<Int> = [], places: Int) -> (shown: [Int], rest: [Int]) {
-        let row = ExtensionRow((0..<count).map(Item.init), hidden: hidden, places: places)
+    private func row(_ count: Int, kept: [Int] = [], places: Int) -> (shown: [Int], rest: [Int]) {
+        let row = ExtensionRow((0..<count).map(Item.init), kept: kept, places: places)
         return (row.shown.map(\.id), row.rest.map(\.id))
     }
-
-    @Test func `what fits has a button, and no menu is needed`() {
-        #expect(row(3, places: 3) == ([0, 1, 2], []))
-        #expect(ExtensionRow.places(for: (0..<3).map(Item.init), hidden: []) == 3)
+    private func places(_ count: Int, kept: [Int] = []) -> Int {
+        ExtensionRow.places(for: (0..<count).map(Item.init), kept: kept)
     }
 
-    @Test func `without enough room the last place is the menu with the rest`() {
-        #expect(row(3, places: 2) == ([0], [1, 2]))
-        #expect(row(3, places: 1) == ([], [0, 1, 2]))
-        #expect(row(3, places: 0) == ([], []))
+    @Test func `without an extension there is no button, and with one there is the same as with thirty`() {
+        #expect(places(0) == 0 && places(0, kept: [4]) == 0)
+        #expect(places(1) == 1 && places(30) == 1)
+        #expect(row(30, places: 1) == ([], Array(0..<30)))
     }
 
-    @Test func `the seventh waits in the menu, whatever room there is`() {
-        #expect(row(9, places: 7) == (Array(0..<6), [6, 7, 8]))
-        #expect(ExtensionRow.places(for: (0..<9).map(Item.init), hidden: []) == 7)
+    @Test func `kept ones stand before the button in the order of the person`() {
+        #expect(row(5, kept: [3, 0], places: 3) == ([3, 0], [1, 2, 4]))
+        #expect(places(5, kept: [3, 0]) == 3)
+        #expect(row(5, kept: [9, 3], places: 3).shown == [3], "one that is turned off has no place")
     }
 
-    @Test func `a hidden one is only in the menu`() {
-        #expect(row(3, hidden: [1], places: 3) == ([0, 2], [1]))
-        #expect(ExtensionRow.places(for: (0..<3).map(Item.init), hidden: [0, 1, 2]) == 1)
+    @Test func `the button itself is the last that goes when there is little room`() {
+        #expect(row(5, kept: [0, 1, 2], places: 2) == ([0], [1, 2, 3, 4]))
+        #expect(row(5, kept: [0, 1, 2], places: 1) == ([], [0, 1, 2, 3, 4]))
+        #expect(row(5, kept: [0, 1, 2], places: 0) == ([], []))
+    }
+
+    @Test func `whoever had extensions keeps the first three they saw`() throws {
+        var old = try JSONDecoder().decode(KeptExtensions.self, from: Data(#"{"hidden":["b"]}"#.utf8))
+        #expect(!old.isSettled)
+        old.settle(before: ["a", "b", "c", "d", "e"])
+        #expect(old.ids == ["a", "c", "d"])
+        old.settle(before: ["x"])
+        #expect(old.ids == ["a", "c", "d"], "only once")
+        let saved = try JSONDecoder().decode(KeptExtensions.self, from: JSONEncoder().encode(old))
+        #expect(saved == old)
+    }
+
+    @Test func `a new one is not kept by itself, and there are three places at most`() {
+        var kept = KeptExtensions()
+        kept.settle(before: [])
+        #expect(kept.ids.isEmpty && kept.isSettled)
+        for id in ["a", "b", "c", "d"] { kept.set(id, isKept: true) }
+        #expect(kept.ids == ["a", "b", "c"] && kept.isFull)
+        kept.set("a", isKept: true)
+        #expect(kept.ids == ["a", "b", "c"], "keeping it again moves nothing")
+        kept.move("c", by: -2)
+        #expect(kept.ids == ["c", "a", "b"])
+        kept.move("c", by: 9)
+        #expect(kept.ids == ["a", "b", "c"])
+        kept.set("b", isKept: false)
+        #expect(kept.ids == ["a", "c"])
+    }
+
+    @Test func `the open one is always among the icons of the panel`() {
+        func icons(_ count: Int, open: Int?, places: Int) -> ([Int], [Int]) {
+            let row = PanelSwitch(Array(0..<count), open: open, places: places)
+            return (row.shown, row.rest)
+        }
+        #expect(icons(3, open: 1, places: 3) == ([0, 1, 2], []))
+        #expect(icons(6, open: 0, places: 4) == ([0, 1, 2], [3, 4, 5]))
+        #expect(icons(6, open: 5, places: 4) == ([0, 1, 5], [2, 3, 4]))
+        #expect(icons(6, open: nil, places: 2) == ([0], [1, 2, 3, 4, 5]))
     }
 
     @Test(
@@ -47,20 +85,29 @@ import Testing
         #expect(Shortcut(text: pressed)?.extensionKeys == nil)
     }
 
-    @Test(arguments: [760.0, 1100, 1600, 2600], [(true, true), (true, false), (false, true), (false, false)])
-    func `a side panel lies beside the page, never over it or outside`(width: Double, open sides: (Bool, Bool)) {
-        let (sidebar, assistant) = sides
-        func layout(_ hasPanel: Bool, _ view: TabPlace.View = .page) -> ShellLayout {
+    @Test(arguments: [760.0, 1100, 1600, 2600], [TabLayout.vertical, .horizontal], [true, false])
+    func `an extension has the place of the AI panel, and there is never more than one`(
+        width: Double, tabs: TabLayout, hasAI: Bool
+    ) {
+        func layout(chat: Bool = false, list: Bool = false, program: Bool = false, _ view: TabPlace.View = .page) -> ShellLayout {
             ShellLayout(
-                window: CGSize(width: width, height: 700), isSidebarOpen: sidebar, isAssistantOpen: assistant, view: view,
-                hasSidePanel: hasPanel)
+                window: CGSize(width: width, height: 700), tabs: tabs, isSidebarOpen: true, isAssistantOpen: chat,
+                isListOpen: list,
+                hasAssistant: hasAI, view: view, isExtensionOpen: program)
         }
-        let open = layout(true), closed = layout(false), window = CGRect(x: 0, y: 0, width: width, height: 700)
-        #expect(window.contains(open.sidePanel) && open.sidePanel.width >= 150)
-        #expect(open.sidePanel.maxX == closed.page.maxX && open.sidePanel.minX == open.page.maxX + ShellLayout.margin)
-        #expect(open.page.width >= open.sidePanel.width - 1 && open.pageRest == open.page.size)
-        #expect(!window.intersects(closed.sidePanel) && !window.intersects(layout(true, .start).sidePanel))
-        #expect(open.addressBar == closed.addressBar, "opening it moves nothing in the toolbar")
+        let window = CGRect(x: 0, y: 0, width: width, height: 700)
+        let open = layout(program: true), closed = layout(), both = layout(chat: true, list: true, program: true)
+        #expect(open.extensionPanel() == open.assistantPanel && window.contains(open.extensionPanel()))
+        #expect(!window.intersects(closed.extensionPanel()))
+        #expect(both == open, "AI makes room for it")
+        #expect(!both.isAssistantOpen && !both.isListOpen && both.hasPanel)
+        #expect(!layout(program: true, .chat).isExtensionOpen && !layout(program: true, .start).isExtensionOpen)
+        if hasAI {
+            let chat = layout(chat: true)
+            #expect(open.page == chat.page && open.sheet == chat.sheet && open.addressBar == chat.addressBar)
+        }
+        if !open.isPanelFloating { #expect(open.page.maxX + ShellLayout.margin == open.extensionPanel().minX) }
+        if open.isPanelFloating { #expect(open.page == closed.page) }
     }
 
     @Test(arguments: [760.0, 1100, 1360, 2600], [(true, SidebarSide.left), (true, .right), (false, .left)])

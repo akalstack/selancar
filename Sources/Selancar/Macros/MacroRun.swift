@@ -236,6 +236,7 @@ final class MacroRun: Identifiable {
         guard let page = model.page?.itself.engine as? any PageActions & PageEngine else {
             throw MacroStop(kind: .page, text: say("The page is not loaded."))
         }
+        guard !page.state.isDriven else { throw MacroStop(kind: .page, text: say("An extension controls this page.")) }
         return page
     }
 

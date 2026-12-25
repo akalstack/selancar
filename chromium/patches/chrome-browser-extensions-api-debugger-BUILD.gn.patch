@@ -1,0 +1,12 @@
+diff --git a/chrome/browser/extensions/api/debugger/BUILD.gn b/chrome/browser/extensions/api/debugger/BUILD.gn
+index d0bf5a034f..cf1f847065 100644
+--- a/chrome/browser/extensions/api/debugger/BUILD.gn
++++ b/chrome/browser/extensions/api/debugger/BUILD.gn
+@@ -44,6 +44,7 @@ source_set("debugger") {
+     "//extensions/common:extension_features",
+     "//pdf:buildflags",
+     "//pdf:features",
++    "//selancar:hooks",
+     "//ui/base",
+     "//ui/gfx",
+     "//ui/strings:ui_strings",

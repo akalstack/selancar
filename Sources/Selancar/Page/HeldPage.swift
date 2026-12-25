@@ -103,7 +103,8 @@ final class PageHolder {
 
     private func openChat(ifOver point: CGPoint, with item: HeldPage) {
         let isOver =
-            shell.view == .page && !shell.hasPanel && stage.layout.assistantButton.insetBy(dx: -8, dy: -8).contains(point)
+            shell.view == .page && !shell.hasPanel && !shell.isExtensionOpen
+            && stage.layout.assistantButton.insetBy(dx: -8, dy: -8).contains(point)
             && ChatDrop(item).flatMap(shell.accepts) != nil
         guard isOver else {
             opening?.cancel()

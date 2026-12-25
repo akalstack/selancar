@@ -41,6 +41,9 @@ public struct TabGroup: Identifiable, Equatable, Sendable, Codable {
     public struct ID: Hashable, Sendable, Codable {
         private let rawValue: UUID
         public init() { rawValue = UUID() }
+        /// The same number names it for the web engine, so an extension that groups tabs means the same group.
+        public init(_ number: UUID) { rawValue = number }
+        public var number: UUID { rawValue }
     }
 
     public enum Color: String, CaseIterable, Sendable, Codable, Identifiable {

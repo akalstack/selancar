@@ -32,10 +32,12 @@
 #include "extensions/common/manifest_handlers/description_info.h"
 #include "extensions/common/manifest_handlers/icons_handler.h"
 #include "extensions/common/manifest_handlers/options_page_info.h"
+#include "extensions/common/mojom/api_permission_id.mojom.h"
 #include "extensions/common/permissions/permissions_data.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/image.h"
 #include "selancar/bridge/page.h"
+#include "selancar/bridge/site_access.h"
 #include "ui/gfx/image/image.h"
 
 namespace selancar {
@@ -131,6 +133,8 @@ void ExtensionCenter::Ask(content::WebContents* contents,
       base::WriteJson(base::DictValue()
                           .Set("id", extension ? extension->id() : std::string())
                           .Set("name", extension ? extension->name() : std::string())
+                          .Set("drives", extension && extension->permissions_data()->HasAPIPermission(
+                                                          extensions::mojom::APIPermissionID::kDebugger))
                           .Set("permissions", std::move(permissions)))
           .value_or("{}");
   const SharedImage icon(prompt->icon().IsEmpty() ? SkBitmap() : prompt->icon().AsBitmap());
@@ -271,7 +275,8 @@ void ExtensionCenter::Changed() {
   Client().extensions_list_changed(Client().context, id_);
 }
 
-void ExtensionCenter::OnExtensionLoaded(content::BrowserContext*, const extensions::Extension*) {
+void ExtensionCenter::OnExtensionLoaded(content::BrowserContext* context, const extensions::Extension* extension) {
+  SiteAccess::Loaded(context, *extension);
   Changed();
 }
 

@@ -172,7 +172,7 @@ final class ShellModel {
     @ObservationIgnored var cancelHold: (() -> Void)?
     /// Pages that come into view next glide to their places instead of being there at once.
     @ObservationIgnored var arrival: LayerSpring?
-    @ObservationIgnored private var lastID: TabID?
+    @ObservationIgnored private(set) var lastID: TabID?
     @ObservationIgnored var usage = Preferences.load("usage", CommandUsage())
     /// AI, which all windows of the profile share.
     let profile: ProfileAI
@@ -310,7 +310,7 @@ final class ShellModel {
             stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
         }
         extensions.didChange = { [unowned self] in stage?.arrange(nil) }
-        extensions.panelChanged = { [unowned self] in stage?.arrange(motion.panelSpring()) }
+        extensions.panelChanged = { [unowned self] in extensionPanelChanged($0) }
         followExtensions()
         look.didChangeTabs.listen(self) { [unowned self] in
             isPeeking = false
@@ -362,6 +362,10 @@ final class ShellModel {
     var view: TabPlace.View { tab?.place.view ?? .start }
     /// What the AI panel shows. Everything about it is in `ShellModel+Panel`.
     var panel = PanelContent.page
+    /// The page of an extension is in the panel, and not AI. Everything about it is in `ShellModel+Extensions`.
+    var isExtensionInFront = false
+    /// What AI showed in the panel before an extension took its place.
+    @ObservationIgnored var beneathExtension: PanelContent?
     /// What the list of tasks lies over.
     @ObservationIgnored var beneathList = PanelContent.page
     /// What is typed for tasks that have no tab of the person, and for a new one from the list.
@@ -412,9 +416,9 @@ final class ShellModel {
             assistantWidth: sides.panel,
             signWidth: sign.width, hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil,
             isFullScreen: isFullScreen,
-            extensionCount: extensions.places, hasSidePanel: extensions.panel != nil, hasProfileRow: hasProfileRow)
+            extensionCount: extensions.places, isExtensionOpen: isExtensionOpen, hasProfileRow: hasProfileRow)
         layout.isCustomizing = customizer.isOpen && view == .start
-        layout.hasCards = layout.isSidePanelOpen || heldSplit != nil || splitInView(in: layout.page.size) != nil
+        layout.hasCards = heldSplit != nil || splitInView(in: layout.page.size) != nil
         layout.split = view == .page ? heldSplit ?? splitInView(in: layout.page.size) : nil
         if layout.split != nil {
             // Each page has its own.
@@ -647,6 +651,7 @@ final class ShellModel {
     func showPage(from origin: ActionOrigin) {
         guard let tab, tab.page != nil, view == .chat else { return }
         tab.isPanelOpen = true
+        bringAIForward()
         show(.page, from: origin)
     }
 
@@ -1039,6 +1044,9 @@ final class ShellModel {
         case .useSkill(let skill):
             closeBar(from: origin)
             use(skill, from: origin)
+        case .pressExtension(let id):
+            closeBar(from: origin)
+            extensions.press(id)
         case .runMacro(let id):
             closeBar(from: origin)
             if let macro = macros[id] { runMacro(macro) }
@@ -1163,7 +1171,10 @@ final class ShellModel {
     private func step(to next: TabPlace.View, from origin: ActionOrigin) {
         guard let tab else { return }
         let old = view
-        if old == .chat, next == .page { tab.isPanelOpen = true }
+        if old == .chat, next == .page {
+            tab.isPanelOpen = true
+            bringAIForward()
+        }
         tab.place.show(next)
         // Between the input and a page there is nothing to carry over, so it switches at once.
         let spring: LayerSpring? =
@@ -1267,8 +1278,8 @@ final class ShellModel {
             .openAddress, .openCommands, .focusTabs, .toggleTabLayout, .toggleTabSize, .settings, .setup,
             .toggleAssistant, .showTasks, .newChat:
             true
-        case .widenPanel: hasPanel && sides.panel < ShellLayout.assistantWidths.upperBound
-        case .narrowPanel: hasPanel && sides.panel > ShellLayout.assistantWidths.lowerBound
+        case .widenPanel: (hasPanel || isExtensionOpen) && sides.panel < ShellLayout.assistantWidths.upperBound
+        case .narrowPanel: (hasPanel || isExtensionOpen) && sides.panel > ShellLayout.assistantWidths.lowerBound
         }
     }
 

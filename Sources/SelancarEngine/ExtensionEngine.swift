@@ -7,16 +7,53 @@ public struct ExtensionButton: Identifiable {
     public var tooltip: String
     /// On the page that is shown.
     public var isEnabled: Bool
-    /// With its badge.
+    /// With its badge. Nil when it brings none.
     public var icon: NSImage?
+    /// What stands on the icon, such as a number.
+    public var badge: String
+    /// It can show a page of its own beside the page that is shown.
+    public var hasPanel: Bool
+    /// To the site that is shown.
+    public var access: ExtensionAccess
+    public var canChangeAccess: Bool
 
-    public init(id: String, name: String, tooltip: String, isEnabled: Bool, icon: NSImage?) {
+    public init(
+        id: String, name: String, tooltip: String, isEnabled: Bool, icon: NSImage?, badge: String = "", hasPanel: Bool = false,
+        access: ExtensionAccess = .none, canChangeAccess: Bool = false
+    ) {
+        (self.badge, self.hasPanel, self.access, self.canChangeAccess) = (badge, hasPanel, access, canChangeAccess)
         self.id = id
         self.name = name
         self.tooltip = tooltip
         self.isEnabled = isEnabled
         self.icon = icon
     }
+}
+
+public enum ExtensionAccess: Sendable {
+    /// It never asked for this site, or no extension may read this page.
+    case none
+    case onClick
+    case reads
+    /// This site and all others.
+    case readsAll
+    /// The person keeps it away from here.
+    case off
+}
+
+public enum ExtensionDriving: Sendable {
+    case began
+    /// The person stopped it before, and it tries again.
+    case wanted
+}
+
+/// An extension that controls a page, or wants to again.
+public struct PageDriver: Equatable, Sendable {
+    public let id: String
+    public let name: String
+    public let state: ExtensionDriving
+
+    public init(id: String, name: String, state: ExtensionDriving) { (self.id, self.name, self.state) = (id, name, state) }
 }
 
 /// What an extension may do, in the engine's words.
@@ -84,13 +121,16 @@ public struct ExtensionQuestion: Identifiable {
     public let name: String
     public let permissions: [ExtensionPermission]
     public let icon: NSImage?
+    /// It can control pages by itself, with rules of its own.
+    public let drives: Bool
     /// Nil when no page asks: the list in Settings does, or the extension itself.
     public weak var page: (any PageEngine)?
 
     public init(
-        id: UInt64, kind: Kind, name: String, permissions: [ExtensionPermission], icon: NSImage? = nil,
+        id: UInt64, kind: Kind, name: String, permissions: [ExtensionPermission], icon: NSImage? = nil, drives: Bool = false,
         page: (any PageEngine)? = nil
     ) {
+        self.drives = drives
         (self.id, self.kind, self.name, self.permissions) = (id, kind, name, permissions)
         (self.icon, self.page) = (icon, page)
     }
@@ -123,6 +163,15 @@ public protocol ExtensionEngine: AnyObject {
     /// - Returns: Whether an extension took them.
     func pressKeys(_ event: NSEvent, in window: NSWindow) -> Bool
     func closeSidePanel(in window: NSWindow)
+    /// As if its button was pressed, and never closes it.
+    func openSidePanel(_ id: String, in window: NSWindow)
+    /// Something else lies over the panel. It keeps its page, and its button brings it back.
+    func coverSidePanel(_ isCovered: Bool, in window: NSWindow)
+    /// For the site that is shown there. It counts from the next load of the page on.
+    func setAccess(_ access: ExtensionAccess, of id: String, in window: NSWindow)
+    /// In all tabs of the profile. It cannot begin again by itself.
+    func stopDriving(_ id: String, on page: any PageEngine)
+    func allowDriving(_ id: String, on page: any PageEngine)
 
     /// Each window has its own buttons, because they are about the page in it.
     func setExtensionDelegate(_ delegate: any ExtensionEngineDelegate, in window: NSWindow)
@@ -140,7 +189,8 @@ public protocol ExtensionEngineDelegate: AnyObject {
     func extensionPopupDidResize(to size: CGSize)
     func extensionPopupDidClose()
     /// Also when another one takes the place of the one that is open.
-    func extensionDidOpenSidePanel(_ id: String, name: String, view: NSView)
+    /// - Parameter isByTab: Nobody asked for it. The tab that comes into view has it.
+    func extensionDidOpenSidePanel(_ id: String, name: String, view: NSView, isByTab: Bool)
     func extensionSidePanelDidClose()
 }
 

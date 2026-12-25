@@ -9,6 +9,7 @@
 #include "base/containers/span.h"
 #include "base/no_destructor.h"
 #include "selancar/bridge/browser_window.h"
+#include "selancar/bridge/drivers.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/extension_center.h"
 #include "selancar/bridge/forms.h"
@@ -99,6 +100,8 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .can_keep_passkeys = &selancar::Passkeys::CanKeep,
                           .show_device_sheet = &selancar::ShowDeviceSheet,
                           .ask_about_extension = &selancar::ExtensionCenter::Ask,
+                          .may_debug = &selancar::Drivers::May,
+                          .debugger_began = &selancar::Drivers::Began,
                           .extension_failed = &selancar::ExtensionCenter::Failed,
                           .create_share_picker = &selancar::CreateSharePicker,
                           .create_share_mark = &selancar::CreateShareMark,

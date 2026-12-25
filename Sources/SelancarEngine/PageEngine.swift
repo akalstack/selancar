@@ -38,6 +38,9 @@ public struct PageState {
     public var needsProtection = false
     /// What the server said about the page that is there now.
     public var answer = SiteAnswer()
+    /// An extension that controls it, or wants to again.
+    public var driver: PageDriver?
+    public var isDriven: Bool { driver?.state == .began }
 
     public init() {}
 }
@@ -362,6 +365,8 @@ public protocol BrowserEngine: AnyObject {
     func reach(ofSite site: String) async -> String?
     /// The tabs of a window in order, told after every change. Extensions see the same order.
     func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?, in window: NSWindow)
+    /// The groups of these pages, for extensions. Counts from the next `arrange` on.
+    func setGroups(_ groups: [EngineTabGroup], in window: NSWindow)
     /// This window shows pages, and is the one in front now.
     func attach(to window: NSWindow)
     /// The window is closing. Its pages are closed already.
@@ -428,6 +433,7 @@ extension BrowserEngine {
     public var passwords: (any PasswordEngine)? { nil }
     public var forms: (any FormEngine)? { nil }
     public func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?, in window: NSWindow) {}
+    public func setGroups(_ groups: [EngineTabGroup], in window: NSWindow) {}
     public func attach(to window: NSWindow) {}
     public func detach(from window: NSWindow) {}
     public func sibling(folder: String) -> (any BrowserEngine)? { nil }
@@ -540,6 +546,26 @@ public protocol BrowserEngineDelegate: AnyObject {
     func engineDidOpen(_ page: any PageEngine, inBackground: Bool)
     /// The page that asked for it is closed already, or it was no page.
     func engineDidStart(_ download: any PageDownload)
+    /// An extension changed the groups of the window. These are all there are now.
+    func engineDidGroup(_ groups: [EngineTabGroup])
+}
+
+extension BrowserEngineDelegate {
+    public func engineDidGroup(_ groups: [EngineTabGroup]) {}
+}
+
+/// A group of tabs the way extensions see it.
+public struct EngineTabGroup {
+    public var id: UUID
+    public var name: String
+    /// As extensions count them, from 0 to 8.
+    public var color: Int
+    public var isFolded: Bool
+    public var pages: [any PageEngine]
+
+    public init(id: UUID, name: String, color: Int, isFolded: Bool, pages: [any PageEngine]) {
+        (self.id, self.name, self.color, self.isFolded, self.pages) = (id, name, color, isFolded, pages)
+    }
 }
 
 extension PageEngineDelegate {

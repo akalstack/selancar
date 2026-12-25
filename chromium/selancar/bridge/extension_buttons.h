@@ -33,6 +33,8 @@ class ExtensionButtons : public ExtensionsToolbarViewModel::Delegate,
 
   void Visit(SelancarExtensionVisitor visitor, void* context);
   void Press(const std::string& id);
+  // See `extension_set_access` in selancar_bridge.h.
+  void SetAccess(const std::string& id, SelancarSiteAccess access);
   // The keys for its button. Whether this window has it.
   bool PressKeys(const std::string& id);
 

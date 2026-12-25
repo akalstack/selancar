@@ -5,11 +5,17 @@ import Testing
 
 @testable import Selancar
 
-private final class PretendExtensions: ExtensionEngine {
+final class PretendExtensions: ExtensionEngine {
     var extensionEvent: (ExtensionEvent) -> Void = { _ in }
     var answers: [ExtensionQuestion.ID: [Bool]] = [:]
     var installed: [InstalledExtension] = []
     var buttons: [ExtensionButton] = []
+    weak var delegate: (any ExtensionEngineDelegate)?
+    var views: [String: NSView] = [:]
+    var panel: String?
+    var isCovered = false
+    var given: [(String, ExtensionAccess)] = []
+    var stopped: [String] = []
 
     func reply(to question: ExtensionQuestion.ID, _ isAllowed: Bool) { answers[question, default: []].append(isAllowed) }
     func installedExtensions() async throws(PageControlError) -> [InstalledExtension] { installed }
@@ -18,8 +24,20 @@ private final class PretendExtensions: ExtensionEngine {
     func setExtension(_ id: String, keys: String, for command: String) {}
     func removeExtension(_ id: String) { installed.removeAll { $0.id == id } }
     func pressKeys(_ event: NSEvent, in window: NSWindow) -> Bool { false }
-    func closeSidePanel(in window: NSWindow) {}
-    func setExtensionDelegate(_ delegate: any ExtensionEngineDelegate, in window: NSWindow) {}
+    func closeSidePanel(in window: NSWindow) {
+        panel = nil
+        delegate?.extensionSidePanelDidClose()
+    }
+    func openSidePanel(_ id: String, in window: NSWindow) {
+        isCovered = false
+        panel = id
+        delegate?.extensionDidOpenSidePanel(id, name: id, view: views[id, default: NSView()], isByTab: false)
+    }
+    func coverSidePanel(_ covered: Bool, in window: NSWindow) { isCovered = covered }
+    func setAccess(_ access: ExtensionAccess, of id: String, in window: NSWindow) { given.append((id, access)) }
+    func stopDriving(_ id: String, on page: any PageEngine) { stopped.append(id) }
+    func allowDriving(_ id: String, on page: any PageEngine) {}
+    func setExtensionDelegate(_ delegate: any ExtensionEngineDelegate, in window: NSWindow) { self.delegate = delegate }
     func extensionButtons(in window: NSWindow) -> [ExtensionButton] { buttons }
     func pressExtension(_ id: String, in window: NSWindow) {}
     func loadExtension(at folder: URL) async -> String? { nil }
@@ -69,16 +87,40 @@ extension AppTests {
             #expect(engine.answers.isEmpty && all.questions.isEmpty)
         }
 
-        @Test func `more extensions than fit are all within reach`() {
-            engine.buttons = (0..<9).map {
-                ExtensionButton(id: "\($0)", name: "Number \($0)", tooltip: "", isEnabled: true, icon: nil)
-            }
+        private func button(_ id: String) -> ExtensionButton {
+            ExtensionButton(id: id, name: "Number \(id)", tooltip: "", isEnabled: true, icon: nil)
+        }
+
+        @Test func `a new extension goes into the button, and the person keeps it outside`() {
             let model = ExtensionsModel(engine: engine, all: all), window = NSWindow()
             window.isReleasedWhenClosed = false
             model.attach(to: window)
-            all.set("0", isInToolbar: false)
-            let row = model.row(places: model.places)
-            #expect(row.shown.map(\.id) == ["1", "2", "3", "4", "5", "6"] && row.rest.map(\.id) == ["0", "7", "8"])
+            #expect(model.places == 0)
+            engine.extensionEvent(.asks(question(1)))
+            engine.buttons = [button("a"), button("b")]
+            engine.delegate?.extensionButtonsDidChange()
+            #expect(model.places == 1 && model.row(places: 1).shown.isEmpty)
+            all.set("b", isKept: true)
+            #expect(model.places == 2 && model.row(places: 2).shown.map(\.id) == ["b"])
+        }
+
+        @Test func `a card says that an extension which controls pages has rules of its own`() {
+            func height(_ drives: Bool) -> CGFloat {
+                ExtensionCard.height(
+                    ExtensionQuestion(
+                        id: 1, kind: .install, name: "Tides", permissions: [ExtensionPermission(text: "Read pages")],
+                        drives: drives))
+            }
+            #expect(height(true) > height(false) + 30)
+        }
+
+        @Test func `the list finds an extension by a part of its name`() {
+            let all = ["Notes", "Übersetzer", "Tide tables"].map {
+                ExtensionButton(id: $0, name: $0, tooltip: "", isEnabled: true, icon: nil)
+            }
+            #expect(ExtensionList.found("tide", in: all).map(\.name) == ["Tide tables"])
+            #expect(ExtensionList.found("uber", in: all).map(\.name) == ["Übersetzer"])
+            #expect(ExtensionList.found("  ", in: all).count == 3)
         }
 
         @Test func `AI can neither read nor change extensions in Settings`() throws {

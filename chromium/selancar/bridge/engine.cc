@@ -13,8 +13,12 @@
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/json/json_reader.h"
+#include "base/json/json_writer.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/token.h"
+#include "base/values.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
@@ -45,13 +49,18 @@
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
+#include "components/tab_groups/tab_group_color.h"
+#include "components/tab_groups/tab_group_visual_data.h"
 #include "content/public/browser/web_contents.h"
+#include "chrome/browser/ui/tabs/tab_group.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/common/extension.h"
 #include "selancar/bridge/browser_window.h"
 #include "selancar/bridge/devices.h"
 #include "selancar/bridge/docked_tools.h"
 #include "selancar/bridge/downloads.h"
+#include "selancar/bridge/drivers.h"
 #include "selancar/bridge/extension_buttons.h"
 #include "selancar/bridge/extension_center.h"
 #include "selancar/bridge/extension_keys.h"
@@ -189,6 +198,7 @@ const SelancarEngine kTable = {
     .page_activate = [](SelancarPageID id) { Engine::Get().Activate(id); },
     .page_move = [](SelancarPageID id, SelancarWindowID window, int index,
                     bool pinned) { Engine::Get().Move(id, window, index, pinned); },
+    .window_group = [](SelancarWindowID window, const char* json) { Engine::Get().Group(window, json); },
     .page_view = [](SelancarPageID id) -> void* {
       Page* page = Engine::Get().Find(id);
       return page ? page->NativeView() : nullptr;
@@ -644,6 +654,26 @@ const SelancarEngine kTable = {
             window->side_panel()->Close();
           }
         },
+    .side_panel_open =
+        [](SelancarWindowID id, const char* extension) {
+          if (SelancarWindow* window = Engine::Get().WindowFor(id)) {
+            window->side_panel()->Open(extension);
+          }
+        },
+    .side_panel_cover =
+        [](SelancarWindowID id, bool covered) {
+          if (SelancarWindow* window = Engine::Get().WindowFor(id)) {
+            window->side_panel()->set_covered(covered);
+          }
+        },
+    .extension_set_access =
+        [](SelancarWindowID window, const char* id, SelancarSiteAccess access) {
+          if (ExtensionButtons* buttons = Engine::Get().ExtensionsOf(window)) {
+            buttons->SetAccess(id, access);
+          }
+        },
+    .extension_stop_driving = &Drivers::Stop,
+    .extension_allow_driving = &Drivers::Allow,
     .extensions_key =
         [](SelancarWindowID id, void* event) {
           SelancarWindow* window = Engine::Get().WindowFor(id);
@@ -1195,6 +1225,7 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
         Passwords::Forget(id);
         Forms::Forget(id);
         ExtensionCenter::Forget(id);
+        Drivers::Forget(id);
         pages_.erase(id);
         if (!interface_acts_) {
           client_->page_closed(context, id);
@@ -1216,6 +1247,7 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
       Passwords::Forget(old_id);
       Forms::Forget(old_id);
       ExtensionCenter::Forget(old_id);
+      Drivers::Forget(old_id);
       pages_.erase(old_id);
       pages_[id] = std::make_unique<Page>(id, replace->new_contents);
       client_->page_replaced(context, old_id, id);
@@ -1279,6 +1311,155 @@ void Engine::OnTabPinnedStateChanged(tabs::TabHandle handle) {
     const SelancarPageID id = IdOf(tab->GetContents());
     if (TabStripModel* tabs = Find(id, &index)) {
       client_->page_moved(client_->context, id, index, tabs->IsTabPinned(index));
+    }
+  }
+}
+
+void Engine::TabGroupedStateChanged(TabStripModel* model,
+                                    std::optional<tab_groups::TabGroupId>,
+                                    std::optional<tab_groups::TabGroupId>,
+                                    tabs::TabHandle) {
+  TellGroups(model);
+}
+
+void Engine::OnTabGroupChanged(const TabGroupChange& change) {
+  if (change.type == TabGroupChange::kVisualsChanged) {
+    TellGroups(change.model);
+  }
+}
+
+void Engine::TellGroups(TabStripModel* model) {
+  if (interface_acts_ || is_moving_ || !model->SupportsTabGroups()) {
+    return;
+  }
+  base::ListValue all;
+  std::map<tab_groups::TabGroupId, base::ListValue> pages;
+  std::vector<tab_groups::TabGroupId> order;
+  for (int index = 0; index < model->count(); ++index) {
+    const std::optional<tab_groups::TabGroupId> group = model->GetTabGroupForTab(index);
+    // A page that is just being made has no number yet, and comes with its own message.
+    if (group && model->group_model()->ContainsTabGroup(*group)) {
+      if (!pages.contains(*group)) {
+        order.push_back(*group);
+      }
+      pages[*group].Append(IdOf(model->GetWebContentsAt(index)));
+    }
+  }
+  for (const tab_groups::TabGroupId& group : order) {
+    const tab_groups::TabGroupVisualData* look = model->group_model()->GetTabGroup(group)->visual_data();
+    all.Append(base::DictValue()
+                   .Set("id", group.token().ToString())
+                   .Set("name", look ? base::UTF16ToUTF8(look->title()) : std::string())
+                   .Set("color", look ? static_cast<int>(look->color()) : 0)
+                   .Set("folded", look && look->is_collapsed())
+                   .Set("pages", std::move(pages[group])));
+  }
+  client_->groups_changed(client_->context, WindowOf(model), base::WriteJson(all).value_or("[]").c_str());
+}
+
+// The interface has the groups of the person. Chromium gets the same ones, so that extensions see them. Tabs only change
+// their group when it is another one, because each change is an event for the extensions.
+void Engine::Group(SelancarWindowID window, const std::string& json) {
+  TabStripModel* tabs = TabsOf(window);
+  std::optional<base::DictValue> wish = base::JSONReader::ReadDict(json, base::JSON_PARSE_RFC);
+  if (!tabs || !tabs->SupportsTabGroups() || !wish) {
+    return;
+  }
+  base::AutoReset<bool> acting(&interface_acts_, true);
+  struct Wanted {
+    tab_groups::TabGroupId id;
+    tab_groups::TabGroupVisualData look;
+  };
+  std::map<SelancarPageID, tab_groups::TabGroupId> groups;
+  std::vector<Wanted> looks;
+  if (const base::ListValue* list = wish->FindList("groups")) {
+    for (const base::Value& value : *list) {
+      const base::DictValue& one = value.GetDict();
+      const std::string* id = one.FindString("id");
+      const std::string* name = one.FindString("name");
+      const std::optional<base::Token> token = id ? base::Token::FromString(*id) : std::nullopt;
+      const base::ListValue* pages = one.FindList("pages");
+      const int color = one.FindInt("color").value_or(0);
+      if (!token || token->is_zero() || !pages || color < 0 ||
+          color >= static_cast<int>(tab_groups::TabGroupColorId::kNumEntries)) {
+        continue;
+      }
+      const auto group = tab_groups::TabGroupId::FromRawToken(*token);
+      looks.push_back({group, tab_groups::TabGroupVisualData(base::UTF8ToUTF16(name ? *name : std::string()),
+                                                             static_cast<tab_groups::TabGroupColorId>(color),
+                                                             one.FindBool("folded").value_or(false))});
+      for (const base::Value& page : *pages) {
+        groups.emplace(page.GetInt(), group);
+      }
+    }
+  }
+  std::vector<SelancarPageID> order;
+  if (const base::ListValue* list = wish->FindList("order")) {
+    for (const base::Value& page : *list) {
+      // Some may be in no window of Chromium any more.
+      if (int index = 0; Find(page.GetInt(), &index) == tabs) {
+        order.push_back(page.GetInt());
+      }
+    }
+  }
+  const auto wanted = [&](SelancarPageID page) -> std::optional<tab_groups::TabGroupId> {
+    auto found = groups.find(page);
+    return found == groups.end() ? std::nullopt : std::optional(found->second);
+  };
+  const auto is_right = [&] {
+    for (size_t index = 0; index < order.size(); ++index) {
+      const int place = static_cast<int>(index);
+      if (!tabs->ContainsIndex(place) || IdOf(tabs->GetWebContentsAt(place)) != order[index] ||
+          tabs->GetTabGroupForTab(place) != wanted(order[index])) {
+        return false;
+      }
+    }
+    return true;
+  };
+  const auto regroup = [&] {
+    for (const SelancarPageID page : order) {
+      int index = 0;
+      Find(page, &index);
+      const std::optional<tab_groups::TabGroupId> now = tabs->GetTabGroupForTab(index), next = wanted(page);
+      if (now == next || tabs->IsTabPinned(index)) {
+        continue;
+      }
+      if (next) {
+        tabs->AddToGroupForRestore({index}, *next);
+      } else {
+        tabs->RemoveFromGroup(std::vector<int>{index});
+      }
+    }
+  };
+  if (!is_right()) {
+    regroup();
+    // Chromium keeps the tabs of a group together, and can have moved some for that. Then once more, without groups in the way.
+    if (!is_right()) {
+      std::vector<int> grouped;
+      for (int index = 0; index < tabs->count(); ++index) {
+        if (tabs->GetTabGroupForTab(index)) {
+          grouped.push_back(index);
+        }
+      }
+      if (!grouped.empty()) {
+        tabs->RemoveFromGroup(grouped);
+      }
+      for (size_t index = 0; index < order.size(); ++index) {
+        int from = 0;
+        Find(order[index], &from);
+        if (from != static_cast<int>(index)) {
+          tabs->MoveWebContentsAt(from, static_cast<int>(index), /*select_after_move=*/false);
+        }
+      }
+      regroup();
+    }
+  }
+  for (const Wanted& one : looks) {
+    if (tabs->group_model()->ContainsTabGroup(one.id)) {
+      const tab_groups::TabGroupVisualData* now = tabs->group_model()->GetTabGroup(one.id)->visual_data();
+      if (!now || *now != one.look) {
+        tabs->ChangeTabGroupVisuals(one.id, one.look);
+      }
     }
   }
 }

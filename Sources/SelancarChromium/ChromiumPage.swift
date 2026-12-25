@@ -80,6 +80,7 @@ final class ChromiumPage: ReaderPage {
         view.subviews.forEach { if $0 !== gate { $0.removeFromSuperview() } }
         gate?.target = nil
         (page, tools, edge) = (nil, nil, nil)
+        state.driver = nil
         room.close()
     }
 
@@ -91,6 +92,24 @@ final class ChromiumPage: ReaderPage {
     private func control() {
         bridge.page_control(id, isInUse)
         bridge.page_guard(id, guardian != nil)
+    }
+
+    // MARK: An extension controls it
+
+    /// The person closed the line of this one, so it does not ask again until they use it.
+    var refusedDriver: String?
+
+    /// - Parameter driver: Nil when the one with this id ended.
+    func driven(by driver: PageDriver?, extension id: String) {
+        if let driver {
+            // One that only wants to does not hide the one that does.
+            if driver.state == .wanted, state.isDriven || refusedDriver == id { return }
+        } else if state.driver?.id != id {
+            return
+        }
+        guard state.driver != driver else { return }
+        state.driver = driver
+        delegate?.pageDidChange(self)
     }
 
     // MARK: Changes

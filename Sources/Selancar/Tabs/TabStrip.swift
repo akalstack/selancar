@@ -888,7 +888,11 @@ private struct TabCell: View {
                 icon.opacity(hidesIcon(size) ? 0 : isFaded || tab.isEarlier ? Theme.presence(0.6) : 1).overlay(
                     alignment: .bottomTrailing
                 ) {
-                    if let mark, showsPage || mark != .working {
+                    if let driver = page?.driver, driver.state == .began {
+                        DriverMark(shell: shell, driver: driver)
+                            .padding(1.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
+                            .offset(x: 4, y: 4).transition(.opacity)
+                    } else if let mark, showsPage || mark != .working {
                         AgentMarkView(mark: mark)
                             .padding(1.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
                             .offset(x: 3.5, y: 3.5).transition(.opacity)
@@ -1029,6 +1033,7 @@ private struct TabCell: View {
 
     private var facts: String {
         var facts: [String] = []
+        if let driver = page?.driver, driver.state == .began { facts.append(say("\(driver.name) is controlling this tab")) }
         if let mark { facts.append(mark.label) }
         if tab.isApp { facts.append(say("App")) } else if isPinned { facts.append(say("Pinned")) }
         if let group = tab.groupID.flatMap({ shell.store.tabs[group: $0] }) { facts.append(say("In group \(group.displayName)")) }

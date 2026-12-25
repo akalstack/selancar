@@ -40,11 +40,14 @@ extension ShellModel {
     }
 
     private func tellInstalled(_ id: String, _ name: String) {
+        extensions.arriving = id
         guard PasswordExtensions.contains(id), space.passwords.offersToLeave(to: id) else {
             return notify(
                 Notice(
-                    text: say("\(name) is installed."), action: (say("Settings"), { [unowned self] in openSettings(.extensions) })
-                ))
+                    text: say("\(name) is installed."),
+                    action: space.extensions.kept.isFull
+                        ? (say("Settings"), { [unowned self] in openSettings(.extensions) })
+                        : (say("Keep in Toolbar"), { [unowned self] in space.extensions.set(id, isKept: true) })))
         }
         // Two places that both ask to save would only confuse.
         notify(
@@ -80,15 +83,26 @@ struct ExtensionCard: View {
     }
 
     private static func lines(_ question: ExtensionQuestion) -> [(text: String, isDetail: Bool)] {
-        question.permissions.flatMap {
-            [($0.text, false)] + $0.details.flatMap { $0.split(separator: "\n") }.map { (String($0), true) }
-        }
+        // First, because it is what nobody expects.
+        (question.drives
+            ? [
+                (say("Control pages by itself"), false),
+                (
+                    say(
+                        "It has rules of its own. The cards that ask you before Selancar’s AI does something do not protect you here."
+                    ), true
+                ),
+            ] : [])
+            + question.permissions.flatMap {
+                [($0.text, false)] + $0.details.flatMap { $0.split(separator: "\n") }.map { (String($0), true) }
+            }
     }
 
     var body: some View {
         let lines = Self.lines(question)
         PageCard(
-            title: Self.title(question), detail: question.permissions.isEmpty ? say("It needs no permission") : say("It can"),
+            title: Self.title(question),
+            detail: question.permissions.isEmpty && !question.drives ? say("It needs no permission") : say("It can"),
             help: question.name, cutsTitle: .middle
         ) {
             if let icon = question.icon {

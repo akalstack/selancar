@@ -3,7 +3,8 @@ import SelancarCore
 import SelancarEngine
 import SwiftUI
 
-/// An extension's own page beside the tab. The page belongs to the engine.
+/// An extension's own page in the panel, where the chat and the list of tasks are at other times. Like those it is one
+/// surface, and only what is on it changes. The page belongs to the engine.
 final class ExtensionPanelView: SurfaceView {
     private static let header = ShellLayout.chatHeader
     private let shell: ShellModel
@@ -13,7 +14,9 @@ final class ExtensionPanelView: SurfaceView {
     init(shell: ShellModel) {
         self.shell = shell
         title = HostView.of(PanelTitle(shell: shell), shell.motion, shell.space.look)
-        super.init(fill: Theme.surface, border: Theme.hairline, radius: Theme.buttonRadius, clips: true)
+        super.init(fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true, ground: .pageLayer)
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
         setAccessibilityLabel(say("Side panel"))
         addSubview(title)
         isHidden = true
@@ -21,24 +24,40 @@ final class ExtensionPanelView: SurfaceView {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    /// - Parameter place: Where it rests. Closed, that is outside the window.
-    func arrange(at place: CGRect, isOpen: Bool, with spring: LayerSpring?) {
+    override func accessibilityChildren() -> [Any]? {
+        NSAccessibility.unignoredChildren(from: [title, content].compactMap { $0 })
+    }
+
+    /// - Parameter trades: The chat or the list was in this place before, or is there next.
+    func arrange(_ layout: ShellLayout, trades: Bool, with spring: LayerSpring?, motion: MotionSettings) {
+        let isOpen = layout.isExtensionOpen, slides = motion.effects != .reduced
         if isOpen {
             isHidden = false
             show(shell.extensions.panel?.view)
         }
         setAccessibilityHidden(!isOpen)
-        move(to: place, with: spring)
+        let place = layout.extensionPanel(slidesOut: slides)
+        if trades {
+            move(to: place, with: nil)
+            keepGround(with: nil)
+            alphaValue = 1
+            isHidden = !isOpen
+            if isOpen, spring != nil { title.fadeIn(over: MotionToken.fade) }
+        } else {
+            move(to: place, with: spring)
+            keepGround(with: spring)
+            fade(to: slides || isOpen ? 1 : 0, over: spring == nil ? nil : MotionToken.fade)
+        }
         title.frame = CGRect(x: 0, y: 0, width: place.width, height: Self.header)
         let page = CGRect(x: 0, y: Self.header, width: place.width, height: max(0, place.height - Self.header))
         if content?.frame != page { content?.frame = page }
     }
 
-    /// Nothing moves any more.
+    /// Nothing moves any more. Its page stays where it is while something else is in front, so nothing in it is lost.
     func rest(isOpen: Bool) {
         guard !isOpen else { return }
         isHidden = true
-        show(nil)
+        if shell.extensions.panel == nil { show(nil) }
     }
 
     private func show(_ view: NSView?) {
@@ -57,16 +76,18 @@ private struct PanelTitle: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if let panel = shell.extensions.panel {
-                if let icon = shell.extensions.buttons.first(where: { $0.id == panel.id })?.icon {
-                    Image(nsImage: icon).resizable().interpolation(.high).frame(width: 18, height: 18).accessibilityHidden(true)
-                }
-                Text(panel.name).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
-            }
+            PanelSwitcher(shell: shell)
+            Text(shell.extensions.panel?.name ?? "").words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
+                .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            IconButton(symbol: "xmark", label: say("Close Side Panel"), iconSize: 11) { shell.extensions.closePanel() }
+            // With AI its button lies in this corner, and closes whatever is open.
+            if shell.chats == nil {
+                IconButton(symbol: "xmark", label: say("Close Side Panel"), iconSize: 14) { shell.closeExtension(from: .pointer) }
+            } else {
+                Color.clear.frame(width: ShellLayout.button + Corner.gap, height: 1)
+            }
         }
-        .padding(.leading, 14).padding(.trailing, Corner.gap - ShellLayout.buttonReach)
+        .padding(.leading, Corner.gap).padding(.trailing, Corner.edge - ShellLayout.buttonReach)
         .frame(maxHeight: .infinity)
     }
 }

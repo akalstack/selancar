@@ -25,6 +25,8 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
         case openChat(ChatID)
         case useSkill(SkillItem)
         case runMacro(Macro.ID)
+        /// As if its button was pressed.
+        case pressExtension(String)
         /// What was typed sounds like something to do again and again.
         case makeRoutine(String)
         case switchProfile(Profile.ID)
@@ -117,6 +119,8 @@ public enum CommandBar {
         public var chats: [(id: ChatID, title: String)] = []
         /// Every skill that is on. Empty while AI chat is off.
         public var skills: [SkillItem] = []
+        /// Those that are on.
+        public var extensions: [(id: String, name: String)] = []
         /// Macros that can run on the page in view.
         public var macros: [(id: Macro.ID, name: String)] = []
         public var offersRoutines = false
@@ -222,11 +226,20 @@ public enum CommandBar {
                 item: CommandBarItem(action: .runMacro($0.value.id), title: $0.value.name, detail: say("Macro"))
             )
         }
+        let programs =
+            query.isEmpty
+            ? []
+            : ranked(sources.extensions, query: query) { [$0.name, say(search: "extension")] }.map {
+                (
+                    score: $0.score,
+                    item: CommandBarItem(action: .pressExtension($0.value.id), title: $0.value.name, detail: say("Extension"))
+                )
+            }
         // A skill that is only found by its site comes after the places to go.
         let ofSite = query.isEmpty ? [] : skills.filter { !$0.isNamed }.map(\.item)
         var scored: [(score: Int, item: CommandBarItem)] = macros
         for skill in skills where query.isEmpty || skill.isNamed { scored.append((skill.score, skill.item)) }
-        scored += commands + groups
+        scored += commands + groups + programs
         if !query.isEmpty { scored += settings + engines + profiles }
         let actions = stableSorted(scored) { $0.score > $1.score }.map(\.item)
 

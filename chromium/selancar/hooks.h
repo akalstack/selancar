@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/functional/callback_forward.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 
 struct AuthenticatorRequestDialogModel;
@@ -158,6 +159,11 @@ struct Hooks {
                               Profile* profile,
                               std::unique_ptr<extensions::InstallPromptData> prompt,
                               base::OnceCallback<void(bool)> done) = nullptr;
+  // An extension wants to control a page with Chromium's debugger, or does now. With these set, Chromium's own bar about it
+  // is not shown. `contents` can be null. Whatever `debugger_began` returns is run when it ended.
+  bool (*may_debug)(content::WebContents* contents, const std::string& extension, const std::string& name) = nullptr;
+  base::ScopedClosureRunner (*debugger_began)(content::WebContents* contents, const std::string& extension,
+                                              const std::string& name, base::OnceClosure stop) = nullptr;
   // Instead of Chromium's infobar.
   void (*extension_failed)(Profile* profile, const std::u16string& message) = nullptr;
 

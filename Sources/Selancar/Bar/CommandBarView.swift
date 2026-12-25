@@ -397,6 +397,7 @@ struct CommandBarRow: View, Equatable {
         case .makeRoutine: symbol(BrowserCommand.newRoutine.symbol)
         case .openChat: symbol(Destination.Kind.ask.symbol)
         case .runMacro: symbol(BrowserCommand.showMacros.symbol)
+        case .pressExtension: symbol("puzzlepiece.extension")
         case .useSkill: symbol(BrowserCommand.showSkills.symbol)
         case .openSettings: symbol("gearshape")
         case .switchProfile(let id):

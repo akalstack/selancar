@@ -84,7 +84,7 @@ final class ChatSurface: SurfaceView {
             isHidden = layout.isListOpen || !layout.isAssistantOpen
             arrange(layout, from: layout, with: nil, isShown: !isHidden, fades: false, slides: slides)
             if !isHidden, let spring {
-                for view in [transcript, status, reach, title, actions] { view.fadeIn(over: MotionToken.fade) }
+                fadeInWords()
                 if slides { transcript.come(from: 24, with: spring) }
             }
             return
@@ -93,6 +93,9 @@ final class ChatSurface: SurfaceView {
             layout, from: old, with: spring, isShown: layout.view == .chat || layout.isAssistantOpen, fades: fades,
             slides: slides)
     }
+
+    /// It takes over from what was in the same place.
+    func fadeInWords() { for view in [transcript, status, reach, title, actions] { view.fadeIn(over: MotionToken.fade) } }
 
     private func arrange(
         _ layout: ShellLayout, from old: ShellLayout, with spring: LayerSpring?, isShown: Bool, fades: Bool, slides: Bool

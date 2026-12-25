@@ -29,6 +29,9 @@ END
 # uBlock Origin Lite, unpacked. Left out when it is not there.
 blocker="${AD_BLOCKER:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/extensions/ubol}"
 [ -d "$blocker" ] && set -- --ad-blocker "$blocker" "$@"
+# Made-up extensions with panels, one that controls pages and one that groups tabs.
+python3 -B Tools/demo/extensions.py "$home/extensions"
+set -- --window-extensions "$home/extensions" "$@"
 # Bitwarden, unpacked, with a made-up server and vault. The real servers are never reached.
 bitwarden="${BITWARDEN:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/extensions/bitwarden}"
 names=""; vault=""; trusted=""

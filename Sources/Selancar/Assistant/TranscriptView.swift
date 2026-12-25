@@ -485,6 +485,7 @@ struct ChatTitle: View {
         let name = shell.shownChat?.title ?? say("Ask")
         if shell.view == .page {
             HStack(spacing: 8) {
+                PanelSwitcher(shell: shell).padding(.trailing, -4)
                 AllTasksButton(shell: shell, chats: chats).padding(.trailing, -4)
                 Text(name).words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1).accessibilityAddTraits(.isHeader)
                 ChatMark(shell: shell, chats: chats)

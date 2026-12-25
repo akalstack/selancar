@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 20
+#define SELANCAR_BRIDGE_VERSION 21
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -280,13 +280,33 @@ typedef enum SelancarMediaAction {
   SELANCAR_MEDIA_FLOAT = 10,  // 1 into a floating window, 0 back. 2 only when the video is what the page is about
 } SelancarMediaAction;
 
+typedef enum SelancarSiteAccess {
+  SELANCAR_SITE_NONE = 0,  // it never asked for this site, or no extension may read this page
+  SELANCAR_SITE_ON_CLICK = 1,
+  SELANCAR_SITE_READS = 2,
+  SELANCAR_SITE_READS_ALL = 3,  // this one and all others
+  SELANCAR_SITE_OFF = 4,  // the person keeps it away from here, also after a click
+} SelancarSiteAccess;
+
 typedef struct SelancarExtension {
   const char* id;
   const char* name;
   const char* tooltip;
   bool enabled;  // on the page that is shown
-  SelancarImage icon;  // with its badge drawn in
+  SelancarImage icon;  // with its badge drawn in. No image when the extension brings none
+  const char* badge;  // what stands on the icon, or empty
+  bool has_panel;  // can show its page beside this tab
+  SelancarSiteAccess access;  // to the site that is shown
+  bool can_change_access;
 } SelancarExtension;
+
+// An extension that controls a page.
+typedef enum SelancarDriving {
+  SELANCAR_DRIVING_ENDED = 0,
+  SELANCAR_DRIVING_BEGAN = 1,
+  // The person has stopped it before, and it tries again. Nothing happens without extension_allow_driving.
+  SELANCAR_DRIVING_WANTED = 2,
+} SelancarDriving;
 
 // What the interface provides. `context` is handed back with every call.
 typedef struct SelancarClient {
@@ -333,6 +353,9 @@ typedef struct SelancarClient {
   void (*page_moved)(void* context, SelancarPageID page, int index, bool pinned);
   // The same tab goes on under another id and with another view, for example when it falls asleep.
   void (*page_replaced)(void* context, SelancarPageID old_page, SelancarPageID new_page);
+  // An extension made, filled, named, folded or emptied a group of tabs. All groups of the window as they are now:
+  // [{"id": 32 hexadecimal digits, "name", "color": 0 to 8 as in tab_group_color.h, "folded", "pages": [page]}].
+  void (*groups_changed)(void* context, SelancarWindowID window, const char* json);
 
   void (*page_changed)(void* context, SelancarPageID page, const SelancarPageState* state);
   // The page waits. Every question needs one page_answer, now or later.
@@ -447,15 +470,18 @@ typedef struct SelancarClient {
                        int height);
   void (*popup_resized)(void* context, SelancarWindowID window, int width, int height);
   void (*popup_closed)(void* context, SelancarWindowID window);
-  // An extension's page beside the tabs. Also sent when another one takes its place.
+  // An extension's page beside the tabs. Also sent when another one takes its place, or when it is asked for while
+  // something lies over it. `by_tab`: nobody asked, the tab that comes into view had it.
   void (*side_panel_opened)(void* context,
                             SelancarWindowID window,
                             const char* extension,
                             const char* name,
-                            void* native_view);
+                            void* native_view,
+                            bool by_tab);
   void (*side_panel_closed)(void* context, SelancarWindowID window);
 
-  // Needs one extension_answer. `about`: {"id", "name", "permissions": [{"text", "details": [text]}]}. `page` is 0 when
+  // Needs one extension_answer. `about`: {"id", "name", "drives": it can control pages,
+  // "permissions": [{"text", "details": [text]}]}. `page` is 0 when
   // no page asks. `icon` can be NULL.
   void (*extension_asks)(void* context,
                          SelancarProfileID profile,
@@ -468,6 +494,12 @@ typedef struct SelancarClient {
   void (*extension_question_ended)(void* context, uint64_t id);
   void (*extension_installed)(void* context, SelancarProfileID profile, const char* extension, const char* name);
   void (*extension_failed)(void* context, SelancarProfileID profile, const char* message);
+  // `name` is empty when it ended.
+  void (*page_driven)(void* context,
+                      SelancarPageID page,
+                      const char* extension,
+                      const char* name,
+                      SelancarDriving state);
   // See extensions_list.
   void (*extensions_list_changed)(void* context, SelancarProfileID profile);
 } SelancarClient;
@@ -514,6 +546,8 @@ typedef struct SelancarEngine {
   void (*page_activate)(SelancarPageID page);
   // Also from one window to another of the same profile. The page goes on without loading again.
   void (*page_move)(SelancarPageID page, SelancarWindowID window, int index, bool pinned);
+  // After the pages were moved. {"order": [page], "groups": as in groups_changed}. Pages of a group follow each other.
+  void (*window_group)(SelancarWindowID window, const char* json);
   void* (*page_view)(SelancarPageID page);
   void (*page_focus)(SelancarPageID page);
   void (*page_load)(SelancarPageID page, const char* url);
@@ -753,6 +787,15 @@ typedef struct SelancarEngine {
   void (*extension_load)(SelancarProfileID profile, const char* path, SelancarTextDone done, void* context);
   void (*popup_close)(SelancarWindowID window);
   void (*side_panel_close)(SelancarWindowID window);
+  // As if its button was pressed, and never closes it.
+  void (*side_panel_open)(SelancarWindowID window, const char* extension);
+  // Something else lies over the panel. It stays as it is, and its own button brings it back instead of closing it.
+  void (*side_panel_cover)(SelancarWindowID window, bool covered);
+  // For the site in view. SELANCAR_SITE_READS_ALL counts as SELANCAR_SITE_READS.
+  void (*extension_set_access)(SelancarWindowID window, const char* extension, SelancarSiteAccess access);
+  // See page_driven. Stopping ends it in all tabs of the profile.
+  void (*extension_stop_driving)(SelancarPageID page, const char* extension);
+  void (*extension_allow_driving)(SelancarPageID page, const char* extension);
   // `native_event`: a key press that the interface has no use for. Whether an extension took it.
   bool (*extensions_key)(SelancarWindowID window, void* native_event);
 

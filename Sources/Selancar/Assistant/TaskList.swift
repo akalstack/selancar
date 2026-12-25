@@ -100,6 +100,7 @@ struct TaskList: View {
         let board = board, search = shell.taskSearch
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Corner.gap) {
+                PanelSwitcher(shell: shell).padding(.leading, Corner.gap - 16).padding(.trailing, Corner.gap)
                 Text(say("All tasks")).words(13, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 if !search.isOpen, !board.items.isEmpty {

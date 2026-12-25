@@ -31,8 +31,6 @@ public struct ShellLayout: Equatable, Sendable {
     public static let assistantWidths: ClosedRange<CGFloat> = 300...720
     /// A page narrower than this is no use beside the panel, so the panel lies over it.
     private static let smallestPage: CGFloat = 360
-    /// Of an extension.
-    public static let sidePanelWidth: CGFloat = 360
     /// The ground that is seen around each sheet and between two of them.
     public static let margin: CGFloat = 6
     /// What can be seen of a toolbar button. A click counts a little around it, up to the next button.
@@ -91,9 +89,9 @@ public struct ShellLayout: Equatable, Sendable {
     /// The window buttons are away, and what is beside them takes their place.
     public var isFullScreen: Bool
     public var extensionCount: Int
-    /// An extension shows its own page beside the tab. It takes room from the page only.
-    public var hasSidePanel: Bool
-    /// Several pages, or an extension's page beside the tab: smaller cards in the sheet instead of one page that fills it.
+    /// The page of an extension is in the panel, instead of AI.
+    public var isExtensionOpen: Bool
+    /// Several pages: smaller cards in the sheet instead of one page that fills it.
     public var hasCards = false
     /// Pages side by side. The toolbar divides into a bar for each of them.
     public var split: SplitLayout?
@@ -124,7 +122,7 @@ public struct ShellLayout: Equatable, Sendable {
         toolbarButtons: Int = 3, hasSidebarButton: Bool = true, isAssistantOpen: Bool, isListOpen: Bool = false,
         assistantWidth: CGFloat = Self.assistantWidth, signWidth: CGFloat = Self.button, hasAssistant: Bool = true,
         view: TabPlace.View = .page, hasPage: Bool = true, isFullScreen: Bool = false,
-        extensionCount: Int = 0, hasSidePanel: Bool = false, hasProfileRow: Bool = false
+        extensionCount: Int = 0, isExtensionOpen: Bool = false, hasProfileRow: Bool = false
     ) {
         self.window = window
         self.tabs = tabs
@@ -137,8 +135,11 @@ public struct ShellLayout: Equatable, Sendable {
         self.tabSize = tabSize
         self.toolbarButtons = toolbarButtons
         self.hasSidebarButton = hasSidebarButton && tabs == .vertical
-        self.isAssistantOpen = (isAssistantOpen || isListOpen) && hasAssistant && view == .page
-        self.isListOpen = isListOpen && hasAssistant
+        // One place for all of them, so there are never two panels.
+        let isExtensionOpen = isExtensionOpen && view == .page && hasPage
+        self.isExtensionOpen = isExtensionOpen
+        self.isAssistantOpen = (isAssistantOpen || isListOpen) && hasAssistant && view == .page && !isExtensionOpen
+        self.isListOpen = isListOpen && hasAssistant && !isExtensionOpen
         self.assistantWidth = min(max(assistantWidth, Self.assistantWidths.lowerBound), Self.assistantWidths.upperBound)
         self.signWidth = signWidth
         self.hasAssistant = hasAssistant
@@ -146,7 +147,6 @@ public struct ShellLayout: Equatable, Sendable {
         self.hasPage = hasPage
         self.isFullScreen = isFullScreen
         self.extensionCount = extensionCount
-        self.hasSidePanel = hasSidePanel
         self.hasProfileRow = hasProfileRow && tabs == .vertical
     }
 
@@ -160,8 +160,8 @@ public struct ShellLayout: Equatable, Sendable {
     private var beside: CGFloat { tabs == .vertical ? 8 : 8 + Self.groupEdge.width }
     private var afterWindowButtons: CGFloat { isFullScreen ? Self.margin + Corner.edge : Self.windowButtons }
     private var left: CGFloat { isSidebarOpen && side == .left ? sidebarWidth : Self.margin }
-    /// Something is in the panel: a chat or the list.
-    public var hasPanel: Bool { isAssistantOpen || isListOpen }
+    /// Something is in the panel: a chat, the list or an extension.
+    public var hasPanel: Bool { isAssistantOpen || isListOpen || isExtensionOpen }
     /// In a narrow window the panel lies over the page, and nothing makes room for it.
     public var isPanelFloating: Bool { hasPanel && besidePanel < Self.smallestPage }
     private var isPanelBeside: Bool { hasPanel && !isPanelFloating }
@@ -314,11 +314,9 @@ public struct ShellLayout: Equatable, Sendable {
         page.origin.x += cardInset
         page.size.width = max(0, page.width - cardInset * 2)
         page.size.height = max(0, page.height - cardInset)
-        if isSidePanelOpen { page.size.width = max(0, page.width - sidePanelStep) }
         return page
     }
 
-    /// With the side panel in it.
     private var pageArea: CGRect {
         var page = card
         if view == .page, isPanelBeside {
@@ -329,16 +327,6 @@ public struct ShellLayout: Equatable, Sendable {
             page.size.width = 0
         }
         return page
-    }
-
-    public var isSidePanelOpen: Bool { hasSidePanel && view == .page && hasPage }
-    private var sidePanelStep: CGFloat { min(Self.sidePanelWidth, (pageArea.width - Self.margin) / 2) + Self.margin }
-
-    /// Closed, it waits outside the window.
-    public var sidePanel: CGRect {
-        let width = max(0, sidePanelStep - Self.margin)
-        let x = isSidePanelOpen ? pageArea.maxX - cardInset - width : window.width + Self.margin
-        return CGRect(x: x, y: card.minY, width: width, height: max(0, card.height - cardInset))
     }
 
     /// The size the page is laid out for. It is ready before the page slides in.
@@ -545,6 +533,9 @@ public struct ShellLayout: Equatable, Sendable {
     public func list(slidesOut: Bool = true) -> CGRect {
         assistantPanel.offsetBy(dx: hasPanel || !slidesOut ? 0 : panelTravel, dy: 0)
     }
+
+    /// The page of an extension has the same place as the chat and the list.
+    public func extensionPanel(slidesOut: Bool = true) -> CGRect { list(slidesOut: slidesOut) }
 
     /// The live picture of AI's page, above the input of a task: as wide as the input, in the shape of the page.
     public func picture(aboveInput height: CGFloat = inputHeight) -> CGRect {

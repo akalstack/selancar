@@ -95,7 +95,14 @@ void SidePanel::ShowFrom(SidePanelEntryKey key, gfx::Rect) {
 
 void SidePanel::Show(const UniqueKey& key, std::optional<SidePanelOpenTrigger> trigger, bool at_once) {
   SidePanelEntry* entry = GetEntryForUniqueKey(key);
-  if (!entry || key.key.id() != SidePanelEntryId::kExtension || current_key() == key) {
+  if (!entry || key.key.id() != SidePanelEntryId::kExtension) {
+    return;
+  }
+  if (current_key() == key) {
+    if (is_covered_ && page_ && trigger != SidePanelOpenTrigger::kTabChanged) {
+      is_covered_ = false;
+      Tell(/*by_tab=*/false);
+    }
     return;
   }
   // An extension's page is shown while it still loads, as a tab is.
@@ -104,7 +111,7 @@ void SidePanel::Show(const UniqueKey& key, std::optional<SidePanelOpenTrigger> t
 
 void SidePanel::PopulateSidePanel(bool,
                                   const UniqueKey& key,
-                                  std::optional<SidePanelOpenTrigger>,
+                                  std::optional<SidePanelOpenTrigger> trigger,
                                   SidePanelEntry* entry,
                                   std::optional<SidePanelNativeView> content) {
   DropClosed();
@@ -121,11 +128,24 @@ void SidePanel::PopulateSidePanel(bool,
   page_ = std::make_unique<PanelPage>(host);
   SetCurrentKey(key);
   entry->OnEntryShown();
+  is_covered_ = false;
+  Tell(trigger == SidePanelOpenTrigger::kTabChanged);
+  NotifyShownCallbacks();
+}
+
+void SidePanel::Tell(bool by_tab) {
   const SelancarClient& client = Engine::Get().client();
   const extensions::Extension* extension = page_->extension();
-  client.side_panel_opened(client.context, window_, extension->id().c_str(),
-                           extension->name().c_str(), native::Hand(page_->GetNativeView()));
-  NotifyShownCallbacks();
+  client.side_panel_opened(client.context, window_, extension->id().c_str(), extension->name().c_str(),
+                           native::Hand(page_->GetNativeView()), by_tab);
+}
+
+void SidePanel::Open(const std::string& extension) {
+  Show(SidePanelEntryKey(SidePanelEntryId::kExtension, extension), SidePanelOpenTrigger::kToolbarButton, /*at_once=*/false);
+}
+
+bool SidePanel::Has(const std::string& extension) {
+  return GetUniqueKeyForKey(SidePanelEntryKey(SidePanelEntryId::kExtension, extension)).has_value();
 }
 
 void SidePanel::Leave(SidePanelEntryHideReason reason, bool keeps) {
@@ -157,8 +177,8 @@ void SidePanel::Close(SidePanelEntryHideReason reason, bool at_once) {
       if (SidePanelRegistry* registry = GetActiveContextualRegistry()) {
         registry->ResetActiveEntry();
       }
+      // Others that were open before keep their pages, and what was typed in them.
       SidePanelRegistry::From(browser())->ResetActiveEntry();
-      SidePanelRegistry::From(browser())->ClearCachedEntryViews();
     }
   }
   if (at_once) {
@@ -175,7 +195,7 @@ void SidePanel::DropClosed() {
 }
 
 void SidePanel::Toggle(SidePanelEntryKey key, SidePanelOpenTrigger trigger) {
-  if (IsSidePanelEntryShowing(key)) {
+  if (IsSidePanelEntryShowing(key) && !is_covered_) {
     Close();
   } else {
     Show(key, trigger, /*at_once=*/false);

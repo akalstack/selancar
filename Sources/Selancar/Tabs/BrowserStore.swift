@@ -58,6 +58,8 @@ final class PageModel {
     private(set) var use: PageUse?
     /// It does not answer.
     private(set) var isHanging = false
+    /// An extension that controls it, or wants to again.
+    private(set) var driver: PageDriver?
     /// Names for the field the person is in.
     var suggestions: PasswordSuggestions?
     /// Whether to save what they just signed in with.
@@ -137,6 +139,7 @@ final class PageModel {
         let use = PageUse(state)
         if self.use != use { self.use = use }
         if isHanging != state.isHanging { isHanging = state.isHanging }
+        if driver != state.driver { driver = state.driver }
         let ground = engine.ground.map { ThemeColor($0).shade(.selancar, Side(isDark: false)).hex } ?? 0
         if groundHex != ground { groundHex = ground }
     }
@@ -226,6 +229,8 @@ final class TabModel {
     /// AI opened the page while the person was busy in the chat, so it stayed behind it.
     var isPageWaiting = false
     var isPanelOpen = false
+    /// Selancar's own panel is in front of the one an extension has for this tab.
+    var isExtensionBehind = false
     /// What the person chose. Without it only the tabs AI opened are silent.
     fileprivate(set) var isMutedByHand: Bool?
     let input: InputModel
@@ -1050,6 +1055,12 @@ final class BrowserStore {
             tabs.compactMap { models[$0.id]?.page?.engine }.filter { !($0 is OwnTab) }
         }
         let active = activePage?.engine
+        engine.setGroups(
+            tabs.groups.map { group in
+                EngineTabGroup(
+                    id: group.id.number, name: group.name, color: group.color.engineNumber, isFolded: group.isFolded,
+                    pages: pages(tabs.tabs.filter { $0.groupID == group.id }))
+            }, in: window)
         engine.arrange(
             pages(tabs.all), pinnedCount: pages(tabs.pinned).count, active: active is OwnTab ? nil : active, in: window)
     }
@@ -1276,6 +1287,20 @@ extension BrowserStore: BrowserEngineDelegate {
     }
 
     func engineDidStart(_ download: any PageDownload) { space.downloads.begin(download) }
+
+    func engineDidGroup(_ groups: [EngineTabGroup]) {
+        let known = tabs.tabs.filter { models[$0.id]?.page != nil }.map(\.id)
+        let wishes = groups.map { group in
+            GroupWish(
+                id: TabGroup.ID(group.id), name: group.name, color: TabGroup.Color(engineNumber: group.color),
+                isFolded: group.isFolded, tabs: group.pages.compactMap { id(of: $0) })
+        }
+        var next = tabs
+        next.follow(wishes, of: Set(known))
+        // Also when nothing changes here: the engine may have to hear that a split view stays together.
+        guard next != tabs else { return tellEngine() }
+        arrange { $0 = next }
+    }
 }
 
 extension BrowserStore: PageEngineDelegate {

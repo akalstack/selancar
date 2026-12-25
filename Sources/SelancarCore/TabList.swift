@@ -482,13 +482,15 @@ public struct TabList: Equatable, Sendable {
 
     /// Puts tabs into a new group where the first of them is.
     @discardableResult
-    public mutating func group(_ ids: [TabID], name: String = "", color: TabGroup.Color? = nil) -> TabGroup.ID? {
+    public mutating func group(
+        _ ids: [TabID], name: String = "", color: TabGroup.Color? = nil, id: TabGroup.ID = TabGroup.ID()
+    ) -> TabGroup.ID? {
         move(aside.map(\.id).filter(Set(ids).contains), to: TabSlot(.list, .max))
         let ids = tabs.map(\.id).filter(Set(ids).contains)
         // Whoever groups tabs from Earlier uses them again.
         for id in ids where self[id]?.isEarlier == true { tree.update(id) { $0.isEarlier = false } }
         guard let first = ids.first, let slot = slot(of: first) else { return nil }
-        let group = TabGroup(id: TabGroup.ID(), name: name, color: color ?? nextColor)
+        let group = TabGroup(id: id, name: name, color: color ?? nextColor)
         // Beside the group the first one was in, or on top of the list for pinned tabs.
         var index = 0
         switch slot.section {
@@ -528,6 +530,33 @@ public struct TabList: Equatable, Sendable {
     public mutating func rename(_ id: TabGroup.ID, _ name: String) { tree.update(id) { $0.group.name = name } }
     public mutating func setColor(_ color: TabGroup.Color, _ id: TabGroup.ID) { tree.update(id) { $0.group.color = color } }
     public mutating func setFolded(_ isFolded: Bool, _ id: TabGroup.ID) { tree.update(id) { $0.group.isFolded = isFolded } }
+
+    /// What an extension made of the groups. `tabs` are the ones the web engine has: the others stay where they are.
+    ///
+    /// A split view belongs to a group as a whole, so one of its pages takes the others with it.
+    public mutating func follow(_ wishes: [GroupWish], of known: Set<TabID>) {
+        for wish in wishes {
+            let ids = wish.tabs.filter { known.contains($0) && self[$0] != nil }
+            guard !ids.isEmpty else { continue }
+            if groups.contains(where: { $0.id == wish.id }) {
+                add(ids.filter { self[$0]?.groupID != wish.id }, to: wish.id)
+            } else {
+                group(ids, name: "", color: wish.color, id: wish.id)
+            }
+            tree.update(wish.id) {
+                $0.group.name = wish.name
+                $0.group.color = wish.color
+                $0.group.isFolded = wish.isFolded
+            }
+        }
+        let wished = Dictionary(
+            wishes.flatMap { wish in wish.tabs.map { ($0, wish.id) } }, uniquingKeysWith: { first, _ in first })
+        let gone = tabs.filter { tab in
+            guard known.contains(tab.id), let group = tab.groupID else { return false }
+            return !(tree.unit(of: tab.id)?.ids ?? []).contains { wished[$0] == group }
+        }
+        removeFromGroup(gone.map(\.id))
+    }
 
     // MARK: Split view
 

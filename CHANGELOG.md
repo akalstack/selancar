@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Extensions beside the page share one place with AI:** an extension with a side panel, such as those of ChatGPT and Claude, opens where the AI panel is, as wide as that, and icons in its head change between them. Nothing you typed is lost. With AI off the place belongs to your extensions
+- **One button for all extensions,** only there when you have one. Its list says what each may do on this site and changes it: read it, only when clicked, or off here. Keep up to three beside it and drag them into your order. The command window finds each by its name
+- **See when an extension controls a tab:** the tab has its icon, and a line above the page names it, with **Stop**. AI and an extension never work in the same tab, and an extension cannot begin again after Stop until you allow it. Groups an extension makes are your own groups
 - **Passkeys kept by Selancar:** a site can make one on this Mac, and Touch ID or the password of your Mac is asked each time it is used. Passwords and passkeys stand in one list by site, with rename and delete
 - **Move your passwords to another app:** under Settings, Passwords, a locked file for Bitwarden with passwords and passkeys, or a CSV file with passwords for other apps. Selancar asks who you are each time, and what was moved stays here until you delete it
 - **Other programs cannot drive Selancar:** a build with our certificate no longer takes the options for trying it, and gives Chromium none that another program started it with, such as a port for a debugger

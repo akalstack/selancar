@@ -6,6 +6,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 
@@ -14,6 +15,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/time/time.h"
+#include "components/tab_groups/tab_group_id.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "selancar/bridge/task_clock.h"
 #include "selancar/public/selancar_bridge.h"
@@ -117,8 +119,17 @@ class Engine : public TabStripModelObserver {
   void OnTabChangedAt(tabs::TabInterface* tab, TabChangeType type) override;
   void OnSplitTabChanged(const SplitTabChange& change) override;
   void OnTabPinnedStateChanged(tabs::TabHandle handle) override;
+  void TabGroupedStateChanged(TabStripModel* model,
+                              std::optional<tab_groups::TabGroupId> old_group,
+                              std::optional<tab_groups::TabGroupId> new_group,
+                              tabs::TabHandle tab) override;
+  void OnTabGroupChanged(const TabGroupChange& change) override;
+
+  // See `window_group` in selancar_bridge.h.
+  void Group(SelancarWindowID window, const std::string& json);
 
  private:
+  void TellGroups(TabStripModel* model);
   friend class base::NoDestructor<Engine>;
   Engine();
   ~Engine() override;

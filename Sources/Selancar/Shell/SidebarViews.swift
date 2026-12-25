@@ -145,8 +145,8 @@ final class SurfaceEdge: NSView, ShapesPointer {
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.splitter)
-        setAccessibilityLabel(surface == .sidebar ? say("Width of the sidebar") : say("Width of the AI panel"))
-        if surface == .panel { setAccessibilityIdentifier(AIMark.prefix + "width") }
+        setAccessibilityLabel(surface == .sidebar ? say("Width of the sidebar") : say("Width of the panel"))
+        if surface == .panel, shell.chats != nil { setAccessibilityIdentifier(AIMark.prefix + "width") }
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }

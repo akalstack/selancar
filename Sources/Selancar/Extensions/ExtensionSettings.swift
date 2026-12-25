@@ -121,9 +121,12 @@ private struct ExtensionRowView: View {
             }
             .words(12.5).fixedSize(horizontal: false, vertical: true)
             SwitchRow(
-                title: say("Show in the toolbar"), detail: say("Else it is in the menu at the end"),
-                isOn: !all.choices.hidden.contains(item.id)
-            ) { all.set(item.id, isInToolbar: $0) }
+                title: say("Keep in toolbar"),
+                detail: all.kept.isFull && !all.kept.contains(item.id)
+                    ? say("Three are there already") : say("Else it is in the list of the Extensions button"),
+                isOn: all.kept.contains(item.id)
+            ) { all.set(item.id, isKept: $0) }
+            .disabled(all.kept.isFull && !all.kept.contains(item.id))
             SwitchRow(
                 title: say("Allow in private windows"), detail: say("It could remember what you do there"),
                 isOn: item.isPrivateAllowed

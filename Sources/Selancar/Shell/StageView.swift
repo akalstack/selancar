@@ -54,6 +54,8 @@ final class StageView: NSView, ShellStage {
     let pages: PagesView
     let ghost: GhostView
     private let notice: HostView<AnyView>
+    /// Which extension controls the pages in view.
+    private let driven: HostView<AnyView>
     private let tools: HostView<AnyView>
     let profiles: HostView<AnyView>
     let player: HostView<AnyView>
@@ -113,6 +115,7 @@ final class StageView: NSView, ShellStage {
         profiles = host(ProfileRowView(shell: shell), isCalm: true) { .sidebar }
         ghost = GhostView(shell: shell)
         notice = host(NoticeArea(shell: shell))
+        driven = host(DrivenLines(shell: shell))
         tools = host(PageTools(shell: shell))
         sidebarButton = host(
             IconButton(symbol: "sidebar.left", label: say("Show or hide sidebar"), keys: shell.keys(.toggleSidebar)) {
@@ -148,7 +151,7 @@ final class StageView: NSView, ShellStage {
         tabPlace = StillView([tabs])
         super.init(frame: .zero)
         labelArea.clickArea = { .zero }
-        for view in [notice, tools, bar, picker, sitePanel, labelArea] { view.isLate = true }
+        for view in [notice, tools, driven, bar, picker, sitePanel, labelArea] { view.isLate = true }
         dragArea.folds = { [unowned self] in foldsPage(at: $0) }
         wantsLayer = true
         layer?.cornerCurve = .continuous
@@ -165,11 +168,12 @@ final class StageView: NSView, ShellStage {
             sidebarEdge,
             sidebarButton,
             tabPlace, profiles, player,
-            notice, tools, sitePanel, picker, veil, bar, ghost,
+            notice, tools, driven, sitePanel, picker, veil, bar, ghost,
             customizing, labelArea,
         ] {
             addSubview(view)
         }
+        driven.clickAreas = { [unowned self] in DrivenLines.places(in: layout, shell: shell).map(\.frame) }
         tools.clickAreas = { [unowned self] in PageTools.frames(in: layout, shell: shell) }
         if shell.isLinkWindow {
             let view = HostView.of(LinkWindowTail(shell: shell), shell.motion, shell.space.look, tint: tinted)
@@ -402,7 +406,7 @@ final class StageView: NSView, ShellStage {
 
     private func tasksChanged(from width: CGFloat) {
         guard !isAway else { return observeTasks() }
-        if shell.sign.width != width, !shell.hasPanel {
+        if shell.sign.width != width, !shell.hasPanel, !shell.isExtensionOpen {
             arrange(motion.layerSpring(.makeRoom))
         } else if shell.isListOpen != layout.isListOpen {
             // The page got a chat or lost it.
@@ -641,6 +645,7 @@ final class StageView: NSView, ShellStage {
         sitePanel.fill(bounds)
         labelArea.fill(bounds)
         notice.fill(bounds)
+        driven.fill(bounds)
         large?.fill(bounds)
         // It belongs to its chat, and goes when that does.
         if let large, shell.shownChat?.id != large.chat { large.close() }
@@ -649,6 +654,17 @@ final class StageView: NSView, ShellStage {
         toolbar.fill(bounds)
         tabPlace.fill(bounds)
         makeOrRemoveChat(spring)
+        // An extension has the panel also without AI.
+        if panelEdge == nil, layout.isExtensionOpen {
+            let edge = SurfaceEdge(of: .panel, shell: shell)
+            panelEdge = edge
+            addSubview(edge, positioned: .above, relativeTo: input)
+        }
+        // AI and an extension change places: the surface stays, and only what is on it is another.
+        let trades = old.view == .page && layout.view == .page && old.hasPanel && layout.hasPanel
+        let toExtension = trades && layout.isExtensionOpen && !old.isExtensionOpen
+        let fromExtension = trades && old.isExtensionOpen && !layout.isExtensionOpen
+        let panelSpring = toExtension || fromExtension ? nil : inPanel
 
         panelEdge?.isHidden = !layout.hasPanel
         panelEdge?.move(to: layout.panelEdge, with: beside)
@@ -668,20 +684,21 @@ final class StageView: NSView, ShellStage {
         figure.isHidden = sidebar.isHidden
         barPicture.isHidden = layout.tabs == .vertical
         barPicture.fill(CGRect(x: 0, y: 0, width: bounds.width, height: layout.card.minY))
-        let trades = tabsBefore != shell.look.tabs
+        let tradesTabs = tabsBefore != shell.look.tabs
         tabsBefore = shell.look.tabs
         // On top they get narrower one by one, inside a view that is as large as it will be.
-        tabs.move(to: layout.tabArea(contentWidth: tabContentWidth), with: trades || layout.tabs == .horizontal ? nil : spring)
-        profiles.move(to: layout.profileRow, with: trades ? nil : spring)
+        tabs.move(
+            to: layout.tabArea(contentWidth: tabContentWidth), with: tradesTabs || layout.tabs == .horizontal ? nil : spring)
+        profiles.move(to: layout.profileRow, with: tradesTabs ? nil : spring)
         for (view, frame) in [
             (tabBar, layout.tabBar), (navigationGround, layout.navigationGroup), (actionGround, layout.actionGroup),
         ] as [(NSView, CGRect)] {
             view.isHidden = layout.tabs == .vertical || frame.isEmpty
             view.move(to: frame, with: beside)
         }
-        arrangePlayer(from: old, with: trades ? nil : spring, beside: beside)
+        arrangePlayer(from: old, with: tradesTabs ? nil : spring, beside: beside)
         // From the side to the top, or back.
-        if trades, spring != nil { tabs.fadeIn(over: MotionToken.fade) }
+        if tradesTabs, spring != nil { tabs.fadeIn(over: MotionToken.fade) }
         sidebarButton.move(to: Self.reach(layout.sidebarButton), with: spring)
         // Beside the window buttons it stays in view, also in front of a sidebar that slid out.
         sidebarButton.isHidden = !layout.hasSidebarButton
@@ -700,8 +717,7 @@ final class StageView: NSView, ShellStage {
             if !isOtherSize { navigation.dissolve() }
             input.dissolveButtons()
         }
-        if !leavesPage { sidePanel.arrange(at: layout.sidePanel, isOpen: layout.isSidePanelOpen, with: spring) }
-        if fades, layout.isSidePanelOpen, !old.isSidePanelOpen { sidePanel.fadeIn(over: MotionToken.fade) }
+        if !leavesPage { sidePanel.arrange(layout, trades: toExtension || fromExtension, with: spring, motion: motion) }
         if let button = assistantButton {
             // It hangs at its right edge. What it says fades there while the address beside it makes room.
             let frame = Self.reach(layout.assistantButton)
@@ -747,14 +763,19 @@ final class StageView: NSView, ShellStage {
             if layout.tabs == .horizontal { tabPlace.dissolve(over: edge.duration, .middle) }
             for view in [picture, pageIcons] as [NSView?] { view?.fade(to: 0, over: edge.duration / 3) }
         } else {
-            chat?.arrange(layout, from: old, with: inPanel, fades: fades, motion: motion)
+            chat?.arrange(layout, from: fromExtension ? layout : old, with: panelSpring, fades: fades, motion: motion)
+            if toExtension { chat?.isHidden = true }
+            if fromExtension, layout.isAssistantOpen, !layout.isListOpen, spring != nil { chat?.fadeInWords() }
         }
-        list?.arrange(layout, from: old, trades: tradesPanel(old), with: spring, motion: motion)
+        list?.arrange(
+            layout, from: old,
+            trades: tradesPanel(old) || (toExtension && old.isListOpen) || (fromExtension && layout.isListOpen),
+            with: spring, motion: motion)
         arrangePicture(from: old, grows: pageBefore != nil && pageBefore == shell.pictured && pageBefore != active, with: spring)
         pageBefore = active
         arrangeShadow(from: old, with: spring, behind: edge)
         // It goes with the edge, as one piece.
-        input.arrange(layout, with: edge ?? inPanel, fades: fades)
+        input.arrange(layout, with: edge ?? panelSpring, fades: fades || (fromExtension && spring != nil))
         if let edge { input.dissolveButtons(over: edge.duration, .middle) }
         glow.isReduced = motion.effects == .reduced
         if isOtherTab, spring == nil { glow.jump() }
@@ -869,7 +890,7 @@ final class StageView: NSView, ShellStage {
         start.isHidden = layout.view != .start
         backdrop.rest()
         [sidebarRoom, sidebarRoomGround, panelRoom].forEach { $0.isHidden = true }
-        sidePanel.rest(isOpen: layout.isSidePanelOpen)
+        sidePanel.rest(isOpen: layout.isExtensionOpen)
         chat?.isHidden = layout.view == .start || (layout.view == .page && (!layout.isAssistantOpen || layout.isListOpen))
         list?.isHidden = !layout.isListOpen
         if let picture, shell.pictured == nil, !picture.isHidden, !layout.hasPanel, layout.view != .chat { picture.hide() }
@@ -1118,6 +1139,7 @@ final class StageView: NSView, ShellStage {
             let picture = LivePicture(shell: shell)
             self.picture = picture
             addSubview(picture, positioned: .above, relativeTo: input)
+            panelEdge?.removeFromSuperview()
             let edge = SurfaceEdge(of: .panel, shell: shell)
             panelEdge = edge
             addSubview(edge, positioned: .above, relativeTo: picture)
@@ -1127,7 +1149,7 @@ final class StageView: NSView, ShellStage {
             let button = HostView(
                 rootView: AssistantButton(shell: shell).stageEnvironment(
                     motion, shell.space.look, on: { [unowned shell] in shell.barPlace },
-                    tint: { [unowned shell] in shell.hasPanel ? nil : shell.toolbarTint }))
+                    tint: { [unowned shell] in shell.hasPanel || shell.isExtensionOpen ? nil : shell.toolbarTint }))
             button.name = "AssistantButton"
             button.frame = Self.reach(layout.assistantButton)
             assistantButton = button

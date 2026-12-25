@@ -114,7 +114,7 @@ struct TabArea: View {
         let _ = WorkCount.built("TabArea")
         let isVertical = shell.look.tabs == .vertical, tab = isVertical ? nil : shell.store.activeID
         // With a sidebar the list does not care, and is not built for it.
-        let hasPanel = !isVertical && shell.hasPanel
+        let hasPanel = !isVertical && (shell.hasPanel || shell.isExtensionOpen)
         // Another tab is there at once, and with its panel the bar has another width.
         let jumps = !isVertical && last.tab != tab && last.hasPanel != hasPanel
         GeometryReader { area in

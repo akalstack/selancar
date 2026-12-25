@@ -29,9 +29,14 @@ final class TaskSearch {
 extension ShellModel {
     /// The list is also where a page without a chat begins. On a new tab and in a full chat only the list opens there: the
     /// chat is the main thing already.
-    var isListOpen: Bool { chats != nil && (panel == .list || isAssistantOpen && panel == .page && !hasOwnChat) }
+    var isListOpen: Bool {
+        chats != nil && !isExtensionOpen && (panel == .list || isAssistantOpen && panel == .page && !hasOwnChat)
+    }
     private var hasOwnChat: Bool { store.activeID.flatMap { chats?.owners[$0] } != nil }
-    var isAssistantOpen: Bool { chats != nil && view == .page && (panel != .page || tab?.isPanelOpen == true) }
+    var isAssistantOpen: Bool {
+        chats != nil && !isExtensionOpen && view == .page && (panel != .page || tab?.isPanelOpen == true)
+    }
+    /// Of AI. An extension can be in the same place, see `isExtensionOpen`.
     var hasPanel: Bool { isAssistantOpen || isListOpen }
 
     /// Settings, extensions and the engine's own pages have nothing for AI.
@@ -86,6 +91,12 @@ extension ShellModel {
     /// The chat of the page in view. Without one, or when another task needs an answer, the list.
     func openPanel(from origin: ActionOrigin) {
         guard let chats else { return }
+        // Back to what it showed before an extension came.
+        if isExtensionOpen, let before = beneathExtension, before != .page {
+            bringAIForward()
+            panel = before
+            return arrangePanel(from: origin)
+        }
         let mine = store.activeID.flatMap { chats.owners[$0] }
         if chats.tasks.contains(where: { $0.state == .needsAnswer && $0.id != mine }) { return openList(from: origin) }
         showPagePanel(from: origin)
@@ -94,12 +105,13 @@ extension ShellModel {
     /// The chat of the page itself. Beside a page of AI that is its task.
     func showPagePanel(from origin: ActionOrigin) {
         guard chats != nil, view == .page, let tab else { return }
+        let came = bringAIForward()
         if isShowingTask {
-            guard panel == .list || !isAssistantOpen else { return }
+            guard came || panel == .list || !isAssistantOpen else { return }
             settlePanel(arrives: true)
             if panel == .page { tab.isPanelOpen = true }
         } else {
-            guard panel != .page || !tab.isPanelOpen else { return }
+            guard came || panel != .page || !tab.isPanelOpen else { return }
             panel = .page
             tab.isPanelOpen = true
         }
@@ -144,6 +156,7 @@ extension ShellModel {
     }
 
     func arrangePanel(from origin: ActionOrigin) {
+        bringAIForward()
         chats?.viewChanged(in: self)
         stage?.arrange(motion.panelSpring(from: origin))
         stage?.focusInput(selectingAll: false)
@@ -154,7 +167,9 @@ extension ShellModel {
     func toggleList(from origin: ActionOrigin) { isListOpen ? closeList(from: origin) : openList(from: origin) }
 
     func openList(from origin: ActionOrigin) {
-        guard chats != nil, !isListOpen else { return }
+        guard chats != nil else { return }
+        let came = bringAIForward()
+        guard !isListOpen else { return came ? arrangePanel(from: origin) : () }
         picker.close()
         beneathList = panel
         readyList()
@@ -222,7 +237,8 @@ extension ShellModel {
     func openTask(_ id: ChatID, from origin: ActionOrigin) {
         guard let chats, chats.models[id] != nil, view == .page else { return }
         picker.close()
-        if chatID == id, isAssistantOpen { return stage?.focusInput(selectingAll: false) ?? () }
+        let came = bringAIForward()
+        if chatID == id, isAssistantOpen, !came { return stage?.focusInput(selectingAll: false) ?? () }
         if isShowingTask, store.activeID.flatMap({ chats.owners[$0] }) != id {
             let its = chats.page(ofTask: id).flatMap { store.tabs[$0] == nil ? nil : $0 }
             // Beside a chat or a new tab there is no room for another chat.
@@ -391,7 +407,7 @@ extension ShellModel {
         guard let chats else { return }
         let known: ChatID? = if case .task(let id) = panel { id } else { nil }
         let id = chats.ask(question, of: known, from: self)
-        guard panel != .task(id) else { return }
+        guard panel != .task(id) || isExtensionOpen else { return }
         panel = .task(id)
         arrangePanel(from: .pointer)
     }
@@ -435,6 +451,7 @@ extension ShellModel {
 
     /// The button at the top right.
     func pressAssistantButton() {
+        if isExtensionOpen { return closeExtension(from: .pointer) }
         if hasPanel { return closePanel(from: .pointer) }
         if view == .page { openPanel(from: .pointer) } else { openList(from: .pointer) }
     }
@@ -527,7 +544,7 @@ extension ShellModel {
     func stepPanel(by distance: CGFloat) {
         let range = ShellLayout.assistantWidths
         finishPanel(at: min(max(sides.panel + distance, range.lowerBound), range.upperBound))
-        announce(say("AI panel \(Int(sides.panel)) points wide"))
+        announce(say("Panel \(Int(sides.panel)) points wide"))
     }
 
     func finishPanel(at width: CGFloat? = nil) {

@@ -18,7 +18,9 @@ extension ChromiumEngine: ExtensionEngine {
                     let button = ExtensionButton(
                         id: String(cString: found.id), name: String(cString: found.name),
                         tooltip: String(cString: found.tooltip), isEnabled: found.enabled,
-                        icon: found.icon.image.map { NSImage(cgImage: $0, size: NSSize(width: 28, height: 28)) })
+                        icon: found.icon.image.map { NSImage(cgImage: $0, size: NSSize(width: 28, height: 28)) },
+                        badge: found.badge.map { String(cString: $0) } ?? "", hasPanel: found.has_panel,
+                        access: ExtensionAccess(found.access), canChangeAccess: found.can_change_access)
                     Box<[ExtensionButton]>.from(context).value.append(button)
                 }, Unmanaged.passUnretained(list).toOpaque())
         }
@@ -26,7 +28,10 @@ extension ChromiumEngine: ExtensionEngine {
     }
 
     public func pressExtension(_ id: String, in window: NSWindow) {
-        if let row = row(window) { bridge.extension_press(row.id, id) }
+        guard let row = row(window) else { return }
+        // Whoever uses it wants to hear from it again.
+        for page in row.order where page.refusedDriver == id { page.refusedDriver = nil }
+        bridge.extension_press(row.id, id)
     }
     public func closeExtensionPopup(in window: NSWindow) { if let row = row(window) { bridge.popup_close(row.id) } }
 
@@ -64,11 +69,58 @@ extension ChromiumEngine: ExtensionEngine {
         return bridge.extensions_key(row.id, Unmanaged.passUnretained(event).toOpaque())
     }
     public func closeSidePanel(in window: NSWindow) { if let row = row(window) { bridge.side_panel_close(row.id) } }
+    public func openSidePanel(_ id: String, in window: NSWindow) {
+        if let row = row(window) { bridge.side_panel_open(row.id, id) }
+    }
+    public func coverSidePanel(_ isCovered: Bool, in window: NSWindow) {
+        if let row = row(window) { bridge.side_panel_cover(row.id, isCovered) }
+    }
+    public func setAccess(_ access: ExtensionAccess, of id: String, in window: NSWindow) {
+        if let row = row(window) { bridge.extension_set_access(row.id, id, access.number) }
+    }
+    public func stopDriving(_ id: String, on page: any PageEngine) {
+        guard let page = page as? ChromiumPage, page.id != 0 else { return }
+        if page.state.driver?.state == .wanted {
+            page.refusedDriver = id
+            page.driven(by: nil, extension: id)
+        } else {
+            bridge.extension_stop_driving(page.id, id)
+        }
+    }
+    public func allowDriving(_ id: String, on page: any PageEngine) {
+        guard let page = page as? ChromiumPage, page.id != 0 else { return }
+        bridge.extension_allow_driving(page.id, id)
+        page.driven(by: nil, extension: id)
+    }
+}
+
+extension ExtensionAccess {
+    fileprivate init(_ access: SelancarSiteAccess) {
+        self =
+            switch access {
+            case SELANCAR_SITE_ON_CLICK: .onClick
+            case SELANCAR_SITE_READS: .reads
+            case SELANCAR_SITE_READS_ALL: .readsAll
+            case SELANCAR_SITE_OFF: .off
+            default: .none
+            }
+    }
+
+    fileprivate var number: SelancarSiteAccess {
+        switch self {
+        case .none: SELANCAR_SITE_NONE
+        case .onClick: SELANCAR_SITE_ON_CLICK
+        case .reads: SELANCAR_SITE_READS
+        case .readsAll: SELANCAR_SITE_READS_ALL
+        case .off: SELANCAR_SITE_OFF
+        }
+    }
 }
 
 extension ExtensionQuestion {
     fileprivate struct About: Decodable {
         let name: String
+        let drives: Bool
         let permissions: [ExtensionPermission]
     }
 
@@ -82,6 +134,6 @@ extension ExtensionQuestion {
             }
         self.init(
             id: id, kind: kind, name: about.name, permissions: about.permissions,
-            icon: icon.map { NSImage(cgImage: $0, size: NSSize(width: 32, height: 32)) }, page: page)
+            icon: icon.map { NSImage(cgImage: $0, size: NSSize(width: 32, height: 32)) }, drives: about.drives, page: page)
     }
 }
