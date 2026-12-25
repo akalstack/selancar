@@ -113,7 +113,7 @@ final class BlockLists {
     private static var brought: String {
         let inApp = Bundle.main.url(forResource: "Blocking", withExtension: nil)
         // In tests there is no app around the code.
-        let inCode = URL(filePath: #filePath).appending(path: "../../../../Resources/Blocking").standardized
+        let inCode = sourceFile().appending(path: "../../../../Resources/Blocking").standardized
         return (inApp ?? inCode).path(percentEncoded: false)
     }
     private static var folder: String {
