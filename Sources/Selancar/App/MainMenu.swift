@@ -119,8 +119,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             command(.toggleBookmark, in: menu)
             menu.addItem(.separator())
             for name in [BrowserCommand.showBookmarks, .showHistory, .showDownloads] { command(name, in: menu) }
-            // Without AI only when there are macros for it.
-            if shell.gallerySkills != nil { command(.showGallery, in: menu) }
+            command(.showGallery, in: menu)
             // Those that only run a macro. The others are in the menu of the chat.
             if !shell.ai.isOn(.chat), shell.hasRoutines {
                 for name in [BrowserCommand.showRoutines, .newRoutine] { command(name, in: menu) }

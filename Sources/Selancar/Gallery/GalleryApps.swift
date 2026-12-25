@@ -90,7 +90,7 @@ struct GalleryApps: View {
 
 /// A package, a theme or a macro that a search found.
 struct GalleryOther: Identifiable {
-    enum What { case package(Package), theme(BrowserTheme), macros }
+    enum What { case package(Package), theme(BrowserTheme), macro }
     let id: String
     let title: String
     let line: String
@@ -117,12 +117,12 @@ struct GalleryOthers: View {
         switch other.what {
         case .package(let package): PackageIcon(package: package, size: 40)
         case .theme: SymbolTile(symbol: "paintpalette")
-        case .macros: SymbolTile(symbol: "play.square")
+        case .macro: SymbolTile(symbol: "play.square")
         }
     }
 }
 
-private struct SymbolTile: View {
+struct SymbolTile: View {
     let symbol: String
 
     var body: some View {
@@ -169,7 +169,7 @@ struct GalleryFound: View {
     private static let most = 6
 
     var body: some View {
-        let entries = shell.galleryShelf?.search(query) ?? [], others = shell.galleryOthers(query)
+        let entries = shell.galleryShelf.search(query), others = shell.galleryOthers(query)
         let count = entries.count + others.count
         VStack(alignment: .leading, spacing: 8) {
             if count > 0 {
@@ -225,11 +225,18 @@ extension ShellModel {
                 GalleryOther(
                     id: "theme " + $0.id, title: $0.name, line: "", kind: say("Theme"), address: .theme($0.id), what: .theme($0))
             }
-        let macros = ReadyMacro.allCases.filter { matches("\($0.title) \(say("Macro"))") }.map {
+        // The person's own first. A ready one that was added is one of them.
+        let own = macrosInGallery.filter { matches("\($0.name) \(say(all: $0.sites)) \(say("Macro"))") }.map {
             GalleryOther(
-                id: "macro " + $0.rawValue, title: $0.title, line: "", kind: say("Macro"), address: .part(.macros), what: .macros)
+                id: "macro " + $0.id.uuidString, title: $0.name, line: $0.whenAndWhere, kind: say("Macro"),
+                address: .macro($0.id.uuidString), what: .macro)
         }
-        return packages + themes + macros
+        let ready = ReadyMacro.allCases.filter { added($0) == nil && matches("\($0.title) \(say("Macro"))") }.map {
+            GalleryOther(
+                id: "macro " + $0.rawValue, title: $0.title, line: $0.about, kind: say("Macro"), address: .part(.macros),
+                what: .macro)
+        }
+        return packages + themes + own + ready
     }
 
     /// Opens a prepared page of the public repository. It has the name of the app and nothing else, and the person sends it.

@@ -435,13 +435,14 @@ extension AppTests {
         @Test func `the Gallery is searched, and without AI it only has what needs none`() async throws {
             try await begin()
             let all = skills.gallery
-            let shelf = try #require(shell.galleryShelf)
+            let shelf = shell.galleryShelf
             #expect(shelf.of(.connectors).count >= 5 && shelf.entries.count >= all.count)
             #expect(shelf.search("notion").first?.title.contains("Notion") == true)
             #expect(shell.isAvailable(.showGallery))
             shell.ai.set(.none)
-            #expect(shell.galleryShelf == nil)
-            #expect(!shell.isAvailable(.showGallery) && !shell.isAvailable(.showSkills))
+            #expect(shell.galleryShelf.of(.connectors).isEmpty && shell.galleryShelf.of(.skills).isEmpty)
+            #expect(shell.isAvailable(.showGallery), "themes and macros need none")
+            #expect(!shell.isAvailable(.showSkills))
             await finish()
         }
 

@@ -35,7 +35,7 @@ extension AppTests {
                 GalleryView(shell: shell, model: model).frame(width: width, height: 2600).environment(shell.motion))
         }
 
-        private func shelf() throws -> GalleryShelf { try #require(shell.galleryShelf) }
+        private func shelf() throws -> GalleryShelf { shell.galleryShelf }
 
         private func entry(_ id: String) throws -> GalleryEntry { try #require(try shelf()[.item(id)]) }
 
@@ -158,11 +158,65 @@ extension AppTests {
             await shell.profile.end()
         }
 
+        @Test func `macros have one place, and nothing of the old page got lost`() async throws {
+            let model = try await begin()
+            let mine = Macro(name: "Tide report", sites: ["tides.example"], steps: [MacroStep(.key(.enter))])
+            shell.macros.save(mine, isOn: true)
+            shell.macros.save(ReadyMacro.skip.macro(), isOn: true)
+            #expect(!SettingsPage.allCases.map(\.rawValue).contains("macros"))
+            // Whatever led to the old page.
+            shell.openSettings(.macros)
+            #expect(model.address == .yours(.macros))
+            store.open(SettingsAddress.of("macros"), from: .keyboard)
+            await window.rest()
+            #expect(shell.gallery?.address == .yours(.macros))
+
+            var tree = await page(model)
+            for name in ["Tide report in this profile", "More for Tide report", "\(ReadyMacro.skip.title) in this profile"] {
+                #expect(tree.description.contains(name), "\(name)\n\(tree.description)")
+            }
+            #expect(!tree.description.contains(ReadyMacro.cookies.title), "a ready one that was not added is on the other side")
+            model.open(.part(.macros))
+            tree = await page(model)
+            #expect(tree.description.contains("Add \(ReadyMacro.cookies.title)") && !tree.description.contains("Tide report"))
+            #expect(!tree.description.contains("Add \(ReadyMacro.skip.title)"), "it was added already")
+
+            shell.macros.change { $0.pause(URL(string: "https://tides.example")!, true) }
+            model.open(.macro(mine.id.uuidString))
+            tree = await page(model)
+            #expect(tree.has("Button", "Go on with macros on tides.example") && tree.has("Button", "Edit Tide report"))
+            #expect(shell.galleryOthers("tide report").map(\.address) == [.macro(mine.id.uuidString)])
+            await shell.profile.end()
+        }
+
+        @Test func `with AI off the Gallery has themes, and macros that ask no AI`() async throws {
+            let model = try await begin()
+            shell.macros.save(
+                Macro(name: "Asks", sites: ["a.example"], steps: [MacroStep(.ask("What?", into: "Answer"))]), isOn: true)
+            shell.macros.save(Macro(name: "Presses", sites: ["a.example"], steps: [MacroStep(.key(.enter))]), isOn: true)
+            shell.ai.set(.none)
+            #expect(shell.isAvailable(.showGallery) && shell.macrosInGallery.map(\.name) == ["Presses"])
+            let tree = await page(model)
+            #expect(tree.description.contains(ReadyMacro.skip.title) && !tree.description.contains("Good to start with"))
+            await shell.profile.end()
+        }
+
+        @Test func `the kind stays from one side to the other`() {
+            let model = GalleryModel(.part(.macros))
+            #expect(model.kind == .macros && model.part == .macros)
+            model.arrive(at: .yours(.themes))
+            #expect(model.kind == .themes && model.part == .added)
+            model.arrive(at: .part(.discover))
+            #expect(model.kind == nil)
+        }
+
         @Test func `every page can be read and used without seeing it, also in a narrow window`() async throws {
             let model = try await begin()
             for address in [
                 .part(.discover), .part(.skills), .part(.connectors), .part(.added), .app("github"), .item("check-offer"),
-                .item("notion"), .item("github"), .part(.themes), .theme("selancar-paper"), .theme("gone"),
+                .item("notion"), .item("github"), .part(.themes), .theme("selancar-paper"), .theme("gone"), .part(.macros),
+                .yours(.macros),
+                .yours(.themes), .macro("gone"),
             ] as [GalleryAddress] {
                 model.open(address)
                 for width in [1000.0, 620] {

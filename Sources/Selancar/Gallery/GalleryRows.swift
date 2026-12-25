@@ -213,7 +213,8 @@ struct GalleryDiscover: View {
 
     var body: some View {
         let start = shelf.items(shelf.discover.start)
-        let packages = shell.skills?.packages ?? [], apps = packages.filter { !$0.isWork }, work = packages.filter(\.isWork)
+        let packages = shell.ai.isOn(.chat) ? shell.skills?.packages ?? [] : [], apps = packages.filter { !$0.isWork },
+            work = packages.filter(\.isWork)
         VStack(alignment: .leading, spacing: 32) {
             if !start.isEmpty {
                 VStack(alignment: .leading, spacing: 16) {
@@ -236,10 +237,16 @@ struct GalleryDiscover: View {
                     PackageTiles(shell: shell, model: model, packages: apps, columns: layout.hasOneColumn ? 2 : 4)
                 }
             }
-            let themes = shelf.discover.themes.compactMap(ThemeScene.init(rawValue:))
+            let chosen = shelf.discover.themes.compactMap(ThemeScene.init(rawValue:))
+            let themes = chosen.isEmpty && !shell.ai.isOn(.chat) ? Array(ThemeScene.allCases.prefix(3)) : chosen
             if !themes.isEmpty {
                 GallerySection(title: say("Another look"), all: { model.open(.part(.themes)) }) {
                     ThemeCards(shell: shell, model: model, themes: themes.prefix(3).map { $0.theme() }, layout: layout)
+                }
+            }
+            if !shell.ai.isOn(.chat) {
+                GallerySection(title: say("Macros"), note: GalleryMacros.rule, all: { model.open(.part(.macros)) }) {
+                    ReadyMacros(shell: shell, model: model, layout: layout)
                 }
             }
             // A list that chose nothing still shows what it has.
@@ -379,21 +386,59 @@ struct GalleryAdded: View {
     let model: GalleryModel
     let shelf: GalleryShelf
     let layout: GalleryLayout
+    /// Nil is all of them.
+    let kind: GalleryAddress.Part?
+
+    private func shows(_ part: GalleryAddress.Part) -> Bool { kind == nil || kind == part }
 
     var body: some View {
-        let all = shelf.of(.added).map { ($0, shell.state(of: $0)) }
+        VStack(alignment: .leading, spacing: 18) {
+            GalleryKinds(shell: shell, model: model, shelf: shelf, part: kind ?? .discover, isAdded: true)
+            switch kind {
+            case .macros: GalleryMacros(shell: shell, model: model, layout: layout, isAdded: true)
+            case .themes: themes
+            default: list
+            }
+        }
+    }
+
+    @ViewBuilder private var themes: some View {
+        let saved = shell.space.look.saved
+        if saved.isEmpty {
+            EmptyState(
+                symbol: "paintpalette", title: say("No themes of your own yet"),
+                text: say("Take one from Discover, or make your own.")
+            ) {
+                Button(say("Discover")) { model.open(.part(.themes)) }
+            }
+            .padding(.top, 40)
+        } else {
+            GalleryTitle(title: say("Themes"))
+            ThemeCards(shell: shell, model: model, themes: saved, layout: layout)
+        }
+    }
+
+    private var list: some View {
+        let macros = kind == nil ? shell.macrosInGallery : []
+        let all = shelf.of(.added).filter { kind == nil || kind == .packages || $0.isConnector == (kind == .connectors) }
+            .map { ($0, shell.state(of: $0)) }
         let waiting = all.filter { $0.1.needsPerson }, rest = all.filter { !$0.1.needsPerson }
-        VStack(alignment: .leading, spacing: 26) {
-            if all.isEmpty { empty } else { GalleryTitle(title: say("Added")) }
-            part(say("Needs you"), waiting)
+        return VStack(alignment: .leading, spacing: 26) {
+            if all.isEmpty, macros.isEmpty { empty } else { GalleryTitle(title: kind?.title ?? say("Added")) }
+            if kind != .packages { part(say("Needs you"), waiting) }
             let packages = packages, held = Set(packages.flatMap(shell.parts(of:)))
             let isLoose = { (entry: GalleryEntry) in entry.part.map(held.contains) != true }
             ForEach(packages) { package in
                 let own = Set(shell.parts(of: package))
                 part(package.title, rest.filter { $0.0.part.map(own.contains) == true }) { model.open(.app(package.id)) }
             }
-            part(say("Apps"), rest.filter { $0.0.isConnector && isLoose($0.0) })
-            part(say("Skills"), rest.filter { !$0.0.isConnector && isLoose($0.0) })
+            if shows(.connectors) { part(say("Apps"), rest.filter { $0.0.isConnector && isLoose($0.0) }) }
+            if shows(.skills) { part(say("Skills"), rest.filter { !$0.0.isConnector && isLoose($0.0) }) }
+            if !macros.isEmpty {
+                GallerySection(title: say("Macros"), all: { model.open(.yours(.macros)) }) {
+                    OwnMacros(shell: shell, model: model, macros: macros)
+                }
+            }
         }
     }
 

@@ -2,12 +2,12 @@ import SelancarCore
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, appearance, tabs, privacy, passwords, extensions, ai, gallery, macros, profiles, shortcuts
+    case general, appearance, tabs, privacy, passwords, extensions, ai, gallery, profiles, shortcuts
     var id: Self { self }
 
     /// They stand together without a heading.
     static let groups: [[Self]] = [
-        [.general, .appearance, .tabs], [.privacy, .passwords, .extensions], [.ai, .gallery, .macros], [.profiles, .shortcuts],
+        [.general, .appearance, .tabs], [.privacy, .passwords, .extensions], [.ai, .gallery], [.profiles, .shortcuts],
     ]
 
     /// What the command bar found is on one of these.
@@ -23,13 +23,18 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             case .search, .quickLinks, .translation, .start, .downloads, .importing, .updates, .language, .defaultBrowser:
                 .general
             case .shortcuts: .shortcuts
-            case .macros: .macros
+            case .macros: .gallery
             case .ai, .otherApps, .replay: .ai
             }
     }
 
     init?(_ url: URL) {
         if url.isGallery {
+            self = .gallery
+            return
+        }
+        // The macros had a page of their own once.
+        if url == GalleryAddress.oldMacros {
             self = .gallery
             return
         }
@@ -41,7 +46,10 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     /// Settings opens where it was used last.
     static var last: Self {
-        get { Preferences.store.string(forKey: "settingsPage").flatMap(Self.init(rawValue:)) ?? .general }
+        get {
+            let name = Preferences.store.string(forKey: "settingsPage")
+            return name == "macros" ? .gallery : name.flatMap(Self.init(rawValue:)) ?? .general
+        }
         set { Preferences.store.set(newValue.rawValue, forKey: "settingsPage") }
     }
 
@@ -55,7 +63,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .extensions: say("Extensions")
         case .ai: say("AI")
         case .gallery: say("Gallery")
-        case .macros: say("Macros")
         case .profiles: say("Profiles")
         case .shortcuts: say("Shortcuts")
         }
@@ -73,7 +80,6 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .gallery: BrowserCommand.showGallery.symbol
         case .profiles: "person.crop.circle"
         case .shortcuts: "keyboard"
-        case .macros: BrowserCommand.showMacros.symbol
         }
     }
 }
@@ -184,7 +190,6 @@ struct SettingsView: View {
         case .extensions: ExtensionSettings(shell: shell, center: center)
         case .profiles: ProfileSettings(shell: shell, center: center)
         case .shortcuts: ShortcutSettings(shell: shell)
-        case .macros: MacroSettings(shell: shell)
         case .ai: AISettingsView(shell: shell)
         }
     }

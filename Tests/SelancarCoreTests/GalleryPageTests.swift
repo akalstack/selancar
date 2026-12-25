@@ -10,11 +10,15 @@ struct GalleryPageTests {
     @Test func `every page has an address of its own, and nothing else is taken for one`() {
         let pages: [GalleryAddress] =
             GalleryAddress.Part.allCases.map(GalleryAddress.part)
-            + [.app("github"), .item("check-offer"), .skill("a b/ü"), .connector("0F"), .theme("selancar-paper")]
+            + [
+                .app("github"), .item("check-offer"), .skill("a b/ü"), .connector("0F"), .theme("selancar-paper"),
+                .yours(.macros), .macro("1B"),
+            ]
         for page in pages { #expect(GalleryAddress(page.url) == page && page.url.isGallery && page.url.isOwnPage) }
         #expect(Set(pages.map(\.url)).count == pages.count)
         #expect(GalleryAddress(URL(string: "selancar:gallery")) == .part(.discover))
         #expect(GalleryAddress(URL(string: "selancar:gallery/nothing/here")) == .part(.discover))
+        #expect(GalleryAddress(URL(string: "selancar:gallery/added/discover")) == .part(.added))
         for other in ["https://gallery.example/", "selancar:settings/ai", "selancar:gallerys", "file:///gallery"] {
             #expect(URL(string: other)?.isGallery == false, "\(other)")
         }

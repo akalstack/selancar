@@ -101,7 +101,7 @@ struct GalleryShelf {
         case .item(let id): entries.first { $0.item?.id == id }
         case .skill(let id): entries.first { $0.skill?.id == id }
         case .connector(let id): entries.first { $0.connector?.id == id }
-        case .part, .app, .theme: nil
+        case .part, .yours, .app, .theme, .macro: nil
         }
     }
 
@@ -143,9 +143,11 @@ struct GalleryShelf {
 }
 
 extension ShellModel {
-    /// Without AI only what works without it is there, and without connectors none of them.
-    var galleryShelf: GalleryShelf? {
-        guard let skills = gallerySkills else { return nil }
+    /// Without AI only what works without it is there, and without connectors none of them. Themes and macros are no entries.
+    var galleryShelf: GalleryShelf {
+        guard let skills = gallerySkills else {
+            return GalleryShelf(items: [], discover: .empty, skills: [], connectors: [])
+        }
         let hasAI = ai.isOn(.chat), hasConnectors = hasAI && ai.isOn(.connectors)
         let items = skills.gallery.filter { item in
             if case .connector = item.what { return hasConnectors }
@@ -233,4 +235,8 @@ enum GalleryCategory {
         default: name
         }
     }
+}
+
+extension Discover {
+    static let empty = Discover(start: [], services: [], roles: [], packages: [], lists: [], themes: [])
 }

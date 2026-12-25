@@ -33,10 +33,23 @@ final class GalleryModel {
         showsText = false
     }
 
+    /// The kind that was chosen, which stays from one side to the other.
+    var kind: GalleryAddress.Part? {
+        switch address {
+        case .part(let part) where part != .discover && part != .added: part
+        case .yours(let part): part
+        default: nil
+        }
+    }
+
     /// Nil on the page of one thing, and while something is searched.
     var part: GalleryAddress.Part? {
-        guard query.trimmed.isEmpty, case .part(let part) = address else { return nil }
-        return part
+        guard query.trimmed.isEmpty else { return nil }
+        return switch address {
+        case .part(let part): part
+        case .yours: .added
+        default: nil
+        }
     }
 }
 
@@ -45,8 +58,8 @@ extension ShellModel {
     var gallery: GalleryModel? { settingsTab.flatMap { $0.model.page == .gallery ? $0.gallery : nil } }
 
     /// - Parameter address: Nil leaves it where it is.
-    func openGallery(_ address: GalleryAddress? = nil) {
-        showOwnTab(\.settingsTab, new: (address ?? .part(.discover)).url, takesKeyboard: true) { shell in
+    func openGallery(_ address: GalleryAddress? = nil, takesKeyboard: Bool = true) {
+        showOwnTab(\.settingsTab, new: (address ?? .part(.discover)).url, takesKeyboard: takesKeyboard) { shell in
             guard let tab = shell.settingsTab else { return }
             shell.claimGallery(tab.gallery)
             if let address {

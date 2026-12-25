@@ -83,6 +83,7 @@ extension EngineCheck {
             ("Customize", { shell.customize(from: .keyboard) }, { shell.customize(from: .keyboard) }),
         ]
         for place in SettingsPlace.allCases { all.append(("Settings \(place)", { shell.openSettings(place) }, nothing)) }
+        all.append(("Gallery own macros", { shell.openGallery(.yours(.macros)) }, nothing))
         for part in GalleryAddress.Part.allCases { all.append(("Gallery \(part)", { shell.openGallery(.part(part)) }, nothing)) }
         for page in [LibraryPage.history, .bookmarks, .downloads] {
             all.append(

@@ -1186,8 +1186,8 @@ final class ShellModel {
 
     func isAvailable(_ command: BrowserCommand) -> Bool {
         if isInSetup { return command == .settings }
-        // The Gallery stays without AI once it has macros, which need none.
-        if command == .showGallery { return gallerySkills != nil }
+        // Themes and macros need no AI.
+        if command == .showGallery { return true }
         // A routine that only runs a macro has nothing to do with AI.
         let staysWithoutAI = [.showRoutines, .newRoutine].contains(command) && hasRoutines
         if let feature = command.feature, !ai.isOn(feature), !staysWithoutAI { return false }

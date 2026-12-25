@@ -21,7 +21,7 @@ struct MacroMark: View {
                 Button(isPaused ? say("Go On on This Site") : say("Pause on This Site")) {
                     shell.act(on: tab) { shell.pauseMacrosHere(!isPaused) }
                 }
-                Button(say("All Macros…")) { shell.openSettings(.macros) }
+                Button(say("Manage…")) { shell.openSettings(.macros) }
             }
         }
     }
@@ -143,7 +143,7 @@ private struct MacroCard: View {
                 .frame(height: 40)
             HStack(spacing: 8) {
                 if shell.canRecord { ChoiceButton(title: say("Record"), isMain: true) { shell.startRecording() } }
-                ChoiceButton(title: say("All Macros…"), isMain: false) { shell.openSettings(.macros) }
+                ChoiceButton(title: say("Manage…"), isMain: false) { shell.openSettings(.macros) }
             }
             .frame(height: 44)
         }

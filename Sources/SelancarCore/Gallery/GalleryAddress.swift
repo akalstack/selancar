@@ -6,6 +6,8 @@ public enum GalleryAddress: Hashable, Sendable {
     public enum Part: String, CaseIterable, Sendable { case discover, packages, skills, connectors, macros, themes, added }
 
     case part(Part)
+    /// Of what the person added, only this kind.
+    case yours(Part)
     /// A package: everything for one app, or for a kind of work.
     case app(String)
     /// An entry of the Gallery, the same before and after it is added.
@@ -14,8 +16,12 @@ public enum GalleryAddress: Hashable, Sendable {
     case skill(String)
     case connector(String)
     case theme(String)
+    /// One of the person's own.
+    case macro(String)
 
     private static let start = "selancar:gallery"
+    /// Where the person's macros were before they moved here. Links to it still work.
+    public static let oldMacros = SettingsAddress.of("macros")
 
     public init?(_ url: URL?) {
         guard let text = url?.absoluteString, text.lowercased().hasPrefix(Self.start) else { return nil }
@@ -30,6 +36,10 @@ public enum GalleryAddress: Hashable, Sendable {
         case "skill": self = .skill(parts[1])
         case "connector": self = .connector(parts[1])
         case "theme": self = .theme(parts[1])
+        case "macro": self = .macro(parts[1])
+        case Part.added.rawValue:
+            let part = Part(rawValue: parts[1].lowercased())
+            self = part.map { $0 == .discover || $0 == .added ? .part(.added) : .yours($0) } ?? .part(.added)
         default: self = .part(.discover)
         }
     }
@@ -43,6 +53,8 @@ public enum GalleryAddress: Hashable, Sendable {
             case .skill(let id): ("skill", id)
             case .connector(let id): ("connector", id)
             case .theme(let id): ("theme", id)
+            case .macro(let id): ("macro", id)
+            case .yours(let part): (Part.added.rawValue, part.rawValue)
             }
         let end = id.map { "/" + ($0.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "") } ?? ""
         return URL(string: "\(Self.start)/\(name)\(end)")!

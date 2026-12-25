@@ -23,20 +23,61 @@ struct GalleryView: View {
 
     var body: some View {
         Group {
-            if let shelf = shell.galleryShelf, let skills = shell.gallerySkills {
-                GalleryPages(shell: shell, model: model, shelf: shelf, skills: skills)
+            // With AI off, themes and macros are still there.
+            let pages = GalleryPages(shell: shell, model: model, shelf: shell.galleryShelf, skills: shell.gallerySkills)
+            if let skills = shell.gallerySkills {
+                pages.modifier(SkillSheets(shell: shell, model: model, skills: skills))
             } else {
-                VStack(spacing: 12) {
-                    Text(say("The Gallery needs AI chat. You can turn it on in Settings, under AI.")).words(13)
-                        .foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
-                    Button(say("Open Settings")) { shell.openSettings(.ai) }
-                }
-                .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
+                pages
             }
         }
+        // Making or changing a macro, also for whoever comes from a page or a recording.
+        .sheet(item: Bindable(shell.macros).draft) { MacroForm(shell: shell, draft: $0) }
         .pageGround()
         .tint(Theme.accent)
         .buttonStyle(.quiet)
+    }
+}
+
+/// What the Gallery has with AI: it reads the list of skills, and opens their sheets.
+private struct SkillSheets: ViewModifier {
+    let shell: ShellModel
+    @Bindable var model: GalleryModel
+    let skills: Skills
+    @Environment(MotionSettings.self) private var motion
+
+    func body(content: Content) -> some View {
+        content
+            .task {
+                if skills.shownIn == nil { shell.claimGallery(model) }
+                _ = try? await shell.center?.open()
+                await skills.visitGallery()
+            }
+            // A new one shows its own page.
+            .onChange(of: skills.chosenID) { _, id in
+                guard skills.shownIn === model, let id,
+                    let entry = shell.galleryShelf.entries.first(where: { $0.skill?.id == id })
+                else { return }
+                model.open(entry.address)
+            }
+            .sheet(item: skills.draft(in: model)) { draft in
+                SkillEditor(shell: shell, skills: skills, draft: draft) { skills.draft = nil }.environment(motion).id(draft.id)
+            }
+            .sheet(item: skills.review(in: model)) { review in
+                SkillReview(shell: shell, skills: skills) { skills.review = nil }.environment(motion).id(review.id)
+            }
+            .sheet(isPresented: $model.asksAddress) {
+                SkillAddress(skills: skills) { model.asksAddress = false }.environment(motion)
+            }
+            .sheet(isPresented: $model.isAddingConnector) {
+                if let connectors = shell.center?.connectors {
+                    AddConnector(connectors: connectors) { added in
+                        model.isAddingConnector = false
+                        if let added { model.open(.connector(added)) }
+                    }
+                    .environment(motion)
+                }
+            }
     }
 }
 
@@ -44,8 +85,7 @@ private struct GalleryPages: View {
     let shell: ShellModel
     @Bindable var model: GalleryModel
     let shelf: GalleryShelf
-    let skills: Skills
-    @Environment(MotionSettings.self) private var motion
+    let skills: Skills?
 
     private var query: String { model.query.trimmed }
 
@@ -55,34 +95,6 @@ private struct GalleryPages: View {
             VStack(spacing: 0) {
                 GalleryHead(shell: shell, model: model, skills: skills, layout: layout)
                 pages(layout)
-            }
-        }
-        .task {
-            if skills.shownIn == nil { shell.claimGallery(model) }
-            _ = try? await shell.center?.open()
-            await skills.visitGallery()
-        }
-        // A new one shows its own page.
-        .onChange(of: skills.chosenID) { _, id in
-            guard skills.shownIn === model, let id, let entry = shelf.entries.first(where: { $0.skill?.id == id }) else { return }
-            model.open(entry.address)
-        }
-        .sheet(item: skills.draft(in: model)) { draft in
-            SkillEditor(shell: shell, skills: skills, draft: draft) { skills.draft = nil }.environment(motion).id(draft.id)
-        }
-        .sheet(item: skills.review(in: model)) { review in
-            SkillReview(shell: shell, skills: skills) { skills.review = nil }.environment(motion).id(review.id)
-        }
-        .sheet(isPresented: $model.asksAddress) {
-            SkillAddress(skills: skills) { model.asksAddress = false }.environment(motion)
-        }
-        .sheet(isPresented: $model.isAddingConnector) {
-            if let connectors = shell.center?.connectors {
-                AddConnector(connectors: connectors) { added in
-                    model.isAddingConnector = false
-                    if let added { model.open(.connector(added)) }
-                }
-                .environment(motion)
             }
         }
     }
@@ -109,6 +121,7 @@ private struct GalleryPages: View {
     }
 
     private var problem: String? {
+        guard let skills else { return nil }
         if skills.draft == nil, skills.review == nil, !model.asksAddress, let problem = skills.problem { return problem }
         return skills.galleryProblem
     }
@@ -119,13 +132,20 @@ private struct GalleryPages: View {
         } else {
             switch model.address {
             case .part(.discover): GalleryDiscover(shell: shell, model: model, shelf: shelf, layout: layout)
-            case .part(.added): GalleryAdded(shell: shell, model: model, shelf: shelf, layout: layout)
+            case .part(.added): GalleryAdded(shell: shell, model: model, shelf: shelf, layout: layout, kind: nil)
+            case .yours(let kind): GalleryAdded(shell: shell, model: model, shelf: shelf, layout: layout, kind: kind)
+            case .macro(let id):
+                if let macro = UUID(uuidString: id).flatMap({ shell.macros[$0] }) {
+                    GalleryMacroPage(shell: shell, macro: macro).id(id)
+                } else {
+                    gone
+                }
             case .part(let part):
                 VStack(alignment: .leading, spacing: 18) {
                     GalleryKinds(shell: shell, model: model, shelf: shelf, part: part)
                     switch part {
                     case .packages: PackageList(shell: shell, model: model, layout: layout)
-                    case .macros: GalleryMacros(shell: shell, layout: layout)
+                    case .macros: GalleryMacros(shell: shell, model: model, layout: layout, isAdded: false)
                     case .themes: GalleryThemes(shell: shell, model: model, layout: layout)
                     case .connectors: GalleryApps(shell: shell, model: model, shelf: shelf, layout: layout)
                     default: list(part, layout)
@@ -146,7 +166,7 @@ private struct GalleryPages: View {
             case .item, .skill, .connector:
                 if let entry = shelf[model.address] {
                     GalleryDetail(shell: shell, model: model, shelf: shelf, entry: entry, layout: layout).id(entry.id)
-                } else if skills.hasRead {
+                } else if skills?.hasRead != false {
                     gone
                 }
             }
@@ -239,7 +259,7 @@ extension GalleryAddress.Part {
 private struct GalleryHead: View {
     let shell: ShellModel
     @Bindable var model: GalleryModel
-    let skills: Skills
+    let skills: Skills?
     let layout: GalleryLayout
     @State private var isOnAdd = false
 
@@ -252,9 +272,11 @@ private struct GalleryHead: View {
                 HStack(spacing: 2) {
                     let isAdded = model.part == .added
                     GalleryWord(title: GalleryAddress.Part.discover.title, isOn: model.part != nil && !isAdded) {
-                        model.open(.part(.discover))
+                        model.open(.part(model.kind ?? .discover))
                     }
-                    GalleryWord(title: GalleryAddress.Part.added.title, isOn: isAdded) { model.open(.part(.added)) }
+                    GalleryWord(title: GalleryAddress.Part.added.title, isOn: isAdded) {
+                        model.open(model.kind.map { .yours($0) } ?? .part(.added))
+                    }
                 }
                 .accessibilityElement(children: .contain).accessibilityLabel(say("Parts of the Gallery"))
                 Spacer(minLength: 0)
@@ -280,7 +302,11 @@ private struct GalleryHead: View {
                 Button(say("New Theme…")) { shell.customize(from: .pointer) }
                 Button(say("Theme from a File…")) { shell.openThemeFile() }
             }
-            if shell.skills != nil {
+            if shell.canMakeMacros {
+                Button(say("New Macro…")) { shell.newMacro() }
+                Button(say("Macro from a File…")) { shell.openMacroFile() }
+            }
+            if shell.skills != nil, let skills {
                 Divider()
                 Button(say("From a File or Folder…")) {
                     shell.claimGallery(model)
@@ -308,12 +334,14 @@ struct GalleryKinds: View {
     @Bindable var model: GalleryModel
     let shelf: GalleryShelf
     let part: GalleryAddress.Part
+    /// The side of what was added. The kind stays when the side changes.
+    var isAdded = false
 
     private var parts: [GalleryAddress.Part] {
         [.discover, .connectors, .skills, .packages, .themes, .macros].filter {
             switch $0 {
-            case .connectors, .skills: !shelf.of($0).isEmpty
-            case .packages: shell.skills?.packages.isEmpty == false
+            case .connectors, .skills: isAdded ? shell.ai.isOn(.chat) : !shelf.of($0).isEmpty
+            case .packages: shell.ai.isOn(.chat) && shell.skills?.packages.isEmpty == false
             default: true
             }
         }
@@ -321,15 +349,20 @@ struct GalleryKinds: View {
 
     /// In the order of the list. One alone tells nothing.
     private var categories: [String] {
-        guard part == .skills else { return [] }
+        guard part == .skills, !isAdded else { return [] }
         var names: [String] = []
         for entry in shelf.of(part) where !names.contains(entry.category) { names.append(entry.category) }
         return names.count > 1 ? names : []
     }
 
+    private func address(_ part: GalleryAddress.Part) -> GalleryAddress {
+        guard isAdded else { return .part(part) }
+        return part == .discover ? .part(.added) : .yours(part)
+    }
+
     var body: some View {
         HStack(spacing: 8) {
-            ChoiceMenu(say("What is shown"), selection: Binding(get: { part }, set: { model.open(.part($0)) })) {
+            ChoiceMenu(say("What is shown"), selection: Binding(get: { part }, set: { model.open(address($0)) })) {
                 ForEach(parts, id: \.self) { Text($0 == .discover ? say("All") : $0.title).tag($0) }
             }
             if !categories.isEmpty {

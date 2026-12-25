@@ -47,7 +47,8 @@ final class SettingsTab: OwnTab {
     }
 
     override func address(of url: URL) -> URL? {
-        GalleryAddress(url)?.url ?? (url.isSettings ? (SettingsPage(url) ?? .general).address : nil)
+        if url == GalleryAddress.oldMacros { return GalleryAddress.yours(.macros).url }
+        return GalleryAddress(url)?.url ?? (url.isSettings ? (SettingsPage(url) ?? .general).address : nil)
     }
 
     override func arrive(at url: URL) {
@@ -88,6 +89,7 @@ extension ShellModel {
     func pointToSettings(_ place: SettingsPlace?) { showSettings(place, takesKeyboard: false) }
 
     private func showSettings(_ place: SettingsPlace?, takesKeyboard: Bool) {
+        if place == .macros { return openGallery(.yours(.macros), takesKeyboard: takesKeyboard) }
         let page = place.map(SettingsPage.init) ?? SettingsPage.last
         showOwnTab(\.settingsTab, new: page.address, takesKeyboard: takesKeyboard) { shell in
             guard let tab = shell.settingsTab, let place else { return }
