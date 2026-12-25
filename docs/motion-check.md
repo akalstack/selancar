@@ -33,7 +33,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | These lines light up below the pointer | `SidebarViews`, `PagesView` | measured | One lit through what covered it, and one that was lit when it went away came back lit | 71a67d5 |
 | Another page beside others becomes the active one | `PaneBarView`, `StageView.arrangeAddress` | looked at in pictures, not measured | None. Only the ink of the bars changes, within 0.12 s. No bar has a field at rest since 2026-12-25 | |
 | A tab is dragged beside a page | `HeldPage`, `GhostView` | measured | None | |
-| The full chat becomes the panel, and back | `ChatSurface` | measured | None | |
+| The full chat becomes the panel, and back | `ChatSurface.cross`, `StageView.crossing` | tests written, not measured yet | Each part was smooth when it was measured alone, but the chat, the page, the live picture, the address and the input all went their own way at once (the owner, 2026-12-25). Now one edge moves over a page that stands still, for about 0.25 s: old words out, edge, new words in, live picture and **Show page** last | |
 | A task opens over its page, and back | `TaskList`, `TaskTabs` | measured | None | |
 | The list of tasks slides aside | `TaskList` | measured | None | |
 | Another profile, by click or keyboard | `BrowserWindow.show` | measured | The old one was there for one picture with half of its light gone, and the light grew again | c785fc4 |

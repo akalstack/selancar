@@ -647,19 +647,19 @@ final class ShellModel {
     func showPage(from origin: ActionOrigin) {
         guard let tab, tab.page != nil, view == .chat else { return }
         tab.isPanelOpen = true
-        move(to: .page, .page, from: origin)
+        show(.page, from: origin)
     }
 
     func showFullChat(from origin: ActionOrigin) {
         guard canShowFullChat else { return }
         guard panel == .page, !isShowingTask else { return openInFull(from: origin) }
-        move(to: .chat, .page, from: origin)
+        show(.chat, from: origin)
         stage?.focusInput(selectingAll: false)
     }
 
-    private func move(to view: TabPlace.View, _ token: MotionToken, from origin: ActionOrigin) {
+    private func show(_ view: TabPlace.View, from origin: ActionOrigin) {
         tab?.place.show(view)
-        stage?.arrange(motion.layerSpring(token, from: origin))
+        stage?.arrange(motion.edgeSpring(from: origin))
     }
 
     /// Brings back an earlier chat, in this tab or in the one that still has it.
@@ -1136,11 +1136,15 @@ final class ShellModel {
         guard let tab else { return }
         let old = view
         if old == .chat, next == .page { tab.isPanelOpen = true }
-        // Between the input and a page there is nothing to carry over, so it switches at once.
-        let isInstant = Set([old, next]) == [.start, .page]
-        let token: MotionToken = old == .start || next == .start ? .send : .page
         tab.place.show(next)
-        stage?.arrange(isInstant ? nil : motion.layerSpring(token, from: origin))
+        // Between the input and a page there is nothing to carry over, so it switches at once.
+        let spring: LayerSpring? =
+            switch Set([old, next]) {
+            case [.start, .page]: nil
+            case [.page, .chat]: motion.edgeSpring(from: origin)
+            default: motion.layerSpring(.send, from: origin)
+            }
+        stage?.arrange(spring)
         focusForView()
     }
 

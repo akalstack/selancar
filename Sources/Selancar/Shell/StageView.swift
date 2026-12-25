@@ -29,7 +29,7 @@ final class StageView: NSView, ShellStage {
     private let tabBar: TabBarView
     private let navigationGround: NSView
     private let actionGround: NSView
-    private let address: AddressBarView
+    let address: AddressBarView
     let addressHead: AddressHead
     private let extensions: NSView
     let sidePanel: ExtensionPanelView
@@ -37,6 +37,10 @@ final class StageView: NSView, ShellStage {
     private let sheet = SheetView()
     /// The upper part of that sheet, in the color of the page below it.
     private let tint = TintView(radius: Theme.sheetRadius)
+    /// That sheet and all that stands in the toolbar. They change as one picture between a page and the full chat.
+    private let toolbar: StillView
+    /// The same for the tabs, which stand there when they are on top.
+    private let tabPlace: StillView
     /// The colors of the theme behind everything, behind that sheet and behind the sidebar.
     private let frameGround = WindowGround(nil)
     private let sheetGround = SurfaceView(radius: Theme.sheetRadius, ground: .pageLayer)
@@ -131,6 +135,11 @@ final class StageView: NSView, ShellStage {
         picker = host(PickerView(shell: shell))
         sitePanel = host(SitePanelView(shell: shell).keepingPeopleSafe())
         labelArea = host(HoverLabelArea(labels: shell.labels))
+        toolbar = StillView([
+            sheet, sheetGround, tint, tabBar, navigationGround, actionGround, navigation, mediaButton, keptButtons, address,
+            addressHead, extensions,
+        ])
+        tabPlace = StillView([tabs])
         super.init(frame: .zero)
         labelArea.clickArea = { .zero }
         for view in [notice, tools, bar, picker, sitePanel, labelArea] { view.isLate = true }
@@ -141,18 +150,14 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, frameGround, background, barPicture, barGlow, dragArea, sheet, sheetGround, tint, tabBar, navigationGround,
-            actionGround, navigation,
-            mediaButton, keptButtons,
-            address,
-            addressHead, extensions, pages, sidePanel,
+            backstage, frameGround, background, barPicture, barGlow, dragArea, toolbar, pages, sidePanel,
             panelShadow,
             backdrop, glow, start,
             input,
             sidebarGround, sidebar, profileGlow, figure,
             sidebarEdge,
             sidebarButton,
-            tabs, profiles, player,
+            tabPlace, profiles, player,
             notice, tools, sitePanel, picker, veil, bar, ghost,
             customizing, labelArea,
         ] {
@@ -421,7 +426,6 @@ final class StageView: NSView, ShellStage {
                 y: min(max(middle - height / 2, layout.card.minY + 8), layout.card.maxY - height - 8), width: 300, height: height)
         }
         let wanted = shell.pictured
-        arrangePageIcons(below: layout.chatPicture, status: status, isShown: hasPages, from: old, with: spring)
         if layout.view != .start, !shell.isListOpen {
             let top =
                 wanted != nil && layout.view == .page
@@ -431,6 +435,9 @@ final class StageView: NSView, ShellStage {
             let room = layout.chat().maxY - top
             if layout.hasPanel || layout.view == .chat, shell.bottomHeight != room { shell.bottomHeight = room }
         }
+        // It comes when the edge has arrived.
+        guard !edgeIsMoving else { return }
+        arrangePageIcons(below: layout.chatPicture, status: status, isShown: hasPages, from: old, with: spring)
         guard let wanted else {
             guard !picture.isHidden else { return }
             guard let spring, motion.effects != .reduced, old.hasPanel, !layout.hasPanel else {
@@ -572,6 +579,8 @@ final class StageView: NSView, ShellStage {
         guard !isAway else { return }
         let old = layout
         layout = shell.layout(in: bounds.size)
+        // Only the edge is on its way, and all the rest has its place when that has arrived.
+        if edgeIsMoving, layout == old, tabBefore == shell.store.activeID { return }
         generation += 1
         // What is open already is there at once when somebody goes to it. Only what opens and closes may fade.
         let isOtherTab = tabBefore != shell.store.activeID
@@ -582,6 +591,12 @@ final class StageView: NSView, ShellStage {
             shell.name(ofPage: id).map(shell.announce)
         }
         let fades = motion.effects == .reduced && layout != old && layout.window == old.window && !isOtherTab
+        endEdge()
+        let edge = isLive ? nil : crossing(from: old, with: spring)
+        // Between a page and the full chat nothing else moves.
+        let spring = Set([old.view, layout.view]) == [.page, .chat] ? nil : spring
+        let leavesPage = edge != nil && layout.view == .chat
+        edgeIsMoving = edge != nil
         checkPanel?.follow(over: layout.page, with: nil)
         // They belong to the page place of this tab and to the chat beside it.
         if let view = allPages {
@@ -610,6 +625,8 @@ final class StageView: NSView, ShellStage {
         if let large, shell.shownChat?.id != large.chat { large.close() }
         tools.fill(bounds)
         pages.fill(bounds)
+        toolbar.fill(bounds)
+        tabPlace.fill(bounds)
         makeOrRemoveChat(spring)
 
         panelEdge?.isHidden = !layout.hasPanel
@@ -662,9 +679,8 @@ final class StageView: NSView, ShellStage {
         if spring != nil, layout.view != old.view || layout.isAssistantOpen != old.isAssistantOpen {
             navigation.dissolve()
             input.dissolve()
-            chat?.dissolve()
         }
-        sidePanel.arrange(at: layout.sidePanel, isOpen: layout.isSidePanelOpen, with: spring)
+        if !leavesPage { sidePanel.arrange(at: layout.sidePanel, isOpen: layout.isSidePanelOpen, with: spring) }
         if fades, layout.isSidePanelOpen, !old.isSidePanelOpen { sidePanel.fadeIn(over: MotionToken.fade) }
         if let button = assistantButton {
             // It hangs at its right edge. What it says fades there while the address beside it makes room.
@@ -692,6 +708,13 @@ final class StageView: NSView, ShellStage {
             pages.arrange(layout, growing: start, with: spring)
         } else if grows, let spring, let picture {
             pages.arrange(layout, growing: picture.frameOnScreen, with: spring)
+        } else if let edge {
+            // The page is below the edge as it was, or as it will be.
+            if !leavesPage {
+                if shell.pictured == nil { picture?.hide() }
+                pages.arrange(layout, .none)
+            }
+            pages.crossToolbar(leaves: leavesPage, below: layout.card.minY, over: edge.duration)
         } else {
             let one = old.split == nil && old.view == .page && !isOtherTab ? old.addressBar : nil
             pages.arrange(
@@ -699,19 +722,39 @@ final class StageView: NSView, ShellStage {
                 isLive ? .live : spring.map { .spring($0) } ?? (fades ? .fade : .none))
         }
         showTint()
-        chat?.arrange(layout, from: old, with: spring, fades: fades, motion: motion)
+        if let edge {
+            chat?.cross(layout, from: old, with: edge, motion: motion)
+            toolbar.dissolve(over: edge.duration, .middle)
+            if layout.tabs == .horizontal { tabPlace.dissolve(over: edge.duration, .middle) }
+            for view in [picture, pageIcons] as [NSView?] { view?.fade(to: 0, over: edge.duration / 3) }
+        } else {
+            chat?.arrange(layout, from: old, with: spring, fades: fades, motion: motion)
+        }
         list?.arrange(layout, from: old, trades: tradesPanel(old), with: spring, motion: motion)
         arrangePicture(from: old, grows: pageBefore != nil && pageBefore == shell.pictured && pageBefore != active, with: spring)
         pageBefore = active
-        arrangeShadow(from: old, with: spring)
-        input.arrange(layout, with: spring, fades: fades)
+        arrangeShadow(from: old, with: spring, behind: edge)
+        // It goes with the edge, as one piece.
+        input.arrange(layout, with: edge ?? spring, fades: fades)
+        if let edge { input.dissolve(over: edge.duration, .middle) }
         glow.isReduced = motion.effects == .reduced
         if isOtherTab, spring == nil { glow.jump() }
         backdrop.arrange(layout, with: spring)
         customizing.arrange(layout, with: spring)
         glow.isPlain = isGlowOff
-        glow.arrange(layout, input: layout.input(height: shell.inputHeight), with: spring)
+        glow.arrange(layout, input: layout.input(height: shell.inputHeight), with: edge ?? spring, behind: edge)
 
+        if let edge {
+            let current = generation
+            DispatchQueue.main.asyncAfter(deadline: .now() + edge.duration) { [weak self] in
+                guard let self, current == generation else { return }
+                edgeIsMoving = false
+                arrange(nil)
+                pageIcons?.fadeIn(over: MotionToken.fade)
+                if layout.view == .chat { chat?.showActions() }
+            }
+            return
+        }
         let current = generation
         if let spring {
             DispatchQueue.main.asyncAfter(deadline: .now() + spring.duration) { [weak self] in
@@ -720,6 +763,30 @@ final class StageView: NSView, ShellStage {
             }
         } else {
             rest()
+        }
+    }
+
+    // MARK: Between a page and the full chat
+
+    /// Until it has arrived, the page below it stays as it is.
+    private var edgeIsMoving = false
+
+    /// The one movement there is then: the left edge of the chat over the page. Nil when it is there at once.
+    private func crossing(from old: ShellLayout, with spring: LayerSpring?) -> LayerSpring? {
+        guard Set([old.view, layout.view]) == [.page, .chat], motion.effects != .reduced, chat != nil, growsFrom == nil,
+            old.window == layout.window, old.tabs == layout.tabs, old.sidebar == layout.sidebar, !old.isListOpen,
+            !layout.isListOpen
+        else { return nil }
+        return spring
+    }
+
+    /// The picture of the page went when the edge set off. It comes anew, by a fade.
+    private func endEdge() {
+        edgeIsMoving = false
+        for view in [picture, pageIcons] as [NSView?] {
+            guard let view, view.alphaValue == 0 else { continue }
+            view.isHidden = true
+            view.alphaValue = 1
         }
     }
 
@@ -761,8 +828,14 @@ final class StageView: NSView, ShellStage {
         old.isListOpen != layout.isListOpen && old.isAssistantOpen && layout.isAssistantOpen
     }
 
-    private func arrangeShadow(from old: ShellLayout, with spring: LayerSpring?) {
+    private func arrangeShadow(from old: ShellLayout, with spring: LayerSpring?, behind edge: LayerSpring?) {
         guard layout.isPanelFloating || old.isPanelFloating || !panelShadow.isHidden else { return }
+        if let third = edge.map({ $0.duration / 3 }) {
+            if layout.isPanelFloating { panelShadow.frame = layout.assistantPanel }
+            if panelShadow.isHidden { (panelShadow.isHidden, panelShadow.alphaValue) = (false, 0) }
+            return panelShadow.fade(
+                to: layout.isPanelFloating ? 1 : 0, over: third, after: layout.isPanelFloating ? third * 2 : 0)
+        }
         if layout.isPanelFloating {
             if panelShadow.isHidden {
                 panelShadow.frame = old.hasPanel ? layout.assistantPanel : old.list()
@@ -1170,7 +1243,7 @@ final class StageView: NSView, ShellStage {
     /// For measuring: where the large surfaces are on screen right now.
     var framesOnScreen: [String: CGRect] {
         var frames = ["sidebar": sidebar.frameOnScreen, "page": pages.frameOnScreenOfActive, "input": input.frameOnScreen]
-        if let chat { frames["chat"] = chat.frameOnScreen }
+        if let chat { frames["chat"] = chat.seenOnScreen }
         return frames
     }
 

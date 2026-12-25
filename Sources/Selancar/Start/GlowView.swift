@@ -53,7 +53,8 @@ final class GlowView: NSView {
         CATransaction.commit()
     }
 
-    func arrange(_ layout: ShellLayout, input: CGRect, with spring: LayerSpring?) {
+    /// - Parameter edge: Between a page and the full chat. The light is not on the page while the edge passes over it.
+    func arrange(_ layout: ShellLayout, input: CGRect, with spring: LayerSpring?, behind edge: LayerSpring? = nil) {
         move(to: layout.card, with: spring)
         // A little below the input, so most of the light is under it.
         let center = CGPoint(
@@ -64,7 +65,11 @@ final class GlowView: NSView {
                 height: Self.size.height),
             with: spring)
         let strength: CGFloat = layout.view == .start ? 1 : layout.view == .chat ? 0.45 : 0
-        light.fade(to: strength, over: spring == nil ? nil : 0.4)
+        if let third = edge.map({ $0.duration / 3 }) {
+            light.fade(to: strength, over: third, after: strength > 0 ? third * 2 : 0)
+        } else {
+            light.fade(to: strength, over: spring == nil ? nil : 0.4)
+        }
         isResting = layout.view != .start
     }
 

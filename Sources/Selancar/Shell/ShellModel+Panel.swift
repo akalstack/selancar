@@ -257,7 +257,8 @@ extension ShellModel {
             model.page == nil ? shell.wakePage(of: model) : shell.showPage(from: origin)
         } else {
             if model.place.view != .page { (model.isPanelOpen, _) = (true, model.place.show(.page)) }
-            shell.arrival = shell.motion.layerSpring(.page, from: origin)
+            shell.arrival =
+                shell.view == .chat ? shell.motion.edgeSpring(from: origin) : shell.motion.layerSpring(.page, from: origin)
             shell.store.select(tab, from: origin)
             shell.arrival = nil
         }
@@ -291,10 +292,15 @@ extension ShellModel {
         // Another window may have it.
         for shell in [self] + profile.visible.filter({ $0 !== self }) {
             guard let tab = shell.fullTab(of: id) else { continue }
+            let spring = shell.view == .page ? shell.motion.edgeSpring(from: origin) : motion.layerSpring(.slide, from: origin)
             shell.store.models[tab]?.place.show(.chat)
-            if shell.store.activeID != tab { shell.store.select(tab, from: origin) }
+            if shell.store.activeID != tab {
+                shell.arrival = spring
+                shell.store.select(tab, from: origin)
+                shell.arrival = nil
+            }
             if let input = shell.input { shell.bringTyped(for: id, to: input) }
-            shell.stage?.arrange(motion.layerSpring(.slide, from: origin))
+            shell.stage?.arrange(spring)
             shell.markOpenTask()
             if !taskSearch.isBrowsing { shell.stage?.focusInput(selectingAll: false) }
             if shell !== self { (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil) }

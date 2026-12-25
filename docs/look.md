@@ -168,6 +168,8 @@ A button that copies turns its symbol into a check for two seconds (`CopyButton`
 
 The names are in `Motion.swift`, see [motion-check.md](motion-check.md). Going to another tab, chat or profile is instant. What opens, closes or makes room uses a spring. A change of color takes 0.12 s or less.
 
+Between a page and the full chat one edge moves and all else stands still (`MotionToken.edge`, `ChatSurface.cross`). What changes in place there does it as one picture: views that belong together lie in a `StillView`, which never moves, and that dissolves.
+
 ## What never changes
 
 Approval cards, warnings, "Not secure", the panel of a site, questions of sites and passwords stay in the system's font on solid ground (`keepingPeopleSafe`), and no theme reaches them.

@@ -119,6 +119,7 @@ final class PagesView: NSView {
             guard let frame = frames[id] else { continue }
             let wasHere = host.pane.tab == id && !host.isHidden && !host.isHeld
             host.isHeld = false
+            host.bar.alphaValue = 1
             var movement = movement
             let comes = movement.spring != nil
             if !wasHere, case .spring = movement { movement = .none }
@@ -143,6 +144,14 @@ final class PagesView: NSView {
         let strips = split.strips(in: area).filter { store.models[$0.key] != nil && preview?.held.contains($0.key) != true }
         arrangeStrips(strips, movement)
         arrangeDividers(preview == nil ? split : nil, movement)
+    }
+
+    /// Between pages and the full chat they stand still. Only the bars that are parts of the toolbar change with it.
+    func crossToolbar(leaves: Bool, below edge: CGFloat, over duration: Double) {
+        for host in hosts where !host.bar.isHidden && host.bar.frame.minY < edge {
+            if !leaves { host.bar.alphaValue = 0 }
+            host.bar.fade(to: leaves ? 0 : 1, over: duration, .middle)
+        }
     }
 
     /// The page beside it grows over it. Gone at once, it would leave a hole until then.

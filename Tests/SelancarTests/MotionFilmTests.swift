@@ -168,6 +168,85 @@ extension AppTests {
             }
         }
 
+        // MARK: Between a page and the full chat
+
+        /// How far things are from the window's left side, at many moments of a movement.
+        private func watch(_ move: () -> Void) async -> [[String: CGRect]] {
+            var seen: [[String: CGRect]] = []
+            move()
+            let start = ContinuousClock.now
+            while start.duration(to: .now) < .milliseconds(240) {
+                CATransaction.flush()
+                seen.append(window.stage.framesOnScreen)
+                try? await Task.sleep(for: .milliseconds(8))
+            }
+            return seen
+        }
+
+        /// The person said that everything moved at once in different directions. Now the page stays, the edge goes one way, and
+        /// the input goes with it.
+        @Test(arguments: TabLayout.allCases) func `between a page and the full chat only the edge moves`(
+            _ tabs: TabLayout
+        ) async throws {
+            shell.look.set(tabs)
+            await pageAndChat()
+            let page = window.stage.pages.frameOnScreenOfActive, layouts = PageHostView.layoutCount
+            let panel = layout.assistantPanel, host = host
+            for isFull in [true, false] {
+                let seen = await watch { isFull ? shell.showFullChat(from: .pointer) : shell.showPage(from: .pointer) }
+                #expect(seen.count > 8)
+                var last: CGFloat = isFull ? .infinity : -.infinity
+                for now in seen {
+                    let chat = try #require(now["chat"]), input = try #require(now["input"])
+                    #expect(now["page"] == page, "the page stands still")
+                    #expect(!host.isHidden)
+                    #expect(isFull ? chat.minX <= last + 0.5 : chat.minX >= last - 0.5, "one way, and no bounce")
+                    #expect(abs(chat.maxX - panel.maxX) < 1, "only its left edge moves")
+                    #expect(input.minX >= chat.minX, "the input is on the chat")
+                    last = chat.minX
+                }
+                #expect(seen.contains { ($0["chat"]?.minX ?? 0) > page.minX + 20 && ($0["chat"]?.minX ?? 0) < panel.minX - 20 })
+                await window.rest()
+                #expect(host.isHidden == isFull)
+            }
+            #expect(PageHostView.layoutCount == layouts, "the page is never laid out for it")
+        }
+
+        @Test func `by keyboard the full chat and the page are there at once`() async throws {
+            await pageAndChat()
+            for isFull in [true, false] {
+                if isFull { shell.showFullChat(from: .keyboard) } else { shell.showPage(from: .keyboard) }
+                CATransaction.flush()
+                #expect(window.stage.framesOnScreen["chat"] == layout.chat())
+                #expect(!animations().contains { $0.animation is CASpringAnimation })
+            }
+        }
+
+        /// In light and in dark, back and forth, and turned around on its way.
+        @Test(arguments: [NSAppearance.Name.aqua, .darkAqua], TabLayout.allCases)
+        func `nothing flashes between a page and the full chat`(_ look: NSAppearance.Name, _ tabs: TabLayout) async throws {
+            window.appearance = NSAppearance(named: look)
+            shell.look.set(tabs)
+            await pageAndChat()
+            for (name, move) in [
+                ("to the chat", { shell.showFullChat(from: .pointer) }), ("to the page", { shell.showPage(from: .pointer) }),
+            ] {
+                let film = try await Film.take(of: window, seconds: 0.6, move).coarse(5)
+                #expect(film.pictures.count > 12)
+                #expect(film.flashes(tolerance: 0.12) == [], "\(name)")
+                await window.rest()
+            }
+            shell.showFullChat(from: .pointer)
+            try await Task.sleep(for: .milliseconds(70))
+            let before = try #require(window.stage.framesOnScreen["chat"])
+            shell.showPage(from: .pointer)
+            CATransaction.flush()
+            let after = try #require(window.stage.framesOnScreen["chat"])
+            #expect(abs(before.minX - after.minX) < 60, "it turns around where it is")
+            await window.rest()
+            #expect(window.stage.framesOnScreen["chat"] == layout.assistantPanel)
+        }
+
         // MARK: Switching
 
         @Test(arguments: TabLayout.allCases) func `another tab is there at once`(_ layout: TabLayout) async throws {

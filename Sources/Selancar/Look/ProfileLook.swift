@@ -378,16 +378,3 @@ final class ProfileLook {
         }
     }
 }
-
-extension NSView {
-    /// All of it fades to how it will look. Nothing is laid out again.
-    fileprivate func dissolve() {
-        guard let layer else { return }
-        let change = CATransition()
-        change.type = .fade
-        change.fillMode = .backwards
-        change.duration = MotionToken.dissolve
-        change.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        layer.add(change, forKey: "selancar.dissolve")
-    }
-}

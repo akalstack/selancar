@@ -170,17 +170,23 @@ extension NSView {
     func fill(_ frame: CGRect) { if self.frame != frame { self.frame = frame } }
 }
 
-extension HostView {
-    /// What it shows just changed. The old picture gives way to the new one, and Core Animation does that alone:
-    /// the content is laid out once, however long this takes.
-    func dissolve(over duration: Double = MotionToken.dissolve) {
-        guard !isHiddenOrHasHiddenAncestor, let layer else { return }
-        let change = CATransition()
-        change.fillMode = .backwards
-        change.type = .fade
-        change.duration = duration
-        change.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        layer.add(change, forKey: "selancar.dissolve")
+/// Holds views that belong together, at the place of the window's content. It never moves, so what is in it can change as one
+/// picture. Nothing of it can be clicked but the views in it.
+final class StillView: NSView {
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+    }
+    convenience init(_ views: [NSView]) {
+        self.init(frame: .zero)
+        for view in views { addSubview(view) }
+    }
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override var isFlipped: Bool { true }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self ? nil : hit
     }
 }
 

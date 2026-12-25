@@ -274,7 +274,7 @@ extension AppTests {
 
         @Test func `VoiceOver hears the domain, whether it is secure, then the title`() async throws {
             try await open("http://waves.example/tides", titled: "Tides of today")
-            let bar = try #require(stage.subviews.compactMap { $0 as? AddressBarView }.first)
+            let bar = stage.address
             #expect(bar.accessibilityValue() as? String == "waves.example, Not secure, Tides of today")
         }
 

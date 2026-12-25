@@ -190,6 +190,7 @@ final class Reading {
                 return true
             }
             seenLead = lead
+            carried = 0
             follows = false
             isScrolledBack = false
             wish = nil
@@ -224,6 +225,7 @@ final class Reading {
 
     /// The chat comes into view where it was left, or at its newest text.
     private func arrive(_ newest: Int) {
+        carried = 0
         if let anchor {
             guard let y = place(of: anchor) else {
                 guard geometries[anchor.turn] != nil, chat.turns.contains(where: { $0.id == anchor.turn }) else {
@@ -252,9 +254,15 @@ final class Reading {
 
     /// Something above what is read changed its height.
     private func keepInPlace() {
-        guard let anchor, !chat.folds.isChanging, let y = place(of: anchor), abs(y - anchor.y) > 0.5 else { return }
-        set(offset + y - anchor.y)
+        guard let anchor, !chat.folds.isChanging, let y = place(of: anchor) else { return }
+        let step = y - anchor.y + carried
+        carried = 0
+        if abs(step) > 0.5 { set(offset + step) }
     }
+
+    /// The whole view is lower in the window now by `distance`. The line that is read keeps its height there.
+    func carry(by distance: CGFloat) { if anchor != nil { carried += distance } }
+    @ObservationIgnored private var carried: CGFloat = 0
 
     private var openRequest: Int? {
         guard chat.needsAnswer, let last = chat.entries.last, case .request = last.content else { return nil }

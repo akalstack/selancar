@@ -4,8 +4,8 @@ import SwiftUI
 
 /// The transcript of the tab in view. It fills the tab or it is the side panel: one surface that moves.
 ///
-/// Its lines are wrapped once, for the width where the movement ends. The first line keeps its left edge, and the line at
-/// the top of the view stays there, so the text travels with the surface.
+/// Its lines are wrapped once, for the width where a movement ends. Beside the page the text travels with the surface. Between
+/// the page and the full chat only its edge moves, see `cross`.
 final class ChatSurface: SurfaceView {
     /// Told by SwiftUI, for a surface that is still being made.
     private final class Places { var changed: ((CGRect) -> Void)? }
@@ -20,6 +20,10 @@ final class ChatSurface: SurfaceView {
     /// What floats over the text above it.
     private let reach: HostView<AnyView>
     private var reachable = CGRect.zero
+    /// The text, and all that belongs to the window around it. Both keep their place in the window while the edge moves.
+    private let words: StillView, frameOfWords: StillView
+    /// How far their content lies from where it would be in the surface.
+    private var shift = CGPoint.zero
     /// The transcript was laid out or scrolled.
     var moved: (_ isByHand: Bool) -> Void = { _ in }
     /// The mouse went down in the transcript and is still down.
@@ -37,9 +41,12 @@ final class ChatSurface: SurfaceView {
         status = host(ChatStatus(shell: shell, chats: chats), isCalm: true)
         let places = Places()
         reach = host(ReachButtons(shell: shell, chats: chats) { places.changed?($0) }, isCalm: true)
+        words = StillView([transcript])
+        frameOfWords = StillView([status, reach, title, actions])
         super.init(
             fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true, ground: .pageLayer)
-        for view in [paper, ground, transcript, status, reach, title, actions] { addSubview(view) }
+        rim.isHidden = true
+        for view in [paper, ground, words, frameOfWords, rim] { addSubview(view) }
         places.changed = { [weak self] in self?.reachable = $0 }
         reach.clickArea = { [weak self] in self?.reachable ?? .zero }
         transcript.laidOut = { [unowned self] in
@@ -66,6 +73,7 @@ final class ChatSurface: SurfaceView {
     static func columnLeft(_ width: CGFloat) -> CGFloat { max(16, (width - TranscriptView.columnWidth) / 2) }
 
     func arrange(_ layout: ShellLayout, from old: ShellLayout, with spring: LayerSpring?, fades: Bool, motion: MotionSettings) {
+        endCrossing()
         let slides = motion.effects != .reduced
         // The list lies in this place, or did. The surface does not move for that, only what is on it changes.
         let wasList = old.isListOpen && old.view == .page
@@ -91,6 +99,9 @@ final class ChatSurface: SurfaceView {
         if isShown || layout.view == .page { isHidden = isHidden && !isShown }
 
         move(to: target, with: spring)
+        for view in [words, frameOfWords] {
+            view.fill(CGRect(origin: CGPoint(x: -shift.x, y: -shift.y), size: layout.window))
+        }
         // Beside a page it is a sheet of its own. Full it is the lower part of the one with the toolbar.
         let isInSheet = layout.view != .page && layout.tabs == .vertical
         corners = isInSheet ? .lower : .all
@@ -106,10 +117,10 @@ final class ChatSurface: SurfaceView {
         // Everything inside belongs to one of the edges of the surface and moves with it.
         let bar = layout.view == .page ? ShellLayout.chatHeader : ShellLayout.fullChatHeader
         let header = bar + 6
-        title.move(to: CGRect(x: 0, y: 0, width: target.width, height: bar), with: spring)
+        title.move(to: inside(CGRect(x: 0, y: 0, width: target.width, height: bar)), with: spring)
         actions.move(
-            to: CGRect(x: target.width - ChatActions.width, y: 0, width: ChatActions.width, height: bar), with: spring)
-        let body = CGRect(x: 0, y: header, width: target.width, height: max(0, target.height - header))
+            to: inside(CGRect(x: target.width - ChatActions.width, y: 0, width: ChatActions.width, height: bar)), with: spring)
+        let body = inside(CGRect(x: 0, y: header, width: target.width, height: max(0, target.height - header)))
         let isNewWidth = before.width != target.width && before.width > 0
         transcript.move(
             to: body, with: spring,
@@ -123,8 +134,10 @@ final class ChatSurface: SurfaceView {
         guard layout.view != .start else { return }
         let height = ChatStatus.height(shell.shownChat)
         let input = layout.input(height: shell.inputHeight)
-        let place = CGRect(
-            x: input.minX - layout.chat().minX, y: input.minY - layout.chat().minY - height, width: input.width, height: height)
+        let place = inside(
+            CGRect(
+                x: input.minX - layout.chat().minX, y: input.minY - layout.chat().minY - height, width: input.width,
+                height: height))
         if spring == nil, status.frame != place { status.frame = place } else { status.move(to: place, with: spring) }
     }
 
@@ -133,9 +146,10 @@ final class ChatSurface: SurfaceView {
         guard layout.view != .start else { return }
         let size = CGSize(width: min(320, layout.chat().width), height: ReachButtons.height + 20)
         let bottom = layout.chat().height - shell.bottomHeight - ReachButtons.gap + 10
-        let place = CGRect(
-            x: ((layout.chat().width - size.width) / 2).rounded(), y: bottom - size.height, width: size.width, height: size.height
-        )
+        let place = inside(
+            CGRect(
+                x: ((layout.chat().width - size.width) / 2).rounded(), y: bottom - size.height, width: size.width,
+                height: size.height))
         if spring == nil, reach.frame != place { reach.frame = place } else { reach.move(to: place, with: spring) }
     }
 
@@ -148,16 +162,114 @@ final class ChatSurface: SurfaceView {
 
     /// Where a point of the transcript is on the stage.
     func onStage(_ point: CGPoint) -> CGPoint {
-        CGPoint(x: frame.minX + transcript.frame.minX + point.x, y: frame.minY + transcript.frame.minY + point.y)
+        CGPoint(
+            x: frame.minX + transcript.frame.minX - shift.x + point.x, y: frame.minY + transcript.frame.minY - shift.y + point.y)
     }
 
     /// For tests: where the floating buttons are on the stage, or nothing when there are none.
     var reachOnStage: CGRect {
-        reachable.width < 1 ? .null : reachable.offsetBy(dx: frame.minX + reach.frame.minX, dy: frame.minY + reach.frame.minY)
+        reachable.width < 1
+            ? .null
+            : reachable.offsetBy(dx: frame.minX + reach.frame.minX - shift.x, dy: frame.minY + reach.frame.minY - shift.y)
     }
 
-    /// The buttons at the top change between the panel and the full chat.
-    func dissolve() { for view in [title, actions] { view.dissolve() } }
+    // MARK: Between the panel and the full chat
+
+    /// What can be seen of the surface on the way: all that is right of its edge and below the toolbar, and the head of the
+    /// panel, which stands beside the toolbar. Both in the window.
+    private final class Cover {
+        let mask = CALayer(), body = CALayer(), head = CALayer()
+        init(body frame: CGRect, showsHead: Bool) {
+            for part in [body, head] {
+                part.backgroundColor = .black
+                part.cornerCurve = .continuous
+                mask.addSublayer(part)
+            }
+            head.maskedCorners = .upper
+            body.frame = frame
+            head.opacity = showsHead ? 1 : 0
+        }
+        var bodyOnScreen: CGRect { body.presentation()?.frame ?? body.frame }
+    }
+    private var cover: Cover?
+    /// The line at the edge, as every sheet has one.
+    private let rim = SurfaceView(border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true)
+
+    /// One edge moves, like a sheet that is pulled over the page or back. The text does not travel: the old lines fade out
+    /// where they are, and once the edge has passed the new ones fade in where they stay. The rest changes in place between
+    /// the two.
+    func cross(_ layout: ShellLayout, from old: ShellLayout, with spring: LayerSpring, motion: MotionSettings) {
+        let isFull = layout.view == .chat
+        let (page, full) = isFull ? (old, layout) : (layout, old)
+        // A closed panel is one without a width, at the side of the window.
+        let panel =
+            page.isAssistantOpen
+            ? page.assistantPanel
+            : CGRect(x: full.card.maxX, y: page.assistantPanel.minY, width: 0, height: page.assistantPanel.height)
+        let beside = CGRect(x: panel.minX, y: full.card.minY, width: panel.width, height: full.card.height)
+        let radius = Theme.sheetRadius
+
+        let before = frame.origin, wordsBefore = onStage(.zero).y
+        let place = layout.chat()
+        // Nothing of it may move in the window.
+        shift = CGPoint(x: shift.x + place.minX - before.x, y: shift.y + place.minY - before.y)
+        arrange(layout, from: old, with: nil, isShown: true, fades: false, slides: true)
+        if page.isAssistantOpen, let chat = shell.shownChat {
+            shell.reading(of: chat).carry(by: onStage(.zero).y - wordsBefore)
+        }
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let cover = self.cover ?? Cover(body: isFull ? beside : full.card, showsHead: isFull && page.isAssistantOpen)
+        self.cover = cover
+        cover.mask.frame = CGRect(origin: CGPoint(x: -place.minX, y: -place.minY), size: layout.window)
+        cover.body.cornerRadius = shell.space.look.style.radius(radius)
+        cover.body.maskedCorners = layout.tabs == .vertical ? .lower : .all
+        cover.head.cornerRadius = cover.body.cornerRadius
+        // It reaches a little below the round corners of what it stands on.
+        cover.head.frame = CGRect(x: panel.minX, y: panel.minY, width: panel.width, height: full.card.minY - panel.minY + radius)
+        if layer?.mask !== cover.mask { layer?.mask = cover.mask }
+        let edge = isFull ? full.card : beside
+        Self.move(cover.body, to: edge, with: spring)
+        Self.fade(cover.head, to: isFull || !page.isAssistantOpen ? 0 : 1, over: spring.duration, .middle)
+        CATransaction.commit()
+
+        reach(over: full.card.union(panel), for: spring.duration)
+        rim.corners = cover.body.maskedCorners
+        if rim.isHidden {
+            rim.isHidden = false
+            rim.frame = (isFull ? beside : full.card).offsetBy(dx: -place.minX, dy: -place.minY)
+        } else {
+            rim.frame = rim.frame.offsetBy(dx: before.x - place.minX, dy: before.y - place.minY)
+        }
+        rim.move(to: edge.offsetBy(dx: -place.minX, dy: -place.minY), with: spring)
+
+        let third = spring.duration / 3
+        words.dissolve(over: third)
+        transcript.fadeIn(over: third, after: third * 2)
+        frameOfWords.dissolve(over: spring.duration, .middle)
+        // The way back to the page is there, among them, comes last.
+        if isFull { actions.fadeIn(over: MotionToken.fade, after: spring.duration) }
+    }
+
+    /// The movement is over, or something else needs the surface.
+    private func endCrossing() {
+        guard cover != nil else { return }
+        cover = nil
+        layer?.mask = nil
+        rim.stopMoving()
+        rim.isHidden = true
+        shift = .zero
+    }
+
+    /// Where something of the surface is in what stands still.
+    private func inside(_ rect: CGRect) -> CGRect { rect.offsetBy(dx: shift.x, dy: shift.y) }
+
+    /// **Show page** and the other buttons of the full chat come last.
+    func showActions() { actions.fadeIn(over: MotionToken.fade) }
+
+    /// What can be seen of it right now.
+    var seenOnScreen: CGRect { cover?.bodyOnScreen ?? frameOnScreen }
 
     /// AI chat was turned off.
     func leave(_ layout: ShellLayout, with spring: LayerSpring) {
@@ -178,6 +290,10 @@ final class ChatSurface: SurfaceView {
     // MARK: Selecting text
 
     override func hitTest(_ point: NSPoint) -> NSView? {
+        // What is left of the edge is still the page.
+        if let cover, !cover.bodyOnScreen.contains(point), cover.head.opacity == 0 || !cover.head.frame.contains(point) {
+            return nil
+        }
         let hit = super.hitTest(point)
         if NSApp.currentEvent?.type == .leftMouseDown, let hit, hit.isDescendant(of: transcript) {
             isPressed = true

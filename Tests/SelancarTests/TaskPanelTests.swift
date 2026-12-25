@@ -426,8 +426,11 @@ extension AppTests {
             shell.openChat(chat.id, from: .pointer)
             shell.showFullChat(from: .pointer)
             try #require(shell.view == .chat && shell.shownChat === chat)
-            try await until("the picture in the full chat") { picture.isLive && !picture.isHidden && picture.tab == page }
-            #expect(picture.frame == stage.layout.chatPicture && shell.watchable == nil)
+            // It comes last, when the edge of the chat has passed.
+            try await until("the picture in the full chat") {
+                picture.isLive && !picture.isHidden && picture.tab == page && picture.frame == stage.layout.chatPicture
+            }
+            #expect(shell.watchable == nil)
             let text = CGRect(x: stage.layout.card.midX - 320, y: 0, width: 640, height: 800)
             #expect(!picture.frame.intersects(text))
             #expect(picture.accessibilityLabel()?.hasPrefix("Watch: ") == true)
@@ -444,7 +447,9 @@ extension AppTests {
             #expect(shell.view == .page && store.activeID == page && !picture.isLive)
             #expect(store.models[page]?.page?.engine.view.window != nil, "the page is in view itself")
             shell.showFullChat(from: .pointer)
-            try await until("the picture once more") { shell.view == .chat && picture.isLive && picture.tab == page }
+            try await until("the picture once more") {
+                shell.view == .chat && picture.isLive && picture.tab == page && !picture.isHidden
+            }
             #expect(picture.frame == stage.layout.chatPicture && !picture.isHidden)
             shell.stopAnswer()
             try await until("the picture to go") { picture.isHidden && !picture.isLive }

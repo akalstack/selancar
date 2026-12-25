@@ -251,6 +251,49 @@ extension AppTests {
             #expect(text.height(for: 700) > wide, "new words, new heights")
         }
 
+        @Test func `the line that is read is at the same height in the panel and in the full chat`() async throws {
+            shell.store.open(URL(string: "https://surf.example/")!, from: .keyboard)
+            var chat = Chat(question: "Write a surf guide", at: .now)
+            for question in ["And in winter?", "And at night?", "What else?", nil] {
+                chat.apply(.text(Self.everything), at: .now)
+                chat.finish(at: .now)
+                if let question { chat.ask(question, at: .now) }
+            }
+            chats.put(chat)
+            shell.openChat(chat.id, here: true, from: .keyboard)
+            shell.tab?.isPanelOpen = true
+            stage.arrange(nil)
+            await window.rest()
+            // Somewhere in the middle, with room above and below.
+            let any = try #require(reading.texts.values.compactMap(\.view).first { $0.window != nil })
+            let scroll = try #require(any.enclosingScrollView), document = try #require(scroll.documentView)
+            scroll.contentView.scroll(to: CGPoint(x: 0, y: document.frame.height / 2))
+            await window.rest()
+            /// The answer at the top of the view, and its line there.
+            func line() throws -> (row: Int, character: Int, height: CGFloat) {
+                let top = scroll.contentView.convert(CGPoint(x: 0, y: scroll.contentView.bounds.minY + 60), to: nil).y
+                for (row, weak) in reading.texts {
+                    guard let text = weak.view, text.window != nil else { continue }
+                    let y = text.convert(CGPoint(x: 0, y: top), from: nil).y
+                    guard text.bounds.contains(CGPoint(x: 1, y: y)), let character = text.character(at: y) else { continue }
+                    return (row, character, try height(of: character, in: row))
+                }
+                throw CancellationError()
+            }
+            func height(of character: Int, in row: Int) throws -> CGFloat {
+                let text = try #require(reading.texts[row]?.view)
+                return text.convert(CGPoint(x: 0, y: text.top(ofCharacter: character)), to: nil).y
+            }
+            let read = try line()
+            for isFull in [true, false, true] {
+                if isFull { shell.showFullChat(from: .pointer) } else { shell.showPage(from: .pointer) }
+                await window.rest()
+                let now = try height(of: read.character, in: read.row)
+                #expect(
+                    abs(now - read.height) < 30, "at most one line, where a line of the text begins elsewhere: \(read) \(now)")
+            }
+        }
+
         /// Every answer in view uses the width it has, and no row lies over the next.
         private func faultsInView() throws -> [String] {
             var faults: [String] = [], seen = 0

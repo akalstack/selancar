@@ -23,6 +23,21 @@ struct LayerSpring {
     var duration: Double { animation("position").duration }
 }
 
+/// When a fade happens in its time.
+enum FadePace {
+    case easeOut, easeInOut
+    /// Nothing is seen of it in the first third and in the last one.
+    case middle
+
+    var function: CAMediaTimingFunction {
+        switch self {
+        case .easeOut: CAMediaTimingFunction(name: .easeOut)
+        case .easeInOut: CAMediaTimingFunction(name: .easeInEaseOut)
+        case .middle: CAMediaTimingFunction(controlPoints: 0.9, 0, 0.1, 1)
+        }
+    }
+}
+
 /// Large movements: the view gets its final frame once, and its layer travels there.
 ///
 /// Each movement is added to the ones still playing. The layer starts from the place and speed it has on
@@ -105,13 +120,15 @@ extension NSView {
         layer.cornerRadius = radius
     }
 
-    /// - Parameter duration: Nil switches at once.
-    func fade(to alpha: CGFloat, over duration: Double?) {
+    /// - Parameters:
+    ///   - duration: Nil switches at once.
+    ///   - delay: Until then it looks as it did.
+    func fade(to alpha: CGFloat, over duration: Double?, after delay: Double = 0, _ pace: FadePace = .easeOut) {
         let old = alphaValue
         guard old != alpha else { return }
         alphaValue = alpha
         guard let duration, let layer else { return }
-        add(fade: old - alpha, over: duration, on: layer)
+        add(fade: old - alpha, over: duration, after: delay, pace, on: layer)
     }
 
     /// Appears where it already is, with Reduce Motion and when lines were wrapped anew.
@@ -126,32 +143,95 @@ extension NSView {
         add(fade: -alphaValue, over: duration, after: delay, on: layer)
     }
 
-    private func add(fade distance: CGFloat, over duration: Double, after delay: Double = 0, on layer: CALayer) {
+    /// What it shows just changed. The old picture gives way to the new one, and Core Animation does that alone: the content
+    /// is laid out once, however long this takes.
+    func dissolve(over duration: Double = MotionToken.dissolve, _ pace: FadePace = .easeInOut) {
+        guard !isHiddenOrHasHiddenAncestor, let layer else { return }
+        let change = CATransition()
+        change.fillMode = .backwards
+        change.type = .fade
+        change.duration = duration
+        change.timingFunction = pace.function
+        layer.add(change, forKey: Self.prefix + "dissolve")
+    }
+
+    // MARK: Behind an edge
+
+    /// While something is on its way the layer reaches as far as `area`, though the view has its final frame. What is in it
+    /// stands still.
+    func reach(over area: CGRect, for duration: Double) {
+        guard let layer else { return }
+        let start = CGPoint(x: area.minX - frame.minX, y: area.minY - frame.minY)
+        let growth = CGSize(width: area.width - frame.width, height: area.height - frame.height)
+        func hold(_ keyPath: String, _ value: NSValue) {
+            let animation = CABasicAnimation(keyPath: keyPath)
+            animation.fromValue = value
+            animation.toValue = value
+            animation.duration = duration
+            add(animation, on: layer)
+        }
+        hold("position", NSValue(point: start))
+        hold("bounds.origin", NSValue(point: start))
+        hold("bounds.size", NSValue(size: growth))
+    }
+
+    /// The same movement for a layer that belongs to no view, such as a part of a mask.
+    static func move(_ layer: CALayer, to frame: CGRect, with spring: LayerSpring) {
+        let old = layer.frame
+        layer.frame = frame
+        let distance = CGPoint(x: old.midX - frame.midX, y: old.midY - frame.midY)
+        add(spring, "position", from: NSValue(point: distance), to: NSValue(point: .zero), on: layer)
+        let growth = CGSize(width: old.width - frame.width, height: old.height - frame.height)
+        add(spring, "bounds.size", from: NSValue(size: growth), to: NSValue(size: .zero), on: layer)
+    }
+
+    static func fade(_ layer: CALayer, to alpha: Float, over duration: Double, _ pace: FadePace) {
+        let old = layer.opacity
+        guard old != alpha else { return }
+        layer.opacity = alpha
+        add(fade: CGFloat(old - alpha), over: duration, pace, on: layer)
+    }
+
+    private func add(
+        fade distance: CGFloat, over duration: Double, after delay: Double = 0, _ pace: FadePace = .easeOut, on layer: CALayer
+    ) { Self.add(fade: distance, over: duration, after: delay, pace, on: layer) }
+
+    private static func add(
+        fade distance: CGFloat, over duration: Double, after delay: Double = 0, _ pace: FadePace = .easeOut, on layer: CALayer
+    ) {
         let animation = CABasicAnimation(keyPath: "opacity")
         animation.fromValue = distance
         animation.toValue = 0
         animation.duration = duration
-        animation.timingFunction = CAMediaTimingFunction(name: .easeOut)
+        animation.timingFunction = pace.function
         if delay > 0 { animation.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + delay }
         add(animation, on: layer)
     }
 
     private func add(_ spring: LayerSpring, _ keyPath: String, from: Any, to: Any, on layer: CALayer) {
+        Self.add(spring, keyPath, from: from, to: to, on: layer)
+    }
+
+    private func add(_ animation: CABasicAnimation, on layer: CALayer, stays: Bool = false) {
+        Self.add(animation, on: layer, stays: stays)
+    }
+
+    private static func add(_ spring: LayerSpring, _ keyPath: String, from: Any, to: Any, on layer: CALayer) {
         let animation = spring.animation(keyPath)
         animation.fromValue = from
         animation.toValue = to
         add(animation, on: layer)
     }
 
-    private func add(_ animation: CABasicAnimation, on layer: CALayer, stays: Bool = false) {
+    private static func add(_ animation: CABasicAnimation, on layer: CALayer, stays: Bool = false) {
         animation.isAdditive = true
         // The window server may draw a picture of a moment just before it begins. Without this it shows the end for one frame
         // then, about once in twenty times. Every animation in the app has it.
         animation.fillMode = stays ? .both : .backwards
         // Without this a 120 Hz display may show it at 60.
         animation.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
-        Self.count += 1
-        layer.add(animation, forKey: Self.prefix + "\(Self.count)")
+        count += 1
+        layer.add(animation, forKey: prefix + "\(count)")
     }
 
     func stopMoving() {

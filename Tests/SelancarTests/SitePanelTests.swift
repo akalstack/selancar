@@ -44,7 +44,7 @@ extension AppTests {
             #expect(!shell.bar.isOpen)
             await window.rest()
             #expect(panel.height > 60, "it is there to be read")
-            let icon = try #require(window.stage.subviews.compactMap { $0 as? AddressBarView }.first).button
+            let icon = window.stage.address.button
             let bar = window.stage.layout.addressBar, place = SitePanelView.frame(in: window.stage.layout, shell: shell)
             #expect(abs(place.minX - bar.minX - icon.frame.minX) < 10 && place.minY > bar.maxY, "right below the icon")
             #expect(icon.isChosen && !icon.isHidden, "the icon shows what it belongs to")

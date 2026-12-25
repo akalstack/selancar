@@ -28,8 +28,10 @@ struct MotionToken {
     static let slide = MotionToken(response: 0.20, damping: 1)
     /// The input from the center of a new tab to the bottom of its chat, and back.
     static let send = MotionToken(response: 0.38, damping: 0.88)
-    /// A page and a chat trade places.
+    /// The live picture of a page becomes the page, and back.
     static let page = MotionToken(response: 0.42, damping: 0.94)
+    /// Between a page and the full chat one edge moves and all else stands still. A quarter of a second until it is over.
+    static let edge = MotionToken(response: 0.18, damping: 1)
     /// Tabs move between the sidebar and the top.
     static let tabLayout = MotionToken(response: 0.40, damping: 0.92)
     /// Setup opens into the window, and its steps follow each other.
@@ -140,6 +142,9 @@ final class MotionSettings {
         let token = origin == .keyboard ? .keyboard : token
         return LayerSpring(response: token.response * (isSlow ? MotionToken.slowMotionFactor : 1), damping: token.damping)
     }
+
+    /// Between a page and the full chat. By keyboard it is there at once.
+    func edgeSpring(from origin: ActionOrigin) -> LayerSpring? { origin == .keyboard ? nil : layerSpring(.edge) }
 
     var fade: Animation { .easeOut(duration: MotionToken.fade * (isSlow ? MotionToken.slowMotionFactor : 1)) }
 }

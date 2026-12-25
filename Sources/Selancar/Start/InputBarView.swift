@@ -303,7 +303,9 @@ final class InputBarView: SurfaceView, ShapesPointer {
     }
 
     /// The input came to another place, where it has other buttons.
-    func dissolve() { for view in [leading, trailing] { view.dissolve() } }
+    func dissolve(over duration: Double = MotionToken.dissolve, _ pace: FadePace = .easeInOut) {
+        for view in [leading, trailing] { view.dissolve(over: duration, pace) }
+    }
 
     private var hasAI: Bool { shell.ai.isOn(.chat) }
 

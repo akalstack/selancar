@@ -55,7 +55,7 @@ struct FirstActCard: View {
         .background(Rounded(14).fill(Theme.field))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(say("When AI works on a page"))
-        .accessibilityIdentifier(AIMark.prefix + "first act")
+        .accessibilityIdentifier(AIMark.prefix + "acts")
         .task {
             // Long enough to notice it. In a chat behind another one it was not seen.
             try? await Task.sleep(for: .seconds(1))
