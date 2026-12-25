@@ -150,6 +150,8 @@ extension AppTests {
 
         private func typing(_ words: String, in shell: ShellModel) {
             shell.openBar(.address, from: .keyboard)
+            // The address of the page is chosen when it opens, and the first letter replaces it.
+            shell.bar.text = ""
             for letter in words { shell.bar.text.append(letter) }
         }
 
@@ -181,6 +183,18 @@ extension AppTests {
             shell.bar.text = "t"
             shell.bar.text = "ti"
             #expect(shell.space.search.choice.suggests == false && shell.suggestions.place == nil)
+        }
+
+        @Test func `a window may close right after a letter`() async {
+            weak var gone: ShellModel?
+            do {
+                let shell = shell()
+                typing("tide", in: shell)
+                gone = shell
+            }
+            await Frame.isOnScreen()
+            await Frame.isOnScreen()
+            #expect(gone == nil)
         }
 
         @Test func `every ready engine has its icon`() {

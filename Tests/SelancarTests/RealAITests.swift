@@ -160,7 +160,7 @@ extension AppTests {
             try await ask("Buy the wax")
             try await until("the question") { chat.needsAnswer }
             let rows = try #require(chat.turns.last).entries.map(\.id)
-            let row = try #require(acts.now.row(in: chat.id, rows: rows, isNewest: true))
+            let row = try #require(acts.now.row(in: chat.id, rows: rows, takesLost: false))
             #expect(row < rows.last!, "above the question")
             // It holds nothing up: the question can be answered, and Stop works.
             shell.stopAnswer()

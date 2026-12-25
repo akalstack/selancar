@@ -103,7 +103,10 @@ extension ShellModel {
 
     func lookForBar(again: Bool = false) {
         let query = bar.query, mode = bar.mode
-        bar.search.ask(RowQuestion(query: query, mode: mode), again: again) { [unowned self] in search(query, mode) }
+        bar.search.ask(RowQuestion(query: query, mode: mode), again: again) { [weak self] in
+            // The window can close before the letter is on the screen.
+            self?.search(query, mode) ?? { nil }
+        }
         suggestForBar()
     }
 
@@ -160,8 +163,8 @@ extension ShellModel {
         if let asked = startSearch.asked, asked.tab != tab.id { startSearch.clear() }
         if startSearch.asked == nil { rowsKnown = nil }
         let query = tab.input.text, most = leavesRoomForSuggestions ? Self.mostStartRows - 2 : Self.mostStartRows
-        startSearch.ask(RowQuestion(query: query, mode: .address, tab: tab.id), again: again) { [unowned self] in
-            let search = search(query, .address)
+        startSearch.ask(RowQuestion(query: query, mode: .address, tab: tab.id), again: again) { [weak self] in
+            guard let search = self?.search(query, .address) else { return { nil } }
             return { await search().map { Array($0.prefix(most)) } }
         }
     }

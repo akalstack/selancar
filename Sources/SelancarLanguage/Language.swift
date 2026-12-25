@@ -61,7 +61,9 @@ public struct Language: Sendable {
     init(code: String, name: String, texts: [String: Text], plural: Plural, region: Locale = Locale(identifier: "en_US")) {
         (self.code, self.name, self.texts, self.plural) = (code, name, texts, plural)
         var parts = Locale.Components(locale: region)
-        parts.languageComponents = .init(identifier: code)
+        var own = Locale.Language.Components(identifier: code)
+        own.region = region.region ?? own.region
+        parts.languageComponents = own
         locale = Locale(components: parts)
     }
 

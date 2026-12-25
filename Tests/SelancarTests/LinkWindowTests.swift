@@ -41,7 +41,8 @@ extension AppTests {
             open.shell.openLinkAsTab(from: .keyboard)
             #expect(main.store.activePage?.engine === page.engine)
             #expect(main.store.litID == main.store.activeID)
-            #expect(center.windows.count == 1 && center.windows.first?.shell === main)
+            try await until("the small one to be gone") { center.windows.count == 1 }
+            #expect(center.windows.first?.shell === main)
             await end()
         }
 
@@ -70,8 +71,9 @@ extension AppTests {
             let open = center.openLink(link), frame = open.window.frame
             let other = try #require(center.profiles.all.first { $0.id != open.shell.space.profile.id })
             open.shell.moveLink(to: other.id)
+            try await until("the first one to be gone") { center.windows.count(where: \.shell.isLinkWindow) == 1 }
             let small = center.windows.filter(\.shell.isLinkWindow)
-            #expect(small.count == 1 && small.first?.shell.space.profile.id == other.id)
+            #expect(small.first?.shell.space.profile.id == other.id)
             #expect(small.first?.window.frame == frame)
             await end()
         }

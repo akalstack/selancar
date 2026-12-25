@@ -37,10 +37,13 @@ struct FilmTests {
     }
 
     @Test(arguments: [0.01, 0.5, 0.99])
-    func `no way takes the pointer longer than half a second`(place: Double) {
+    func `no way takes the pointer longer than half a second`(place: Double) throws {
         let film = Film([step("a", .clicked, "p") { $0.mark = CGRect(x: place, y: place, width: 0, height: 0) }])
         let all = moments(film), end = CGPoint(x: place, y: place)
-        #expect(all.count { $0.pointer != end } <= 31)
+        // The picture stands before it leaves, so only its way counts.
+        let last = try #require(all.last { $0.pointer != nil }?.pointer)
+        #expect(hypot(last.x - end.x, last.y - end.y) < 0.001)
+        #expect(zip(all, all.dropFirst()).count { $0.pointer != $1.pointer } <= 31)
     }
 
     @Test func `a covered field shows the same at every moment, whatever was typed`() {

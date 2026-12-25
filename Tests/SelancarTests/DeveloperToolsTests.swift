@@ -12,11 +12,11 @@ struct DeveloperToolsTests {
         var frameOfPage = CGRect.zero
         var opened: [ToolsEntry] = []
         var places: [ToolsPlace] = []
-        var tools: NSView? { beside }
-        var contentPlace: CGRect { frameOfPage }
-        var hasDeveloperTools: Bool { true }
-        func openTools(_ entry: ToolsEntry) { opened.append(entry) }
-        func placeTools(_ place: ToolsPlace) { places.append(place) }
+        override var tools: NSView? { beside }
+        override var contentPlace: CGRect { frameOfPage }
+        override var hasDeveloperTools: Bool { true }
+        override func openTools(_ entry: ToolsEntry) { opened.append(entry) }
+        override func placeTools(_ place: ToolsPlace) { places.append(place) }
     }
 
     private func room(_ place: ToolsPlace) -> ToolsRoom {

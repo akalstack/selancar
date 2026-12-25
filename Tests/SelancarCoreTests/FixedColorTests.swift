@@ -16,6 +16,9 @@ import Testing
         "Look/PictureGround.swift": "black in a mask is what stays",
         "Start/InputTextView.swift": "black in a mask is what stays",
         "Assistant/LightText.swift": "black in a mask is what stays",
+        "Profiles/Blocking.swift": "the window about the app is one of macOS",
+        "Replay/BrowserHands+Replay.swift": "a cover has the color of the page around it",
+        "Reader/Readability.swift": "the script of somebody else, with the numbers of letters",
     ]
     private static let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appending(path: "Sources/Selancar")

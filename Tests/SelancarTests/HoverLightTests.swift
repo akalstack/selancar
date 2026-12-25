@@ -22,7 +22,7 @@ extension AppTests {
         private var features: [CGPoint] {
             let input = layout.input(height: shell.inputHeight), gap = StartFeatureLabel.gap
             let widths = shell.startFeatures.map {
-                NSHostingView(rootView: StartFeatureLabel(feature: $0).fixedSize()).fittingSize.width
+                NSHostingView(rootView: StartFeatureLabel(feature: $0).fixedSize().environment(shell.motion)).fittingSize.width
             }
             var x = input.midX - (widths.reduce(0, +) + gap * CGFloat(widths.count - 1)) / 2
             return widths.map { width in

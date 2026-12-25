@@ -42,11 +42,12 @@ private struct ChatScroll: View {
                     let newest = chat.turns.last?.id
                     LazyVStack(alignment: .leading, spacing: 0) {
                         let first = shell.ai.isOn(.browsing) ? chats.firstActs.now : nil
+                        let isLost = first?.place.map { place in !chat.entries.contains { $0.id == place.after } } ?? false
                         ForEach(chat.turns) { turn in
                             TurnView(
                                 shell: shell, chats: chats, chat: chat, reading: reading, turn: turn,
                                 isNewest: turn.id == newest, viewport: area.size.height,
-                                card: first?.row(in: chat.id, rows: turn.entries.map(\.id), isNewest: turn.id == newest)
+                                card: first?.row(in: chat.id, rows: turn.entries.map(\.id), takesLost: isLost && turn.id == newest)
                             )
                             .equatable()
                         }

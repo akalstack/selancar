@@ -26,6 +26,12 @@ extension BrowserHands {
         var scroll: Double
         var fields: [Field]
         var words: [String]
+        /// All its text without gaps, and the pieces of up to three letters. Empty unless it was asked for that.
+        var whole: String
+        var short: [String]
+
+        /// It shows something that another site keeps private.
+        func says(_ words: Set<String>) -> Bool { words.contains { $0.count > 3 ? whole.contains($0) : short.contains($0) } }
 
         /// Nothing moved, so what was asked before the picture and after it holds for the picture too.
         func isSame(as other: PrivateParts) -> Bool {
@@ -37,7 +43,13 @@ extension BrowserHands {
     /// Private words of earlier pages, only for pages of the same site.
     struct KnownWords {
         var site = ""
-        var words: Set<String> = []
+        /// By the host they were typed in. No other site is ever told them, so a frame with an
+        /// advertisement does not learn the password of the page around it.
+        var words: [String: Set<String>] = [:]
+
+        func others(than host: String) -> Set<String> {
+            words.filter { $0.key != host }.values.reduce(into: []) { $0.formUnion($1) }
+        }
     }
 
     /// The last picture of a chat, so the next one can say how it goes on from there.
@@ -182,38 +194,42 @@ extension BrowserHands {
     private func privateParts(_ tab: TabID, _ page: any PageActions & PageEngine) async -> PrivateParts? {
         let site = Self.site(of: page.documentURL)
         if shownWords[tab]?.site != site { shownWords[tab] = KnownWords(site: site) }
-        func ask(_ frame: Int?) async -> PrivateParts? {
-            let words = Array(shownWords[tab]?.words ?? [])
+        /// Nil also when it shows something private of another site: where, nobody could ask without telling it.
+        func ask(_ frame: Int?, _ host: String) async -> PrivateParts? {
+            let words = Array(shownWords[tab]?.words[host] ?? []), others = shownWords[tab]?.others(than: host) ?? []
             guard let list = (try? JSONEncoder().encode(words)).map({ String(decoding: $0, as: UTF8.self) }) else { return nil }
-            let known: [String: any Sendable] = ["known": list]
+            let known: [String: any Sendable] = ["known": list, "isAsked": !others.isEmpty]
             let json: String? =
                 if let frame { try? await (page as? any PageInput)?.run(PageScript.privateParts, known, in: frame) } else {
                     try? await page.run(PageScript.privateParts, known)
                 }
-            guard var parts = PageReader.decode(PrivateParts.self, json) else { return nil }
+            guard var parts = PageReader.decode(PrivateParts.self, json), !parts.says(others) else { return nil }
             for field in parts.fields
             where fieldKind(label: field.label, inputType: field.type, autocomplete: field.hint) == .secret {
                 // As wide as the page, like all covers. One with several lines can grow with its text.
                 let y = field.box.count > 3 ? field.box[1] : 0, tall = field.box.count > 3 ? field.box[3] : parts.height
-                parts.boxes.append([0, y, parts.width, field.type == "textarea" ? max(tall, parts.height - y) : tall])
+                parts.boxes.append([
+                    0, y, parts.width, ["textarea", ""].contains(field.type) ? max(tall, parts.height - y) : tall,
+                ])
                 if field.text.count > 2 { parts.words.append(field.text) }
             }
             return parts
         }
+        let host = page.documentURL?.host() ?? ""
         // What one part of the page keeps private may stand in another too, so all are asked again after a new word.
         for _ in 0..<4 {
-            guard var parts = await ask(nil) else { return nil }
-            let known = shownWords[tab]?.words ?? []
-            var words = Set(parts.words)
+            guard var parts = await ask(nil, host) else { return nil }
+            var words = [host: Set(parts.words)]
             if !parts.frames.isEmpty {
                 let closed = await closedFrames(of: parts, isPersonsTurn: turns[tab] != nil, page as? any PageInput, ask)
-                words.formUnion(closed.words)
+                words.merge(closed.words) { $0.union($1) }
                 // Frames that changed places meanwhile: nobody knows which answer belongs to which.
-                guard let now = await ask(nil) else { return nil }
+                guard let now = await ask(nil, host) else { return nil }
                 parts.boxes += now.ways == parts.ways && now.frames == parts.frames ? closed.boxes : parts.frames + now.frames
             }
-            guard !words.isSubset(of: known) else { return parts }
-            shownWords[tab]?.words.formUnion(words)
+            let known = shownWords[tab]?.words ?? [:]
+            guard words.contains(where: { !$1.isSubset(of: known[$0] ?? []) }) else { return parts }
+            shownWords[tab]?.words.merge(words) { $0.union($1) }
         }
         return nil
     }
@@ -222,22 +238,23 @@ extension BrowserHands {
     /// likes to repeat what was typed in the next. Frames of the rest are open, so a video stays beside a sign-in.
     private func closedFrames(
         of parts: PrivateParts, isPersonsTurn: Bool, _ page: (any PageInput)?,
-        _ ask: (Int?) async -> PrivateParts?
-    ) async -> (boxes: [[Double]], words: Set<String>) {
-        let all = (parts.frames, Set<String>())
+        _ ask: (Int?, String) async -> PrivateParts?
+    ) async -> (boxes: [[Double]], words: [String: Set<String>]) {
+        let all = (parts.frames, [String: Set<String>]())
         guard !isPersonsTurn, let page, parts.ways.count == parts.frames.count else { return all }
         let frames = await page.frames()
         guard frames.count <= 24 else { return all }
-        var found: [String: FrameCovers.Frame] = [:], words: Set<String> = []
+        var found: [String: FrameCovers.Frame] = [:], words: [String: Set<String>] = [:]
         for frame in frames {
             // Without its place nobody knows which one is meant.
             guard let way = try? await page.run(PageScript.path, [:], in: frame.id) else { return all }
             guard !way.isEmpty else { continue }
             guard found[way] == nil else { return all }
-            let inner = await ask(frame.id)
-            words.formUnion(inner?.words ?? [])
+            let site = URL(string: frame.url)?.host() ?? ""
+            let inner = await ask(frame.id, site)
+            words[site, default: []].formUnion(inner?.words ?? [])
             found[way] = .init(
-                site: URL(string: frame.url)?.host() ?? "", isPrivate: inner?.boxes.isEmpty != true, inside: inner?.ways ?? [""])
+                site: site, isPrivate: inner?.boxes.isEmpty != true, inside: inner?.ways ?? [""])
         }
         let open = FrameCovers.open(found)
         return (zip(parts.frames, parts.ways).compactMap { open.contains($1) ? nil : $0 }, words)
@@ -250,12 +267,17 @@ extension BrowserHands.ReplayShot {
         case .success(let taken):
             picture = taken.picture
             (step.mark, step.covers, step.moved) = (taken.mark, taken.covers.isEmpty ? nil : taken.covers, taken.moved)
-            // What was written there is covered in the picture, so it stands nowhere else either.
-            if let mark = taken.mark, taken.covers.contains(where: { $0.intersects(mark) }) {
-                step.acts = step.acts?.contains { $0.writes } == true ? nil : step.acts
-            }
-        case .failure(let missing): step.missing = missing
+            // What was written there is covered in the picture, so it stands nowhere else either. Without its place
+            // nobody knows whether it is.
+            guard let mark = taken.mark, !taken.covers.contains(where: { $0.intersects(mark) }) else { return forgetWriting() }
+        case .failure(let missing):
+            step.missing = missing
+            forgetWriting()
         }
+    }
+
+    private mutating func forgetWriting() {
+        if step.acts?.contains(where: \.writes) == true { step.acts = nil }
     }
 }
 

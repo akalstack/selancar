@@ -98,11 +98,11 @@ extension AppTests {
                         .environment(shell.motion))
             }
             let one = await words()
-            #expect(one.has("Button", "Model for everything") && !one.has("Button", "Model for routines"), "\(one)")
+            #expect(one.has("Button", "Model for everything") && !one.has("Button", "Model: Routines"), "\(one)")
             center.changeSettings { $0.modelsApart = true }
             let three = await words()
-            for name in ["Model for chats", "Model for routines", "Model for quick jobs"] {
-                #expect(three.has("Button", name), "\(three)")
+            for name in ["Model: Chats", "Model: Routines", "Model: Quick jobs"] {
+                #expect(three.has("Button", name), "\(three.items.map(\.name).filter { $0.contains("odel") })")
             }
         }
     }

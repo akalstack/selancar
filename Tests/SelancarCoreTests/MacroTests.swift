@@ -27,7 +27,7 @@ struct MacroTests {
         #expect(MacroAct.click(button).words() == "Press “Skip”")
         #expect(MacroAct.type(button, text: "{Date}", sends: true).words() == "Type “{Date}” into “Skip” and press Return")
         #expect(MacroAct.pause(seconds: 1).words() == "Wait 1 second")
-        #expect(MacroAct.run(UUID(), values: [:]).words() == "Run the macro “which was removed”")
+        #expect(MacroAct.run(UUID(), values: [:]).words() == "Run a macro that was removed")
     }
 
     // MARK: Rules

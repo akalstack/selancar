@@ -221,8 +221,7 @@ extension AppTests {
             let before = engine.saved.count
             await importer.run(.chrome, profile, [.passwords, .signIns])
             #expect(
-                importer.state
-                    == .problem("macOS did not give Selancar the key of Chrome, so passwords and sign-ins stay there."))
+                importer.state == .problem("macOS did not give Selancar the key of Chrome."))
             #expect(engine.saved.count == before && engine.cookies.isEmpty)
         }
 

@@ -34,7 +34,7 @@
     <h1>Privacy</h1>
     <p>What you do in Selancar stays on your Mac, unless you send it somewhere. This page says when that happens.</p>
     <p class="draft"><strong>This is a draft</strong> from December 2026, before the first public version. It describes how the app works today and has not been checked by a lawyer.</p>
-    <p>Selancar normally shows pages with WebKit, the engine of macOS. There is also a test version with our own build of Chromium. Where the two differ, this page says so.</p>
+    <p>Selancar shows pages with its own build of Chromium. A few sites with protected video can use the player of macOS instead, and this page says what that means.</p>
 
     <h2>What akalstack gets</h2>
     <p>Nothing from the app. There is no account, no tracking, no usage statistics and no automatic crash reports.</p>
@@ -45,7 +45,9 @@
       <li>What AI should remember, your skills, and your routines with their past runs.</li>
       <li>Cookies and data of websites.</li>
       <li>API keys for AI and the sign-ins of connectors, if you add any, in the macOS Keychain.</li>
-      <li>Passwords, only in the test version with Chromium and only if you save or import them. They are locked with a key in the Keychain, and AI does not get to see them.</li>
+      <li>Passwords and passkeys, only if you save or import them. They are locked with a key in the Keychain, and AI does not get to see them.</li>
+      <li>Replay: what AI did on pages, with pictures of the steps. Private fields are covered before a picture is kept. A video you make of it is saved where you choose and sent nowhere.</li>
+      <li>Your macros and Quick Links.</li>
     </ul>
     <p>Each profile has its own history, bookmarks, cookies, passwords, chats, connectors and routines. API keys and the choice of AI are shared by all profiles.</p>
     <p>You can delete history and website data in Settings. A private window forgets everything when it closes, except files you downloaded and bookmarks you added.</p>
@@ -53,23 +55,30 @@
     <h2>When Selancar connects to something</h2>
     <ul>
       <li><strong>Websites you open,</strong> with their icons. They see what any browser shows them, such as your internet address.</li>
-      <li><strong>Search.</strong> When you press Return, your words go to the search engine you chose: Google, DuckDuckGo, Bing, Brave Search, Ecosia, Startpage or one you added. <strong>While you type,</strong> DuckDuckGo, Brave Search and Ecosia also get your words, for their suggestions, unless you turn that off below the search engine. They get no cookies and no name, but they see your internet address, as any site does. Addresses, questions for AI, pasted text, long numbers and what you type in a private window are not sent. With Google, Bing and Startpage nothing is sent while you type.</li>
+      <li><strong>Search.</strong> When you press Return, your words go to the search engine you chose: Google, DuckDuckGo, Bing, Brave Search, Ecosia, Startpage or one you added. <strong>While you type,</strong> DuckDuckGo, Brave Search and Ecosia also get your words, for their suggestions, unless you turn that off below the search engine. They get no cookies and no name, but they see your internet address, as any site does. Addresses, questions for AI, pasted text, long numbers and what you type in a private window are not sent. With Google, Bing and Startpage nothing is sent while you type, and there is no switch for them. An engine you added gets your words only if you gave it an address for suggestions.</li>
       <li><strong>AI, if you use it.</strong> Your message, and the pages, tabs, files, notes and memory it works with, go to the AI you chose, under the terms of its company. With a model on your own Mac they stay there. AI only gets a page for something you asked for or a routine you set up. Selancar asks before it takes something from a site you are signed in to over to another site.</li>
-      <li><strong>AI apps, if you use them.</strong> Claude Code, Codex and OpenCode are programs of other makers and make connections of their own. Selancar also asks them which models you have and how much of your plan is used.</li>
+      <li><strong>AI apps, if you use them.</strong> Programs such as Claude Code, Codex, OpenCode or Grok Build come from other makers and make connections of their own. Selancar also asks them which models you have and how much of your plan is used.</li>
+      <li><strong>Other AI apps, if you let them in.</strong> Apps on your Mac can then work on pages in Selancar, and what they read goes to the AI they use. Only programs on this Mac can connect, and it is off until you turn it on.</li>
+      <li><strong>Sign in for AI, if you use it.</strong> Selancar fills in your password after you approve it with Touch ID or your Mac's password. The password goes to that website only, never to the AI.</li>
       <li><strong>Tidy tabs with AI, if you use it.</strong> It sends the titles of your tabs and the names of their sites, not the pages. If you let it tidy new tabs by itself, it does so without asking each time.</li>
-      <li><strong>Connectors, if you add them.</strong> They link AI to a service such as Notion or Linear. What AI asks a connector, and your sign-in, go to that service. What comes back goes to your AI.</li>
+      <li><strong>Connectors, if you add them.</strong> They link AI to a service such as Notion or Linear. What AI asks a connector, and your sign-in, go to that service. What comes back goes to your AI. A card from a connector can show pictures, which are loaded from the addresses it names.</li>
+      <li><strong>At a glance.</strong> The card beside a pinned calendar reads the calendars of your Mac, after you said yes to macOS. Your events stay on this Mac and AI does not get them. Beside a pinned GitHub, Selancar asks GitHub what waits for you, only if you connected it.</li>
       <li><strong>Routines, if you set them up.</strong> They open their sites and use your AI at the times you chose, also when you are not looking.</li>
       <li><strong>The Gallery.</strong> Its list of skills and connectors is part of the app, so looking at it loads nothing. A skill you add with a link is loaded from GitHub.</li>
       <li><strong>The list for protected video.</strong> Some sites need the player of macOS, and Selancar keeps a list of them. It asks GitHub for a newer one at most once a day. The list is the same for everybody, and the request does not say which sites you visit, but GitHub sees your internet address. You can turn this off in Settings.</li>
-      <li><strong>Warnings about dangerous sites.</strong> They are part of WebKit. For them, macOS may send a code made from an address to a service such as Google Safe Browsing.</li>
-      <li><strong>Extensions, only in the test version with Chromium.</strong> They come from Google's Chrome Web Store and are updated from there. Each one can also make connections of its own.</li>
-      <li><strong>Chromium itself, only in that test version.</strong> We turned off search suggestions, Google sign-in, online spell checking and the check for leaked passwords. We have not yet checked every request that Chromium makes to Google by itself.</li>
+      <li><strong>Lists for blocking ads and trackers.</strong> They come with the app, and newer ones are fetched every few days from the same three addresses for everybody: EasyList, EasyPrivacy and ABPindo. Addresses you visit are compared on your Mac and sent nowhere.</li>
+      <li><strong>Free pictures for a theme, if you choose them.</strong> Your words are sent to Wikimedia Commons.</li>
+      <li><strong>Translating a page.</strong> The translation of macOS does it on your Mac. macOS may load a language from Apple first.</li>
+      <li><strong>Secure DNS, if you choose a service.</strong> That service then looks up the addresses of the sites you open.</li>
+      <li><strong>Extensions, if you add them.</strong> They come from Google's Chrome Web Store and are updated from there. Each one can also make connections of its own.</li>
+      <li><strong>Chromium itself.</strong> It asks Google for its small security parts, such as lists of withdrawn certificates and dangerous files, and for the right time. These requests carry no account, but Google sees your internet address. We turned off Google sign-in, sync, its search suggestions, online spell checking and the check for leaked passwords.</li>
+      <li><strong>Warnings about dangerous sites.</strong> A version that has them loads Google's list of dangerous sites. Today's builds do not have that list, so they do not warn. Pages shown with the player of macOS follow the settings of macOS.</li>
       <li><strong>Updates.</strong> Today's builds do not look for updates at all. A public version will ask selancar-downloads.akalstack.com, which is hosted by Cloudflare, which version is the newest. That request carries the version you have and, as every request, your internet address. You can turn automatic checks off.</li>
     </ul>
 
     <h2>Importing from another browser</h2>
     <p>Selancar reads the files of the browser you pick, on your Mac, and changes nothing there. If you turn on <strong>Keep up to date from Chrome</strong>, it goes on reading them. A file you export from Safari also holds your passwords. Selancar does not open those when it imports bookmarks and history, and offers to move the file to the Trash afterwards.</p>
-    <p>The test version with Chromium can also import passwords, from Chrome or from a file. That happens on your Mac too, and only when you ask for it.</p>
+    <p>Passwords and sign-ins come along only when you choose them. macOS then asks for your permission. They are read on your Mac, and AI, macros and websites cannot start this. You can also import passwords from a file.</p>
 
     <h2>Turning AI off</h2>
     <p>With all AI features off, no AI program is started and nothing is sent to one. AI is always off in a private window until you turn it on there.</p>

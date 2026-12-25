@@ -2,16 +2,24 @@
 /// and the page cannot notice: the places are painted over in the picture.
 extension PageScript {
     /// What was private on an earlier page of the same site comes along, because pages like to say it again.
-    static let privateParts = call("return JSON.stringify($.privateParts(JSON.parse(known)));")
+    /// With `isAsked` it also says all its text, so the app can look for what another site keeps private. That word itself
+    /// is never told to this one.
+    static let privateParts = call("return JSON.stringify($.privateParts(JSON.parse(known), isAsked));")
 
     static let replayTools = #"""
         // MARK: What a kept picture must not show
 
         /// Everything that was ever in a private field of this page.
         const keptSecrets = new Set();
+        const seesClosed = /Chrome\//.test(navigator.userAgent);
         const tight = text => (text || '').normalize('NFKC').replace(/[\s\u200b\u00ad.\-–—_\/|·•]+/g, '').toLowerCase();
-        const privateParts = known => {
-          remember();
+        const privateParts = (known, isAsked) => {
+          // In doubt there is no picture: when two fingers made the page larger, the places are others than it says, and
+          // a page with too many parts was not looked through.
+          if (Math.abs((window.visualViewport?.scale ?? 1) - 1) > 0.001) return null;
+          const everywhere = roots(5000);
+          if (!everywhere.isWhole) return null;
+          remember(everywhere);
           const boxes = [], labelled = [];
           /// In the measure of the outermost page this script runs in, through frames of the same site.
           const placeOf = r => {
@@ -36,7 +44,7 @@ extension PageScript {
             const [, y, , h] = placeOf(r)(e.ownerDocument.defaultView);
             boxes.push([0, y, innerWidth, isTall ? Math.max(h, innerHeight - y) : h]);
           };
-          const all = fields();
+          const all = fields(everywhere);
           for (const e of all) {
             if (e.type === 'password') passwords.add(e);
             // One letter in each box is how codes are asked for.
@@ -73,7 +81,7 @@ extension PageScript {
             band(e, e.getBoundingClientRect(), isTall);
           };
           const frames = [], ways = [];
-          for (const root of roots()) {
+          for (const root of everywhere) {
             if (search.length) {
               for (const e of root.nodeType === 9 ? [root.body].filter(Boolean) : [...root.children]) if (says(e.textContent)) deepest(e);
               for (const e of root.querySelectorAll('input, textarea, select, img[alt], [placeholder]')) {
@@ -91,10 +99,25 @@ extension PageScript {
               try { if (e.contentWindow) way = [...pathOf(e.ownerDocument.defaultView), numberIn(e.contentWindow, e.ownerDocument.defaultView)].join('/'); } catch {}
               ways.push(way);
             }
-            // A part that lets nobody look into it. It may have a field.
-            for (const e of root.querySelectorAll('*')) if (e.localName.includes('-') && !e.shadowRoot && !e.childNodes.length) add(e);
+            // A part that lets nobody look into it. It may have a field. Our Chromium shows its closed parts to us, WebKit
+            // never does.
+            for (const e of root.querySelectorAll('*')) if (e.localName.includes('-') && !e.shadowRoot && (!e.childNodes.length || !seesClosed && e.matches(':defined'))) add(e);
           }
-          return { width: innerWidth, height: innerHeight, scroll: Math.round(scrollY), ways, page: String(performance.timeOrigin), boxes, frames, fields: labelled, words: [...keptSecrets].slice(0, 60) };
+          let whole = '', short = [];
+          if (isAsked) {
+            for (const root of everywhere) {
+              const base = root.nodeType === 9 ? root.documentElement : root;
+              if (!base) continue;
+              const own = [...root.querySelectorAll('input, textarea, img[alt], [placeholder]')].flatMap(e => [e.value, e.alt, e.placeholder]);
+              const walker = (root.ownerDocument || root).createTreeWalker(base, 4);
+              while (walker.nextNode()) own.push(walker.currentNode.data);
+              const pieces = own.filter(t => typeof t === 'string').map(tight).filter(Boolean);
+              whole += pieces.join('') + '\n';
+              for (const t of pieces) if (t.length <= 3) short.push(t);
+            }
+            if (whole.length > 2e6) return null;
+          }
+          return { whole, short: [...new Set(short)], width: innerWidth, height: innerHeight, scroll: Math.round(scrollY), ways, page: String(performance.timeOrigin), boxes, frames, fields: labelled, words: [...keptSecrets].slice(0, 60) };
         };
         """#
 }

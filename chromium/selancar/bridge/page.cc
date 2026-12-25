@@ -53,6 +53,7 @@
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/image.h"
 #include "selancar/bridge/native.h"
+#include "selancar/bridge/sheets.h"
 #include "selancar/bridge/warnings.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom.h"
@@ -269,6 +270,7 @@ void Page::SetGuarded(bool on) {
     guard_.reset();
   } else if (!guard_) {
     guard_ = std::make_unique<Guard>(*this);
+    Sheet::EndAll(id());
   }
 }
 
@@ -278,6 +280,7 @@ void Page::SetControlled(bool on) {
     control_.reset();
   } else if (!control_) {
     control_ = std::make_unique<page_control::Control>(contents());
+    Sheet::EndAll(id());
   }
 }
 

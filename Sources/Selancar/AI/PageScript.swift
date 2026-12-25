@@ -618,23 +618,26 @@ enum PageScript {
           // MARK: The person's turn
 
           /// The page, what is inside of it, and frames of the same site.
-          const roots = () => {
+          const roots = (most = 200) => {
             const all = [document];
-            for (let i = 0; i < all.length && all.length < 200; i++) {
+            let i = 0;
+            for (; i < all.length && all.length < most; i++) {
               for (const e of all[i].querySelectorAll('*')) {
                 if (e.shadowRoot) all.push(e.shadowRoot);
                 if (e.tagName === 'IFRAME' || e.tagName === 'FRAME') { try { if (e.contentDocument) all.push(e.contentDocument); } catch {} }
               }
             }
+            // Whether nothing was left out.
+            all.isWhole = i === all.length;
             return all;
           };
-          const fields = () => roots().flatMap(root => [...root.querySelectorAll('input, textarea, select, [contenteditable]')]).filter(isField);
+          const fields = (all = roots()) => all.flatMap(root => [...root.querySelectorAll('input, textarea, select, [contenteditable]')]).filter(isField);
           const held = e => e.type === 'checkbox' || e.type === 'radio' ? String(e.checked) : isEditor(e) ? e.innerText : e.type === 'file' ? String(e.files.length) : e.value || '';
           const hasWords = e => isEditor(e) || e.matches('textarea, input') && !['checkbox', 'radio', 'file', 'range', 'color'].includes(e.type);
           /// Words the page may repeat. Very short ones are in everything.
-          const remember = () => {
+          const remember = where => {
             // What a store of passwords filled in is not for AI either, also when the page writes it out.
-            for (const e of fields()) {
+            for (const e of fields(where)) {
               const text = hasWords(e) && isSecret(e) ? held(e).trim() : '';
               if (text.length > 5 && !secrets.has(text)) { secrets.add(text); all = null; }
             }

@@ -9,6 +9,7 @@
 #include <string_view>
 #include <utility>
 #include <variant>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/json/json_writer.h"
@@ -198,6 +199,12 @@ class PasskeySheet : public Sheet,
     Send(std::move(all));
   }
 
+  void Cancel() override {
+    if (model_) {
+      model_->CancelAuthenticatorRequest();
+    }
+  }
+
   // Each of these can lead to another step, or end all of it with this object.
   void Do(SelancarSheetAction action, int index, const std::u16string& text) override {
     if (!view_ || !model_ || model_->ui_disabled_) {
@@ -205,11 +212,9 @@ class PasskeySheet : public Sheet,
     }
     AuthenticatorRequestSheetModel* sheet = view_->model();
     const Step step = model_->step();
-    // AI took the tab while the sheet was open. What was asked for the person is not for its page any more.
     Page* tab = page();
     if (!tab || tab->is_used_by_ai()) {
-      sheet->OnCancel();
-      return;
+      return Cancel();
     }
     switch (action) {
       case SELANCAR_SHEET_CHOOSE:
@@ -325,6 +330,11 @@ class DeviceSheet : public Sheet, public permissions::ChooserController::View {
     Send(std::move(all));
   }
 
+  void Cancel() override {
+    controller_->Cancel();
+    delete this;
+  }
+
   void Do(SelancarSheetAction action, int index, const std::u16string& text) override {
     switch (action) {
       case SELANCAR_SHEET_CHOOSE:
@@ -374,6 +384,22 @@ void Sheet::Act(uint64_t id, SelancarSheetAction action, int index, const char* 
   const auto found = Sheets().find(id);
   if (found != Sheets().end()) {
     found->second->Do(action, index, base::UTF8ToUTF16(text));
+  }
+}
+
+// static
+void Sheet::EndAll(SelancarPageID page) {
+  std::vector<uint64_t> open;
+  for (const auto& [id, sheet] : Sheets()) {
+    if (sheet->page_ == page) {
+      open.push_back(id);
+    }
+  }
+  // One that ends can take others with it.
+  for (uint64_t id : open) {
+    if (const auto found = Sheets().find(id); found != Sheets().end()) {
+      found->second->Cancel();
+    }
   }
 }
 

@@ -36,11 +36,15 @@ extension AppTests {
                 pretend.views[name] = NSView()
             }
             shell.extensions.attach(to: window)
+            store.attach(to: window)
             store.open(try #require(URL(string: "https://tides.example/")), from: .keyboard)
         }
 
         private func settle() async { await window.rest() }
-        private var chatIsSeen: Bool { stage.chat.map { !$0.isHidden && $0.frame.minX < stage.bounds.maxX } ?? false }
+        /// The chat, or the list of all chats that stands there before the first question.
+        private var chatIsSeen: Bool {
+            [stage.chat, stage.list].contains { $0.map { !$0.isHidden && $0.frame.minX < stage.bounds.maxX } ?? false }
+        }
         private var programIsSeen: Bool { !stage.sidePanel.isHidden && stage.sidePanel.frame.minX < stage.bounds.maxX }
 
         @Test func `AI and an extension take turns in the same place, and each keeps what it has`() async throws {

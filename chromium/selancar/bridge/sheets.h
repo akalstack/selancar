@@ -39,12 +39,17 @@ class Sheet {
   virtual ~Sheet();
 
   static void Act(uint64_t id, SelancarSheetAction action, int index, const char* text);
+  // AI took the page. What waits for the person there is not for its page any more, also when macOS already asks for the
+  // finger.
+  static void EndAll(SelancarPageID page);
 
  protected:
   void Send(base::DictValue sheet);
   // Null when it is gone.
   Page* page() const;
   virtual void Do(SelancarSheetAction action, int index, const std::u16string& text) = 0;
+  // May delete this.
+  virtual void Cancel() = 0;
 
  private:
   const uint64_t id_;

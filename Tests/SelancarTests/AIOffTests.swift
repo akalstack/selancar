@@ -244,9 +244,10 @@ extension AppTests {
             return result
         }
 
+        /// Not the Gallery: it has themes and macros too, which need no AI.
         private static func speaksOfAI(_ text: String) -> Bool {
             text.split { !$0.isLetter }.contains {
-                ["AI", "Chat", "Chats", "Assistant", "Ask", "ask", "Skill", "Skills", "Gallery"].contains($0)
+                ["AI", "Chat", "Chats", "Assistant", "Ask", "ask", "Skill", "Skills"].contains($0)
             }
         }
 
@@ -278,6 +279,11 @@ class BlankPage: PageEngine {
     weak var delegate: (any PageEngineDelegate)?
     weak var linkCatcher: (any PageLinkCatcher)?
     var activityNow = PageActivity()
+    var tools: NSView? { nil }
+    var hasDeveloperTools: Bool { false }
+    var contentPlace: CGRect { CGRect(origin: .zero, size: view.bounds.size) }
+    func openTools(_ entry: ToolsEntry) {}
+    func placeTools(_ place: ToolsPlace) {}
     func activity() async -> PageActivity { activityNow }
 
     func load(_ url: URL) {

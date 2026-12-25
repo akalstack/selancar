@@ -1197,10 +1197,8 @@ final class ShellModel {
 
     func isAvailable(_ command: BrowserCommand) -> Bool {
         if isInSetup { return command == .settings }
-        // Themes and macros need no AI.
-        if command == .showGallery { return true }
-        // A routine that only runs a macro has nothing to do with AI.
-        let staysWithoutAI = [.showRoutines, .newRoutine].contains(command) && hasRoutines
+        // Themes and macros need no AI, and a routine that only runs a macro has nothing to do with it either.
+        let staysWithoutAI = command == .showGallery || [.showRoutines, .newRoutine].contains(command) && hasRoutines
         if let feature = command.feature, !ai.isOn(feature), !staysWithoutAI { return false }
         if let isAvailable = isAvailableForLink(command) { return isAvailable }
         if let isAvailable = isAvailableInPeek(command) { return isAvailable }
@@ -1235,7 +1233,7 @@ final class ShellModel {
         case .customize: !space.look.isFixed
         case .standardLook: !space.look.isFixed && !space.look.isOriginal
         case .skillFromChat: canMakeSkillOfChat
-        case .showGallery: false
+        case .showGallery: true
         case .showPlayer: !media.rows.isEmpty
         case .readerView: canRead
         case .translatePage: canTranslate

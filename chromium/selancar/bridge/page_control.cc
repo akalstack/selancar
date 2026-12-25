@@ -103,6 +103,9 @@ void Fail(SelancarTextDone done, void* context, const std::string& reason) {
   done(context, false, text.c_str());
 }
 
+// Element::OpenShadowRoot has this number, because Blink may not include the header of chrome/.
+static_assert(ISOLATED_WORLD_ID_CHROME_INTERNAL == 4);
+
 // Runs a script that returns JSON text, and gives that text to `next`. Empty when it failed.
 void Run(content::WebContents* contents,
          const std::u16string& script,

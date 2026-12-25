@@ -26,10 +26,11 @@ public struct FirstAct: Equatable, Sendable {
     public mutating func gotIt() { (isKnown, place) = (true, nil) }
 
     /// The row of a part of a chat that has the card below it. One that is not there any more gives it to the first.
-    public func row(in chat: ChatID, rows: [Int], isNewest: Bool) -> Int? {
+    /// - Parameter takesLost: This is the newest part, and no part of the chat has that row.
+    public func row(in chat: ChatID, rows: [Int], takesLost: Bool) -> Int? {
         guard let place, place.chat == chat else { return nil }
         if rows.contains(place.after) { return place.after }
-        return isNewest && (rows.first ?? 0) > place.after ? rows.first : nil
+        return takesLost ? rows.first : nil
     }
 
     public struct Line: Equatable, Sendable, Identifiable {

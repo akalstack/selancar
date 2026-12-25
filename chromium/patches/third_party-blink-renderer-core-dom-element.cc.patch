@@ -1,0 +1,30 @@
+diff --git a/third_party/blink/renderer/core/dom/element.cc b/third_party/blink/renderer/core/dom/element.cc
+index 3c81b37b05..4036e2a51d 100644
+--- a/third_party/blink/renderer/core/dom/element.cc
++++ b/third_party/blink/renderer/core/dom/element.cc
+@@ -8425,8 +8425,25 @@ ShadowRoot& Element::AttachShadowRootForTesting(ShadowRootMode type) {
+                                   /*reference_target*/ g_null_atom);
+ }
+ 
++namespace {
++
++// Selancar: whether a script of the interface asks. It looks for private fields before a picture of the page is kept, so
++// it has to see what a page closed for its own scripts. The number is ISOLATED_WORLD_ID_CHROME_INTERNAL, which the
++// bridge checks. No page and no extension can run anything there.
++bool IsAskedBySelancar(v8::Isolate* isolate) {
++  constexpr int kWorldOfSelancar = 4;
++  return isolate && isolate->InContext() &&
++         ScriptState::ForCurrentRealm(isolate)->World().GetWorldId() == kWorldOfSelancar;
++}
++
++}  // namespace
++
+ ShadowRoot* Element::OpenShadowRoot() const {
+   ShadowRoot* root = GetShadowRoot();
++  if (root && root->GetMode() == ShadowRootMode::kClosed &&
++      IsAskedBySelancar(GetDocument().GetAgent().isolate())) {
++    return root;
++  }
+   return root && root->GetMode() == ShadowRootMode::kOpen ? root : nullptr;
+ }
+ 

@@ -22,30 +22,28 @@ for path in "$app" "$work/link" "$work/Selancar.APP"; do
   wait "$id" 2>/dev/null || true
   [ "$alive" = yes ] && [ ! -e "$work/data" ] || { echo "FAIL  the app took options, started as $(basename "$path")" >&2; exit 1; }
 done
-# What it is called, what stands around it, and choices of macOS given as arguments.
+# What it is called, what stands around it, and choices of macOS given as arguments: none of it may reach Chromium.
 seen="$work/seen"
 start() {
   "$@" >/dev/null 2>&1 &
   id=$!
-  sleep 8
-  ps -Ao command | grep -F "$app/Contents" | grep -v grep >"$seen" || true
-  ps -Eww -Ao command | grep -F "$app/Contents" | grep -v grep >"$seen.all" || true
+  # Without one of Chromium's helpers there is nothing to look at.
+  for _ in $(seq 1 60); do
+    ps -Eww -Ao command | grep -F "$app/Contents/Frameworks" | grep -v grep >"$seen" || true
+    [ -s "$seen" ] && break
+    sleep 0.5
+  done
+  sleep 2
+  ps -Eww -Ao command | grep -F "$app/Contents/Frameworks" | grep -v grep >"$seen" || true
   kill "$id" 2>/dev/null || true
   wait "$id" 2>/dev/null || true
+  [ -s "$seen" ] || { echo "FAIL  Chromium did not start, so nothing was seen" >&2; exit 1; }
+  if grep -qi "probe" "$seen"; then echo "FAIL  what the starter gave reached Chromium: $1" >&2; exit 1; fi
 }
-(exec -a "--disable-features=SelancarProbe" "$app/Contents/MacOS/Selancar" --scratch) >/dev/null 2>&1 &
-id=$!
-sleep 8
-if ps -Ao command | grep -F "$app/Contents/Frameworks" | grep -q SelancarProbe; then
-  kill "$id" 2>/dev/null || true
-  echo "FAIL  the name of the program reached Chromium as a switch" >&2; exit 1
-fi
-kill "$id" 2>/dev/null || true
-wait "$id" 2>/dev/null || true
+named() { exec -a "--disable-features=SelancarProbe" "$app/Contents/MacOS/Selancar" --scratch; }
+start named
 start env HTTPS_PROXY=http://probe.invalid GOOGLE_API_KEY=probe "$app/Contents/MacOS/Selancar" --scratch
-if grep -F "$app/Contents/Frameworks" "$seen.all" | grep -q "probe"; then
-  echo "FAIL  the environment of the starter reached Chromium's helpers" >&2; exit 1
-fi
+start "$app/Contents/MacOS/Selancar" --scratch -AppleLanguages "(probe)" -SelancarProbe yes
 for name in CFProcessPath CFFIXED_USER_HOME; do
   env "$name=$work" "$app/Contents/MacOS/Selancar" --scratch >/dev/null 2>&1 &
   id=$!

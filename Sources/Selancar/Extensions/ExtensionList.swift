@@ -137,13 +137,13 @@ private struct ExtensionListRow: View {
 
     private func choice(_ access: ExtensionAccess, _ title: String) -> some View {
         let isChosen = access == button.access || (access == .reads && button.access == .readsAll)
-        return Button {
+        // In a menu macOS draws the check mark, and VoiceOver says it.
+        let isOn = Binding { isChosen } set: { _ in
             guard !isChosen else { return }
             shell.extensions.set(access, of: button.id)
             didChange()
-        } label: {
-            if isChosen { Label(title, systemImage: "checkmark") } else { Text(title) }
         }
+        return Toggle(title, isOn: isOn)
     }
 
     static func words(_ access: ExtensionAccess) -> String {

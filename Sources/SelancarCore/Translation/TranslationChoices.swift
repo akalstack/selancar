@@ -64,11 +64,13 @@ public enum PageLanguage {
         }
         guard letters >= (isDense ? 12 : 40) else { return nil }
         let recognizer = NLLanguageRecognizer()
-        if let said, !said.isEmpty { recognizer.languageHints = [NLLanguage(forTranslation(said)): 0.3] }
         recognizer.processString(text)
-        guard let (language, share) = recognizer.languageHypotheses(withMaximum: 1).first, language != .undetermined, share > 0.6
-        else { return nil }
-        return forTranslation(language.rawValue)
+        let found = recognizer.languageHypotheses(withMaximum: 3).filter { $0.key != .undetermined }
+            .sorted { $0.value > $1.value }
+        if let (language, share) = found.first, share > 0.6 { return forTranslation(language.rawValue) }
+        guard let said, !said.isEmpty else { return nil }
+        let own = forTranslation(said)
+        return found.contains { forTranslation($0.key.rawValue) == own && $0.value > 0.2 } ? own : nil
     }
 
     /// Such as "German", in the language of the interface.

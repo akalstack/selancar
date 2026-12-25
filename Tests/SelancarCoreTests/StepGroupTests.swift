@@ -73,7 +73,7 @@ struct StepGroupTests {
             own(.init(only: "Looked through open tabs"), .done, isLook: true),
             own(.init(only: "Searched history"), .done, isLook: true),
         ]
-        #expect(StepGroup(looks, isSettled: true).summary == "Looked through the browser twice")
+        #expect(StepGroup(looks, isSettled: true).summary == "Looked through the browser 2 times")
         #expect(StepGroup(looks + [own(connector, .done)], isSettled: true).summary == "Did 3 things in Selancar")
     }
 
@@ -97,7 +97,7 @@ struct StepGroupTests {
             .step(.read, "B", on: nil), .step(.read, "C", on: nil), .step(.click, "Next", on: page("a.com")),
         ]).lines
         #expect(lines.map(\.title) == ["Read 3 pages", "Clicking Next on a.com"])
-        #expect(lines[0].detail == "scrolled twice")
+        #expect(lines[0].detail == "scrolled 2 times")
         #expect(lines[0].steps.count == 3)
     }
 

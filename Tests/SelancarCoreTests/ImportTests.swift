@@ -275,7 +275,7 @@ struct ExportedFileTests {
 
     @Test func `the summary reads like a sentence`() {
         #expect(
-            ImportedData.summary(bookmarks: 240, history: 3_120, tabs: 1) == "240 bookmarks, 3,120 pages of history and 1 tab")
+            ImportedData.summary(bookmarks: 240, history: 3_120, tabs: 1) == "240 bookmarks, 3120 pages of history, and 1 tab")
         #expect(ImportedData.summary(bookmarks: 1, history: 0, tabs: 0) == "1 bookmark")
         #expect(ImportedData.summary(bookmarks: 0, history: 0, tabs: 0) == "Nothing new")
     }
