@@ -3862,7 +3862,6 @@
     "{name} could not be saved. Is there enough room on this Mac?": "{name} tidak bisa disimpan. Apakah ruang di Mac ini cukup?",
     "{name} could not be started.": "{name} tidak bisa dijalankan.",
     "{name} did not answer in time.": "{name} tidak menjawab tepat waktu.",
-    "{name} folded": "{name} dilipat",
     "{name} is not installed.": "{name} belum terpasang.",
     "{name} is not signed in, or its sign-in has ended. Sign in in Settings.": "{name} belum masuk, atau sesinya sudah berakhir. Masuk lewat Pengaturan.",
     "{name} is not signed in. Open Terminal, run {command} and sign in there.": "{name} belum masuk. Buka Terminal, jalankan {command}, lalu masuk di sana.",

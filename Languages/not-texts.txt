@@ -263,6 +263,7 @@ pointed at on a page at an end
 proxy.{0}
 quiet text
 return String(performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0)
+return String(performance.getEntriesByType('paint').some(one => one.name === 'first-contentful-paint'));
 right of
 right of 
 row pointed at
@@ -308,6 +309,7 @@ xxxxx  x
 {0} for everything
 {0} icons
 {0} {1} ai skill
+{0} ai skill
 {0} {1} {2} engine
 {0}/{1}/Chromium Framework
 {\n  "mcpServers": {\n    "{0}": {1}\n  }\n}
