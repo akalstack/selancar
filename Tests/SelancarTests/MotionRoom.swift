@@ -63,8 +63,15 @@ extension MotionRoom {
     func differences(from before: Film, above least: Float = 0.012) throws -> [CGRect] {
         let now = try #require(Film.now(of: window))
         var groups: [CGRect] = []
+        // macOS cuts the round corners of a window itself, and now and then a picture has them not yet cut.
+        func isCorner(_ index: Int) -> Bool {
+            let column = index % now.columns, row = index / now.columns
+            return (column < 2 || column >= now.columns - 2) && (row < 2 || row >= now.rows - 2)
+        }
         for index in 0..<now.columns * now.rows
-        where Film.difference(now.pictures[0].squares[index], before.pictures[0].squares[index]) > least {
+        where !isCorner(index)
+            && Film.difference(now.pictures[0].squares[index], before.pictures[0].squares[index]) > least
+        {
             var square = CGRect(x: index % now.columns * 8, y: index / now.columns * 8, width: 8, height: 8)
             while let near = groups.firstIndex(where: { $0.insetBy(dx: -9, dy: -9).intersects(square) }) {
                 square = square.union(groups.remove(at: near))

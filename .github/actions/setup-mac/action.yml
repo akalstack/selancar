@@ -19,9 +19,9 @@ runs:
           core/SelancarAI/Sources/SelancarAI/SelancarAI.swift
         key: made-core-${{ hashFiles('core/Cargo.toml', 'core/Cargo.lock', 'core/uniffi.toml', 'core/scripts/build-apple.sh', 'core/src/**') }}
         restore-keys: made-core-
-    # Otherwise all its packages, as the tests of the core built them.
+    # All its packages, as the tests of the core built them. For those tests, or when the core has to be built here.
     - uses: actions/cache/restore@v5
-      if: steps.core.outputs.cache-hit != 'true'
+      if: steps.core.outputs.cache-hit != 'true' || env.NEEDS_CORE == 'true'
       with:
         path: |
           ~/.cargo/registry

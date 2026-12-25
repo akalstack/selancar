@@ -41,7 +41,8 @@ SILENCE = int(os.environ.get("SELANCAR_TEST_SILENCE", "180"))
 WAIT = int(os.environ.get("SELANCAR_TEST_WAIT", "2400"))
 SWIFT_GROUPS = ("rules", "window", "movement", "ai")
 # As many processes test windows at the same time. There are as many places for the screen, for all checkouts together.
-LANES = int(os.environ.get("SELANCAR_LANES", "3"))
+# Window tests mostly wait, so half the cores is enough for each: three on a small Mac and on GitHub, five with ten cores.
+LANES = int(os.environ.get("SELANCAR_LANES") or min(6, max(3, (os.cpu_count() or 6) // 2)))
 # What did not run, because the screen is locked.
 LEFT = []
 APP_GROUPS = ("window", "movement", "ai")
@@ -89,6 +90,7 @@ class Map:
         self.named = dict(read["only by name"])
         self.changes = {path: value.split() for path, value in read["changes"].items()}
         self.alone = set(read["alone"])
+        self.pairs = set(read["in pairs"])
         self.unlocked = [name.strip() for name in read["unlocked"]]
         self.quarantine = dict(read["quarantine"])
 
@@ -133,7 +135,7 @@ class Map:
             for name in names:
                 if "/" not in name and not glob.glob(os.path.join(self.root, "Tests/*", name + ".swift")):
                     found.append(f"[groups] {group} names {name}, which is gone")
-        for name in sorted(self.alone):
+        for name in sorted(self.alone | self.pairs):
             if not glob.glob(os.path.join(self.root, "Tests/*", name + ".swift")):
                 found.append(f"[alone] {name} is gone")
         for name in self.unlocked:
@@ -299,8 +301,9 @@ class Lock:
 
 
 def screen(alone=False):
-    """Three processes may test windows at the same time, of one checkout or of several, tried in many runs. What measures needs the Mac for itself."""
-    return Lock([f"{SHARED}/screen{end}.lock" for end in ("", "-2", "-3")], "the screen", takes_all=alone)
+    """As many processes as LANES may test windows at the same time, of one checkout or of several. What measures needs the Mac for itself."""
+    ends = ["", *(f"-{place}" for place in range(2, max(LANES, 6) + 1))]
+    return Lock([f"{SHARED}/screen{end}.lock" for end in (ends if alone else ends[:LANES])], "the screen", takes_all=alone)
 
 
 # ---------------------------------------------------------------- Running programs
@@ -558,7 +561,7 @@ def without_screen(tests_map, files):
 
 
 def run_app(tests_map, groups, choice, scratch):
-    """Some processes side by side for what looks at the outcome. Then what measures, with nothing else beside it."""
+    """Some processes side by side for what looks at the outcome. Then two for what counts work, and one for what measures."""
     wanted = [path for group in groups for path in tests_map.files(group)]
     if choice and choice.swift is not None:
         asked = {test[0] for test in choice.swift}
@@ -566,8 +569,10 @@ def run_app(tests_map, groups, choice, scratch):
     wanted, skips = without_screen(tests_map, wanted)
     if not wanted:
         return []
-    measures = [path for path in wanted if os.path.basename(path).removesuffix(".swift") in tests_map.alone]
-    calm = [path for path in wanted if path not in measures]
+    name = lambda path: os.path.basename(path).removesuffix(".swift")
+    measures = [path for path in wanted if name(path) in tests_map.alone]
+    pairs = [path for path in wanted if name(path) in tests_map.pairs]
+    calm = [path for path in wanted if path not in measures and path not in pairs]
 
     def lane(name, files):
         folder = os.path.join(scratch, name)
@@ -576,8 +581,10 @@ def run_app(tests_map, groups, choice, scratch):
         with screen():
             return run_swift(tests_map, mine, choice, folder, name, files, skips)
 
-    calm = lanes(calm, past_times())
-    results = side_by_side([lambda name=f"app-{index + 1}", files=files: lane(name, files) for index, files in enumerate(calm)], quiet=True)
+    results = []
+    for title, files, count in (("app", calm, LANES), ("app-pair", pairs, 2 if LANES > 3 else 1)):
+        dealt = lanes(files, past_times(), count)
+        results += side_by_side([lambda name=f"{title}-{index + 1}", files=files: lane(name, files) for index, files in enumerate(dealt)], quiet=True)
     if measures:
         results += lane("app-alone", measures)
     return merged(results, groups)

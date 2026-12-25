@@ -1,11 +1,9 @@
 name: CI
 
-# GitHub's standard runners are free for public repositories, Macs too, five at a time. How this fits together is in
-# docs/testing.md.
+# GitHub's standard runners are free for public repositories, Macs too. How this fits together is in docs/testing.md.
 #
-# Macs with Xcode 27 are rare: about one every half hour on 2026-12-26, while the others came within seconds. Six jobs for
-# them, the last three after the first, took over two hours, and worked for 11 minutes each at most. So everything that needs
-# Xcode 27 is one job on one Mac, and what does not is on others. Its limit is long, because it also runs while it waits.
+# All repositories of an account share its few Macs, so each job for one waits again: on 2026-12-26 for 10 to 60 minutes,
+# whatever Mac it asked for, while Linux came within seconds. So all that needs a Mac is one job, and the rest is on Linux.
 # A test that hangs is ended by the runner of the tests after three minutes.
 on:
   push:
@@ -70,53 +68,19 @@ jobs:
           rustup toolchain install stable --profile minimal --component rustfmt
           cd core && cargo fmt --check
 
-  # Rust needs no Xcode 27.
-  core:
-    name: AI core
+  # From what fails soonest to what takes longest. Each runs also when one before it failed, so one wait tells everything.
+  mac:
+    name: Style, rules, AI core and windows
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.core != 'false' }}
-    runs-on: macos-26
-    timeout-minutes: 60
+    if: ${{ !cancelled() && (needs.changes.outputs.rules != 'false' || needs.changes.outputs.core != 'false' || needs.changes.outputs.app != 'false') }}
+    runs-on: xcode-27
+    timeout-minutes: 120
     env:
       # Only useful when the same folder builds again, and most of what would have to be kept.
       CARGO_INCREMENTAL: 0
       # All three cores. The person who works beside it is on another Mac.
       CARGO_BUILD_JOBS: 3
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/cache/restore@v5
-        id: kept
-        with:
-          path: |
-            ~/.cargo/registry
-            core/target
-          key: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}
-          restore-keys: rust-
-      - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
-      - run: make test ONLY=core
-      # Everything but the core itself, so once for each set of packages is enough. Only main writes caches: one of a pull
-      # request could be read by that pull request alone, and pushes out the others.
-      - if: github.ref == 'refs/heads/main' && steps.kept.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
-        with:
-          path: |
-            ~/.cargo/registry
-            core/target
-          key: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with: { name: logs-core, path: .build/test/*.log, include-hidden-files: true, retention-days: 7 }
-
-  # From what fails soonest to what takes longest.
-  app:
-    name: Swift style, rules and windows
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.outputs.rules != 'false' || needs.changes.outputs.app != 'false') }}
-    runs-on: xcode-27
-    timeout-minutes: 300
-    env:
-      CARGO_INCREMENTAL: 0
-      CARGO_BUILD_JOBS: 3
+      NEEDS_CORE: ${{ needs.changes.outputs.core != 'false' }}
       NEEDS_APP: ${{ needs.changes.outputs.app != 'false' }}
     steps:
       - uses: actions/checkout@v7
@@ -124,6 +88,28 @@ jobs:
       - run: make lint
       - if: ${{ !cancelled() }}
         run: make test ONLY=rules
+      - if: ${{ !cancelled() && env.NEEDS_CORE == 'true' }}
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          make test ONLY=core
+      # Everything but the core itself, so once for each set of packages is enough. Only main writes caches: one of a pull
+      # request could be read by that pull request alone, and pushes out the others.
+      - if: ${{ !cancelled() && github.ref == 'refs/heads/main' && env.NEEDS_CORE == 'true' }}
+        id: packages
+        uses: actions/cache/restore@v5
+        with:
+          lookup-only: true
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}
+      - if: ${{ !cancelled() && steps.packages.outcome == 'success' && steps.packages.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}
       - if: ${{ !cancelled() && env.NEEDS_APP == 'true' }}
         run: scripts/core.sh
       - if: ${{ !cancelled() && env.NEEDS_APP == 'true' }}
@@ -147,7 +133,7 @@ jobs:
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: logs-app
+          name: logs
           path: |
             .build/test/*.log
             .build/test/pictures
@@ -158,7 +144,7 @@ jobs:
   check:
     name: Check
     if: always()
-    needs: [changes, words, core, app]
+    needs: [changes, words, mac]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -168,5 +154,5 @@ jobs:
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$RESULTS" | jq -e '.changes.outputs as $needed | all(to_entries[];
             .value.result == "success"
-            or (.value.result == "skipped" and .key == "core" and $needed.core == "false")
-            or (.value.result == "skipped" and .key == "app" and $needed.app == "false" and $needed.rules == "false"))' > /dev/null
+            or (.value.result == "skipped" and .key == "mac"
+              and $needed.app == "false" and $needed.core == "false" and $needed.rules == "false"))' > /dev/null

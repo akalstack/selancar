@@ -34,8 +34,8 @@ Rust is needed once. The normal way is [rustup.rs](https://rustup.rs), then:
 
 ```sh
 make test ONLY=core            # style, lint and all tests. One part: make test ONLY=routines
-core/scripts/build-apple.sh    # the Swift module, for Apple silicon. --universal for Intel too
-core/scripts/build-apple.sh --fast   # only for this Mac, not optimized
+core/scripts/build-apple.sh --quick     # the Swift module for every day: optimized, only not once more as a whole
+core/scripts/build-apple.sh --silicon   # as it is published. --universal for Intel too
 cd core/examples/swift && swift run Example   # a small program outside of the app
 ```
 

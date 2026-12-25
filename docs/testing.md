@@ -41,10 +41,15 @@ The groups of `scripts/testing/map.ini` are files, so a new test file or a new f
 1. Style of the changed files, the layers, and the scripts, side by side.
 2. `rules`, which need only a small part of the build. When they fail, the app is not built.
 3. Builds, one after the other, because two at once need too much memory.
-4. The AI core and the window tests, side by side. Window tests run in three processes, one test at a time in each. The runner deals the files out by how long they took the last time, so that all three end at about the same time.
-5. The files of `[alone]` in the map, with no other window test beside them: they measure how long something takes, or how much is done while something moves.
+4. The AI core and the window tests, side by side. Window tests run in as many processes as half the cores of the Mac, from three to six, one test at a time in each. The runner deals the files out by how long they took the last time, so that all end at about the same time. `SELANCAR_LANES` sets another number.
+5. The files of `[in pairs]` in the map, two at a time: they count what is done while something moves, or film it. On a Mac with few cores one after the other.
+6. The files of `[alone]`, with no other window test beside them: they measure how long something takes, or need the whole Mac.
 
-**One screen.** Up to three processes run window tests at the same time, of one checkout or of several. Together they need about 1 GB. Measurements and the engine check have the Mac for themselves. Another one waits up to 40 minutes and says for whom (`SELANCAR_TEST_WAIT` in seconds). macOS gives the place back when a process is gone, also after a crash.
+**A locked screen.** macOS then draws no film, passes on no drag and does not draw the toolbar, whatever our code does. What needs that is in `[unlocked]` in the map. It is left out, named at the end as "NOT RUN" with the command for later, and `make test-all` does not count as passed.
+
+**The core is built in two ways.** Tests and `make dev` use one that is optimized but not once more as a whole at the end. `make build` and a release do that too. The tests of the core itself do not force every file onto the disk (`core/.cargo/config.toml`): on a Mac that empties the memory of the whole disk each time, and was most of their time. The app always does it.
+
+**One screen.** A few processes run window tests at the same time, of one checkout or of several. Together they need about 350 MB each. Measurements and the engine check have the Mac for themselves. Another one waits up to 40 minutes and says for whom (`SELANCAR_TEST_WAIT` in seconds). macOS gives the place back when a process is gone, also after a crash.
 
 **You go first.** Builds and tests run at a lower priority than the apps you use, and take half the jobs while another checkout builds (`scripts/gently.sh`). Window tests hardly compute and mostly wait for a moment, so they run at the usual one: at the priority of a build macOS lets a wait of 20 ms take 150 ms, which made them take twice as long. `make bench`, `idle`, `memory` and the app of `make dev` do not.
 
@@ -203,6 +208,26 @@ On 2026-12-24 all 307 tests with a window, on the same Mac, load 4 to 15:
 | One process, at the usual priority | 545 s |
 | Three processes, then those that measure | 216 s |
 
+On 2026-12-26 on the same Mac, which nobody else used:
+
+| What | Before | After |
+| --- | --- | --- |
+| All tests of the core | 66 s | 22 s, most of it real AI apps that start |
+| A changed line in the core, until the app can use it | about 170 s | 19 s |
+| 818 tests with a window, three processes against five, and those that count work two at a time | 542 s | about 370 s |
+| Everything `make test` can choose, with building. The screen was locked, so without films and drags | 1102 s | 419 s |
+
+## On GitHub
+
+[`ci.yml`](../.github/workflows/ci.yml) runs for every push to main and every pull request, on free Macs and Linux only.
+
+- **What a change cannot touch is skipped**, by the same map as `make test`. Compared with the last run on main that passed, not with the last push.
+- **Texts, scripts and layers** run on Linux, which is there in seconds and tells most mistakes within a minute.
+- **All that needs a Mac is one job on one Mac**: style, rules, the core, building, and all tests with a window. All repositories of an account share its few free Macs, and on 2026-12-26 each job waited 10 to 60 minutes for one, whatever Mac it asked for. Six jobs, the last three after the first, took over two hours and worked for 11 minutes each at most. A failure does not stop the steps after it, so one wait tells everything.
+- **The core stays on a Mac**, although Rust runs on Linux: it uses the sandbox, the signatures and the archives of macOS, and its tests look at exactly those.
+- **Only main writes the caches**, of the finished core, of Rust and of Swift. Pull requests read them.
+- Its Macs have three cores, a screen 1024 points wide, and ask for less motion and transparency. Tests set what they need themselves (`DisplayNeeds`), so none may read it from the Mac.
+
 ## Where the ideas come from
 
 Only ideas were taken, no code.
@@ -211,4 +236,8 @@ Only ideas were taken, no code.
 - [cargo-nextest](https://nexte.st): say which test is slow or hangs and end it with everything it started. Its retries were left out on purpose, because they hide a flaky test.
 - [Firefox](https://github.com/mozilla-firefox/firefox/blob/main/AGENTS.md): `mach test --auto` chooses by what changed, and long output goes to a file instead of being run twice.
 - [Chromium](https://github.com/chromium/chromium/blob/main/docs/testing/on_disabling_tests.md): a test that is switched off needs a reason and somebody who brings it back.
+- [Servo](https://github.com/servo/servo/blob/main/Cargo.toml): a profile of its own for every day, between a debug build and what is published.
+- [Zed](https://github.com/zed-industries/zed/blob/main/.config/nextest.toml): the longest tests begin first.
+- [DuckDuckGo for Mac](https://github.com/duckduckgo/apple-browsers): building and testing in one job, and a cache that only main writes. Its retries were left out, for the same reason as above.
+- [Ladybird](https://github.com/LadybirdBrowser/ladybird): a cache of finished builds, and what needs no Mac runs on Linux.
 - [Ghostty](https://github.com/ghostty-org/ghostty/blob/main/AGENTS.md) and [CodexBar](https://github.com/steipete/CodexBar/blob/main/AGENTS.md): a short AGENTS.md with commands first, and one test by name while working.

@@ -24,7 +24,7 @@ The first build takes a few minutes. You do not need an Apple Developer account 
 
 `make dev` in a terminal uses the same data as an installed Selancar. Started by a script or by an AI that writes code, the app always begins empty and says so. To leave your data alone yourself, use `make dev ARGS="--scratch"`: it starts empty and forgets everything when it quits.
 
-- **Working on the core?** `SELANCAR_CORE=fast make dev` builds it only for your Mac and without optimizing, which is much quicker.
+- **Working on the core?** A change in it costs about 20 seconds before the app can use it. Only `make build` and a release optimize it once more as a whole, which takes minutes and changes nothing you would notice while you work.
 - **Rust in another folder?** `git config selancar.rust <folder>`, where the folder holds `rustup/` and `cargo/`. Finished builds of the core are then kept there and shared between checkouts.
 - **Opening the package in Xcode** needs `make core` once before.
 - **Use the commands here instead of a plain `swift build`.** They tell Swift not to look into your Keychain for a login while it loads Sparkle.

@@ -221,7 +221,10 @@ class Lanes(unittest.TestCase):
         self.pretend(tests_map, ran, is_locked=False)
         self.assertEqual(sorted(path for _, files in ran for path in files), sorted(path for group in run.APP_GROUPS for path in tests_map.files(group)))
         self.assertEqual({os.path.basename(path).removesuffix(".swift") for path in ran[-1][1]}, tests_map.alone)
-        self.assertEqual(len(ran), run.LANES + 1)
+        pairs = [(name, files) for name, files in ran if name.startswith("app-pair")]
+        self.assertEqual({os.path.basename(path).removesuffix(".swift") for _, files in pairs for path in files}, tests_map.pairs)
+        self.assertEqual(len(pairs), 2 if run.LANES > 3 else 1)
+        self.assertEqual(len(ran), run.LANES + len(pairs) + 1)
 
 
 class Remembering(unittest.TestCase):
