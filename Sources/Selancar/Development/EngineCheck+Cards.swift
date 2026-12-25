@@ -58,5 +58,43 @@ extension EngineCheck {
         check("a comparison and a trip", isShown && shownCards.suffix(2).map(\.kind) == [.compare, .trip])
         await pause(0.8)
         note("longest hold with four cards", await longestHold())
+        await composed(id)
+    }
+
+    private var composedCards: [ComposedCard] {
+        chat?.entries.compactMap { if case .composed(let card) = $0.content { card } else { nil } } ?? []
+    }
+
+    /// Cards that AI puts together from parts.
+    private func composed(_ id: ChatID) async {
+        shell.ask("Show a form of parts")
+        guard await wait(20, until: { self.composedCards.count == 1 && self.chat?.isRunning == false }),
+            let card = composedCards.first
+        else { return check("a card of parts", false) }
+        check("a card of parts, changed in place", card.title == "A lesson on Saturday" && card.changes == 1)
+        check(
+            "a picture from an address of AI does not load",
+            card.parts.contains { if case .picture(nil, "The harbour") = $0 { true } else { false } })
+        check("it has its table, chart and inputs", card.parts.count == 12)
+        guard let pay = card.parts.firstIndex(of: .button("Pay")) else { return check("it has a button", false) }
+        let old = await shell.press(pay, in: card, of: id, seen: 0, entered: [:])
+        check("a press for what stood there before does not count", !old && composedCards.first?.isAnswered == false)
+        let isDone = await shell.press(pay, in: card, of: id, seen: card.changes, entered: ["/who": ["4"], "/note": ["Window"]])
+        check("the press is an answer", isDone)
+        let said = "Pay\nPeople: Four\nDay: 2026-12-30\nAnything else: Window"
+        check(
+            "with what was entered", await wait { self.composedCards.first?.said == said }, composedCards.first?.said ?? "nothing"
+        )
+        check("and it asks for no permission and gives none", chat?.needsAnswer != true)
+        _ = await wait(20) { self.chat?.isRunning == false }
+
+        let meter = MainThreadMeter()
+        meter.start()
+        shell.ask("Show the largest there is")
+        let isLarge = await wait(30) { self.composedCards.last?.changes == 12 && self.chat?.isRunning == false }
+        await pause(0.5)
+        meter.stop()
+        check("a very large card that changes twelve times", isLarge, "\(composedCards.last?.changes ?? -1)")
+        note("longest hold while it does", (meter.blocks.map(\.seconds).max() ?? 0) * 1000)
     }
 }

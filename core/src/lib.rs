@@ -3,6 +3,7 @@
 //! `Engine` is what the app uses. Behind it, every AI sits behind `backend::Backend`, and every action goes
 //! through `broker` and `gate`. See docs/ai-core.md.
 
+pub mod a2ui;
 pub mod actions;
 pub mod agent;
 pub mod api;

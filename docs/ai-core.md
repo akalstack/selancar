@@ -65,6 +65,7 @@ On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/sela
 | `agent.rs`, `api/` | Our own loop for models with little room, and the client for APIs |
 | `apps/` | Claude Code, Codex, OpenCode, the private tool server, and the check of their tools. `own.rs` runs OpenCode with a model of ours, `get.rs` fetches it |
 | `connectors/`, `broker/connect.rs` | Servers that speak MCP: the connection, the sign-in, what their tools may do, and the way a call takes through the gate |
+| `cards.rs`, `a2ui.rs` | Cards for results: the ready ones, and those made of parts |
 | `routines/`, `engine/routines.rs`, `broker/routine.rs` | Routines: plans, times, page changes, runs and their limits, and the card for one that AI suggests |
 | `skills/`, `gallery.rs`, `broker/skill.rs` | Skills on disk, adding one from a folder, and the signed list of the Gallery |
 | `broker/person.rs`, `broker/keep.rs`, `broker/notes.rs` | What an AI asks of the person, what stays after a task, and the person's notes |
@@ -196,6 +197,7 @@ Nobody may be watching, so the gate is stricter: only the routine's own sites, n
 - **Rare tools wait in groups.** `more_tools` describes a group and `use_tool` calls one of it. The way through the gate is the same.
 - **Cards of the AI** (`QuestionKind::Ask`) are not permissions. Their answer is only text for the AI.
 - **Cards for results** (`cards.rs`) are not either. What the person chooses in one is a message with `Message::card`, and a site named in it is not one the person brought in, since its words are the card's.
+- **Cards made of parts** (`a2ui.rs`) follow the same rule, whether AI or a connector made them. A press also names the state of the card the person saw. See [a2ui.md](a2ui.md).
 
 `tests/it/tricks.rs` has the hostile tests for this. More is in [the findings](stage-4d-findings.md).
 

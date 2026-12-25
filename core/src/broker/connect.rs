@@ -2,7 +2,8 @@
 //! from outside.
 
 use super::*;
-use crate::connectors::{self, Connector, ConnectorTool};
+use crate::a2ui::Maker;
+use crate::connectors::{self, Connector, ConnectorPlace, ConnectorTool};
 use crate::gate::ToolNeed;
 use crate::say::say;
 
@@ -159,7 +160,23 @@ impl ChatState {
             Ok(said) => {
                 step.state = if said.is_error { StepState::Failed { reason: say!("The connector reported an error.") } } else { StepState::Done };
                 let room = (self.part_chars.load(Ordering::Relaxed) as usize).max(1_500) * 2;
-                let text = if said.text.trim().is_empty() { "It gave no text back.".to_owned() } else { tools::clip(&said.text, room) };
+                let maker = Maker {
+                    name: Some(connector.name.clone()),
+                    site: if let ConnectorPlace::Web { address, .. } = &connector.place { crate::site::site_of_text(address) } else { None },
+                };
+                let cards =
+                    if said.cards.is_empty() { vec![] } else { self.put_cards(&maker, &serde_json::json!(said.cards)).map_or(vec![], |(words, _)| words) };
+                let text = match (said.text.trim().is_empty(), cards.is_empty()) {
+                    (true, true) => "It gave no text back.".to_owned(),
+                    (true, false) => cards.join("\n\n"),
+                    (false, _) => said.text.clone(),
+                };
+                let text = tools::clip(&text, room);
+                let text = if cards.is_empty() {
+                    text
+                } else {
+                    format!("(The person sees a card with this, so do not write it out again. What they press comes as their next message.)\n{text}")
+                };
                 Reply { text: tools::untrusted(&place, &readable(&text)), picture: said.picture, is_error: said.is_error, is_mistake: false }
             }
         };

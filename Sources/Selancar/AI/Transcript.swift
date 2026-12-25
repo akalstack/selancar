@@ -84,6 +84,14 @@ nonisolated struct Transcript: Sendable {
                 let index = message.parts.lastIndex { if case .step(let old) = $0 { old.id == step.id } else { false } }
                 if let index { message.parts[index] = .step(step: step) } else { message.parts.append(.step(step: step)) }
             }
+        case .cardChanged(let card):
+            guard let place = messages.firstIndex(where: { $0.has(card.id) }),
+                let part = messages[place].parts.firstIndex(where: {
+                    if case .made(let old) = $0 { old.id == card.id } else { false }
+                })
+            else { return true }
+            messages[place].parts[part] = .made(card: card)
+            rebuild(place)
         case .partAdded(let id, let part): return change(id) { $0.parts.append(part) }
         case .question(let question):
             dropQuestion()
@@ -363,6 +371,11 @@ nonisolated struct Transcript: Sendable {
                 close(true)
                 let chosen = messages[index...].first { $0.author == .person && $0.card == card.id }?.text
                 result.append(ChatEntry(id: id("card " + card.id), content: .card(card.shown(chosen: chosen))))
+            case .made(let card):
+                close(true)
+                guard !card.gone else { continue }
+                let said = messages[index...].first { $0.author == .person && $0.card == card.id }?.text
+                result.append(ChatEntry(id: id("card " + card.id), content: .composed(card.shown(said: said))))
             case .notice(let notice):
                 close(true)
                 result.append(ChatEntry(id: id(name), content: .notice(Self.words(notice))))
@@ -604,7 +617,13 @@ extension CoreMessage {
 
 extension CoreMessage {
     nonisolated func has(_ card: String) -> Bool {
-        parts.contains { if case .card(let own) = $0 { own.id == card } else { false } }
+        parts.contains {
+            switch $0 {
+            case .card(let own): own.id == card
+            case .made(let own): own.id == card
+            default: false
+            }
+        }
     }
 }
 
@@ -631,6 +650,52 @@ extension ResultCard {
                     priceReadAt: item.priceReadAt.map { Date(timeIntervalSince1970: Double($0)) }, when: item.when,
                     note: item.note, facts: item.facts.map { .init($0.label, $0.value, source: page($0.source)) })
             }, text: cardAsText(card: self), chosen: chosen)
+    }
+}
+
+extension MadeCard {
+    nonisolated func shown(said: String?) -> ComposedCard {
+        ComposedCard(
+            id: id, maker: maker, parts: parts.map(\.shown), changes: Int(changes), isAnswered: answer != nil,
+            text: madeCardAsText(card: self), said: said)
+    }
+}
+
+extension MadePart {
+    nonisolated fileprivate var shown: ComposedCard.Part {
+        func web(_ text: String?) -> URL? {
+            let url = text.flatMap(URL.init(string:))
+            return ["https", "http"].contains(url?.scheme) ? url : nil
+        }
+        switch self {
+        case .text(let text, let style):
+            return .text(
+                text,
+                {
+                    switch style {
+                    case .title: .title
+                    case .body: .body
+                    case .caption: .caption
+                    }
+                }())
+        case .picture(let url, let about): return .picture(web(url), about: about)
+        case .row(let children): return .row(children.map(Int.init))
+        case .column(let children): return .column(children.map(Int.init))
+        case .list(let children): return .list(children.map(Int.init))
+        case .table(let columns, let rows): return .table(columns: columns, rows: rows)
+        case .chart(let kind, let title, let unit, let labels, let series):
+            let chart = NumberChart(
+                kind: .init(rawValue: kind) ?? .bar, title: title, unit: unit, labels: labels,
+                series: series.map { ($0.name, $0.values) })
+            return chart.map { .chart($0) } ?? .nothing
+        case .choice(let key, let label, let options, let many, let chosen):
+            return .choice(key: key, label: label, options: options.map { .init($0.label, $0.value) }, many: many, chosen: chosen)
+        case .field(let key, let label, let text, let long): return .field(key: key, label: label, text: text, isLong: long)
+        case .date(let key, let label, let value, let withDate, let withTime):
+            return .date(key: key, label: label, value: value, hasDate: withDate, hasTime: withTime)
+        case .button(let label, _): return .button(label)
+        case .link(let text, let url): return web(url).map { .link(text, $0) } ?? .text(text, .body)
+        }
     }
 }
 

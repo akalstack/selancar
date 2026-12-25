@@ -175,6 +175,7 @@ pub fn message_text(message: &Message, max: usize) -> Option<String> {
             }
             MessagePart::Table { table } => text += &format!("\n{}\n", tools::clip(&crate::table::table_as_markdown(table.clone()), 4_000)),
             MessagePart::Card { card } => text += &format!("\n{}\n", tools::clip(&crate::cards::card_as_text(card.clone()), 4_000)),
+            MessagePart::Made { card } if !card.gone => text += &format!("\n{}\n", tools::clip(&crate::a2ui::made_card_as_text(card.clone()), 4_000)),
             _ => {}
         }
     }

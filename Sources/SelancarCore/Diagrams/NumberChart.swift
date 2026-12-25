@@ -25,6 +25,14 @@ public struct NumberChart: Equatable, Sendable {
 
     public init(kind: Kind) { self.kind = kind }
 
+    /// From numbers that are there already. Nil when no chart can be made of them.
+    public init?(kind: Kind, title: String, unit: String, labels: [String], series: [(name: String, values: [Double?])]) {
+        self.kind = kind
+        (self.title, self.unit, self.labels) = (title, unit, labels)
+        self.series = series.map { Series(name: $0.name, values: $0.values) }
+        guard (try? check()) != nil else { return nil }
+    }
+
     /// - Parameter language: What stood behind the fence: "chart", or "mermaid" for the two charts Mermaid has.
     public init(reading text: String, language: String) throws(Diagram.Problem) {
         guard text.utf8.count <= Diagram.mostText else { throw Diagram.Problem("The chart is too long.") }

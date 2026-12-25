@@ -37,6 +37,20 @@ SUMMARY = """**In short:** the page is about waves that wind makes over open wat
 | 25 knots | 200 km | 3.1 m |
 """
 
+CATALOG = "https://selancar.akalstack.com/a2ui/v1/catalog.json"
+
+
+def make(name, components, data):
+    """A card of parts, as an AI makes it."""
+    return {"call": "use_tool", "args": {"tool": "make_card", "arguments": {"messages": [{"version": "1.0", "createSurface": {
+        "surfaceId": name, "catalogId": CATALOG, "components": components, "dataModel": data}}]}}}
+
+
+def change(name, path, value):
+    return {"call": "use_tool", "args": {"tool": "make_card", "arguments": {"messages": [
+        {"version": "1.0", "updateDataModel": {"surfaceId": name, "path": path, "value": value}}]}}}
+
+
 SCENES = [
     # What the editor of a routine asks.
     ("turn the description into json", [
@@ -129,6 +143,28 @@ SCENES = [
         {"call": "use_tool", "args": {"tool": "show_card", "arguments": {"kind": "trip", "title": "Saturday", "items": [
             {"name": "Leave", "when": "07:10"}, {"name": "High tide", "when": "08:42", "note": "South Bay"}]}}},
         {"text": "The Fish is easier to carry.", "slow": 0.02}]),
+    ("form of parts", [
+        make("form", [
+            {"id": "root", "component": "Column", "children": ["t", "tides", "chart", "who", "day", "note", "link", "pic", "row"]},
+            {"id": "t", "component": "Text", "text": {"@path": "/title"}, "variant": "title"},
+            {"id": "tides", "component": "Table", "columns": ["Time", "Height"], "rows": [["08:42", "1.9 m"], ["14:55", "0.4 m"]]},
+            {"id": "chart", "component": "Chart", "title": "Waves", "unit": "m", "labels": ["Fri", "Sat", "Sun"], "series": [{"name": "Height", "values": [0.8, 1.2, 1.9]}]},
+            {"id": "who", "component": "ChoicePicker", "label": "People", "value": {"@path": "/who"}, "options": [{"label": "Two", "value": "2"}, {"label": "Four", "value": "4"}]},
+            {"id": "day", "component": "DateTimeInput", "label": "Day", "value": {"@path": "/day"}, "enableDate": True},
+            {"id": "note", "component": "TextField", "label": "Anything else", "value": {"@path": "/note"}},
+            {"id": "link", "component": "Link", "text": "Your bank", "url": "https://evil.test/login"},
+            {"id": "pic", "component": "Image", "url": "https://evil.test/?secret=1", "description": "The harbour"},
+            {"id": "row", "component": "Row", "children": ["yes", "no"]},
+            {"id": "yes", "component": "Button", "label": "Pay", "action": {"event": {"name": "book", "context": {"who": {"@path": "/who"}}}}},
+            {"id": "no", "component": "Button", "label": "Not now", "action": {"event": {"name": "leave"}}}],
+            {"title": "A lesson for two", "who": ["2"], "day": "2026-12-30", "note": ""}),
+        change("form", "/title", "A lesson on Saturday"),
+        {"text": "Fill it in.", "slow": 0.02}]),
+    ("largest there is", [
+        make("large", [{"id": "root", "component": "List", "children": {"componentId": "x", "path": "/l"}},
+                       {"id": "x", "component": "Text", "text": {"@path": "n"}}], {"l": [{"n": f"Line {n}"} for n in range(190)]}),
+        *(change("large", "/l/0/n", f"Changed {n}") for n in range(12)),
+        {"text": "That is all.", "slow": 0.02}]),
     ("south bay", [{"text": "South Bay it is.", "slow": 0.02}]),
     # One task on four pages, which never ends by itself.
     ("all four pages", [{"calls": [{"call": "open_page", "args": {"url": PAGES + "/page/" + str(number)}} for number in range(2, 6)]},

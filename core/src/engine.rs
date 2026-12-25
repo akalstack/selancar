@@ -3,6 +3,7 @@
 //! Every method either only touches memory for a moment or is async and does its work on the core's own
 //! threads, so all of them may be called from the main thread.
 
+use crate::a2ui::MadeInput;
 use crate::actions::*;
 use crate::agent::{self, ApiAgent, Limits};
 use crate::api::api_address;
@@ -411,17 +412,50 @@ impl Engine {
         let inner = self.inner.clone();
         self.on_core(async move {
             let session = inner.session(&chat)?;
-            let (is_offered, last) = {
+            let is_offered = {
                 let record = lock(&session.state.record);
                 let mut parts = record.messages.iter().flat_map(|m| &m.parts);
-                let is_offered = parts.any(|p| matches!(p, MessagePart::Card { card: c } if c.id == card && c.offers(&answer)));
-                (is_offered, record.messages.iter().rfind(|m| m.author == Author::Person).map(|m| (m.only_sites.clone(), m.skill.clone())))
+                parts.any(|p| matches!(p, MessagePart::Card { card: c } if c.id == card && c.offers(&answer)))
             };
             if !is_offered {
                 return Err(other(say!("This card does not offer that.")));
             }
-            let (only_sites, skill) = last.unwrap_or_default();
-            inner.send(&chat, Outgoing { text: answer, card: Some(card), only_sites, skill, ..Default::default() }, Delivery::WhenDone)
+            inner.answer_card(&chat, &session, card, answer)
+        })
+        .await
+    }
+
+    /// The person pressed a button of a card that was put together. `changes` is what they saw of it.
+    /// Returns the words of the message.
+    pub async fn press_in_card(&self, chat: String, card: String, button: u32, changes: u32, inputs: Vec<MadeInput>) -> Result<String> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            inner.must_be_on()?;
+            let session = inner.session(&chat)?;
+            // Nothing changes it between the look and the answer.
+            let mut surfaces = lock(&session.state.surfaces);
+            let (words, now) = {
+                let mut record = lock(&session.state.record);
+                let mut parts = record.messages.iter_mut().flat_map(|m| &mut m.parts);
+                let made = parts.find_map(|p| {
+                    if let MessagePart::Made { card: c } = p
+                        && c.id == card
+                    {
+                        Some(c)
+                    } else {
+                        None
+                    }
+                });
+                let made = made.ok_or_else(|| other(say!("This card is over.")))?;
+                let (words, event) = made.press(button, changes, &inputs).map_err(other)?;
+                made.answer = Some(event);
+                (words, made.clone())
+            };
+            surfaces.close(&card);
+            drop(surfaces);
+            session.state.emit(ChatEvent::CardChanged { card: now });
+            inner.answer_card(&chat, &session, card, words.clone())?;
+            Ok(words)
         })
         .await
     }
@@ -1057,7 +1091,14 @@ impl Inner {
 
         let (inner, session) = (self.me.upgrade().ok_or(EngineError::AiIsOff)?, session.clone());
         let work = Work { chat: state.clone(), stop, steer: steered };
-        let text = if card.is_some() { crate::cards::told(&text) } else { text };
+        let text = match &card {
+            Some(id) => {
+                let record = lock(&state.record);
+                let made = crate::a2ui::find(record.messages.iter().flat_map(|m| &m.parts), id);
+                made.map_or_else(|| crate::cards::told(&text), |c| crate::a2ui::told(c, &text))
+            }
+            None => text,
+        };
         let text = extra.map(|extra| format!("{text}\n\n{extra}")).unwrap_or(text);
         self.handle.spawn(async move {
             let kept = session.clone();
@@ -1328,6 +1369,13 @@ impl Inner {
         session.state.delete_files()?;
         lock(&self.sessions).remove(chat);
         Ok(())
+    }
+
+    /// What the last task had to keep to still holds.
+    fn answer_card(&self, chat: &str, session: &Session, card: String, text: String) -> Result<()> {
+        let last = lock(&session.state.record).messages.iter().rfind(|m| m.author == Author::Person).map(|m| (m.only_sites.clone(), m.skill.clone()));
+        let (only_sites, skill) = last.unwrap_or_default();
+        self.send(chat, Outgoing { text, card: Some(card), only_sites, skill, ..Default::default() }, Delivery::WhenDone)
     }
 
     async fn again(&self, chat: &str, text: Option<String>, ai: Option<AiChoice>) -> Result<()> {

@@ -836,6 +836,20 @@ final class ShellModel {
             of: id, from: self)
     }
 
+    /// A button of a card that was put together. It is an answer to AI and nothing else.
+    func press(_ button: Int, in card: ComposedCard, of id: ChatID, seen changes: Int, entered: [String: [String]]) async -> Bool
+    {
+        guard let core = chats?.core else { return false }
+        stage?.willSend()
+        let place = tab.flatMap { chats?.owners[$0.id] == id ? $0.id : nil }
+        guard let problem = await core.press(button, in: card.id, of: id, seen: changes, entered: entered, tab: place, self)
+        else {
+            return true
+        }
+        notify(Notice(text: problem))
+        return false
+    }
+
     /// Escape steps back one thing at a time.
     func escapeInput() {
         guard let tab else { return }

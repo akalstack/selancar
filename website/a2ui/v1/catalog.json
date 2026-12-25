@@ -1,0 +1,348 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://selancar.akalstack.com/a2ui/v1/catalog.json",
+  "protocolVersion": "1.0",
+  "title": "Selancar's parts for cards, version 1",
+  "description": "What a card in a chat of the browser Selancar can be made of. Selancar gives every part its look.",
+  "catalogId": "https://selancar.akalstack.com/a2ui/v1/catalog.json",
+  "instructions": "A card is small: at most 200 parts, 10 deep, with 16 inputs and 6 buttons. There are no functions and no checks. A press of a button becomes a message of the person to the AI of the chat, with everything they entered. It allows nothing. Do not ask for passwords, card numbers or codes: such a card is not shown. Pictures load only from https addresses of the connector's own site. The person always sees the site of a link.",
+  "components": {
+    "Text": {
+      "type": "object",
+      "description": "Words.",
+      "properties": {
+        "component": {
+          "const": "Text"
+        },
+        "text": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "The words."
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "body",
+            "title",
+            "caption"
+          ],
+          "default": "body"
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ]
+    },
+    "Image": {
+      "type": "object",
+      "description": "A picture from the connector's own site. In any other case its description shows.",
+      "properties": {
+        "component": {
+          "const": "Image"
+        },
+        "url": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "An https address."
+        },
+        "description": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "What it shows."
+        }
+      },
+      "required": [
+        "component",
+        "url",
+        "description"
+      ]
+    },
+    "Row": {
+      "type": "object",
+      "description": "Beside each other, or below each other where there is no room.",
+      "properties": {
+        "component": {
+          "const": "Row"
+        },
+        "children": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ChildList"
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "Column": {
+      "type": "object",
+      "description": "Below each other.",
+      "properties": {
+        "component": {
+          "const": "Column"
+        },
+        "children": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ChildList"
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "List": {
+      "type": "object",
+      "description": "Below each other, with a line between.",
+      "properties": {
+        "component": {
+          "const": "List"
+        },
+        "children": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/ChildList"
+        }
+      },
+      "required": [
+        "component",
+        "children"
+      ]
+    },
+    "Table": {
+      "type": "object",
+      "description": "Up to 8 columns and 60 rows.",
+      "properties": {
+        "component": {
+          "const": "Table"
+        },
+        "columns": {
+          "description": "The names of the columns.",
+          "oneOf": [
+            {
+              "type": "array"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        },
+        "rows": {
+          "description": "Lists with one value for every column.",
+          "oneOf": [
+            {
+              "type": "array"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "columns",
+        "rows"
+      ]
+    },
+    "Chart": {
+      "type": "object",
+      "description": "A small chart of up to 6 series with 60 values.",
+      "properties": {
+        "component": {
+          "const": "Chart"
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "bar",
+            "line",
+            "parts"
+          ],
+          "default": "bar"
+        },
+        "title": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "What it shows."
+        },
+        "unit": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "Such as km."
+        },
+        "labels": {
+          "description": "One for every value.",
+          "oneOf": [
+            {
+              "type": "array"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        },
+        "series": {
+          "description": "Objects with a \"name\" and a list of numbers, \"values\".",
+          "oneOf": [
+            {
+              "type": "array"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "labels",
+        "series"
+      ]
+    },
+    "ChoicePicker": {
+      "type": "object",
+      "description": "One or several of up to 40 options.",
+      "properties": {
+        "component": {
+          "const": "ChoicePicker"
+        },
+        "label": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "What is chosen."
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "mutuallyExclusive",
+            "multipleSelection"
+          ],
+          "default": "mutuallyExclusive"
+        },
+        "options": {
+          "description": "Objects with a \"label\" and a \"value\".",
+          "oneOf": [
+            {
+              "type": "array"
+            },
+            {
+              "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DataBinding"
+            }
+          ]
+        },
+        "value": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicStringList",
+          "description": "The values that are chosen."
+        }
+      },
+      "required": [
+        "component",
+        "options",
+        "value"
+      ]
+    },
+    "TextField": {
+      "type": "object",
+      "description": "Words of the person.",
+      "properties": {
+        "component": {
+          "const": "TextField"
+        },
+        "label": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "What to enter."
+        },
+        "value": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "What stands in it."
+        },
+        "placeholder": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "Used as the label when there is none."
+        },
+        "variant": {
+          "type": "string",
+          "enum": [
+            "shortText",
+            "longText",
+            "number"
+          ],
+          "default": "shortText"
+        }
+      },
+      "required": [
+        "component",
+        "label",
+        "value"
+      ]
+    },
+    "DateTimeInput": {
+      "type": "object",
+      "description": "A day, a time or both, such as 2026-12-30T18:30.",
+      "properties": {
+        "component": {
+          "const": "DateTimeInput"
+        },
+        "label": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "What it is for."
+        },
+        "value": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "In ISO 8601, or empty."
+        },
+        "enableDate": {
+          "type": "boolean",
+          "default": false
+        },
+        "enableTime": {
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "required": [
+        "component",
+        "value"
+      ]
+    },
+    "Button": {
+      "type": "object",
+      "description": "An answer to the AI. Its action has to be an event.",
+      "properties": {
+        "component": {
+          "const": "Button"
+        },
+        "child": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/Child",
+          "description": "A Text."
+        },
+        "label": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "Instead of a child."
+        },
+        "action": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/Action"
+        }
+      },
+      "required": [
+        "component",
+        "action"
+      ]
+    },
+    "Link": {
+      "type": "object",
+      "description": "Opens a page after a click.",
+      "properties": {
+        "component": {
+          "const": "Link"
+        },
+        "text": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "What it leads to."
+        },
+        "url": {
+          "$ref": "https://a2ui.org/specification/v1_0/common_types.json#/$defs/DynamicString",
+          "description": "An address with http or https."
+        }
+      },
+      "required": [
+        "component",
+        "text",
+        "url"
+      ]
+    }
+  },
+  "functions": {}
+}

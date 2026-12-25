@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 import SelancarCore
 import SelancarEngine
 
@@ -22,6 +23,19 @@ nonisolated enum FreePictures {
 
     static func load(_ picture: FreePicture, through proxy: EngineProxy?) async throws -> Data {
         try await fetch(picture.file, most: 60_000_000, through: proxy)
+    }
+
+    /// A picture on a card in a chat, not larger than it is shown.
+    static func small(_ address: URL, through proxy: EngineProxy?) async -> CGImage? {
+        guard address.scheme == "https", let data = try? await fetch(address, most: 8_000_000, through: proxy),
+            let source = CGImageSourceCreateWithData(data as CFData, nil)
+        else { return nil }
+        let options =
+            [
+                kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 900,
+            ] as CFDictionary
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
     }
 
     private static func fetch(_ address: URL, most: Int, through proxy: EngineProxy?) async throws -> Data {

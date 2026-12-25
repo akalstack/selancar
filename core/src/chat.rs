@@ -1,5 +1,6 @@
 //! What a chat is, as the app and the disk see it.
 
+use crate::a2ui::MadeCard;
 use crate::actions::{Step, TabFacts};
 use crate::cards::ResultCard;
 use crate::gallery::ConnectorSignIn;
@@ -83,6 +84,10 @@ pub enum MessagePart {
     },
     Card {
         card: ResultCard,
+    },
+    /// Put together by an AI or a connector from our parts.
+    Made {
+        card: MadeCard,
     },
 }
 
@@ -399,6 +404,10 @@ pub enum ChatEvent {
     PartAdded {
         message: String,
         part: MessagePart,
+    },
+    /// A card that was put together has other values now.
+    CardChanged {
+        card: MadeCard,
     },
     Question {
         question: Question,

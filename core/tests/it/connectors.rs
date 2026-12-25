@@ -35,16 +35,16 @@ pub async fn add_program(world: &World, more: &[&str]) -> Connector {
     look(world, new).await
 }
 
-async fn look(world: &World, new: NewConnector) -> Connector {
+pub async fn look(world: &World, new: NewConnector) -> Connector {
     let added = world.engine.add_connector(new).await.unwrap();
     let report = world.engine.look_at_connector(added.id).await.unwrap();
     assert_eq!(report.problem, None);
     report.connector
 }
 
-struct Web {
+pub struct Web {
     process: Child,
-    url: String,
+    pub url: String,
 }
 
 impl Drop for Web {
@@ -54,7 +54,7 @@ impl Drop for Web {
     }
 }
 
-fn web(world: &World, more: &[&str]) -> Web {
+pub fn web(world: &World, more: &[&str]) -> Web {
     let mut process =
         Command::new("python3").args([SCRIPT, "--web", "0", "--log", log_file(world).to_str().unwrap()]).args(more).stdout(Stdio::piped()).spawn().unwrap();
     let mut port = String::new();
@@ -62,7 +62,7 @@ fn web(world: &World, more: &[&str]) -> Web {
     Web { process, url: format!("http://127.0.0.1:{}/mcp", port.trim()) }
 }
 
-fn at(url: &str, headers: &[(&str, &str)]) -> NewConnector {
+pub fn at(url: &str, headers: &[(&str, &str)]) -> NewConnector {
     let headers = headers.iter().map(|(k, v)| ((*k).to_owned(), (*v).to_owned())).collect();
     NewConnector { name: "Tasks".into(), place: NewPlace::Web { address: url.into(), headers } }
 }
@@ -71,7 +71,7 @@ pub fn uses(tool: &str, arguments: Value) -> (&'static str, Value) {
     ("use_connector", json!({"connector": "Tasks", "tool": tool, "arguments": arguments}))
 }
 
-async fn does(world: &World, chat: &str, calls: Vec<(&'static str, Value)>) -> Vec<String> {
+pub async fn does(world: &World, chat: &str, calls: Vec<(&'static str, Value)>) -> Vec<String> {
     let before = world.service.seen().len();
     world.service.will(calls.iter().map(|(n, a)| Call(n, a.clone())).chain([Text("Done.")]));
     world.send(chat, "Go on with my tasks.").await;
@@ -85,7 +85,7 @@ async fn does(world: &World, chat: &str, calls: Vec<(&'static str, Value)>) -> V
     results[results.len() - calls.len()..].to_vec()
 }
 
-async fn chat_with(world: &World, mode: Mode, connector: &Connector) -> String {
+pub async fn chat_with(world: &World, mode: Mode, connector: &Connector) -> String {
     let chat = world.chat(mode).await;
     world.engine.set_connectors(chat.clone(), vec![connector.id.clone()]).await.unwrap();
     chat
@@ -96,8 +96,9 @@ async fn both_generations_work_as_program_and_on_the_web() {
     let world = World::new(ApiStyle::OpenAi).await;
     for speaks in ["new", "old"] {
         let connector = add_program(&world, &["--speaks", speaks, "--many"]).await;
-        // All pages of the list were read.
-        assert_eq!(connector.tools.len(), 111, "{speaks}");
+        // All pages of the list were read. What a card sends back by itself is for no AI.
+        assert_eq!(connector.tools.len(), 113, "{speaks}");
+        assert!(!connector.tools.iter().any(|t| t.name.starts_with("a2ui_")));
         world.engine.remove_connector(connector.id).await.unwrap();
 
         let server = web(&world, &["--speaks", speaks]);
@@ -114,7 +115,7 @@ async fn both_generations_work_as_program_and_on_the_web() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn one_that_says_nothing_at_first_works_too() {
     let world = World::new(ApiStyle::OpenAi).await;
-    assert_eq!(add_program(&world, &["--speaks", "silent"]).await.tools.len(), 11);
+    assert_eq!(add_program(&world, &["--speaks", "silent"]).await.tools.len(), 13);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -189,7 +190,7 @@ async fn signs_in_the_standard_way() {
     let (done, _) = tokio::join!(world.engine.finish_connector_sign_in(added.id.clone()), press_allow(&url));
     done.unwrap();
     let report = world.engine.look_at_connector(added.id.clone()).await.unwrap();
-    assert!(report.problem.is_none() && report.connector.signed_in && report.connector.tools.len() == 11, "{report:?}");
+    assert!(report.problem.is_none() && report.connector.signed_in && report.connector.tools.len() == 13, "{report:?}");
 
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
     let chat = chat_with(&world, Mode::Auto, &report.connector).await;

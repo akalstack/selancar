@@ -32,6 +32,7 @@ public struct ChatEntry: Equatable, Sendable, Identifiable {
         case usedNote(path: String)
         case table(ResultTable)
         case card(AnswerCard)
+        case composed(ComposedCard)
     }
 
     /// A way on, below something that ended early.

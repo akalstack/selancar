@@ -24,6 +24,9 @@ Things that could not be finished without the owner, another device or a paid ac
 - [ ] A Mac or build machine with at least 32 GB of memory for the official, fully optimized build. This Mac has too little
 - [x] A real signature for the app with Chromium. Done on 2026-12-23 with `scripts/with-signature.sh`, see [the findings](stage-4l-findings.md)
 
+## Stage 4K
+- [ ] Ask a real AI with your plan, and a small local model, to compare two products and to show a list to choose from. Both should come as cards. The checks used a pretend AI
+
 ## Stage 4L
 - [x] **Ask Apple to add Selancar to the browsers that may use Apple Passwords.** Sent on 2026-12-23 with the owner's yes: https://github.com/apple/password-manager-resources/issues/2003. It works only after Apple adds it and a later macOS update brings the change
 - [ ] When the first public build exists: add the website and the link to the signed and notarized download to that request. Apple's form for a pull request requires both, so Apple may wait for them. Any answer in public goes out only with the owner's yes. The names and the extension folder in it must not change any more

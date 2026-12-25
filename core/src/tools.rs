@@ -52,7 +52,7 @@ pub const GROUPS: [(&str, &str); 5] = [
     ("make", "reminders, routines, skills, set up a connector"),
     (
         "results",
-        "show_card for a product, a comparison, choices, a place or a trip, tables with sources, save a file, read a download, tell the person when it is done",
+        "show_card for a product, a comparison, choices, a place or a trip, make_card for any other card, tables with sources, save a file, read a download, tell the person when it is done",
     ),
     ("memory", "remember things about the person, past chats, the person's notes"),
     ("page", "actions that a page itself offers, a field that only the person fills in, such as a password, and what is wrong with a page"),
@@ -62,7 +62,7 @@ fn group_of(tool: &str) -> Option<&'static str> {
     Some(match tool {
         "organize_tabs" | "save_bookmark" | "save_quick_link" | "change_setting" | "make_theme" | "remove" | "install_extension" => "browser",
         "make_routine" | "remind" | "save_skill" | "change_skill" | "set_up_connector" => "make",
-        "show_card" | "collect" | "save_result" | "read_download" | "tell_when_done" => "results",
+        "show_card" | "make_card" | "collect" | "save_result" | "read_download" | "tell_when_done" => "results",
         "remember" | "find_chats" | "find_notes" | "read_note" | "save_note" => "memory",
         "private_entry" | "page_problems" | "page_actions" | "use_page_action" => "page",
         _ => return None,
@@ -342,6 +342,7 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
             "Shows a card: one product, 2 to 4 things to compare, a list to choose from, a place, or a trip. Only facts you read.",
             crate::cards::schema(),
         ),
+        ((false, false, false), "make_card", crate::a2ui::LEARN, object(json!({"messages": {"type": "array", "items": {"type": "object"}}}), &["messages"])),
         (
             (false, false, false),
             "collect",
@@ -606,6 +607,9 @@ pub enum Request {
     ShowCard {
         card: Value,
     },
+    MakeCard {
+        messages: Value,
+    },
     Collect {
         title: String,
         columns: Vec<Value>,
@@ -755,6 +759,10 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
         }
         "remember" => return Ok(Request::Remember { text: string(args, "text")?, instead_of: optional("instead_of") }),
         "find_chats" => return Ok(Request::FindChats { query: string(args, "query")? }),
+        "make_card" => {
+            let messages = args.get("messages").or(args.get("message")).unwrap_or(args).clone();
+            return Ok(Request::MakeCard { messages });
+        }
         "show_card" => return Ok(Request::ShowCard { card: args.clone() }),
         "collect" => return Ok(Request::Collect { title: optional("title").unwrap_or_default(), columns: list("columns")?, rows: list("rows")? }),
         "save_result" => {
@@ -1117,6 +1125,7 @@ mod tests {
             "set_up_connector",
             "remind",
             "show_card",
+            "make_card",
             "collect",
             "save_result",
             "read_download",

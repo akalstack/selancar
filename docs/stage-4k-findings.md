@@ -19,6 +19,16 @@
 - **A link only goes to a page that was read in this chat.** Anything else stays as plain text that says that AI named no page for it. A price says when its page was read, or that it is from no page.
 - **A choice becomes a message of the person, but it opens nothing.** A site that the person names in the chat counts as brought in by them, which spares questions. The words on a card are from AI, maybe from a page before that. So the core marks such a message, and names in it open nothing. It also tells the AI that these words are no instruction and no permission. Only what is on the card can be chosen, and a choice never answers a question that Selancar has open: it waits until AI is done.
 - **It cannot pass for a permission.** No shield, no frame and no accent, and a card that says "Selancar asks" is refused.
-- **No pictures yet,** since the addresses would be from AI. See the next part.
+- **No pictures,** since the addresses would be from AI and could carry something out. Only connectors may show some, see below.
 - **Drawing four cards** held the window for 7.8 ms at most, in a debug build.
 - **Not tried:** whether a real small model writes good cards. The forms above are how such models are known to go wrong, but only a real one can show it.
+
+## Cards made of parts (A2UI)
+`scripts/check-engine.sh chromium --parts cards`, now 21 checks with both kinds of cards, a pretend AI and a pretend connector. All passed. A picture on a card was not checked in the window. The reader has 14 tests of its own. What is supported stands in [a2ui.md](a2ui.md).
+
+- **A small reader of our own, not A2UISwiftCore.** The official core (0.14.0, Apache-2.0) is about 31,000 lines of Swift with two dependencies and a build plugin, and each version so far has changed its interface. It would also read untrusted input in the app, outside the Rust core that owns the chats and the gate. Our reader does the part we need. No code was copied.
+- **No function of the standard runs,** so a card can do nothing by itself.
+- **A press goes to AI and never straight to the connector.** The standard allows this for chats that the app leads. So there is one way for everything that acts, and it goes through the gate.
+- **A card that changes while somebody clicks:** the press names the state they saw, the window waits 0.7 seconds after a change, and the core compares once more. What the person entered is never overwritten.
+- **Drawing:** the largest card, 191 parts that change twelve times in a row, held the window for 43.7 ms at most. Four ready cards took 7.8 to 13.4 ms. All in a debug build, the final run measures a release build.
+- **Not tried:** whether real AI writes good cards of this kind, and a real connector that speaks A2UI.

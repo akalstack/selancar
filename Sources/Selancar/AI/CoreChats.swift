@@ -308,6 +308,23 @@ final class CoreChats {
         if infos[id] == nil { await refresh(id) }
     }
 
+    /// The person pressed a button of a card that was put together. What becomes of it comes back as a message.
+    /// - Returns: Why it did not count.
+    func press(
+        _ button: Int, in card: String, of id: ChatID, seen changes: Int, entered: [String: [String]], tab: TabID?,
+        _ shell: ShellModel
+    ) async -> String? {
+        guard let core = coreIDs[id] else { return "This chat is not there any more" }
+        do {
+            let engine = try await center.open()
+            hands.begin(core, in: tab, from: shell, watches: tab.map { host.model($0)?.place.view != .page } ?? false)
+            _ = try await engine.pressInCard(
+                chat: core, card: card, button: UInt32(clamping: button), changes: UInt32(clamping: changes),
+                inputs: entered.map { MadeInput(key: $0.key, values: $0.value) })
+            return nil
+        } catch { return AICenter.words(error) }
+    }
+
     private static func title(_ question: Question) -> String {
         let line =
             question.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? question.skill?.title ?? question.drafts

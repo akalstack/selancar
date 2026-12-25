@@ -2,6 +2,7 @@
 
 use super::wish::{Undo, own_step};
 use super::*;
+use crate::a2ui::Maker;
 use crate::cards::{CardKind, ResultCard};
 use crate::notebook::Notebook;
 use crate::routines::RoutinePlan;
@@ -179,6 +180,51 @@ impl ChatState {
         self.add_part(MessagePart::Card { card });
         self.save();
         Reply { text: format!("The person sees the card. Do not write it out again.{next}{missing}"), ..Default::default() }
+    }
+
+    /// Puts cards into the chat, or changes those that stand there. Returns their words, and what did not fit.
+    pub(super) fn put_cards(self: &Arc<Self>, maker: &Maker, sent: &Value) -> Result<(Vec<String>, Vec<Value>), String> {
+        // Held until all of it stands in the chat, so that a press is before or after it and never between.
+        let mut surfaces = lock(&self.surfaces);
+        let mut done = surfaces.apply(maker, sent)?;
+        let words = done.new.iter().chain(&done.changed).map(|c| crate::a2ui::made_card_as_text(c.clone())).collect();
+        for card in done.new {
+            self.add_part(MessagePart::Made { card });
+        }
+        let mut changed = done.changed;
+        for part in lock(&self.record).messages.iter_mut().flat_map(|m| &mut m.parts) {
+            let MessagePart::Made { card } = part else { continue };
+            if done.gone.contains(&card.id) {
+                card.gone = true;
+                changed.push(card.clone());
+            } else if let Some(new) = changed.iter().find(|c| c.id == card.id) {
+                *card = new.clone();
+            }
+        }
+        for card in changed {
+            self.emit(ChatEvent::CardChanged { card });
+        }
+        drop(surfaces);
+        self.save();
+        done.errors.truncate(8);
+        Ok((words, done.errors))
+    }
+
+    pub(super) fn make_card(self: &Arc<Self>, messages: &Value) -> Reply {
+        match self.put_cards(&Maker::default(), messages) {
+            Err(why) => Reply::mistake(format!("{why} Say it in your answer as text.")),
+            Ok((words, errors)) if words.is_empty() && errors.is_empty() => Reply { text: "Done.".into(), ..Default::default() },
+            Ok((words, errors)) if words.is_empty() => {
+                Reply::mistake(format!("The person sees no card. Correct it once, or say it in your answer as text.\n{}", serde_json::json!(errors)))
+            }
+            Ok((_, errors)) => {
+                let left = if errors.is_empty() { String::new() } else { format!(" Some of it was left out:\n{}", serde_json::json!(errors)) };
+                Reply {
+                    text: format!("The person sees the card. Do not write it out again. What they press comes as their next message.{left}"),
+                    ..Default::default()
+                }
+            }
+        }
     }
 
     pub(super) fn collect(self: &Arc<Self>, title: &str, columns: &[Value], rows: &[Value]) -> Reply {

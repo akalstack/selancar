@@ -254,6 +254,13 @@ private struct EntryView: View, Equatable {
             AnswerCardView(
                 card: card, open: { shell.openFromChat($0) }, copy: { Clipboard.take(card.text) },
                 choose: { shell.choose($0, in: card, of: chat.id, from: $1) })
+        case .composed(let card):
+            ComposedCardView(
+                card: card,
+                actions: ComposedCardActions(
+                    open: { shell.openFromChat($0) }, copy: { Clipboard.take(card.text) },
+                    press: { await shell.press($0, in: card, of: chat.id, seen: $1, entered: $2) },
+                    picture: { await FreePictures.small($0, through: shell.space.proxy.engineProxy) }))
         case .done(let action): ActionRow(action: action)
         case .problem(let text): ProblemRow(text: text)
         case .stopped:

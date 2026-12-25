@@ -163,6 +163,8 @@ pub struct ChatState {
     person_checks: Mutex<HashMap<String, u32>>,
     /// What each tab offered when the AI last looked.
     offers: Mutex<HashMap<String, Vec<Offer>>>,
+    /// Cards that were put together and can still change.
+    pub surfaces: Mutex<crate::a2ui::Surfaces>,
     /// How often each step gave the same result in this answer.
     same: Mutex<HashMap<String, u32>>,
 }
@@ -282,6 +284,7 @@ impl ChatState {
             no_pictures: AtomicBool::new(false),
             person_checks: Mutex::default(),
             offers: Mutex::default(),
+            surfaces: Mutex::default(),
             same: Mutex::default(),
         })
     }
@@ -541,6 +544,7 @@ impl ChatState {
             Ok(Request::FindChats { query }) => return self.find_chats(&query).await,
             Ok(Request::Collect { title, columns, rows }) => return self.collect(&title, &columns, &rows),
             Ok(Request::ShowCard { card }) => return self.show_card(&card),
+            Ok(Request::MakeCard { messages }) => return self.make_card(&messages),
             Ok(Request::Remind { text, when }) => return self.remind(&text, when).await,
             Ok(Request::TellWhenDone) => return self.tell_when_done().await,
             Ok(Request::FindNotes { query }) => return self.find_notes(&query).await,

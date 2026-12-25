@@ -5,16 +5,21 @@
 //! questions to the person. What it asks for by itself is refused.
 
 use super::Secrets;
+use crate::a2ui;
 use crate::apps::process::{self, Running};
 use crate::say::say;
 use crate::site::{self, Place};
 use crate::tools::{clip, visible};
 use serde_json::{Map, Value, json};
+use std::collections::HashMap;
 use std::path::Path;
 use std::time::Duration;
 use tokio::time::timeout;
 use url::Url;
 
+/// The standard's name for cards that come with a result.
+const CARDS: &str = "org.a2ui/ui";
+const RESERVED: [&str; 4] = ["a2ui_action", "a2ui_error", "a2ui_call_function", "a2ui_function_response"];
 const NEW: &str = "2026-07-28";
 const OLD: &str = "2025-11-25";
 /// Every version with a greeting. All of them have the few things used here.
@@ -69,6 +74,15 @@ pub struct Client {
     next: u64,
     /// What the server says about itself: its name, and pictures of it.
     pub info: Value,
+    /// The layouts its tools name for their results.
+    layouts: HashMap<String, Layout>,
+}
+
+/// What `_meta["org.a2ui/ui"]` of a tool says.
+#[derive(Debug, Clone, Default)]
+struct Layout {
+    addresses: Vec<String>,
+    surface: Option<String>,
 }
 
 /// A result of a tool, before it is marked as text from outside.
@@ -77,6 +91,8 @@ pub struct Said {
     pub text: String,
     pub picture: Option<Vec<u8>>,
     pub is_error: bool,
+    /// The A2UI messages that came with it, in the order in which they count.
+    pub cards: Vec<Value>,
 }
 
 pub fn http(address: &str) -> Result<reqwest::Client> {
@@ -102,7 +118,7 @@ impl Client {
         env.retain(|(name, _)| !matches!(name.as_str(), "CLAUDE_CONFIG_DIR" | "CODEX_HOME"));
         env.extend(secrets.env.iter().map(|(k, v)| (k.clone(), v.clone())));
         let running = process::start(&program, args, &env, folder).map_err(|p| said(p.text))?;
-        let mut client = Self { link: Link::Program(Box::new(running)), version: NEW.into(), next: 1, info: Value::Null };
+        let mut client = Self { link: Link::Program(Box::new(running)), version: NEW.into(), next: 1, info: Value::Null, layouts: HashMap::new() };
         timeout(START_TIME, client.greet_program()).await.unwrap_or_else(|_| Err(said(say!("The program did not answer."))))?;
         Ok(client)
     }
@@ -111,7 +127,7 @@ impl Client {
         let url = Url::parse(address).map_err(|_| said(say!("This is not a web address.")))?;
         let headers = secrets.headers.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
         let web = Web { http: http(address)?, url, headers, token, session: None };
-        let mut client = Self { link: Link::Web(web), version: NEW.into(), next: 1, info: Value::Null };
+        let mut client = Self { link: Link::Web(web), version: NEW.into(), next: 1, info: Value::Null, layouts: HashMap::new() };
         timeout(Duration::from_secs(40), client.greet_web()).await.unwrap_or_else(|_| Err(said(say!("The server did not answer."))))?;
         Ok(client)
     }
@@ -146,7 +162,7 @@ impl Client {
             params["_meta"] = json!({
                 "io.modelcontextprotocol/protocolVersion": NEW,
                 "io.modelcontextprotocol/clientInfo": {"name": "Selancar", "version": env!("CARGO_PKG_VERSION")},
-                "io.modelcontextprotocol/clientCapabilities": {},
+                "io.modelcontextprotocol/clientCapabilities": {"extensions": {CARDS: {"rendererCapabilities": a2ui::capabilities()}}},
             });
         }
         (id, json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))
@@ -156,7 +172,7 @@ impl Client {
         self.version = OLD.into();
         self.message(
             "initialize",
-            json!({"protocolVersion": OLD, "capabilities": {}, "clientInfo": {"name": "Selancar", "version": env!("CARGO_PKG_VERSION")}}),
+            json!({"protocolVersion": OLD, "capabilities": {"a2ui": {"rendererCapabilities": a2ui::capabilities()}}, "clientInfo": {"name": "Selancar", "version": env!("CARGO_PKG_VERSION")}}),
         )
     }
 
@@ -300,6 +316,9 @@ impl Client {
             }
         }
         tools.truncate(MAX_TOOLS);
+        self.layouts = tools.iter().filter_map(|t| Some((t["name"].as_str()?.to_owned(), layout(&t["_meta"])?))).collect();
+        // Those that carry what a person pressed are never for an AI, and neither are those a server keeps for its cards.
+        tools.retain(|t| !RESERVED.contains(&t["name"].as_str().unwrap_or_default()) && is_for_ai(&t["_meta"]));
         if self.is_new() && matches!(self.link, Link::Web(_)) {
             tools.retain(|t| asked_headers(&t["inputSchema"]).is_ok());
         }
@@ -321,7 +340,47 @@ impl Client {
             }
         }
         let result = self.ask("tools/call", json!({"name": name, "arguments": arguments}), &extra).await?;
-        Ok(read_result(&result))
+        let mut said = read_result(&result);
+        if !said.is_error {
+            said.cards = self.cards(name, &result).await;
+        }
+        Ok(said)
+    }
+
+    /// The cards of a result: the layouts it names, then what fills them. In the order of the standard.
+    async fn cards(&mut self, tool: &str, result: &Value) -> Vec<Value> {
+        let of_tool = self.layouts.get(tool).cloned().unwrap_or_default();
+        let (own, meta) = (layout(&result["_meta"]), &result["_meta"][CARDS]);
+        // What the result says about its layout counts, also when it says that there is none.
+        let names_one = meta.get("resourceUri").is_some() || result.pointer("/_meta/ui/resourceUri").is_some();
+        let addresses = if names_one { own.clone().unwrap_or_default().addresses } else { of_tool.addresses };
+        let mut lists: Vec<Value> = vec![];
+        for address in addresses.into_iter().take(3) {
+            // Only this server is asked, whatever the address looks like.
+            let Ok(found) = self.ask("resources/read", json!({"uri": address}), &[]).await else { continue };
+            let text = found["contents"].as_array().into_iter().flatten().find(|c| is_card(&c["mimeType"])).and_then(|c| c["text"].as_str());
+            lists.extend(text.map(Value::from));
+        }
+        lists.extend(meta.get("messages").filter(|m| m.is_array()).cloned());
+        let parts = result["content"].as_array().into_iter().flatten();
+        lists.extend(parts.filter(|p| p["type"] == "resource" && is_card(&p["resource"]["mimeType"])).map(|p| p["resource"]["text"].clone()));
+        // One after the other in one list, so that nothing shows before it is filled. What is no JSON is left out.
+        let mut cards: Vec<Value> = vec![];
+        for list in lists.into_iter().take(10) {
+            let list = if let Value::String(text) = &list { serde_json::from_str(text).unwrap_or_default() } else { list };
+            match list {
+                Value::Array(messages) => cards.extend(messages),
+                message @ Value::Object(_) => cards.push(message),
+                _ => {}
+            }
+        }
+        let surface = own.and_then(|l| l.surface).or(of_tool.surface);
+        if let (Some(surface), true, true) = (surface, result["structuredContent"].is_object(), !cards.is_empty())
+            && !cards.iter().any(|m| m.pointer("/updateDataModel/surfaceId").is_some_and(|s| *s == surface))
+        {
+            cards.push(json!({"version": "1.0", "updateDataModel": {"surfaceId": surface, "value": result["structuredContent"]}}));
+        }
+        cards
     }
 }
 
@@ -347,6 +406,37 @@ fn refusal(message: &Value, id: &Value) -> Value {
     }
 }
 
+fn is_card(kind: &Value) -> bool {
+    kind.as_str().and_then(|k| k.split(';').next()).is_some_and(|k| k.trim().eq_ignore_ascii_case(a2ui::MIME))
+}
+
+/// The layouts that a tool or a result names. Nil when it says nothing about cards.
+fn layout(meta: &Value) -> Option<Layout> {
+    let ours = meta.get(CARDS);
+    let named = ours.and_then(|o| o.get("resourceUri")).or_else(|| meta.pointer("/ui/resourceUri"));
+    let kind = ours.and_then(|o| o.get("mimeType"));
+    let surface = ours.and_then(|o| o["structuredContentSurfaceId"].as_str()).map(str::to_owned);
+    if named.is_none() && surface.is_none() {
+        return None;
+    }
+    let list = match named {
+        Some(Value::String(one)) => vec![one.clone()],
+        Some(Value::Array(list)) => list.iter().filter_map(Value::as_str).map(str::to_owned).collect(),
+        _ => vec![],
+    };
+    let mut addresses: Vec<String> = vec![];
+    for address in list {
+        if address.starts_with("a2ui://") && !addresses.contains(&address) && kind.is_none_or(is_card) {
+            addresses.push(address);
+        }
+    }
+    Some(Layout { addresses, surface })
+}
+
+fn is_for_ai(meta: &Value) -> bool {
+    [meta.get(CARDS), meta.get("ui")].into_iter().flatten().all(|m| m["visibility"].as_array().is_none_or(|v| v.iter().any(|w| w == "model")))
+}
+
 fn read_result(result: &Value) -> Said {
     let mut out = Said { is_error: result["isError"] == true, ..Default::default() };
     let mut texts = Vec::new();
@@ -357,6 +447,8 @@ fn read_result(result: &Value) -> Said {
                 let data = part["data"].as_str().unwrap_or_default();
                 out.picture = base64::Engine::decode(&base64::engine::general_purpose::STANDARD, data).ok();
             }
+            // It is for the person, and would only be a lot of signs for the AI.
+            Some("resource") if is_card(&part["resource"]["mimeType"]) => {}
             Some("resource") if part["resource"]["text"].is_string() => texts.push(part["resource"]["text"].as_str().unwrap_or_default().to_owned()),
             Some("resource_link") => {
                 texts.push(format!("{} {}", part["name"].as_str().unwrap_or_default(), part["uri"].as_str().unwrap_or_default()));
