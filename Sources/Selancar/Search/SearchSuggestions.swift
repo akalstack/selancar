@@ -67,7 +67,9 @@ final class SearchSuggestions {
     private func show(_ list: [String]) {
         shown = list
         guard let engine else { return }
-        let new = list.map { CommandBarItem(action: .go(.search($0, engine.url(for: $0))), title: $0, detail: "", typedPart: words) }
+        let new = list.map {
+            CommandBarItem(action: .go(.search($0, engine.url(for: $0))), title: $0, detail: "", typedPart: words)
+        }
         if new != rows { rows = new }
     }
 }

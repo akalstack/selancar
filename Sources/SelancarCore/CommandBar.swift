@@ -45,7 +45,9 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
     public var typedPart: String? = nil
     public var id: Action { action }
 
-    public init(action: Action, title: String, detail: String, heading: String? = nil, typed: Destination? = nil, typedPart: String? = nil) {
+    public init(
+        action: Action, title: String, detail: String, heading: String? = nil, typed: Destination? = nil, typedPart: String? = nil
+    ) {
         (self.action, self.title, self.detail, self.heading) = (action, title, detail, heading)
         (self.typed, self.typedPart) = (typed, typedPart)
     }
