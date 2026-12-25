@@ -4,6 +4,10 @@
 
 - **One click does one thing:** when a site opens an advertisement on top of your click, or sends the page itself away as you close one, the page stays. A short line says what was stopped, with **Open** and **Always Allow on This Site**, and the icon of the site keeps a list until you leave. Links, forms, signing in, paying and sharing work as before
 - **Ads and trackers are really blocked now:** the switch was there, but the app never told Selancar's own engine about it, so nothing was blocked. A list that is broken or cut off no longer turns blocking off either
+- **The side panel of an extension is not empty any more:** its page never began to load
+- **An extension that controls a tab does not see your other extensions:** Chromium would have given it their list
+- **An address you type opens at once, also in a tab AI is working in:** the engine took it for something the page did by itself, and waited for an answer of AI's gate
+- **Developer tools go where you say again:** choosing another side or a window did nothing. In a window that gets narrow they also go to the bottom when you had chosen the same side twice
 - **One card for each app that wants in:** two connections of another AI app at the same moment could ask you twice
 - **Sharing in a call cannot end Selancar any more:** a window that opened or closed while a site asked to see your screen could do that
 - **Passwords come from Firefox and Zen:** Selancar damaged its own copy of their list while reading it, so it always said that they could not be read. Nothing in those browsers was changed

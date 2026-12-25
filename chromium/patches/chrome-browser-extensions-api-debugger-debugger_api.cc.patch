@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/extensions/api/debugger/debugger_api.cc b/chrome/browser/extensions/api/debugger/debugger_api.cc
-index 7f7def9ecf..2b7f62b8b2 100644
+index 7f7def9ecf..fe76d1b13b 100644
 --- a/chrome/browser/extensions/api/debugger/debugger_api.cc
 +++ b/chrome/browser/extensions/api/debugger/debugger_api.cc
 @@ -79,6 +79,7 @@
@@ -47,3 +47,17 @@ index 7f7def9ecf..2b7f62b8b2 100644
    if (!DevToolsAgentHost::IsSupportedProtocolVersion(
            params->required_version)) {
      return RespondNow(Error(ErrorUtils::FormatErrorMessage(
+@@ -1615,6 +1630,13 @@ ExtensionFunction::ResponseAction DebuggerGetTargetsFunction::Run() {
+             profile, include_incognito_information(), *host)) {
+       continue;
+     }
++    // Selancar: what it may not control is not listed either, such as the other
++    // extensions of the person and pages of the browser.
++    if (std::string error;
++        extension() && !ExtensionMayAttachToURL(*extension(), profile,
++                                                host->GetURL(), &error)) {
++      continue;
++    }
+     // Don't list a privileged WebContents (see //chrome's
+     // PrivilegedWebContents): it is invisible to extensions, so its target must
+     // not be enumerable (nor, per the attach check, attachable).

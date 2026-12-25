@@ -112,9 +112,10 @@ void PlaceTools(content::WebContents* contents, const std::string& place, const 
     OpenTools(contents, "");
     return;
   }
-  // The same call as from their own menu, so what is chosen and typed in them stays.
+  // The same call as from their own menu, so what is chosen and typed in them stays. With the whole address, because a
+  // script from outside has none of its own, and "./" would lead nowhere.
   window->GetDevToolsWebContents()->GetPrimaryMainFrame()->ExecuteJavaScript(
-      base::UTF8ToUTF16(base::StrCat({"import('./ui/legacy/legacy.js').then(all => "
+      base::UTF8ToUTF16(base::StrCat({"import(new URL('./ui/legacy/legacy.js', document.baseURI)).then(all => "
                                       "all.DockController.DockController.instance().setDockSide('",
                                       place, "'))"})),
       base::NullCallback());

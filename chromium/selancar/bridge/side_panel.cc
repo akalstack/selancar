@@ -13,7 +13,9 @@
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/web_contents.h"
+#include "extensions/browser/extension_host_queue.h"
 #include "extensions/browser/extension_host_registry.h"
 #include "extensions/common/extension.h"
 #include "selancar/bridge/engine.h"
@@ -29,6 +31,13 @@ class PanelPage : public extensions::ExtensionView {
  public:
   explicit PanelPage(extensions::ExtensionViewHost* host) : host_(host), before_(host->view()) {
     host_->set_view(this);
+    // Chromium does it when its view comes into one of its own windows, which this one never does. Not again for a page
+    // that is there already and comes back, and never twice in the queue.
+    content::NavigationController& pages = host_->host_contents()->GetController();
+    if (pages.IsInitialBlankNavigation() && !pages.GetPendingEntry()) {
+      extensions::ExtensionHostQueue::GetInstance().Remove(host_);
+      host_->CreateRendererSoon();
+    }
   }
   ~PanelPage() override { host_->set_view(before_); }
 

@@ -1,6 +1,11 @@
 # Stage 4AD: Extensions in the window
 
-Written on 2026-12-25. **Not built, not tested and not measured yet**: all of that happens once, when every part of this round is written. What is said here about behaviour comes from the code, and the final run confirms or corrects it.
+Written on 2026-12-25 from the code, and checked with the made-up extensions on 2026-12-26: `--parts together`, 67 of 67. The real extensions from the store are not tried yet.
+
+## What the first check corrected
+- **The page of a panel never loaded.** Chromium starts it when its view comes into one of its own windows, and ours is in none. `PanelPage` in `bridge/side_panel.cc` does it now. The check before this one only looked whether a panel opens, not what is in it.
+- **The debugger listed all other extensions** (`chrome.debugger.getTargets`), although it could not connect to them. What an extension may not control is left out of its list now.
+- **An extension can lead its tab to a page of the browser,** such as Settings, as any extension can open one. Its control ends there at once, and it reads nothing.
 
 ## One place on the right
 - An extension's panel is now one more thing the AI panel can show. The layout has one place (`ShellLayout.assistantPanel`), and only one of chat, list and extension is ever set, so two panels cannot happen.

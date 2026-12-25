@@ -26,6 +26,7 @@ public struct ToolsRoom: Equatable, Sendable {
     public private(set) var isFolded = false
     /// The person put them beside the page although it is narrow.
     private var insists = false
+    private var width: Double?
 
     public init() {}
 
@@ -33,7 +34,7 @@ public struct ToolsRoom: Equatable, Sendable {
 
     public mutating func choose(_ place: ToolsPlace) {
         guard chosen != nil else { return }
-        (chosen, isFolded, insists) = (place, false, place.isBeside)
+        (chosen, isFolded, insists) = (place, false, place.isBeside && (width ?? 0) < Self.wide)
     }
 
     /// Where they say that they are. The person can also choose in the menu of the tools.
@@ -44,6 +45,7 @@ public struct ToolsRoom: Equatable, Sendable {
 
     /// - Returns: Whether they have to move now.
     public mutating func resize(to width: Double) -> Bool {
+        if width > 0 { self.width = width }
         guard let chosen, chosen.isBeside, width > 0 else { return false }
         if width >= Self.wide {
             insists = false

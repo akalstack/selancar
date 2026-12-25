@@ -56,6 +56,14 @@ struct DeveloperToolsTests {
         #expect(foldsLater)
     }
 
+    @Test func `the same place again in a wide window does not keep them beside a narrow page`() {
+        var room = room(.right)
+        _ = room.resize(to: 1200)
+        room.choose(.right)
+        let folds = room.resize(to: 600)
+        #expect(folds && room.place == .bottom)
+    }
+
     @Test func `another choice while they are folded is the new one`() {
         var room = room(.right)
         _ = room.resize(to: 500)
