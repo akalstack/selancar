@@ -1532,7 +1532,7 @@ This is the main thing that should make Selancar feel special.
 | Send a message | The text leaves the input and becomes the person's bubble in the chat. The input is empty and ready at once |
 | Answer a question | The chosen answer lifts out of the card, travels to its place and becomes the person's bubble, while the other choices fade and the question stays. A typed answer does the same from the input |
 | AI opens a page | The edge of the chat draws back and the page is there, see **Between page and full chat** |
-| Open AI | The page has its new width at once, and the panel slides into the free room from the right, like the sidebar on the left. It takes about 0.2 seconds, without a bounce, and the input can be typed in from the first moment (the owner, 2026-12-25: opening the chat should feel fast). A chat in a tab of its own is there at once |
+| Open AI | The page has its new width at once, and the panel slides in over its old edge from the right, like the sidebar on the left. No empty strip shows between them. It takes about 0.2 seconds, without a bounce, and the input can be typed in from the first moment (the owner, 2026-12-25: opening the chat should feel fast). A chat in a tab of its own is there at once |
 | Click the address | It can be typed in where it stands, and the list opens below it |
 | Send from the command window or a new tab | An address or a search opens at once and nothing travels. A question goes on in its chat, see "Where the command goes" |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
@@ -1614,8 +1614,9 @@ After Return, a movement shows where to look next, but only for a question to AI
 
 When the sidebar or the AI panel opens or closes, a split view changes, or the tabs move to the top, **the page has its new size at once.** Only the panel moves.
 
-- **Opening:** at the click the page gets its final width, in one step. The panel slides into the room that is free now, whose ground already has the panel's color, so no strip of another color shows.
-- **Closing:** the page gets its full width at once and lies finished under the panel, which slides away over it.
+- **Never an empty strip** (the owner, 2026-12-25, about the list of tasks: "it has some black or empty space about page since page is instantly resized but the task still animated"). Every point of the window shows the page or the panel in every frame, never bare ground. It holds for the list, the chat, extensions and the sidebar, beside a page, a new tab and a full chat.
+- **Opening:** the panel comes in over the page. At the click the page gets its final width, in one step, and where the panel has not arrived yet the page's old picture stays, sharp and still. Finished surfaces only: nothing of the panel is drawn or filled in while it moves.
+- **Closing:** the page gets its full width at once and lies finished under the panel, which slides away over it. When the page needs a moment to draw its new part, the panel begins to leave with that picture, at the latest after 0.1 seconds, and then the color of the page stands there and not a dark one.
 - **The page never slides, stretches, blends or fades.** It is laid out once. Until its new picture is there, which is a few frames on an ordinary page, the old one stays sharp at its place, cut at the new edge or with the page's own color beside it. The panel never waits for a slow page.
 - **What is being read stays in view:** the same paragraph is at the same height afterwards, also when the lines wrap differently.
 - **Quickly one after the other,** the last one counts: the page goes straight to that size, and the panel turns around from where it is.
