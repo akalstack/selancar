@@ -21,7 +21,7 @@ Written on 2026-12-25. **Not built, not tested and not measured yet**: all of th
 - A tab AI has worked in stays with AI until its chat lets go of it, so an extension cannot connect there meanwhile.
 - AI hears why it cannot act in a tab that an extension controls. Macros stop there with a reason.
 - Groups go both ways under the same number. A split view belongs to a group as a whole. Chromium has nine colors and Selancar eight: red becomes orange.
-- Selancar takes Chromium's service for saved groups away, because it would save the groups a second time.
+- Chromium would save our groups a second time. Its service for that stays, because some 80 places in Chromium count on it and the engine does not start without it, but it is told nothing about our groups. It must not see them at the start either: a group that it knows and did not save is a mistake for it, and it closes its tabs.
 - Helper programs worked before (Stage 4L).
 
 ## Nothing hangs on the name of one extension
