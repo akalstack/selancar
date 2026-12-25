@@ -98,6 +98,10 @@ Sites that open with Protected playback are in [lists/protected-playback.json](l
 
 Bug reports and feedback on how the motion feels are welcome. Outside code cannot be accepted yet: [CONTRIBUTING.md](CONTRIBUTING.md) explains why. Please report security problems [privately](SECURITY.md).
 
+## Inspired by
+
+Selancar learned from browsers we like: [Dia](https://www.diabrowser.com) for its calm window and for AI beside the page, [Safari](https://www.apple.com/safari/) for its few buttons and its feeling of belonging on the Mac, and [Chrome](https://www.google.com/chrome/) for tabs that simply work. We took ideas from them, not their code, icons or artwork. Selancar is not connected with or endorsed by any of them.
+
 ## License
 
 [GPL-3.0](LICENSE). The code may be copied under that license. The Selancar name may not be used for other products.

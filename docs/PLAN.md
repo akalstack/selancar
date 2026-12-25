@@ -121,7 +121,10 @@ Asked for by the owner on 2026-12-24. After opening `example.atlassian.net/brows
 - **No greeting.** "Good evening. Where to?" was removed by the owner on 2026-12-23. The page starts with the logo, a little larger than before and close above the input, and the two sit as one group above the middle, with about a third of the free room over them (measured against Dia on 2026-12-25, when the owner asked for it). The text inside the input says what can be typed.
 - **Below the input:** **Skills**, **Routines**, **Tasks** and **Gallery** as small buttons, asked for by the owner on 2026-12-25 instead of the icons of pinned sites, because the sidebar has those already. **Skills** opens the same list as "/", in the input of this tab. The others open where they always do. Only what works now is there, so without AI most of them are gone, and a narrow window shows only the symbols.
   - **Drawn icons, not small buttons** (the owner, 2026-12-25, after seeing Dia's): each is a small picture of its own with its word below it, in one row with room between them. Drawn for Selancar, all in one hand, with a little depth and in the colors of the theme, light and dark. An icon set of a theme can replace them. None carries a badge.
-  - On hover the picture lifts slightly and the word stays as it is. With Reduce Motion only the ground changes. A narrow window shows them smaller, still with their words as long as those fit.
+  - **Each has one small movement of its own under the pointer** (the owner, 2026-12-25: "when hovering it will animated just like Dia do but still calm"). It tells what the button does: the line for typing blinks in the card of Skills, the arrows of Routines turn once, a tick draws itself in Tasks, and the pictures of the Gallery spread a little.
+    - It plays once, in about half a second, without a bounce, and rests in its first look again. It does not repeat while the pointer stays. Leaving early lets it go back from where it is.
+    - Only the picture moves, inside its own place. The word, the neighbours and the input stand still, and a click never waits. It plays for the keyboard's focus too.
+    - Nothing moves by itself, so the page is as calm as before. With Reduce Motion, on battery saving and when the window is not in front, only the ground changes. A narrow window shows them smaller, still with their words as long as those fit.
 - **At the very bottom, one line about the default browser** (the owner, 2026-12-25), only while Selancar is not the default: "Selancar works best as your default browser", **Try It for a Week**, **Make Default** and a cross.
   - It belongs to the page and covers nothing. The cross removes it for good, in every profile, and Settings > General keeps the choice. A private window does not have it.
   - macOS asks its own question before the default changes. Selancar never clicks or gets around that.
@@ -382,7 +385,8 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **Few buttons, standing together by what they do,** from Safari: the window, back and forward at one end, AI and what was kept at the other. The address with the title begins right after back, forward and reload.
 - **Switching shows only a background,** from Chrome: no movement and no change of the name.
 - **Better than all three:** a chosen tab, a tab under the pointer and a selected one can be told apart at a glance in every theme, and nothing in the list changes its place when the pointer comes.
-- **Not taken over:** a second row of buttons for one page, a filled button that is always in the corner, and rows of logos in an empty chat.
+- **Not taken over:** a second row of buttons for one page, and rows of logos in an empty chat.
+- **No "Add" button in the corner** (looked at again on 2026-12-25, when the owner asked). In Dia it opens a page, a chat or a note beside the current one. Here the AI button, the row for a new tab, the command window and dragging a tab do that already, and one filled button on every page would be the loudest thing in the window.
 
 **Tabs on top**, designed again on 2026-12-23 with Safari as a reference, not as a copy
 
@@ -1311,6 +1315,7 @@ Looked at again on 2026-12-25 against Dia's setup, and agreed with the owner:
 
 **Selancar Sync (later, after the phone app and before the Windows beta)**
 - Uses a free akalstack account and is optional. The browser works fully without one.
+- **The account is never part of setup,** and nothing asks for it (the owner, 2026-12-25). It is in Settings under **Sync**, for whoever goes there.
 - Syncs bookmarks, history, pinned tabs, tab groups, settings and the extensions list.
 - End-to-end encrypted, with a random 256-bit recovery key that only the person has. A new device receives the key through the hybrid exchange in **Encryption**. akalstack cannot read the data, and cannot recover it if the key is lost.
 - Passwords come last, after a separate security review.
@@ -1624,6 +1629,9 @@ Selancar gives the AI a small set of browser actions through a private local con
 - **Sign in for AI,** decided on 2026-12-23. When a task meets a sign-in page, Selancar itself can fill in a saved login. AI only learns whether it worked. Until this is ready, the person signs in and AI waits.
   - **Only on the exact site it was saved for,** over a secure connection and in the page's own sign-in form. A lookalike address gets nothing and a clear warning.
   - **It asks with Touch ID or the Mac's password:** once, for this task, or always on this site. No permission mode skips this, not even Full access. A routine can use it only on sites set to always.
+  - **Once is the first choice** and stands ready. **For This Task** and **Always Here** are beside it (the owner, 2026-12-25).
+  - **No Always Here where most is at stake:** banks and payment, email, and places that manage other accounts or a company. There it is **Once** only, with a line that says it is better to sign in yourself. Selancar knows the well-known ones from a list on this Mac. It cannot know all of them, and Settings says so beside the list of permissions.
+  - **What it does not solve:** after the sign-in, AI works inside the account, and a hostile page may mislead it. So Selancar never calls this "safe". It says: "AI can sign in for you without ever seeing your password."
   - **AI cannot get it back out:** the field stays covered in page text, pictures and Replay, also when a page tries to show the password. While it is filled in, AI cannot read or type in that form.
   - One-time codes and passkeys stay with the person at first, through **Your turn**. Cards are never filled in for AI.
   - Not in private windows, and not for other AI apps in the first version. A list shows every use, and each permission can be removed.
@@ -1768,7 +1776,9 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 - Signed and notarized downloads, automatic updates, website and contributor guide
 - Name and trademark check, and the contributor agreement ready
 - Import from Safari, Firefox, Arc and Dia
-**Pass when:** a new user can install, import from their old browser and update without help.
+- **Sign in for AI, before the beta** (the owner, 2026-12-25): the permissions of **Always Here** lie in a part of the Keychain that only Selancar can write into, which needs a provisioning profile from Apple. And it was tried with real Touch ID, on a few real sites and with a real AI
+
+**Pass when:** the list of permissions for **Sign in for AI** cannot be changed by another program of the same person; a new user can install, import from their old browser and update without help.
 
 ### Stage 4: Version 1.0 for Mac
 - Beta problems fixed, plus accessibility and battery checks
