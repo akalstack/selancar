@@ -63,12 +63,19 @@ public enum PageLanguage {
             (0x3040...0x9FFF).contains($0.value) || (0xAC00...0xD7AF).contains($0.value)
         }
         guard letters >= (isDense ? 12 : 40) else { return nil }
-        let recognizer = NLLanguageRecognizer()
-        if let said, !said.isEmpty { recognizer.languageHints = [NLLanguage(forTranslation(said)): 0.3] }
-        recognizer.processString(text)
-        guard let (language, share) = recognizer.languageHypotheses(withMaximum: 1).first, language != .undetermined, share > 0.6
-        else { return nil }
-        return forTranslation(language.rawValue)
+        func read(_ hints: [NLLanguage: Double]) -> String? {
+            let recognizer = NLLanguageRecognizer()
+            recognizer.languageHints = hints
+            recognizer.processString(text)
+            guard let (language, share) = recognizer.languageHypotheses(withMaximum: 1).first, language != .undetermined,
+                share > 0.6
+            else { return nil }
+            return forTranslation(language.rawValue)
+        }
+        // Asked for only where the words leave it open: macOS 27 believes a hint more than a whole sentence.
+        if let language = read([:]) { return language }
+        guard let said, !said.isEmpty else { return nil }
+        return read([NLLanguage(forTranslation(said)): 0.3])
     }
 
     /// Such as "German", in the language of the interface.

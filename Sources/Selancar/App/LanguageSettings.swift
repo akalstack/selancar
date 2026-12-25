@@ -83,7 +83,7 @@ struct LanguageLink: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: "globe").font(.system(size: 12)).accessibilityHidden(true)
+            Sign("globe").font(.system(size: 12)).accessibilityHidden(true)
             menu
         }
         .foregroundStyle(Theme.quiet)

@@ -62,6 +62,8 @@ public struct Language: Sendable {
         (self.code, self.name, self.texts, self.plural) = (code, name, texts, plural)
         var parts = Locale.Components(locale: region)
         parts.languageComponents = .init(identifier: code)
+        // It belongs to the language that was just taken out.
+        parts.region = region.region
         locale = Locale(components: parts)
     }
 
