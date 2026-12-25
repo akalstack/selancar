@@ -229,6 +229,15 @@ final class WebKitPage: NSObject, ReaderPage {
         return image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
     }
 
+    func topEdge() async -> CGImage? {
+        let configuration = WKSnapshotConfiguration()
+        configuration.afterScreenUpdates = false
+        configuration.rect = CGRect(x: 0, y: 0, width: webView.bounds.width, height: min(16, webView.bounds.height))
+        guard !configuration.rect.isEmpty else { return nil }
+        let image = try? await webView.takeSnapshot(configuration: configuration)
+        return image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    }
+
     var ground: NSColor? { webView.underPageBackgroundColor }
 
     func didRenderCurrentSize() async {

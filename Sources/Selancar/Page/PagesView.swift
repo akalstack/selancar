@@ -253,6 +253,9 @@ final class PagesView: NSView {
     /// The address of the active page, while there are several.
     var activeAddress: AddressBarView? { split == nil ? nil : hosts.first { $0.pane.tab == shell.store.activeID }?.bar.address }
 
+    /// The color of the one page in view, at its upper edge.
+    var tint: Shade? { hosts.first { !$0.isHidden && $0.pane.tab == shell.store.activeID }?.pane.tint }
+
     var siteButtons: [SiteButton] { hosts.map(\.bar.address.button) }
 
     /// The open bar took the place of the address, or gave it back.

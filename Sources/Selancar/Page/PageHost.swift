@@ -13,6 +13,8 @@ final class PaneModel {
     var buttons: [ToolbarButton] = []
     var hasMenu = true
     var hasClose = true
+    /// The color at the upper edge of the page that is seen here.
+    var tint: Shade?
     /// Of the address, in the few steps that make a difference, and what the name of the site may take at most.
     var width: CGFloat = 400
     var limit: CGFloat = .infinity
@@ -29,6 +31,8 @@ final class PageHostView: SurfaceView {
     /// Above it in a split view. It lies beside this view, not in it.
     let bar: PaneBarView
     private var page: (any PageEngine)?
+    private weak var model: PageModel?
+    private let edge = PageEdgeReader()
     private var sizing = PageSizing()
     /// The page that was here before. It stays on top until the new one has drawn, or an empty frame shows between them.
     private var leaving: NSView?
@@ -136,6 +140,36 @@ final class PageHostView: SurfaceView {
         content.move(to: CGRect(origin: CGPoint(x: offset, y: 0), size: sizing.size), with: movement.spring)
         overlay.fill(CGRect(origin: .zero, size: rest))
         if isNew, let tab, let model { showPicture(of: tab, until: model) }
+        if self.model !== model {
+            self.model = model
+            edge.stop()
+            followEdge()
+        }
+        showTint()
+    }
+
+    // MARK: The color at its upper edge
+
+    /// Another document, one that is ready, and one that says it has another ground now.
+    private func followEdge() {
+        guard let model else { return }
+        withObservationTracking {
+            _ = (model.document, model.isLoading, model.trouble == nil, model.groundHex)
+        } onChange: { [weak self, weak model] in
+            Task { @MainActor in if let self, let model, self.model === model { self.followEdge() } }
+        }
+        showTint()
+        edge.read(model) { [weak self] in self?.showTint() }
+    }
+
+    /// The bar changes with the page: while the old one is still seen, its color stays.
+    private func showTint() {
+        guard leaving == nil else { return }
+        let color = model.flatMap { $0.engine is OwnTab || $0.trouble != nil ? nil : $0.edge?.color }
+        guard pane.tint != color else { return }
+        pane.tint = color
+        bar.showTint()
+        shell.stage?.showTint()
     }
 
     /// The movement is over.
@@ -200,6 +234,7 @@ final class PageHostView: SurfaceView {
             guard leaving === top, self.page === page || generation == self.generation else { return }
             leaving = nil
             hide(top)
+            showTint()
         }
         Task {
             await page.didRenderCurrentSize()

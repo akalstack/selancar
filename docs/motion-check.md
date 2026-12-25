@@ -59,6 +59,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 |---|---|---|---|---|
 | The address opens where it stands, and closes | `AddressBarView`, `CommandBarView` | measured | None | |
 | A click on the domain and the title | `AddressHead`, `CommandBarView` | test written, not measured yet | None by design. The glide from the middle is gone (the owner, 2026-12-25): the domain stays, and the address takes the place of the title in one step | |
+| The toolbar takes the color of the page | `StageView.showTint`, `PageHost.showTint` | test written, not measured yet | One step, no fade. With another tab it waits for the picture of the new page. On a page that loads it follows the first picture by the time one small look at the page takes | |
 | The title of the next page comes | `PageModel.heading` | test written, not measured yet | There at once, without a fade, and never beside the domain of another site | |
 | The command window opens and closes | `CommandBarView` | measured | The box crossed the page on its way, which showed once the veil got lighter. It appears where it belongs now. Closed at once, the veil jumped to its darkest | 2026-12-25 |
 | The command window becomes the address or the first message | `MessageFlight` | measured | None | |

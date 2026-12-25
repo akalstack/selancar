@@ -79,6 +79,8 @@ protocol ShellStage: AnyObject {
     func hold(_ item: HeldPage, lead: TabID?, at point: CGPoint) -> Bool
     @discardableResult
     func letGo(drops: Bool) -> Bool
+    /// The page in view has another color at its upper edge, or another page is there.
+    func showTint()
     /// Nothing keeps a hidden sidebar out any more, unless the pointer is on it.
     func settlePeek()
     /// The player opens or closes below its button.
@@ -187,6 +189,8 @@ final class ShellModel {
 
     /// Set by the stage. Tabs on top share this width.
     var windowWidth: CGFloat = 0
+    /// The toolbar has the color of the page in view. Nil as the theme has it. The stage knows when that page is seen.
+    var toolbarTint: Shade?
     var isFullScreen = false { didSet { if isFullScreen != oldValue { stage?.arrange(nil) } } }
     /// The transcript keeps clear of the input, which grows with its text.
     var inputHeight = ShellLayout.inputHeight

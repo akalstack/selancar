@@ -285,6 +285,11 @@ private struct AppearanceSettings: View {
             }
             .padding(.vertical, 8)
             .setting(ToolbarButton.allCases.map(\.title).joined(separator: " "))
+            SwitchRow(
+                title: say("Color of the page"),
+                detail: say("The toolbar has the color of the upper edge of the page. Tabs, sidebar and AI keep the theme."),
+                isOn: look.takesPageColor
+            ) { look.setTakesPageColor($0) }
         }
         .settings(.toolbar)
         Section {

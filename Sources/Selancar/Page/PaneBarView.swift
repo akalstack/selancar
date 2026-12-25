@@ -15,6 +15,8 @@ final class PaneBarView: SurfaceView {
     let end: HostView<AnyView>
     /// Only with Increase Contrast: below the bar of the active page.
     let line = SurfaceView(fill: Theme.accent, radius: 1)
+    /// The color of its page, when it stands right above it.
+    private let tint = TintView(radius: Theme.buttonRadius + 3, corners: .all)
     private let drag: PaneDrag
     private(set) var bar: PaneBar?
     private var isLeaving = false
@@ -23,15 +25,19 @@ final class PaneBarView: SurfaceView {
         self.shell = shell
         self.pane = pane
         let place: () -> PicturePlace? = { [unowned shell] in pane.isOnTop ? shell.barPlace : nil }
+        let tinted: () -> Shade? = { [unowned shell] in shell.tint(of: pane) }
         address = AddressBarView(shell: shell, pane: pane)
-        navigation = .of(PaneButtons(shell: shell, pane: pane), shell.motion, shell.space.look, isCalm: true, on: place)
+        navigation = .of(
+            PaneButtons(shell: shell, pane: pane), shell.motion, shell.space.look, isCalm: true, on: place, tint: tinted)
         var showMenu: () -> Void = {}
-        end = .of(PaneEnd(shell: shell, pane: pane) { showMenu() }, shell.motion, shell.space.look, isCalm: true, on: place)
+        end = .of(
+            PaneEnd(shell: shell, pane: pane) { showMenu() }, shell.motion, shell.space.look, isCalm: true, on: place,
+            tint: tinted)
         drag = PaneDrag(shell: shell, pane: pane)
         super.init()
         showMenu = { [weak self] in self?.showMenu() }
         isHidden = true
-        for view in [address, navigation, end, line] { addSubview(view) }
+        for view in [tint, address, navigation, end, line] { addSubview(view) }
         line.isHidden = true
         line.setAccessibilityHidden(true)
         setAccessibilityElement(true)
@@ -65,11 +71,19 @@ final class PaneBarView: SurfaceView {
         address.arrange(bar.address, with: old == nil ? spring : addressSpring)
         address.isHidden = isActive && shell.isAddressOut
         line.fill(CGRect(x: 0, y: bar.isOnTop ? bar.frame.height - 3 : bar.frame.height - 2, width: bar.frame.width, height: 2))
+        let height = ShellLayout.addressHeight + 4, middle = bar.address.midY
+        tint.move(to: CGRect(x: -2, y: middle - height / 2, width: bar.frame.width + 4, height: height), with: spring)
+        showTint()
         needsDisplay = true
         if changes {
             address.look(over: isNew ? nil : MotionToken.ink)
             if !isNew { for view in [navigation, end] { view.dissolve(over: MotionToken.ink) } }
         }
+    }
+
+    func showTint() {
+        tint.color = shell.tint(of: pane)
+        address.tint = tint.color
     }
 
     /// The page is new here. Its address may be on its way already, from where the only one was.
@@ -101,6 +115,8 @@ final class PaneBarView: SurfaceView {
     override func updateLayer() {
         super.updateLayer()
         line.isHidden = !(pane.isActive && DisplayNeeds.shared.increasesContrast)
+        // On some colors nothing is strong enough then.
+        showTint()
     }
 
     // MARK: Using it
@@ -163,6 +179,9 @@ extension NSEvent {
 }
 
 extension ShellModel {
+    /// The color of the bar above one of several pages. With tabs on top the upper bars do not touch their pages.
+    func tint(of pane: PaneModel) -> Shade? { look.tabs == .horizontal && pane.isOnTop ? nil : barColor(pane.tint) }
+
     /// As its address bar says it.
     func name(ofPage tab: TabID) -> String? { store.models[tab]?.page.map { AddressSite.name(of: $0, in: self) } }
 }

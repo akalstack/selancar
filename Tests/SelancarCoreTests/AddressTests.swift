@@ -518,3 +518,41 @@ struct AddressTitleTests {
         #expect(AddressTitle.shown(String(repeating: "wave ", count: 9000), beside: "waves.example")?.count == 200)
     }
 }
+
+struct PageColorTests {
+    private func edge(_ colors: [UInt32]) -> [UInt8] {
+        (0..<PageEdge.rows).flatMap { _ in
+            (0..<PageEdge.columns).flatMap { x -> [UInt8] in
+                let hex = colors[x * colors.count / PageEdge.columns]
+                return [UInt8(hex >> 16 & 0xFF), UInt8(hex >> 8 & 0xFF), UInt8(hex & 0xFF), 255]
+            }
+        }
+    }
+
+    @Test func `an edge of one color has it, and one of several has none`() {
+        #expect(PageEdge.color(of: edge([0x24292F]))?.hex == 0x24292F)
+        #expect(PageEdge.color(of: edge([0xFFFFFF, 0x24292F])) == nil)
+        #expect(PageEdge.color(of: edge([0xFFFFFF, 0xF2F2F2, 0xE0E0E0, 0xD0D0D0])) == nil, "a gradient")
+        // A letter or a thin line changes nothing.
+        #expect(PageEdge.color(of: edge(Array(repeating: 0xFFFFFF, count: 15) + [0x000000]))?.hex == 0xFFFFFF)
+        #expect(PageEdge.color(of: []) == nil)
+    }
+
+    @Test func `words and signs can be read on every color a page can have`() {
+        let steps = stride(from: 0.0, through: 1, by: 1.0 / 12)
+        for (red, green, blue) in steps.flatMap({ r in steps.flatMap { g in steps.map { (r, g, $0) } } }) {
+            let ground = Shade(red: red, green: green, blue: blue), palette = Palette.on(page: ground)
+            #expect(Palette.isReadable(onPage: ground, isStrong: false))
+            for side in Side.allCases where Palette.isReadable(onPage: ground, isStrong: side.isStrong) {
+                let least = side.isStrong ? 7 : 4.5
+                for under in [ground] + [Palette.Role.hover, .barHover, .field].map({ palette[$0][side].over(ground) }) {
+                    for role in [Palette.Role.ink, .quiet, .symbol] {
+                        let ratio = palette[role][side].contrast(to: under)
+                        if ratio < least - 0.001 { Issue.record("\(role) on \(String(ground.hex, radix: 16)): \(ratio)") }
+                    }
+                }
+                #expect(palette.meaning(.warning, side).contrast(to: ground) >= 4.5)
+            }
+        }
+    }
+}

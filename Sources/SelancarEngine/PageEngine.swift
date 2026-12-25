@@ -134,6 +134,8 @@ public protocol PageEngine: AnyObject {
 
     /// The page as it looks now, or nil when it cannot be captured.
     func snapshot() async -> CGImage?
+    /// The same, or only its upper part, as wide as the page. For the color it has there.
+    func topEdge() async -> CGImage?
     /// Returns once the page has drawn itself at the size its view has now.
     func didRenderCurrentSize() async
     func activity() async -> PageActivity
@@ -169,6 +171,7 @@ public protocol PageEngine: AnyObject {
 extension PageEngine {
     public var process: Int32? { nil }
     public func wholePicture() async -> CGImage? { await snapshot() }
+    public func topEdge() async -> CGImage? { await snapshot() }
     public var ground: NSColor? { nil }
     public var playsProtected: Bool { false }
     public func waitLonger() {}

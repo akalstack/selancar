@@ -28,6 +28,15 @@ Icon, domain, a quiet slash and the title of the page, right after back, forward
 
 The domain is never cut for the title. One that is longer than the bar loses its beginning, because its end says whose site it is. The title is written by the page, so it is one line without signs that turn text around (`AddressTitle`), fades out at its end, and is gone where less than 48 points are left for it. "Not secure" stands before the domain. On the way to another page there is only the domain.
 
+### In the color of the page
+
+The bar above a page has the color of the page's upper edge, so both are one sheet (`PageEdge`, `PageEdgeReader`, `Palette.on(page:)`). It only does so where it touches the page: beside a sidebar the toolbar of the one page in view, and side by side the bar of each page. With tabs on top those are between the two, so the toolbar keeps the theme.
+
+- Nine tenths of the first 12 points have to have one color. If not, and on a new tab, in chats, Settings, warnings and errors, the bar is as the theme has it.
+- The page gives the ground and nothing else. Ink, quiet ink, symbols and what lies below the pointer follow from it, with at least 4.5 to 1, and 7 to 1 with Increase Contrast. Where no ink reaches that, the bar keeps the theme.
+- "Not secure" and the marks of camera, microphone and screen bring a small ground of the theme along, so no page can choose a color that hides them.
+- It changes in one step with the page, never by scrolling. The sidebar, tabs and AI panel never change. Settings, Appearance turns it off.
+
 ## Corners
 
 A shape inside another one follows its corner: the outer radius less the space between them.

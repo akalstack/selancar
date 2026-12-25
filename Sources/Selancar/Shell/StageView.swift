@@ -35,6 +35,8 @@ final class StageView: NSView, ShellStage {
     let sidePanel: ExtensionPanelView
     /// Below the toolbar and the page. It is all there is behind a new tab and a chat without a page.
     private let sheet = SheetView()
+    /// The upper part of that sheet, in the color of the page below it.
+    private let tint = TintView(radius: Theme.sheetRadius)
     /// The colors of the theme behind everything, behind that sheet and behind the sidebar.
     private let frameGround = WindowGround(nil)
     private let sheetGround = SurfaceView(radius: Theme.sheetRadius, ground: .pageLayer)
@@ -83,10 +85,12 @@ final class StageView: NSView, ShellStage {
         layout = shell.layout(in: .zero)
 
         func host(
-            _ view: some View, isCalm: Bool = false, on place: @escaping () -> PicturePlace? = { nil }
+            _ view: some View, isCalm: Bool = false, on place: @escaping () -> PicturePlace? = { nil },
+            tint: @escaping () -> Shade? = { nil }
         ) -> HostView<AnyView> {
-            .of(view, motion, shell.space.look, isCalm: isCalm, on: place)
+            .of(view, motion, shell.space.look, isCalm: isCalm, on: place, tint: tint)
         }
+        let tinted: () -> Shade? = { [unowned shell] in shell.toolbarTint }
         background = host(ChromeBackground())
         sidebar = host(SidebarSurface(look: shell.space.look, isBeside: { [unowned shell] in !shell.sidebarFloats }))
         figure = host(SidebarFigure(shell: shell), isCalm: true)
@@ -102,17 +106,18 @@ final class StageView: NSView, ShellStage {
         sidebarButton = host(
             IconButton(symbol: "sidebar.left", label: say("Show or hide sidebar"), keys: shell.keys(.toggleSidebar)) {
                 shell.toggleSidebar(from: .pointer)
-            }, on: { [unowned shell] in shell.sidebarButtonPlace })
+            }, on: { [unowned shell] in shell.sidebarButtonPlace },
+            tint: { [unowned shell] in shell.isSidebarBesideButton ? nil : shell.toolbarTint })
         let onBar: () -> PicturePlace? = { [unowned shell] in shell.barPlace }
-        navigation = host(NavigationButtons(shell: shell), isCalm: true, on: onBar)
+        navigation = host(NavigationButtons(shell: shell), isCalm: true, on: onBar, tint: tinted)
         tabBar = TabBarView(shell: shell)
         navigationGround = host(BarGround(), on: onBar)
         actionGround = host(BarGround(), on: onBar)
         player = host(MediaPlayerView(shell: shell), isCalm: true)
-        mediaButton = host(MediaButton(shell: shell), on: onBar)
+        mediaButton = host(MediaButton(shell: shell), on: onBar, tint: tinted)
         address = AddressBarView(shell: shell)
         addressHead = AddressHead(shell: shell)
-        extensions = host(ExtensionButtons(shell: shell), isCalm: true, on: onBar)
+        extensions = host(ExtensionButtons(shell: shell), isCalm: true, on: onBar, tint: tinted)
         sidePanel = ExtensionPanelView(shell: shell)
         backdrop = StartBackdrop(shell.space.look)
         customizing = CustomizePanel(shell: shell)
@@ -134,7 +139,7 @@ final class StageView: NSView, ShellStage {
         // The sidebar and its tabs lie above the pages, because a hidden sidebar slides out over them.
         backstage.setAccessibilityHidden(true)
         for view in [
-            backstage, frameGround, background, barPicture, barGlow, dragArea, sheet, sheetGround, tabBar, navigationGround,
+            backstage, frameGround, background, barPicture, barGlow, dragArea, sheet, sheetGround, tint, tabBar, navigationGround,
             actionGround, navigation,
             mediaButton,
             address,
@@ -153,7 +158,7 @@ final class StageView: NSView, ShellStage {
         }
         tools.clickAreas = { [unowned self] in PageTools.frames(in: layout, shell: shell) }
         if shell.isLinkWindow {
-            let view = HostView.of(LinkWindowTail(shell: shell), shell.motion, shell.space.look)
+            let view = HostView.of(LinkWindowTail(shell: shell), shell.motion, shell.space.look, tint: tinted)
             tail = view
             addSubview(view, positioned: .below, relativeTo: notice)
         }
@@ -183,6 +188,7 @@ final class StageView: NSView, ShellStage {
         panelShadow.isHidden = true
         shell.stage = self
         arrange(nil)
+        followContrast()
         observeTasks()
         shell.space.look.changed.listen(self) { [unowned self] in
             shell.store.restyleReaders()
@@ -670,6 +676,10 @@ final class StageView: NSView, ShellStage {
         sheetGround.move(to: layout.sheet, with: spring)
         sheetGround.keepGround(with: spring)
         sheetGround.isHidden = sheet.isHidden
+        tint.move(
+            to: CGRect(
+                x: layout.sheet.minX, y: layout.sheet.minY, width: layout.sheet.width,
+                height: max(0, ShellLayout.toolbarHeight - layout.sheet.minY)), with: spring)
         arrangeStart(from: old, with: spring)
         // From the live picture to the page itself, and back.
         let active = layout.view == .page ? shell.store.activeID : nil
@@ -686,6 +696,7 @@ final class StageView: NSView, ShellStage {
                 layout, preview: holder.preview, address: one,
                 isLive ? .live : spring.map { .spring($0) } ?? (fades ? .fade : .none))
         }
+        showTint()
         chat?.arrange(layout, from: old, with: spring, fades: fades, motion: motion)
         list?.arrange(layout, from: old, trades: tradesPanel(old), with: spring, motion: motion)
         arrangePicture(from: old, grows: pageBefore != nil && pageBefore == shell.pictured && pageBefore != active, with: spring)
@@ -842,6 +853,29 @@ final class StageView: NSView, ShellStage {
         if layout != old { arrangeAddress(from: old, with: movement.spring) }
         pages.arrange(
             layout, preview: holder.preview, address: old.split == nil && old.view == .page ? old.addressBar : nil, movement)
+        showTint()
+    }
+
+    /// With Increase Contrast some colors are none for a bar.
+    private func followContrast() {
+        withObservationTracking {
+            _ = DisplayNeeds.shared.increasesContrast
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.showTint()
+                self?.followContrast()
+            }
+        }
+    }
+
+    /// The toolbar has the color of the page right below it. With tabs on top those are in between, so there it keeps the
+    /// theme, and side by side each bar has the color of its own page.
+    func showTint() {
+        let isOne = layout.view == .page && layout.split == nil && layout.tabs == .vertical
+        let color = isOne ? shell.barColor(pages.tint) : nil
+        if shell.toolbarTint != color { shell.toolbarTint = color }
+        tint.color = color
+        address.tint = color
     }
 
     /// The address and what is beside it, wherever the pages leave room for it.
@@ -947,7 +981,8 @@ final class StageView: NSView, ShellStage {
 
             let button = HostView(
                 rootView: AssistantButton(shell: shell).stageEnvironment(
-                    motion, shell.space.look, on: { [unowned shell] in shell.barPlace }))
+                    motion, shell.space.look, on: { [unowned shell] in shell.barPlace },
+                    tint: { [unowned shell] in shell.hasPanel ? nil : shell.toolbarTint }))
             button.name = "AssistantButton"
             button.frame = Self.reach(layout.assistantButton)
             assistantButton = button
@@ -1149,28 +1184,55 @@ extension View {
     /// - Parameter look: The one of the profile it belongs to.
     /// - Parameter place: What it stands on, when that can have a picture.
     func stageEnvironment(
-        _ motion: MotionSettings, _ look: ProfileLook?, on place: @escaping () -> PicturePlace? = { nil }
+        _ motion: MotionSettings, _ look: ProfileLook?, on place: @escaping () -> PicturePlace? = { nil },
+        tint: @escaping () -> Shade? = { nil }
     ) -> some View {
-        environment(motion).environment(\.hasHoverLabels, true).ruledRing().themed(look, on: place)
+        environment(motion).environment(\.hasHoverLabels, true).ruledRing().themed(look, on: place, tint: tint)
     }
 
     /// The colors of a profile for everything inside.
-    func themed(_ look: ProfileLook?, on place: @escaping () -> PicturePlace? = { nil }) -> some View {
-        modifier(Themed(look: look, place: place))
+    /// - Parameter tint: The color of the page it stands on, when it has one.
+    func themed(
+        _ look: ProfileLook?, on place: @escaping () -> PicturePlace? = { nil }, tint: @escaping () -> Shade? = { nil }
+    ) -> some View {
+        modifier(Themed(look: look, place: place, tint: tint))
     }
 }
 
 private struct Themed: ViewModifier {
     let look: ProfileLook?
     let place: () -> PicturePlace?
+    let tint: () -> Shade?
 
     func body(content: Content) -> some View {
-        let place = place()
-        let palette = look?.palette(at: place) ?? .selancar
+        let place = place(), page = tint().map(PageInk.live)
+        let palette = page?.palette ?? look?.palette(at: place) ?? .selancar
         content.tint(Theme.accent.color(palette)).environment(\.palette, palette).environment(\.look, look)
             .environment(\.style, look?.style ?? .standard)
-            .environment(\.liveColors, look?.live(at: place) ?? .standard)
+            .environment(\.liveColors, page ?? look?.live(at: place) ?? .standard)
     }
+}
+
+/// A bar in the color of a page. It changes in one step.
+final class TintView: SurfaceView {
+    init(radius: CGFloat, corners: CACornerMask = .upper) {
+        super.init(radius: radius)
+        self.corners = corners
+        isHidden = true
+        setAccessibilityElement(false)
+        setAccessibilityHidden(true)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    var color: Shade? {
+        didSet {
+            guard color != oldValue else { return }
+            if let color { fill = ThemeColor(.any(color)) }
+            isHidden = color == nil
+        }
+    }
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 /// Only for a panel that lies over the page. The panel itself cuts off what is outside of it, also a shadow.

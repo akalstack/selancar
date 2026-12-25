@@ -59,6 +59,7 @@ nonisolated struct ThemeColor: ShapeStyle, View, Hashable, Sendable {
         let shade: Shade
         switch source {
         case .role(let role): shade = palette[role][side]
+        case .fixed(let tone) where palette.pageGround != nil: shade = palette.meaning(tone, side)
         case .fixed(let tone): shade = tone[palette.isOnPicture ? Side(isDark: side.isDark, isStrong: true) : side]
         case .any(let one): shade = one
         case .lifted(let role, let share): shade = palette[role][side].lifted(share, palette, side)

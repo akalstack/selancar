@@ -65,6 +65,8 @@ public struct Palette: Hashable, Sendable {
     private var tones: [Tone]
     /// What means something and is the same in every theme is then as strong as with Increase Contrast.
     public internal(set) var isOnPicture = false
+    /// The color of the page, for what stands on a bar that has it.
+    public internal(set) var pageGround: Shade?
     /// How much of a card, or of the row below the pointer, is left on a picture. There all of them step back together, so
     /// that less of the picture has to be covered. A side that is missing keeps all of it.
     var shareOnPicture: [Side: Double] = [:]

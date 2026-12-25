@@ -5,7 +5,7 @@ import SwiftUI
 /// The address bar while nobody types in it. The stage moves it with the sidebar and the AI panel, so nothing in it
 /// is laid out on the way. The moment it is used, `CommandBarView` takes over in the same place with the same look.
 /// `AddressHead` lies on both of them, so what is written there is the same all the way.
-final class AddressBarView: SurfaceView {
+final class AddressBarView: SurfaceView, StandsOnPicture {
     static let radius = Theme.buttonRadius
     static let height = ShellLayout.addressHeight
     private let shell: ShellModel
@@ -22,6 +22,14 @@ final class AddressBarView: SurfaceView {
             look(over: MotionToken.fade)
         }
     }
+    /// The color of the page, when the bar has it.
+    var tint: Shade? {
+        didSet {
+            guard tint != oldValue else { return }
+            for view in [self, button] { view.needsDisplay = true }
+        }
+    }
+    var placeColors: LiveColors { tint.map(PageInk.live) ?? shell.space.look.live }
     private var isPressed = false
     private var pressed = CGPoint.zero
     private var watch: PointerWatch?
@@ -34,12 +42,15 @@ final class AddressBarView: SurfaceView {
         self.pane = pane
         button = SiteButton(shell: shell, pane: pane)
         drag = pane.map { PaneDrag(shell: shell, pane: $0) }
+        let tinted: () -> Shade? = { [unowned shell] in pane.map(shell.tint) ?? shell.toolbarTint }
         site = pane.map {
             .of(
                 AddressSite(shell: shell, pane: $0).accessibilityHidden(true).keepingPeopleSafe(), shell.motion,
-                shell.space.look, isCalm: true)
+                shell.space.look, isCalm: true, tint: tinted)
         }
-        reader = .of(ReaderButtons(shell: shell, pane: pane).keepingPeopleSafe(), shell.motion, shell.space.look, isCalm: true)
+        reader = .of(
+            ReaderButtons(shell: shell, pane: pane).keepingPeopleSafe(), shell.motion, shell.space.look, isCalm: true,
+            tint: tinted)
         super.init(
             fill: .clear, border: pane == nil ? Theme.hairline : nil, radius: Self.radius, clips: true)
         showsBorder = .withContrast
@@ -188,7 +199,9 @@ final class AddressHead: NSView {
     init(shell: ShellModel) {
         self.shell = shell
         content = .of(
-            AddressSite(shell: shell).accessibilityHidden(true).keepingPeopleSafe(), shell.motion, shell.space.look, isCalm: true)
+            AddressSite(shell: shell).accessibilityHidden(true).keepingPeopleSafe(), shell.motion, shell.space.look, isCalm: true,
+            // Open, a panel lies between them and the page's color.
+            tint: { [unowned shell] in shell.isAddressTyped ? nil : shell.toolbarTint })
         super.init(frame: .zero)
         wantsLayer = true
         addSubview(content)
@@ -255,6 +268,7 @@ extension ShellModel {
     private func isReplaced(_ tab: TabID?) -> Bool {
         bar.isOpen && bar.mode == .address && bar.isReplaced && (tab == nil || tab == store.activeID)
     }
+    fileprivate var isAddressTyped: Bool { bar.isOpen && bar.mode == .address }
     /// The open bar stands where the address is.
     var isAddressOut: Bool { !bar.isAtRest && bar.mode == .address }
 
@@ -376,7 +390,10 @@ struct AddressSite: View {
         hasChat: Bool = false,
         isQuiet: Bool = false
     ) -> some View {
-        HStack(spacing: 8) {
+        // No page can choose a color in which these cannot be seen: they bring the ground of the theme along.
+        let isTinted = isOpen ? false : (pane.map(shell.tint) ?? shell.toolbarTint) != nil
+        let plate = isTinted ? shell.space.look : nil
+        return HStack(spacing: 8) {
             LoadingGlyph(
                 icon: page?.favicon,
                 fallback: page == nil ? hasChat ? "bubble.left" : "magnifyingglass" : page?.url?.ownSymbol ?? "globe",
@@ -384,9 +401,9 @@ struct AddressSite: View {
             )
             // The ring of one tab does not close over the icon of the next.
             .id(tab ?? shell.store.activeID)
-            if shell.showsNotSecure(tab) { NotSecure(bar: bar) }
+            if shell.showsNotSecure(tab) { NotSecure(bar: bar).plated(plate) }
             if shell.showsPlaybackMark(tab) { PlaybackMark(bar: bar) }
-            if let use = shell.shownUse(tab) { UseMark(use: use) }
+            if let use = shell.shownUse(tab) { UseMark(use: use).plated(plate) }
             HStack(spacing: 0) {
                 Text(isEmpty ? Self.placeholder : shell.addressWords(tab).site)
                     .words(13, .medium).foregroundStyle(isEmpty || isQuiet ? Theme.quiet : Theme.ink).lineLimit(1)
@@ -424,6 +441,20 @@ struct AddressSite: View {
         if measured.count > 20 { measured = [:] }
         measured[name] = width
         return width
+    }
+}
+
+extension View {
+    /// On a small ground of the theme, where the bar has the color of a page. It takes no room.
+    @ViewBuilder fileprivate func plated(_ look: ProfileLook?) -> some View {
+        if let look {
+            background(
+                Rounded(6).fill(Theme.surface).strokeBorder(Theme.hairline).padding(.horizontal, -4).padding(.vertical, -4)
+            )
+            .themed(look)
+        } else {
+            self
+        }
     }
 }
 

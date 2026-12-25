@@ -27,7 +27,16 @@ final class PageModel {
     /// The title, as long as it belongs to the site in `url`. Empty on the way to another page, so the title of one site
     /// never stands beside the address of the next.
     private(set) var heading = ""
-    @ObservationIgnored private var titled: URL?
+    /// The address of the document that is there. Nil until the first one came.
+    private(set) var document: URL?
+    /// What the page says is behind everything on it, as a number that only shows when it changes.
+    private(set) var groundHex: UInt32 = 0
+    /// The color at its upper edge, and the document it was found on. No color when there is no clear one.
+    struct Edge: Equatable {
+        let document: URL?
+        let color: Shade?
+    }
+    @ObservationIgnored var edge: Edge?
     /// The title of the page before. A page that has not said its own yet still has it.
     @ObservationIgnored private var lateTitle: String?
     private(set) var isLoading = false
@@ -128,6 +137,8 @@ final class PageModel {
         let use = PageUse(state)
         if self.use != use { self.use = use }
         if isHanging != state.isHanging { isHanging = state.isHanging }
+        let ground = engine.ground.map { ThemeColor($0).shade(.selancar, Side(isDark: false)).hex } ?? 0
+        if groundHex != ground { groundHex = ground }
     }
 
     /// A link to another part of the same page keeps its title.
@@ -136,8 +147,8 @@ final class PageModel {
     private func heading(of state: PageState) -> String {
         // The document that is there. An address that is still asked for has none yet.
         let there = (engine as? any PageActions)?.documentURL ?? (state.isLoading ? nil : state.url)
-        if there.map(Self.document) != titled.map(Self.document), state.isLoading, state.title == title { lateTitle = title }
-        titled = there
+        if there.map(Self.document) != document.map(Self.document), state.isLoading, state.title == title { lateTitle = title }
+        if document != there { document = there }
         if lateTitle != state.title || !state.isLoading { lateTitle = nil }
         guard lateTitle == nil, state.failure == nil, let there, there.siteName == state.url?.siteName else { return "" }
         return state.title

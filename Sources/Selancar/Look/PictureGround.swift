@@ -125,6 +125,8 @@ extension ShellModel {
     var sidebarButtonPlace: PicturePlace? {
         look.tabs == .horizontal ? .bar : isSidebarOpen || isPeeking ? .sidebar : nil
     }
+    /// The button that shows it then lies on the sidebar and not on the toolbar.
+    var isSidebarBesideButton: Bool { look.side == .left && (isSidebarOpen || isPeeking) }
     /// Only beside a page, and only while the chat is empty.
     var chatPlace: PicturePlace? {
         guard view == .page, panel != .list, shownChat?.entries.isEmpty ?? true else { return nil }

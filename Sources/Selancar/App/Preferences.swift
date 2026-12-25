@@ -112,6 +112,8 @@ final class LookSettings {
     /// Hidden, it slides out over the page when the pointer reaches the edge.
     private(set) var hidesSidebar: Bool
     private(set) var toolbar: Set<ToolbarButton>
+    /// The bar above a page has the color of its upper edge.
+    private(set) var takesPageColor: Bool
     private(set) var shortcuts: ShortcutMap
     /// Days until an unused tab goes to Earlier. 0 is never.
     private(set) var earlierDays: Int
@@ -157,6 +159,7 @@ final class LookSettings {
         panelWidth = store.object(forKey: "panelWidth") as? Double ?? ShellLayout.assistantWidth
         sidebarWidth = store.object(forKey: "sidebarWidth") as? Double ?? ShellLayout.sidebarWidth
         hidesSidebar = store.bool(forKey: "hidesSidebar")
+        takesPageColor = store.object(forKey: "takesPageColor") as? Bool ?? true
         toolbar = store.stringArray(forKey: "toolbar").map { Set($0.compactMap(ToolbarButton.init)) } ?? ToolbarButton.defaults
         shortcuts = ShortcutMap(saved: store.dictionary(forKey: "shortcuts") as? [String: String] ?? [:])
         earlierDays = store.object(forKey: "earlierDays") as? Int ?? 3
@@ -204,6 +207,13 @@ final class LookSettings {
         self.appearance = appearance
         Preferences.store.set(appearance.rawValue, forKey: "appearance")
         appearance.apply()
+    }
+
+    func setTakesPageColor(_ takes: Bool) {
+        guard takes != takesPageColor else { return }
+        takesPageColor = takes
+        Preferences.store.set(takes, forKey: "takesPageColor")
+        didChangeFrame()
     }
 
     func set(_ side: SidebarSide) {

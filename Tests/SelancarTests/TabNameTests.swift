@@ -67,4 +67,64 @@ extension AppTests {
             try await check("selected with another one")
         }
     }
+
+    /// The bar above a page has the color of the page's upper edge.
+    @Suite struct PageColorOnBarTests: MotionRoom {
+        let shell: ShellModel
+        let window: BrowserWindow
+        init() { (shell, window) = Self.room() }
+
+        private func color(of id: TabID) throws -> Shade {
+            try #require(shell.store.models[id]?.page?.engine.ground.map { ThemeColor($0).shade(.selancar, Side(isDark: false)) })
+        }
+        private func isNear(_ one: Shade?, _ other: Shade) -> Bool {
+            guard let one else { return false }
+            return max(abs(one.red - other.red), abs(one.green - other.green), abs(one.blue - other.blue)) < 0.04
+        }
+
+        @Test func `it comes with the page, goes with it, and can be turned off`() async throws {
+            shell.look.set(TabLayout.vertical)
+            shell.look.setTakesPageColor(true)
+            let reef = await page("reef"), reefColor = try color(of: reef)
+            try await until("the color of the page") { isNear(shell.toolbarTint, reefColor) }
+            let bay = await page("bay"), bayColor = try color(of: bay)
+            try await until("the color of the other one") { isNear(shell.toolbarTint, bayColor) }
+
+            store.select(reef, from: .keyboard)
+            await window.rest()
+            #expect(isNear(shell.toolbarTint, reefColor), "it is known already")
+
+            _ = store.openNewTab(from: .keyboard)
+            #expect(shell.toolbarTint == nil, "a new tab is Selancar's")
+            store.select(reef, from: .keyboard)
+            await window.rest()
+            shell.openSettings()
+            await window.rest()
+            #expect(shell.toolbarTint == nil, "and so is Settings")
+            store.select(reef, from: .keyboard)
+            await window.rest()
+            #expect(shell.toolbarTint != nil)
+
+            shell.look.setTakesPageColor(false)
+            #expect(shell.toolbarTint == nil)
+            shell.look.setTakesPageColor(true)
+            #expect(shell.toolbarTint != nil)
+            shell.look.set(TabLayout.horizontal)
+            #expect(shell.toolbarTint == nil, "the tabs are between the two")
+            shell.look.set(TabLayout.vertical)
+        }
+
+        @Test func `side by side each bar has the color of its own page`() async throws {
+            shell.look.set(TabLayout.vertical)
+            let ids = [await page("reef"), await page("dune")]
+            shell.openSideBySide(ids, from: .keyboard)
+            for id in ids {
+                let color = try color(of: id)
+                try await until("the color of \(id)") {
+                    window.stage.pages.host(of: id).map { isNear($0.pane.tint, color) } == true
+                }
+            }
+            #expect(shell.toolbarTint == nil)
+        }
+    }
 }

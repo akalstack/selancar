@@ -150,9 +150,9 @@ extension HostView<AnyView> {
     ///   out on every frame too, for a change nobody can see.
     static func of(
         _ view: some View, _ motion: MotionSettings, _ look: ProfileLook?, isCalm: Bool = false,
-        on place: @escaping () -> PicturePlace? = { nil }
+        on place: @escaping () -> PicturePlace? = { nil }, tint: @escaping () -> Shade? = { nil }
     ) -> HostView<AnyView> {
-        let content = view.stageEnvironment(motion, look, on: place)
+        let content = view.stageEnvironment(motion, look, on: place, tint: tint)
         let host = HostView(rootView: isCalm ? AnyView(content.transaction { $0.animation = nil }) : AnyView(content))
         host.name = name(of: view)
         return host
@@ -257,6 +257,7 @@ class SurfaceView: NSView {
 extension CACornerMask {
     static let all: CACornerMask = [.layerMinXMinYCorner, .layerMaxXMinYCorner, .layerMinXMaxYCorner, .layerMaxXMaxYCorner]
     /// In a view that counts from its top.
+    static let upper: CACornerMask = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
     static let lower: CACornerMask = [.layerMinXMaxYCorner, .layerMaxXMaxYCorner]
 }
 
