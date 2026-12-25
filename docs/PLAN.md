@@ -1439,7 +1439,7 @@ This is the main thing that should make Selancar feel special.
 | AI opens a page | The edge of the chat draws back and the page is there, see **Between page and full chat** |
 | Open AI | The panel slides in from the right while the page makes room, like the sidebar on the left. Both take about 0.2 seconds, without a bounce, and the input can be typed in from the first moment (the owner, 2026-12-25: opening the chat should feel fast). A chat in a tab of its own is there at once |
 | Click the address | It can be typed in where it stands, and the list opens below it |
-| Send from the command window or a new tab | The box travels to where the work goes on, see "Where the command goes" |
+| Send from the command window or a new tab | An address or a search opens at once and nothing travels. A question goes on in its chat, see "Where the command goes" |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
 | AI is working | A soft light passes over one status line below the last text. It fades out when the answer begins there, and the S fades in below the finished answer |
 | AI is answering | The question glides near the top once. Then new lines fade in below it at an even pace, and nothing already on screen moves |
@@ -1500,20 +1500,20 @@ Now **one edge moves, and everything else stands still:**
 
 **Where the command goes**, decided on 2026-12-23
 
-After Return, the movement shows where to look next.
+After Return, a movement shows where to look next, but only for a question to AI. **For an address or a search nothing travels any more** (the owner, 2026-12-25: "the animation for search then go to the address bar is not good"). The eye wants the page, and a box that shrinks and flies up over a page that is just coming in pulls it away. It is also the thing people do most.
 
 | What was chosen | What moves |
 |---|---|
-| An address or a search | The box shrinks and glides up into the address bar, and its text becomes the address. The line for loading starts there |
+| An address or a search | Nothing. In the same frame the box or the new tab's logo and input are gone, the domain or the words of the search stand in the address bar, and the line for loading starts there. The ground of the new tab stays until the page has something to show, then the page is there, without a white flash |
 | Ask AI, over a page | The words leave the box and become the person's bubble in the AI panel, which slides in at the same time. The box fades |
 | Ask AI, in a new tab | The input glides to the bottom, as before |
 | Ask AI, in a full chat | The words become the next bubble there |
 | An open tab, a chat or a task that exists | The box closes, and that is there at once |
 | A command, such as pin tab | The box closes at once, and the change itself is what moves |
 
-- **Nothing waits for it.** The page loads, the question is sent and the command runs at Return. The movement lies on top, takes about a quarter of a second, and typing or clicking goes on at once in the new place. The next action ends it.
+- **Nothing waits for it.** The page loads, the question is sent and the command runs at Return. Where there is a movement, it lies on top, takes about a quarter of a second, and typing or clicking goes on at once in the new place. The next action ends it.
 - If a page is ready sooner, it shows sooner.
-- If the target is not in view, such as a hidden address bar, the box fades where it is. With Reduce Motion it always fades.
+- If the target is not in view, the box fades where it is. With Reduce Motion it always fades.
 
 **The page changes its width**, decided on 2026-12-23
 
@@ -1961,7 +1961,7 @@ Starts right after Stage 4P, which builds the colors, the pictures of the new ta
 Starts after Stage 4Q, because it uses the same input.
 
 - The command window in the middle, and its first list
-- The movement from the command window and the new tab to the address bar, the AI panel or the chat
+- The movement from the command window and the new tab to the AI panel or the chat. An address or a search opens without one
 
 **Pass when:** in the release build, the window is there and takes letters in the next frame after the shortcut, and no letter typed right after it is lost; its input does not move by a point while the list changes; films of every row in "Where the command goes" show one movement without a jump or a doubled text, over light and dark pages, with tabs in the sidebar and on top, and at 760 by 480 points; loading and sending start as early as without the movement; and ten quick commands leave nothing on screen.
 
