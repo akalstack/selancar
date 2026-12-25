@@ -51,7 +51,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | The mark in the tab list glides | `TabStrip` | measured | None | |
 | The text in the input | `InputBarView` | measured | It came one picture late | 18fa15d |
 | The old page until the new one is drawn | `PageHostView.swap` | measured | None. It stays about one picture | |
-| Another window, or back from another app | `LogoView`, `GlowView` | measured | The S and the light jumped back, and began anew each time | 71a67d5 |
+| Another window, or back from another app | `LogoView`, `GlowView` | measured | The S and the light jumped back, and began anew each time. The S stands still since 2026-12-25 | 71a67d5 |
 
 ## Address, command window and small windows
 
@@ -141,7 +141,8 @@ Color changes at once when the pointer comes. Something new waits until the poin
 
 | Movement | Where | How | Fault | Fixed in |
 |---|---|---|---|---|
-| The S arrives, sways and rests | `LogoView` | measured | See above, another window | 71a67d5 |
+| The S arrives in setup | `LogoView` | measured | None | |
+| The S of a new tab | `LogoView` | measured | It swayed for 14 seconds each time. The owner did not like it, so it stands still | 2026-12-25 |
 | The arc around the symbol of a chat at work | `WorkArcView` | measured, as the turning S it replaced | It ran on in a window nobody saw | 71a67d5 |
 | The light behind a new tab | `GlowView` | measured | It jumped when the window changed its keyboard | 71a67d5 |
 

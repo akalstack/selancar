@@ -113,7 +113,7 @@ final class GlowView: NSView {
 
     @objc nonisolated private func windowChanged() { Task { @MainActor in breathe() } }
 
-    /// A slow breath on a new tab in front. It rests after two, like the logo.
+    /// A slow breath on a new tab in front. It rests after two.
     private func breathe() {
         guard let layer = light.layer else { return }
         guard !isReduced, window?.occlusionState.contains(.visible) == true else {
@@ -126,7 +126,7 @@ final class GlowView: NSView {
         breath.values = [1, 1.09, 1]
         breath.timingFunctions = [CAMediaTimingFunction(name: .easeInEaseOut), CAMediaTimingFunction(name: .easeInEaseOut)]
         breath.duration = 7
-        breath.repeatCount = LogoLayerView.swells
+        breath.repeatCount = 2
         breath.preferredFrameRateRange = IdleMotion.frameRate
         layer.add(breath, forKey: "breath")
     }

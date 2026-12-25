@@ -7,14 +7,12 @@ final class LogoLayerView: SeenView {
         case still
         /// Plays once: the drops glide together, turn upright, go slightly too far and settle into the S.
         case settle
-        /// Rides a slow swell for a while, then rests.
-        case sway
     }
 
     private let turn = CALayer()
     private let lower = CAGradientLayer()
     private let upper = CAGradientLayer()
-    var motion = Motion.still { didSet { if motion != oldValue { motionChanged(from: oldValue) } } }
+    var motion = Motion.still { didSet { if motion != oldValue { motionChanged() } } }
     var isReduced = false {
         didSet {
             guard isReduced != oldValue else { return }
@@ -22,8 +20,6 @@ final class LogoLayerView: SeenView {
             play()
         }
     }
-    /// How often the sway repeats before the drops rest.
-    static let swells: Float = 2
 
     override var isFlipped: Bool { true }
     override var wantsUpdateLayer: Bool { true }
@@ -86,16 +82,10 @@ final class LogoLayerView: SeenView {
 
     // MARK: Motion
 
-    /// The sway begins once for each time somebody comes to it, in a window that is in use. It then runs out, also when they go
-    /// to another window: stopped halfway, the logo would jump.
+    /// It plays once for each time the logo comes into view.
     private var isOwed = false
 
     override func viewDidMoveToWindow() {
-        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
-        if let window {
-            NotificationCenter.default.addObserver(
-                self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
-        }
         isOwed = true
         super.viewDidMoveToWindow()
     }
@@ -105,17 +95,13 @@ final class LogoLayerView: SeenView {
         super.viewDidUnhide()
     }
 
-    @objc private func becameKey() { if motion == .sway { play() } }
-
     private func stop() { for part in [turn, lower, upper] { part.removeAllAnimations() } }
 
     /// For tests.
     var isPlaying: Bool { turn.animationKeys()?.isEmpty == false }
 
-    private func motionChanged(from old: Motion) {
+    private func motionChanged() {
         isOwed = true
-        // The words beside it fade already. It goes on meanwhile.
-        if old == .sway, motion == .still, isSeen { return }
         play()
     }
 
@@ -129,12 +115,6 @@ final class LogoLayerView: SeenView {
             isOwed = false
             stop()
             isReduced ? appear() : settle()
-        case .sway:
-            if isReduced { return stop() }
-            guard isOwed, turn.animation(forKey: "sway") == nil, IdleMotion.isAllowed(in: window) else { return }
-            isOwed = false
-            stop()
-            sway()
         }
     }
 
@@ -170,25 +150,6 @@ final class LogoLayerView: SeenView {
                 drop.add(animation, forKey: animation.keyPath)
             }
         }
-    }
-
-    /// Both drops move as one, so the S between them keeps its shape.
-    private func sway() {
-        let rotation = CAKeyframeAnimation(keyPath: "transform.rotation.z")
-        rotation.fillMode = .backwards
-        rotation.values = [0, -6, 0, 5, 0].map { $0 * Double.pi / 180 }
-        let rise = CAKeyframeAnimation(keyPath: "transform.translation.y")
-        rise.fillMode = .backwards
-        rise.values = [0, -2.5, 0, 2, 0]
-        for animation in [rotation, rise] {
-            animation.isAdditive = true
-            animation.calculationMode = .cubic
-            animation.duration = 7
-            animation.repeatCount = Self.swells
-            animation.preferredFrameRateRange = IdleMotion.frameRate
-        }
-        turn.add(rotation, forKey: "sway")
-        turn.add(rise, forKey: "rise")
     }
 
     // MARK: Shape

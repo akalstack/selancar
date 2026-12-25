@@ -136,7 +136,7 @@ Tests walk the tree of the real window, the one VoiceOver reads: every place of 
 | Three routines waiting, a new tab | 0.010 %, 0.2 |
 | Three routines waiting, hidden | 0.002 %, 0.1 |
 
-- **No animation is left running** in an idle window. The logo sways twice and rests, the cursor rests after ten seconds, and both stop when the window is covered.
+- **No animation is left running** in an idle window. The logo stands still, the light of a new tab breathes twice and rests, the cursor rests after ten seconds, and light and cursor stop when the window is covered.
 - **Low Power Mode:** the look for tabs that may sleep comes every five minutes instead of every minute, and the logo stays still. Movements stay as they are.
 - These numbers are the app itself. Pages have processes of their own, and what a site does there is the site's.
 

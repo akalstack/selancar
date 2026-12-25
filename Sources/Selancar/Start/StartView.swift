@@ -27,7 +27,7 @@ struct StartView: View {
                         .accessibilityAddTraits(.isHeader)
                 }
                 if tab.showsLogo {
-                    LogoView(motion: shell.view == .start ? .sway : .still)
+                    LogoView()
                         .frame(width: ShellLayout.startLogo, height: ShellLayout.startLogo)
                         .accessibilityElement()
                         .accessibilityLabel(say("New Tab"))

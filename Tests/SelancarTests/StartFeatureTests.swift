@@ -30,6 +30,16 @@ extension AppTests {
             try await until("the Gallery") { shell.store.activePage?.url?.isOwnPage == true }
         }
 
+        @Test func `the logo stands still, also when its window gets the keyboard`() async throws {
+            func logos(_ view: NSView) -> [LogoLayerView] {
+                (view as? LogoLayerView).map { [$0] } ?? view.subviews.flatMap(logos)
+            }
+            let content = try #require(window.contentView)
+            try await until("the logo") { !logos(content).isEmpty }
+            NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: window)
+            #expect(logos(content).allSatisfy { $0.motion == .still && !$0.isPlaying })
+        }
+
         @Test func `without AI nothing below the input needs it`() async throws {
             try await until("every feature") { shell.startFeatures == StartFeature.allCases }
             shell.ai.set(.none)
