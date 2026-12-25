@@ -4,6 +4,7 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -15,6 +16,8 @@ NINJA = '#!/bin/sh\necho build >>"$CHROMIUM_ROOT/did"\n[ ! -e "$CHROMIUM_ROOT/br
 GN = '#!/bin/sh\necho gn >>"$CHROMIUM_ROOT/did"\n'
 
 
+# The scripts use what only macOS has, such as caffeinate.
+@unittest.skipUnless(sys.platform == "darwin", "Chromium is only built on a Mac")
 class Fit(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

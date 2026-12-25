@@ -2,6 +2,9 @@ name: CI
 
 # GitHub's standard runners are free for public repositories, Macs too, five at a time. How this fits together is in
 # docs/testing.md.
+#
+# The limit of a job also runs while it waits for a Mac, and those with Xcode 27 are rare: 26 minutes on 2026-12-26. So it is
+# long for these jobs. A test that hangs is ended by the runner of the tests after three minutes.
 on:
   push:
     branches: [main]
@@ -70,7 +73,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rules != 'false' }}
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-mac
@@ -95,7 +98,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.core != 'false' }}
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-mac
@@ -119,7 +122,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-mac
@@ -159,7 +162,7 @@ jobs:
     needs: app
     if: ${{ !cancelled() && needs.app.result == 'success' }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
