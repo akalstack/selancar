@@ -437,12 +437,13 @@ struct ChoiceButton: View {
     var isCopied: Bool?
     let action: () -> Void
     @State private var isHovering = false
+    @Environment(\.isInFoot) private var isInFoot
 
     var body: some View {
         Button(action: action) {
             Group { if let isCopied { CopyWords(title: title, isCopied: isCopied) } else { Text(title) } }.words(13, .medium)
                 .foregroundStyle(isMain ? Theme.onAccent : Theme.ink)
-                .padding(.horizontal, 12).frame(height: 30)
+                .lineLimit(1).padding(.horizontal, 12).frame(maxWidth: isInFoot ? .infinity : nil).frame(height: 32)
                 .background(Rounded(8).fill(isMain ? Theme.accent : isHovering ? Theme.hover : Theme.field))
                 .overlay {
                     if !isMain, DisplayNeeds.shared.increasesContrast { Rounded(8).strokeBorder(Theme.strongEdge) }
@@ -451,6 +452,7 @@ struct ChoiceButton: View {
         }
         .buttonStyle(PressStyle(scale: 0.96))
         .onHover { isHovering = $0 }
+        .layoutValue(key: IsMainButton.self, value: isMain)
     }
 }
 

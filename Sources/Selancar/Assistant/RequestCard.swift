@@ -1,3 +1,4 @@
+import QuartzCore
 import SelancarCore
 import SelancarEngine
 import SwiftUI
@@ -20,6 +21,8 @@ struct CardActions {
     /// Opens a site's test for people over the page in view.
     var solve: () -> Void = {}
     var showTab: () -> Void = {}
+    /// The page it is about is in view, beside the card.
+    var isTabShown: () -> Bool = { false }
 }
 
 struct CardLanding {
@@ -106,19 +109,22 @@ struct RequestCard: View {
     }
 
     private static let radius: CGFloat = 14
+    /// The few distances every card has: inside its edge, between two parts, above its buttons, and between a heading and
+    /// its line.
+    static let inset: CGFloat = 16, part: CGFloat = 12, foot: CGFloat = 16, line: CGFloat = 4
 
     /// It stands out from everything else in a chat: a surface of its own that is nearer, and the shield of Selancar.
     private var card: some View {
         let isOpen = request.answer == nil
-        return HStack(alignment: .top, spacing: 12) {
-            // No set of a theme changes this one.
-            Image(systemName: "checkmark.shield.fill").font(.system(size: 15, weight: .medium))
-                .foregroundStyle(isOpen ? Theme.onAccent : Theme.accent).frame(width: 30, height: 30)
-                .background(Rounded(8).fill(isOpen ? Theme.accent : Theme.accent.opacity(0.13)))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    if isOpen, page != nil || request.waiting > 0 { place.padding(.bottom, 4) }
+        return VStack(alignment: .leading, spacing: Self.part) {
+            if isOpen, page != nil || request.waiting > 0 { place }
+            HStack(alignment: .top, spacing: Self.part) {
+                // No set of a theme changes this one.
+                Image(systemName: "checkmark.shield.fill").font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(isOpen ? Theme.onAccent : Theme.accent).frame(width: 30, height: 30)
+                    .background(Rounded(8).fill(isOpen ? Theme.accent : Theme.accent.opacity(0.13)))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Self.line) {
                     Text(heading).words(12, .semibold).foregroundStyle(Theme.accent).accessibilityHidden(true)
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         if let id = request.connector {
@@ -128,17 +134,18 @@ struct RequestCard: View {
                         }
                         Text(request.text).words(14, .semibold).foregroundStyle(Theme.ink)
                     }
-                    if !request.detail.isEmpty {
-                        Text(isTask ? say("AI says: “\(request.detail)”") : request.detail).words(13)
-                            .foregroundStyle(Theme.quiet)
-                    }
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                content
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            // What the AI says and what Selancar says are two parts.
+            if !request.detail.isEmpty {
+                Text(isTask ? say("AI says: “\(request.detail)”") : request.detail).words(13).foregroundStyle(Theme.quiet)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            content
         }
-        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Self.inset)
         .background {
             let shape = Rounded(Self.radius)
             if isOpen {
@@ -218,14 +225,47 @@ struct RequestCard: View {
     }
 }
 
-/// Beside each other, or below each other where there is no room.
+/// The foot of a card: see `ButtonFoot`.
 struct CardButtons<Buttons: View>: View {
     @ViewBuilder let buttons: Buttons
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) { buttons }
-            VStack(alignment: .leading, spacing: 8) { buttons }
+        // Together with the space between two parts.
+        FootLayout { buttons }.environment(\.isInFoot, true).padding(.top, RequestCard.foot - RequestCard.part)
+    }
+}
+
+extension EnvironmentValues {
+    /// Its button is as wide as its place there.
+    @Entry var isInFoot = false
+}
+
+nonisolated struct IsMainButton: LayoutValueKey { static let defaultValue = false }
+
+private nonisolated struct FootLayout: Layout {
+    private func places(_ buttons: Subviews, _ room: CGFloat?) -> [ButtonFoot.Place] {
+        ButtonFoot.places(
+            buttons.map { $0.sizeThatFits(.unspecified).width.rounded(.up) }, main: buttons.firstIndex { $0[IsMainButton.self] },
+            in: room ?? .infinity)
+    }
+
+    private func height(_ buttons: Subviews) -> CGFloat {
+        buttons.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let places = places(subviews, proposal.width), rows = CGFloat((places.map(\.row).max() ?? -1) + 1)
+        return CGSize(
+            width: places.map { $0.x + $0.width }.max() ?? 0,
+            height: rows * height(subviews) + max(0, rows - 1) * ButtonFoot.gap)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let height = height(subviews)
+        for place in places(subviews, proposal.width) {
+            subviews[place.index].place(
+                at: CGPoint(x: bounds.minX + place.x, y: bounds.minY + CGFloat(place.row) * (height + ButtonFoot.gap)),
+                proposal: ProposedViewSize(width: place.width, height: height))
         }
     }
 }
@@ -285,8 +325,8 @@ private struct AskCard: View {
 
     /// - Parameter said: On its way out of the card already, together with the question, which stays.
     private func card(isOpen: Bool, without said: String? = nil) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Group {
+        VStack(alignment: .leading, spacing: RequestCard.part) {
+            VStack(alignment: .leading, spacing: RequestCard.line) {
                 Label(say("AI asks"), sign: "bubble.left").words(12, .medium).foregroundStyle(Theme.quiet)
                     .accessibilityHidden(true)
                 Text(request.text).words(14, .semibold).foregroundStyle(Theme.ink)
@@ -300,7 +340,7 @@ private struct AskCard: View {
                 ownWords
             }
         }
-        .padding(14)
+        .padding(RequestCard.inset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Rounded(14).fill(Theme.field))
         .disabled(isSent)
@@ -395,14 +435,23 @@ struct Placed: ViewModifier {
 
 private struct YourTurnContent: View {
     let actions: CardActions
+    /// Done is where Show the Page just was. A second click meant for that one must not say that it is done.
+    @State private var shownAt = -1.0
 
     var body: some View {
+        let isShown = actions.isTabShown()
         CardNote(text: say("AI does not see this tab until you press Done, and never what you type there."))
         CardButtons {
-            ChoiceButton(title: say("Done"), isMain: true) { actions.turnDone(true) }
+            // The next thing to do is the main one.
+            if !isShown { ChoiceButton(title: say("Show the Page"), isMain: true, action: actions.showTab) }
+            ChoiceButton(title: say("Done"), isMain: isShown) {
+                if CACurrentMediaTime() - shownAt > 0.5 { actions.turnDone(true) }
+            }
             ChoiceButton(title: say("I Can’t"), isMain: false) { actions.turnDone(false) }
-            ChoiceButton(title: say("Show the Page"), isMain: false, action: actions.showTab)
         }
+        // The chat may be made anew beside the page.
+        .onAppear { if isShown { shownAt = CACurrentMediaTime() } }
+        .onChange(of: isShown) { if isShown { shownAt = CACurrentMediaTime() } }
     }
 }
 
@@ -531,7 +580,7 @@ private struct ConnectorContent: View {
     @State private var isBusy = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: RequestCard.line) {
             HStack(spacing: 8) {
                 ServiceIcon(mark: mark, size: 18)
                 Text(words.name).words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1)

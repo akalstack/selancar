@@ -124,6 +124,10 @@ extension ChatController {
             showTab: { [weak shell] in
                 guard let tab = request.tab.flatMap(TabID.init(text:)) else { return }
                 shell?.showForPerson(tab)
+            },
+            isTabShown: { [weak shell] in
+                guard let shell, shell.view == .page, let tab = request.tab.flatMap(TabID.init(text:)) else { return false }
+                return shell.store.activeID == tab || shell.store.tabs.split(of: shell.store.activeID)?.open.contains(tab) == true
             })
     }
 }
@@ -131,9 +135,7 @@ extension ChatController {
 extension ShellModel {
     /// The page AI asks about, with the chat beside it.
     func showForPerson(_ tab: TabID) {
-        guard let shell = profile.shell(of: tab) else { return }
-        shell.store.models[tab]?.isPanelOpen = true
-        if shell.store.tabs.activeID != tab { shell.store.select(tab, from: .pointer) }
-        if shell.view == .chat { shell.showPageForAI(in: tab) }
+        profile.model(tab)?.isPanelOpen = true
+        showPage(ofTask: tab, from: .pointer)
     }
 }
