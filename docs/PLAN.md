@@ -457,7 +457,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **Settings open in a tab,** the owner's wish of 2026-12-24, instead of a window of their own as decided the day before. So there is as much room as the browser has.
   - Command-comma, the menu and the command bar open it. When it is open already, that tab comes into view, also in another window. A link to one setting opens the right page.
   - Still native and in Selancar's look, not a web page. The pages stand on the left with small icons, instead of one bar with all names, and the settings on the right.
-  - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI, Macros and Gallery; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
+  - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI and Gallery; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
   - A large window gives more air, not longer lines: the settings stay in a column of at most about 760 points. Models, passwords, shortcuts and the Gallery may use more. In a narrow pane the list of pages becomes a menu.
   - **Choices show themselves.** Light or dark, themes, and where the tabs are, are small pictures of the Selancar window. The buttons of the toolbar are chosen from the buttons themselves. A choice changes the browser around the settings at once, so nobody has to imagine it.
   - **Calm rows.** A large title, small headings, and rows on the page with a fine line between them. No boxes around groups. Words for a choice, a switch for on and off, and one short line below only where the name is not enough.
@@ -1133,7 +1133,7 @@ Decided again on 2026-12-24, asked for by the owner: one good-looking place like
 
 **The page**
 - **One row on top:** the name, **Discover** and **Added** to switch between, search over everything, and **+** for a new theme or skill, a connector by address, a file or a GitHub address. The list on the left is the one of Settings, so there are never two lists side by side.
-- **What is shown** is chosen in one small menu below the cards: **All**, **Apps**, **Skills**, **Packages**, **Themes**, and **Macros** when there are some. With one kind chosen the cards go and the list begins at once. A link can open the Gallery with a kind chosen.
+- **What is shown** is chosen in one small menu below the cards: **All**, **Apps**, **Skills**, **Packages**, **Themes** and **Macros**. With one kind chosen the cards go and the list begins at once. A link can open the Gallery with a kind chosen.
 - **The cards** are calm dark or light areas in a color that fits, with the icon, the name, one line and a small drawing of our own that says what it is for. They stand still, and only the drawing moves a little under the pointer. No row of cards that runs by itself, and no button for something random. A list can be hidden with **Hide**, and comes back from the menu.
 - **Discover:** three large cards that are good to start with, two themes and **Make your own**, then **For the apps you use** with their icons, then short lists by what people want to do. Chosen by hand, the same for everybody. Nothing about the person is counted or sent.
 - **An app's page is a package,** such as GitHub: its connector and its skills together, set up in one go (the owner, 2026-12-24).
@@ -1154,6 +1154,14 @@ Decided again on 2026-12-24, asked for by the owner: one good-looking place like
 - **One page for each item,** the same before and after adding it: a large icon, the button, who made it, where it works, who checked it, an example that can be tried, what AI may do by itself and what it asks first, and for a skill **What it tells AI** in full.
 - **Added:** first what needs the person, such as signing in again or an update with its changes, then the theme in use, connectors with their state, and skills with a switch for this profile.
 - In a narrow window a page takes the whole width, with Back. All of it works with the keyboard and VoiceOver.
+
+**Macros have one place, here** (the owner, 2026-12-25: "macros now have multiple place"). The page **Macros** in Settings is gone, because the Gallery stands in the same list and both showed the same rows.
+- **Added,** with **Macros** chosen, has the person's own ones: switch for this profile, when and where it runs, and in the menu Edit, Make a Routine, Save as File and Remove. The sites where one is paused are on its own page.
+- **Discover,** with **Macros** chosen, has the ready ones. One that was added says **Added** there and leads to its page. No macro stands twice in one view.
+- **New Macro** and **From a File** are behind the **+** at the top, as for all other kinds.
+- The one line about what a macro may never do stands above the list, once.
+- **Where macros are used stays:** the menu of a button on a page, the command window, the mark in the address bar, routines and chats. These start or pause one, and **Manage** there leads to the Gallery. An old link to the page in Settings and its search results open the new place.
+- **With AI off** the Gallery stays in Settings and shows what works without it: themes, and macros without an Ask AI step.
 
 **Packages for a kind of work**
 Decided on 2026-12-24 by the owner, after Claude's package "Engineering". It replaces the no from earlier that day. One package brings the skills of a job and connects the tools it needs.
@@ -2108,6 +2116,7 @@ Needs the Chromium version, after Stage 4AG and before 4AD. See **For people who
 ### Stage 4AJ: One Gallery, inside Settings
 After Stage 4AH and before 4AI. See **Gallery** and **Apps in the Gallery**.
 
+- Macros only in the Gallery, without their own page in Settings
 - The Gallery as an entry of Settings with **Discover**, **Added**, search, the menu of kinds and the cards; every way to it leads there, and its own tab and its own list on the left are gone
 - The word **Apps** everywhere, and the order and the true buttons of their list
 - The rules of each service on the list, read and noted with their address, and the entries that follow from them
