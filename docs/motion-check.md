@@ -20,10 +20,10 @@ The commit is where a fault was fixed. "None" means no fault was found.
 
 | Movement | Where | How | Fault | Fixed in |
 |---|---|---|---|---|
-| The AI panel opens and closes, by click and by keyboard | `StageView`, `ChatSurface` | measured | The page was laid out before or after the panel, and flashed | 18fa15d |
+| The AI panel opens and closes, by click and by keyboard, in about 0.2 s since 2026-12-25 | `StageView`, `ChatSurface` | measured with the slower spring | The page was laid out before or after the panel, and flashed | 18fa15d |
 | The sidebar opens and closes, left and right | `StageView` | measured | The same | 18fa15d |
 | The sidebar looks in from the edge | `StageView.peek` | measured | None | |
-| A pinned tab, or pages side by side, is chosen in the list | `TabStrip.field` | measured | The highlight of the list traveled to it and lay on its background | 803be8f |
+| A pinned tab, or pages side by side, is chosen in the list | `TabStrip.field` | measured | The highlight of the list traveled to it and lay on its background. There is no such highlight since 2026-12-25 | 803be8f |
 | The tabs move to the top and back | `StageView.fitTabs` | measured | They lay over the address on their way | 18fa15d |
 | A page changes its size | `PageBlend`, `PageHost` | measured | A dark strip beside it, and new words cut at once at the right | 18fa15d |
 | A real page with a bar at its top, or wider than the window, grows | `PageBlend` | measured | The new strip was white for 40 to 80 ms | 9c68f19 |
@@ -48,7 +48,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | Movement | Where | How | Fault | Fixed in |
 |---|---|---|---|---|
 | To a tab with the same chat, another chat, no chat, a full chat, a list of tasks, pages side by side, a new tab, a sleeping tab | `StageView.arrange` | measured | Chat, address, light, AI button and new tab faded for 170 ms each time | 18fa15d |
-| The mark in the tab list glides | `TabStrip` | measured | None | |
+| The background of the chosen tab | `TabStrip` | test written, not measured yet | None by design. It no longer travels: it is behind the new tab in the same picture as the page (the owner, 2026-12-25). A name keeps its weight, ink and place | |
 | The text in the input | `InputBarView` | measured | It came one picture late | 18fa15d |
 | The old page until the new one is drawn | `PageHostView.swap` | measured | None. It stays about one picture | |
 | Another window, or back from another app | `LogoView`, `GlowView` | measured | The S and the light jumped back, and began anew each time. The S stands still since 2026-12-25 | 71a67d5 |
@@ -111,7 +111,7 @@ What shows for one thing, and then for another. The tests are in `NextOneTests` 
 |---|---|---|---|---|
 | The names of two buttons | `HoverLabels` | measured | It slid over and faded in anew | 984b53c |
 | A covered page, on the way to another tab | `PageHost` | measured | It was seen for a moment | 984b53c |
-| A pinned tab after an ordinary one | `TabStrip` | measured | The highlight lay on its background. With tabs on top it still did, until 2026-12-25 | 803be8f |
+| A pinned tab after an ordinary one | `TabStrip` | test written, not measured yet | The highlight lay on its background. With tabs on top it still did, until it went on 2026-12-25 | 803be8f |
 | What a site asks, a password, the find bar, with another tab | `PageTools` | measured | They slid and faded for 200 ms, although only the tab was another one | f9a2148 |
 | The input of a new tab, its button and what goes with a question, with another tab | `InputBarView`, `StartView` | read only | They faded, although only the tab was another one | see git log |
 | The ring of a page that loads, with another tab | `AddressSite` | read only | It closed over the icon of the next page | see git log |

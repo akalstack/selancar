@@ -109,7 +109,7 @@ struct TabArea: View {
             ScrollView(isVertical ? .vertical : .horizontal) {
                 TabStrip(
                     shell: shell, arrangement: arrangement(in: area.size), visible: visible(in: area.size), place: place,
-                    scroller: scroller, isCut: isCut, jumps: jumps
+                    scroller: scroller, isCut: isCut
                 )
                 .padding(.trailing, -end)
                 .modifier(LiveOffset(offset: CGPoint(x: 0, y: scroller.slide), live: nil, name: "list"))

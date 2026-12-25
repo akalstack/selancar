@@ -109,7 +109,7 @@ SF Symbols at 14 points, regular, in a quieter ink. The pointer brings the full 
 | At rest | No background |
 | Below the pointer | `hover`, and full ink |
 | Pressed | A little smaller, at once |
-| Chosen | `highlight`, and medium words |
+| Chosen | `highlight`. The words stay as they are |
 | Reached by keyboard | A ring in the accent color. A click never brings it |
 | Off | A quarter of the ink |
 

@@ -202,14 +202,14 @@ extension AppTests {
                 if to == "asleep" { #expect(await store.sleep([sleeper]).count == 1) }
                 let before = self.layout.view == .page ? self.layout.page : .null
                 let film = try await Film.take(of: window, seconds: 0.25) { store.select(tabs[to]!, from: .pointer) }
-                // The mark in the list glides, and the old page stays until the new one is drawn.
-                let hidden = [window.stage.tabs.frame, before, self.layout.view == .page ? self.layout.page : .null]
+                // The old page stays until the new one is drawn. The background in the list is there with the first picture.
+                let hidden = [before, self.layout.view == .page ? self.layout.page : .null]
                 #expect(film.between(without: hidden.map { $0.insetBy(dx: -8, dy: -8) }) == [], "to \(to)")
                 await window.rest()
             }
         }
 
-        /// What has a background of its own changes its color where it is. Only between ordinary tabs something travels.
+        /// The background of the chosen tab never travels, also from and to a tab that has one of its own.
         @Test(arguments: TabLayout.allCases) func `a pinned tab keeps its background when it is chosen`(
             _ layout: TabLayout
         ) async throws {
@@ -225,9 +225,7 @@ extension AppTests {
                 store.select(from, from: .keyboard)
                 await window.rest()
                 let film = try await Film.take(of: window, seconds: 0.5) { store.select(to, from: .pointer) }
-                // A little around them for the shadow of an ordinary tab.
-                let two = try [from, to].map { try place($0).insetBy(dx: -8, dy: -8) }
-                #expect(film.between(in: list, without: two) == [], "\(layout), between them")
+                #expect(film.between(in: list) == [], "\(layout), there at once")
                 for id in [from, to] {
                     #expect(film.flashes(in: try place(id)) == [], "\(layout), only from one color to the other")
                 }

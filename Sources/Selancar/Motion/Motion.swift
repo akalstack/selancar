@@ -16,18 +16,16 @@ struct MotionToken {
     static let picker = MotionToken(response: 0.24, damping: 0.92)
     static let toggle = MotionToken(response: 0.24, damping: 0.86)
 
-    // Tabs. The edge of the highlight that leads is quicker than the one that follows,
-    // so the highlight stretches while it travels.
-    static let highlightLead = MotionToken(response: 0.26, damping: 0.88)
-    static let highlightTrail = MotionToken(response: 0.40, damping: 0.88)
-    static let neighbors = MotionToken(response: 0.34, damping: 0.82)
+    // Tabs. Going to another one moves nothing: its background is there with the page.
+    /// They make room for a new one and close up again, in under 0.2 seconds as it is seen.
+    static let neighbors = MotionToken(response: 0.18, damping: 1)
     static let drop = MotionToken(response: 0.36, damping: 0.74)
 
     // Surfaces
     /// Pages make room for another one, trade places and close up again.
     static let makeRoom = MotionToken(response: 0.34, damping: 0.94)
-    /// The sidebar from the left and the AI panel from the right.
-    static let slide = MotionToken(response: 0.30, damping: 0.95)
+    /// The sidebar from the left and the AI panel from the right, always alike. About 0.2 seconds as it is seen.
+    static let slide = MotionToken(response: 0.20, damping: 1)
     /// The input from the center of a new tab to the bottom of its chat, and back.
     static let send = MotionToken(response: 0.38, damping: 0.88)
     /// A page and a chat trade places.
@@ -62,11 +60,11 @@ struct MotionToken {
     /// The name of a site between the middle of the address bar and its edge.
     static let glide = 0.18
     /// Buttons and names that change while a large surface moves.
-    static let dissolve = 0.26
+    static let dissolve = 0.18
     /// Hides the one moment where the web page changes its layout.
     static let pageCrossfade = 0.2
     /// Softens the one moment where a transcript wraps its lines for a new width.
-    static let rewrap = 0.24
+    static let rewrap = 0.18
 }
 
 enum ActionOrigin { case pointer, keyboard }

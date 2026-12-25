@@ -14,8 +14,6 @@ struct TabStrip: View {
     let scroller: ListScroller
     /// There are more tabs on top than fit. The buttons after them then stand beside the list and do not scroll.
     var isCut = false
-    /// The bar has another width with this tab, so nothing travels there.
-    var jumps = false
 
     private var store: BrowserStore { shell.store }
     @Environment(MotionSettings.self) private var motion
@@ -73,12 +71,10 @@ struct TabStrip: View {
         let _ = WorkCount.built("TabStrip")
         let outline = outline
         let (frames, joining) = framesNow(outline)
-        let earlier = earlierTabs(outline)
         ZStack(alignment: .topLeading) {
             groupFields(outline, frames)
             AIItem(.chat, "tab.group", shell.ai) { SharedChatGroups(shell: shell, frames: frames) }
-            highlight(outline, frames)
-            ForEach(outline.allUnits.filter { needsField($0) && isBuilt($0, frames) }) { unit in field(unit, frames) }
+            ForEach(outline.allUnits.filter { needsField($0.tabs) && isBuilt($0, frames) }) { unit in field(unit, frames) }
             if let target, let frame = frames.rows[.unit(target.unit.id)] {
                 JoiningIcons(shell: shell, tabs: target.held, places: joining, row: frame)
             }
@@ -87,8 +83,9 @@ struct TabStrip: View {
                     let frame = frames.tabs[tab.id]
                 {
                     cell(
-                        tab, model: model, row: row, frame: frame, unit: unit, frames: frames
-                    )
+                        tab, model: model, row: row, frame: frame, unit: unit, frames: frames,
+                        // A part of the tab, so it is there with the page and goes where the tab goes.
+                        hasCard: tab.id == store.activeID && !needsField(outline.tabs(of: row)))
                 }
             }
             ForEach(outline.rows.filter { if case .group = $0 { true } else { false } }, id: \.id) { row in
@@ -154,11 +151,6 @@ struct TabStrip: View {
 
     private func isBuilt(_ unit: TabOutline.Unit, _ frames: TabFrames) -> Bool { unit.tabs.contains { isBuilt($0, frames) } }
 
-    private func earlierTabs(_ outline: TabOutline) -> Set<TabID> {
-        guard store.isEarlierOpen, let index = outline.rows.firstIndex(where: { $0.id == .earlier }) else { return [] }
-        return Set(outline.rows[index...].flatMap { if case .unit(let unit) = $0 { unit.tabs } else { [TabID]() } })
-    }
-
     // MARK: Places
 
     /// Where something in a held item is: the pointer and the place in the item. The others lie in a stack behind it.
@@ -193,9 +185,9 @@ struct TabStrip: View {
     // MARK: Fields
 
     /// Pinned tabs, pages side by side, selected tabs and whatever is lifted lie on a field of their own.
-    private func needsField(_ unit: TabOutline.Unit) -> Bool {
-        unit.tabs.count > 1 || isTile(unit.tabs) || unit.tabs.contains(where: store.selection.ids.contains)
-            || cardOwner.map(unit.tabs.contains) == true || isLifted(unit.id)
+    private func needsField(_ unit: [TabID]) -> Bool {
+        hasGround(unit) || unit.contains(where: store.selection.ids.contains)
+            || cardOwner.map(unit.contains) == true || unit.first.map(isLifted) == true
     }
 
     /// It always has a background, so being chosen only changes the color of that one.
@@ -205,11 +197,13 @@ struct TabStrip: View {
     private func field(_ unit: TabOutline.Unit, _ frames: TabFrames) -> some View {
         let frame = frames.rows[.unit(unit.id)] ?? .zero
         let spot = spot(of: unit.tabs, frame: frame, unit: frame)
-        let hasCard = cardOwner.map(unit.tabs.contains) == true || isLifted(unit.id)
+        // The open tab keeps its background when it is selected with others or lifted.
+        let isOpen = !hasGround(unit.tabs) && unit.tabs.first == store.activeID
+        let hasCard = cardOwner.map(unit.tabs.contains) == true || isLifted(unit.id) || isOpen
         let isSelected = store.selection.ids.count > 1 && store.selection.ids.contains(unit.id)
         return ZStack {
             if hasGround(unit.tabs) {
-                TabGround(isChosen: unit.tabs.count == 1 && unit.tabs.first == store.activeID, isSoft: store.highlightGlides)
+                TabGround(isChosen: unit.tabs.count == 1 && unit.tabs.first == store.activeID)
             }
             TabCard(isLifted: isLifted(unit.id)).opacity(hasCard ? 1 : 0)
             // On the glow of a profile it would be too dark for its text, so it has the plain ground below it.
@@ -229,7 +223,8 @@ struct TabStrip: View {
         .zIndex(isLifted(unit.id) ? 10 - Double(min(spot.depth, 3)) * 2 : 0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .transition(.opacity)
+        // Its tab has the same background until then, so nothing fades there.
+        .transition(isOpen ? .identity : .opacity)
     }
 
     private func groupFields(_ outline: TabOutline, _ frames: TabFrames) -> some View {
@@ -255,7 +250,8 @@ struct TabStrip: View {
     // MARK: Items
 
     private func cell(
-        _ tab: BrowserTab, model: TabModel, row: TabOutline.RowID, frame: CGRect, unit: CGRect, frames: TabFrames
+        _ tab: BrowserTab, model: TabModel, row: TabOutline.RowID, frame: CGRect, unit: CGRect, frames: TabFrames,
+        hasCard: Bool
     ) -> some View {
         let spot = spot(of: [tab.id], frame: frame, unit: unit)
         let isAway = held?.isAway == true && held?.tabs.contains(tab.id) == true
@@ -270,6 +266,7 @@ struct TabStrip: View {
         .background {
             if store.litID == tab.id { Rounded(corner).fill(Theme.accent.opacity(0.24)).transition(.opacity) }
         }
+        .background { if hasCard { TabCard(isLifted: false).transition(.identity) } }
         .opacity(isAway ? 0.35 : spot.depth > 0 ? 0 : 1)
         // Two offsets: the first is the pointer and never animates during a drag, the second is the
         // grip and animates when the tab changes shape. Settling, both run on one spring.
@@ -319,19 +316,6 @@ struct TabStrip: View {
         .gesture(dragGesture(.group(id), tab: nil, frame: frame), including: store.renamedGroup == id ? .subviews : .all)
         .contextMenu { GroupMenu(shell: shell, id: id) }
         .transition(.opacity)
-    }
-
-    // MARK: Highlight
-
-    @ViewBuilder
-    private func highlight(_ outline: TabOutline, _ frames: TabFrames) -> some View {
-        // It neither travels to what has a background of its own nor comes from there. It fades where it is.
-        if let id = store.activeID, let row = outline.row(of: id), let frame = frames.rows[row], !hasGround(outline.tabs(of: row))
-        {
-            TabHighlight(rect: frame, glides: store.highlightGlides && !jumps, scale: scale(of: id))
-                .opacity(cardOwner.map(outline.tabs(of: row).contains) == true || isLifted(id) ? 0 : 1)
-                .transition(.opacity)
-        }
     }
 
     // MARK: Pressing
@@ -736,47 +720,9 @@ final class ListPlace {
     }
 }
 
-/// The one highlight behind the active tab. Each edge has its own spring while it travels.
-private struct TabHighlight: View {
-    let rect: CGRect
-    let glides: Bool
-    let scale: CGFloat
-    @Environment(MotionSettings.self) private var motion
-    @State private var previous: CGRect = .zero
-
-    var body: some View {
-        let _ = WorkCount.built("TabHighlight")
-        let movesDown = rect.minY >= previous.minY, movesRight = rect.minX >= previous.minX
-        AnimatedValue(name: "highlight.top", value: rect.minY, animation: spring(leads: !movesDown)) { top in
-            AnimatedValue(name: "highlight.bottom", value: rect.maxY, animation: spring(leads: movesDown)) { bottom in
-                AnimatedValue(name: "highlight.left", value: rect.minX, animation: spring(leads: !movesRight)) { left in
-                    AnimatedValue(name: "highlight.right", value: rect.maxX, animation: spring(leads: movesRight)) { right in
-                        TabCard(isLifted: false)
-                            .frame(width: max(0, right - left), height: max(0, bottom - top))
-                            .scaleEffect(scale)
-                            .animation(motion.move(scale == 1 ? .pressUp : .pressDown), value: scale)
-                            .offset(x: left, y: top)
-                    }
-                }
-            }
-        }
-        .onChange(of: rect, initial: true) { _, new in previous = new }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-
-    /// Nil keeps the animation of the change itself, so the highlight stays with a tab that moves.
-    private func spring(leads: Bool) -> Animation? {
-        guard glides, motion.effects != .reduced else { return nil }
-        return motion.move(leads || motion.effects == .lighter ? .highlightLead : .highlightTrail)
-    }
-}
-
 /// The background of a pinned tab, or the field of pages side by side.
 private struct TabGround: View {
     let isChosen: Bool
-    /// Not by keyboard, where the switch is there at once.
-    let isSoft: Bool
     @Environment(\.profileColor) private var profileColor
     @Environment(\.tabCorner) private var corner
 
@@ -785,7 +731,8 @@ private struct TabGround: View {
         Rounded(corner)
             .fill(isChosen ? Theme.highlight(of: profileColor) : Theme.field)
             .strokeBorder(isMarked ? Theme.accent : .clear, lineWidth: 1.5)
-            .animation(isSoft ? .easeOut(duration: 0.12) : nil, value: isChosen)
+            // There with the page, also while the list moves for something else.
+            .animation(nil, value: isChosen)
     }
 }
 
@@ -806,35 +753,6 @@ private struct TabCard: View {
             .shadow(
                 color: .black.opacity(motion.effects == .full ? (isLifted ? 0.24 : 0.10) : 0),
                 radius: isLifted ? 9 : 2, y: isLifted ? 5 : 1)
-    }
-}
-
-/// Hands the animated value to its content on every frame, with its own animation if it has one.
-private struct AnimatedValue<Content: View>: View {
-    let name: String
-    let value: CGFloat
-    let animation: Animation?
-    @ViewBuilder let content: (CGFloat) -> Content
-
-    var body: some View {
-        Reader(name: name, value: value, content: content)
-            .transaction(value: value) { if let animation { $0.animation = animation } }
-    }
-
-    private struct Reader: View, Animatable {
-        let name: String
-        var value: CGFloat
-        let content: (CGFloat) -> Content
-
-        var animatableData: CGFloat {
-            get { value }
-            set { value = newValue }
-        }
-
-        var body: some View {
-            let _ = MotionProbe.record(name, value)
-            content(value)
-        }
     }
 }
 
@@ -945,6 +863,7 @@ private struct TabCell: View {
                         : isHovering && !isActive && !isDragging ? Theme.hover(of: shell.profileColor) : .clear
                 )
                 .strokeBorder(isRaised && DisplayNeeds.shared.increasesContrast ? Theme.accent : .clear, lineWidth: 1.5)
+                .animation(nil, value: isActive)
         }
         .overlay {
             GeometryReader { tab in

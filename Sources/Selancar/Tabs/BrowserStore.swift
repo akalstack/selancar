@@ -269,9 +269,6 @@ final class BrowserStore {
     /// Tabs from one search or page that could be a group.
     private(set) var suggestion: TabSuggester.Suggestion?
     private(set) var models: [TabID: TabModel] = [:]
-    /// True when the last change was a click on another tab: the highlight travels on its own.
-    /// False when the highlight belongs to a tab that moves: it stays with the tab.
-    private(set) var highlightGlides = false
 
     /// The tabs that were in view, newest first.
     @ObservationIgnored private(set) var recentIDs: [TabID] = []
@@ -449,7 +446,7 @@ final class BrowserStore {
     @discardableResult
     func openNewTab(from origin: ActionOrigin) -> TabID {
         let opener = tabs.activeID
-        let id = change(.neighbors, from: origin, glides: true) {
+        let id = change(.neighbors, from: origin) {
             let id = tabs.open(url: nil)
             models[id] = TabModel(id: id, place: .newTab)
             return id
@@ -602,7 +599,7 @@ final class BrowserStore {
     /// A pinned site that loads when it is first looked at.
     func addSleeping(_ url: URL, title: String, asApp: Bool = true) {
         guard !tabs.tabs.contains(where: { $0.url == url }) else { return }
-        change(.neighbors, from: .pointer, glides: false) {
+        change(.neighbors, from: .pointer) {
             let id = tabs.open(url: url, title: title, activate: false)
             if asApp { tabs.setHome(url, id) }
             models[id] = TabModel(id: id, place: .page)
@@ -686,7 +683,7 @@ final class BrowserStore {
         page.delegate = self
         page.linkCatcher = linkCatcher
         let model = PageModel(engine: page)
-        let id = change(.neighbors, from: origin, glides: activate) {
+        let id = change(.neighbors, from: origin) {
             let id = tabs.open(url: url, title: model.title, opener: opener, origin: source, task: task, activate: activate)
             models[id] = TabModel(id: id, place: .page, page: model)
             return id
@@ -718,7 +715,7 @@ final class BrowserStore {
             moving.downloads[id] = downloads.removeValue(forKey: id)
             models[id]?.page?.engine.delegate = nil
         }
-        change(.neighbors, from: .keyboard, glides: false) {
+        change(.neighbors, from: .keyboard) {
             tabs.close(ids, remembers: false)
             for id in ids { moving.models[id] = models.removeValue(forKey: id) }
             if tabs.tabs.isEmpty {
@@ -739,7 +736,7 @@ final class BrowserStore {
     /// - Parameter keepsTasks: The tasks of these tabs move along. Otherwise the person has them now.
     func take(_ moving: Moving, activates: Bool = true, keepsTasks: Bool = false) {
         let before = tabs.activeID
-        change(.neighbors, from: .keyboard, glides: false) {
+        change(.neighbors, from: .keyboard) {
             tabs.take(moving.tabs, split: moving.split, activates: activates, keepsTasks: keepsTasks)
             for (id, old) in moving.models {
                 // A new one, so that nothing of the old window holds on to the page.
@@ -801,7 +798,7 @@ final class BrowserStore {
     }
 
     private func keep(_ peek: Peek, activates: Bool, from origin: ActionOrigin) {
-        change(.neighbors, from: origin, glides: activates) {
+        change(.neighbors, from: origin) {
             _ = tabs.open(
                 peek.id, url: peek.url, title: peek.title, opener: tabs[peek.opener] == nil ? nil : peek.opener,
                 origin: peek.origin, activate: activates)
@@ -851,7 +848,7 @@ final class BrowserStore {
         // A new tab that was never used does not come back.
         let used = gone.filter { models[$0]?.page != nil || tabs[$0]?.url != nil }
         let pages = ids.compactMap { models[$0]?.page }, leaving = gone.compactMap { models[$0] }
-        change(.neighbors, from: origin, glides: before.map(ids.contains) ?? false) {
+        change(.neighbors, from: origin) {
             for id in apps {
                 tabs.leave(id)
                 models[id]?.page = nil
@@ -882,7 +879,7 @@ final class BrowserStore {
     func reopen(from origin: ActionOrigin) {
         guard tabs.canReopen else { return }
         let before = tabs.activeID
-        let ids = change(.neighbors, from: origin, glides: true) {
+        let ids = change(.neighbors, from: origin) {
             let ids = tabs.reopen()
             for id in ids { models[id] = TabModel(id: id, place: .page) }
             return ids
@@ -893,7 +890,7 @@ final class BrowserStore {
 
     /// Undoes one closing, also when more was closed since. The tab in view stays.
     func reopen(_ ids: Set<TabID>) -> Bool {
-        let back = change(.neighbors, from: .pointer, glides: false) {
+        let back = change(.neighbors, from: .pointer) {
             let back = tabs.reopen(ids)
             for id in back { models[id] = TabModel(id: id, place: .page) }
             return back
@@ -916,13 +913,15 @@ final class BrowserStore {
     func selectNeighbor(offset: Int) { select(from: .keyboard) { $0.selectNeighbor(offset: offset) } }
 
     private func select(from origin: ActionOrigin, _ body: (inout TabList) -> Void) {
-        let before = tabs.activeID
-        if origin == .keyboard {
-            highlightGlides = false
+        let before = tabs.activeID, order = outline.rows
+        var next = tabs
+        body(&next)
+        // Only the background changes, at once. An earlier tab still makes its way back into the list.
+        if origin == .keyboard || next.outline(isEarlierOpen: isEarlierOpen).rows == order {
             body(&tabs)
             tellEngine()
         } else {
-            change(.highlightLead, from: origin, glides: true) { body(&tabs) }
+            change(.neighbors, from: origin) { body(&tabs) }
         }
         if tabs.activeID != before { didChangeView() }
     }
@@ -935,7 +934,7 @@ final class BrowserStore {
     func arrange(
         _ token: MotionToken = .neighbors, from origin: ActionOrigin = .pointer, _ body: (inout TabList) -> Void
     ) {
-        change(token, from: origin, glides: false) { body(&tabs) }
+        change(token, from: origin) { body(&tabs) }
         refreshSuggestion()
     }
 
@@ -1003,9 +1002,8 @@ final class BrowserStore {
     }
 
     private func change<Result>(
-        _ token: MotionToken, from origin: ActionOrigin, glides: Bool, _ body: () -> Result
+        _ token: MotionToken, from origin: ActionOrigin, _ body: () -> Result
     ) -> Result {
-        highlightGlides = glides && origin == .pointer
         let id = tabs.activeID, split = tabs.split(of: id)
         let result = withAnimation(motion.move(token, from: origin), body)
         tellEngine()
@@ -1146,7 +1144,7 @@ final class BrowserStore {
 
     func add(_ imported: ImportedData) -> Int {
         var count = 0
-        change(.neighbors, from: .pointer, glides: false) {
+        change(.neighbors, from: .pointer) {
             let ids = tabs.add(imported)
             for id in ids { models[id] = TabModel(id: id, place: .page) }
             count = ids.count
@@ -1370,7 +1368,7 @@ extension BrowserStore: PageEngineDelegate {
         let others = tabs.tabs.filter { $0.id != id }
         let places = others.indices.filter { models[others[$0].id]?.page != nil } + [others.count]
         let place = places[min(index, places.count - 1)]
-        change(.neighbors, from: .pointer, glides: false) { tabs.move(id, toIndex: place, isPinned: isPinned) }
+        change(.neighbors, from: .pointer) { tabs.move(id, toIndex: place, isPinned: isPinned) }
     }
 }
 
