@@ -1269,14 +1269,45 @@ Decided on 2026-12-23. Claude Code in a terminal, Codex, OpenCode, Ramu and othe
 - **Selancar's tools for it:** reading, moving and acting on pages, and running the person's skills and macros. Settings, chats and notes are not included.
 
 ### Replay
-Decided on 2026-12-23. After a task, the person can look at what AI did, step by step, with a small picture of the page for each step.
+Decided on 2026-12-23, and made new on 2026-12-25 after the owner tried it: like Jam (jam.dev), as a film with the pointer and smooth movement, and with a better design. After a task, the person can watch what AI did.
 
-- **Where:** a **Replay** button at the end of a task, in past chats, in the runs of a routine, and for other AI apps.
-- **Shows:** the picture with a mark where AI clicked or typed, the action in plain words, the site, and which cards were answered. Play it, or go step by step with the arrow keys.
-- **Useful next steps:** open the page again, make a macro from these steps, or write down what went wrong.
-- **Kept only on this Mac,** apart for each profile, and never sent to an AI or anybody else. Password, card and private fields are covered before a picture is saved.
-- **Never in private windows.** One switch turns pictures off. They are removed after 14 days or when they reach a size limit, and with the chat they belong to.
-- **Light:** taken in the background, so the task does not get slower.
+**A film that is built, not recorded**
+- It plays like a video: pictures of the page, and over them the pointer of AI, its clicks, its typing and its scrolling, drawn by Selancar from what was noted while AI worked.
+- **Why no recorded video:** Selancar covers private parts in every single picture before it is saved, and keeps none when the page does not hold still. A running video cannot promise that. It would also need far more room and power, and make tasks in the background slower. The built film is sharp, small, and nobody waits while AI loads or thinks.
+- **It never invents anything.** Only what was noted moves. A small line in the menu says "Built from pictures of each step". A step without a picture says why, such as "The page kept moving, so there is no picture", and is not shown as if there were one.
+
+**What moves**
+- **The pointer** is the one AI has while it works. It glides to its target in one calm curve, slower for a long way but never more than half a second, and stands still before it presses. A click is one soft ring, and the target lights up.
+- **Typing** appears in the field letter by letter, at most a second for a long text. Covered text appears as dots, always the same number.
+- **Scrolling** moves the page from one picture to the next when both show the same part. Otherwise it is a short fade.
+- **Reading:** a soft light passes once over the part that AI read, or stands on the lines the answer quotes. So "Read" is not just a picture that stands there.
+- **Another page** comes with a short fade, and the address above changes with it. Another tab is named there too.
+- **A question or a card** is shown as it was, with the answer of the person, for as long as it takes to read.
+- **Waiting is left out.** Where AI waited or thought, a small gap in the line at the bottom says how long it was. Twenty steps take about 40 seconds.
+- With Reduce Motion each step stands there finished, without gliding.
+
+**The view**
+- **It opens in a tab,** beside the chat or alone, no longer in a window of its own. The page stands on the left and the steps on the right, where the chat is as well. In a narrow place the steps are below.
+- **The page** has a slim bar above with the icon of the site and its address, so it is clear where this happened. It uses the room there is, but is never shown larger than it is sharp.
+- **One line at the bottom** for the whole task, divided into parts, one for each site, with small marks for clicks, typing, questions and problems. Under the pointer a mark shows its picture and words, and dragging goes through the film directly. Beside it: play, one step back and on, the speed (1, 2, 4) and full size.
+- **The words of the step** stand once, below the page: "Clicked Return policy". Site and time are beside it, quiet.
+- **The steps are grouped,** so that 21 rows become a story: first what the person asked, then a part for each site with its icon, at the end the answer. The same step several times is one row, "Read Terms and Conditions, 3 times", which opens. Pages that were only passed on the way are not rows. Each kind has its own small symbol: opened, read, clicked, typed, searched, asked.
+- **Film and list are one:** the row that plays is marked and stays in view, unless the person scrolls. A click on a row goes there and pauses.
+- **Covered parts** are a calm area in the color of the page around it, with a small lock and "Covered", never a hard gray block and never a blur, because a blur can be undone. What is covered is not more than needed.
+- **From the chat:** a click on a step in an answer opens the film at that step. The Replay button shows the first picture small under the pointer.
+- **Keys:** space plays, left and right go by step, Home and End to both ends, J, K and L as in video apps, Escape closes. VoiceOver reads the steps as a list and does not need the film.
+
+**What can be done with it**
+- **Open Page** and **Make a Macro** stay in view for the step. **Save as Video** and **What Went Wrong** are in the menu.
+- **Save as Video** makes an MP4 on this Mac, with the pointer, the words and the address, from the same covered pictures. Before it saves, it says which sites are in it and asks the person to look through it once. The person can leave out steps. Only the person can start it, never AI, a macro or another app, and nothing is uploaded.
+
+**What is kept**
+- **Sharper pictures:** as many points as the page has on a normal screen, up to 1,600 in width, instead of 900 that were drawn larger. Before and after a step that changes the page, and one for each part that was scrolled to. A picture that is the same as the last one is not kept twice.
+- **Also noted:** where the pointer came from and went, the field and how much was typed, how far was scrolled, which lines were read, and the times. Typed words are kept only where the chat shows them already.
+- **Kept only on this Mac,** apart for each profile, and never sent to an AI or anybody else. Password, card and private fields are covered before a picture is saved, and the notes follow the same rule.
+- **Never in private windows.** One switch turns pictures off. They are removed after 14 days or above 200 MB, the oldest first, and with the chat they belong to. The limits stay as they are.
+- **Light:** taken in the background, so the task does not get slower. When the Mac is busy there are fewer pictures.
+- **Older ones** from before still open, with their pictures and the pointer going from mark to mark.
 
 **Later:** small pages and charts that AI builds in a tab, several AI helpers at once, and running macros on the phone.
 
@@ -2098,6 +2129,16 @@ Needs the Chromium version and follows Stage 4AD. See **Blocking ads and tracker
 - The switch in Settings and setup, and the one for a single site
 
 **Pass when:** made-up pages show that listed requests are blocked, also from frames, workers and redirects, while the site's own stay; a switch for one site holds after a restart and touches no other site; twenty well-known sites, looked at without an account, load and scroll, with a note of any that breaks; pages do not load slower than without it, and the lists add no more than 60 MB of memory for the whole browser; a broken or missing new list keeps the old one; protected playback and sign-in windows work; no address leaves the Mac; and licenses are checked and named.
+
+### Stage 4AK: Replay as a film
+After Stage 4AF and before the one build at the end. See **Replay**.
+
+- What is noted for each step, sharper pictures, and the calm covered parts
+- The view in a tab: page, line at the bottom, grouped steps, keys and VoiceOver
+- The film: pointer, clicks, typing, scrolling, reading, and waiting left out
+- **Save as Video**
+
+**Pass when:** made-up tasks with clicks, typing, scrolling, two tabs, a question, a card, Stop and a step without a picture play as they happened, compared with what the page itself noted; dragging through a task of 100 steps drops no frames; the tests with hostile pages hold for the new pictures, for the notes and for every frame of a saved video; nothing typed in a covered field is found in any file, not even its length; AI and other apps can start neither the film nor the video; a task takes no longer with it than without; two hundred steps stay below 25 MB; an older Replay opens; and it works in a narrow window, in both languages, light and dark, with Reduce Motion, by keyboard and VoiceOver.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
