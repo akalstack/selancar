@@ -36,3 +36,20 @@ A page can still send something that stands nowhere on it, because its own scrip
 - **Another profile loads the page again,** since its sign-ins are others.
 - **Several links at once,** and files, open as tabs: one window for each would be a flood.
 - **Not kept.** When only small windows are left, the tabs of the last real window are what the next start brings back.
+
+## Translate a page
+`scripts/check-engine.sh chromium --parts translate`, 34 checks with our Chromium and the real translation of this Mac, on made-up pages in German and Indonesian.
+
+- **On this Mac.** Apple writes that this translation works on the device, and that it may count the use of it with the two languages, but never with the text ([TranslationSession](https://developer.apple.com/documentation/translation/translationsession)). The language of a page is found with macOS too. Chromium's translate service is not used.
+- **What each macOS can do:** before 15 nothing, so only an AI is offered. From 15 on through a view in the window, which also asks before it loads a language. From 26 on directly. From 26.4 on there are two models, a careful and a quick one. An app that names none gets the quick one also where only the careful one is loaded, so Selancar asks for what is there. Indonesian is among them, in both directions.
+- **It is not quick.** The careful model needs about one second for a paragraph of two sentences, and more questions at the same time do not make it quicker. A long article of 80 paragraphs would take over a minute. So Selancar begins with what is in view, then goes a little further, and waits for scrolling. The first words were there after 3.4 s, the ones in view after 5.3 s. The quick model was not loaded on this Mac and could not be measured.
+- **Links in a sentence** travel as marks. Between German, English and Indonesian they came back right in all 24 sentences of a trial and in all but one of the check. Into Japanese half of them lost a mark. Such a sentence is translated in pieces, which keeps the link on the right words but reads worse: "syarat layanan dan kebijakan privasi kami" became "service terms and conditions and privacy policy us".
+- **Quality:** good enough to understand a page, and most sentences read well. Mistakes that were seen: fresh mackerel ("ikan kembung") became "bloated fish" once and "cucumber" another time, and "Makrelen" became "cod". Names of food, animals and tools are the weak place. The card therefore always offers an AI, if there is one.
+- **Nothing of a translation can become part of the page.** Only the words of text that is already there change, so a page or an answer with code in it shows it as text.
+- **The original comes back letter for letter,** compared over the whole page, also when it is stopped in the middle.
+- **An AI gets the text only from a click** that names it, and only for that page. **Always** and the next pages of a site work with macOS alone.
+- **Not translated:** frames of other sites inside of a page, pictures, the title of the tab, and hints in empty fields.
+- **Movement:** each text fades in its place. The reading position moved by 0 points. The longest hold of the interface was 21 ms in a debug build.
+
+## Floating video
+It was built with Stage 4V and is on main, with the rules of the plan: only with sound, never for ads beside a text or tabs of AI, one switch, and closed stays closed. Its window is Chromium's own.

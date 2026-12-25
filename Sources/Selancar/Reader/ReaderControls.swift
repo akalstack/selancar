@@ -46,7 +46,7 @@ extension ShellModel {
 struct ReaderButtons: View {
     let shell: ShellModel
     static func width(_ shell: ShellModel) -> CGFloat {
-        (shell.proxyMark == nil ? 0 : 28) + (shell.canRead ? shell.isReading ? 56 : 28 : 0)
+        (shell.proxyMark == nil ? 0 : 28) + TranslateButtons.width(shell) + (shell.canRead ? shell.isReading ? 56 : 28 : 0)
     }
 
     var body: some View {
@@ -54,6 +54,7 @@ struct ReaderButtons: View {
             if let mark = shell.proxyMark {
                 IconButton(symbol: "network", label: mark, size: 28, iconSize: 12) { shell.openSettings(.profiles) }
             }
+            TranslateButtons(shell: shell)
             if shell.isReading {
                 IconButton(symbol: "textformat.size", label: "How Articles Look", size: 28, iconSize: 12) {
                     shell.toggleReaderPanel()

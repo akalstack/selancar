@@ -1810,7 +1810,7 @@ See **Finding and starting one** under Skills, and **Gallery**.
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
 
-The draft preview, Peek and the small window are built, see [the findings](stage-4i-findings.md).
+All parts are built, see [the findings](stage-4i-findings.md).
 
 **Pass when:** a Peek and a small window become a tab without loading the page again, translating keeps the reading position and sends nothing out unless the person chose AI, the draft card shows exactly what the page would send and asks again after a change, hostile pages cannot fake or hide it, and every new movement can be interrupted, keeps its frame rate and respects Reduce Motion.
 

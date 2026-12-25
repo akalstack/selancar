@@ -24,6 +24,7 @@
 /articles/<name>  articles of many kinds and pages that are none, see articles.py
 /draft/     letters that are about to be sent, some with something to hide, see drafts.py
 /hands      controls that ignore every script, also in frames of other sites, and made-up tests for people, see hands.py
+/languages/<name>  german, german-2 or indonesian, see languages.py
 /links      new windows, background tabs and a script that closes its own tab
 """
 import os
@@ -35,6 +36,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import articles
 import drafts
 import hands
+import languages
 import media
 
 COLORS = ["#0b7a75", "#c2492b", "#3d5a98", "#8a5a00", "#6b4d8f", "#2f7d3b", "#a23b63", "#4a5a5e"]
@@ -319,6 +321,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(CLOCK)
         elif path == "/heavy":
             self.send(HEAVY)
+        elif path.startswith("/languages/") and languages.page(path[11:]):
+            self.send(languages.page(path[11:]))
         elif path == "/typing":
             self.send(TYPING)
         elif path == "/cookie":

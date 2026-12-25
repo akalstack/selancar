@@ -69,6 +69,15 @@ final class PageModel {
     /// The address where somebody looked for an article.
     @ObservationIgnored var lookedAt: URL?
     @ObservationIgnored var isOpeningReader = false
+    /// The language of its words. Nil while nobody has looked, or when it is not clear.
+    var language: String?
+    var translation: PageTranslation?
+    /// The address where somebody looked for the language.
+    @ObservationIgnored var languageAt: URL?
+    /// The person translated a page of this site, so the next one is translated too.
+    @ObservationIgnored var goesOn: (host: String, source: String)?
+    /// The address the person wants to see as it is.
+    @ObservationIgnored var keptOriginal: URL?
     /// The page itself, for whatever is about where the tab is: its history, its state, its memory.
     var itself: PageModel { origin ?? self }
 
@@ -310,6 +319,7 @@ final class BrowserStore {
     @ObservationIgnored var splitChanged: (ActionOrigin) -> Void = { _ in }
     /// AI works in the tab that opens another one. The new one then stays behind.
     @ObservationIgnored var selectionMenu: () -> [NSMenuItem] = { [] }
+    @ObservationIgnored var pageMenu: () -> [NSMenuItem] = { [] }
     /// A page has another address or title. The last one says whether it is another page.
     @ObservationIgnored var arrived: (TabID, PageModel, Bool) -> Void = { _, _, _ in }
     /// A page is there, for a Quick Link that waits for it.
@@ -332,7 +342,7 @@ final class BrowserStore {
     @ObservationIgnored private var suggester = Preferences.load("suggester", TabSuggester())
 
     private var engine: any BrowserEngine { space.engine }
-    @ObservationIgnored private let motion: MotionSettings
+    @ObservationIgnored let motion: MotionSettings
     /// Where sleeping pages were, to go back there.
     @ObservationIgnored private var states: [TabID: Data] = [:]
     /// Pages whose file is still on its way.
@@ -1176,7 +1186,10 @@ final class BrowserStore {
                 }
             }
             if hadFailed != (page.trouble != nil), isInView(id) { isPeek ? peekChanged(.keyboard) : didChangeView() }
-            if !isPeek { lookForArticle(id, page) }
+            if !isPeek {
+                lookForArticle(id, page)
+                lookForLanguage(id, page)
+            }
         }
     }
 
@@ -1289,6 +1302,8 @@ extension BrowserStore: PageEngineDelegate {
     }
 
     func placesForLink(in page: any PageEngine) -> [(title: String, open: (URL) -> Void)] { placesForLink() }
+
+    func menuForPage(_ page: any PageEngine) -> [NSMenuItem] { id(of: page) == tabs.activeID ? pageMenu() : [] }
 
     func menuForSelection(in page: any PageEngine) -> [NSMenuItem] {
         id(of: page) == tabs.activeID ? selectionMenu() : []

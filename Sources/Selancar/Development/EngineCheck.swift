@@ -84,6 +84,7 @@ final class EngineCheck {
             ("failures", failures),
             ("warnings", warnings), ("proxy", proxy), ("hands", hands), ("offers", offers), ("media", media), ("codecs", codecs),
             ("solve", solve), ("several", several), ("drafts", drafts), ("peek", peeks), ("links", links),
+            ("translate", translate),
             ("input", input),
             ("resizing", resizing),
             ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("forms", forms), ("apple", apple),

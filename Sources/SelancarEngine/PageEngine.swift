@@ -201,6 +201,8 @@ public protocol PageEngineDelegate: AnyObject {
     func pageDidClose(_ page: any PageEngine)
     /// What Selancar adds to the menu of a right click on selected text.
     func menuForSelection(in page: any PageEngine) -> [NSMenuItem]
+    /// The same where there is neither a link nor selected text.
+    func menuForPage(_ page: any PageEngine) -> [NSMenuItem]
     /// The site wants something that needs a yes. The page waits for the answer.
     /// - Parameter site: Its scheme, host and port.
     /// - Returns: Nil when nobody answered. Then it is refused this time, and asked again the next.
@@ -225,6 +227,7 @@ public protocol PageEngineDelegate: AnyObject {
 extension PageEngineDelegate {
     /// A page without a tab has nobody to ask.
     public func page(_ page: any PageEngine, _ event: PasswordEvent) {}
+    public func menuForPage(_ page: any PageEngine) -> [NSMenuItem] { [] }
     public func pageMediaDidChange(_ page: any PageEngine) {}
     public func page(_ page: any PageEngine, lostDevice gone: String, usesNow now: String) {}
     public func page(_ page: any PageEngine, asksToSee question: ShareQuestion) { question.answer(.no) }

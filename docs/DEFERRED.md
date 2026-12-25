@@ -210,6 +210,8 @@ How they work is in [testing.md](testing.md).
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
 - [ ] Make Selancar the default browser of this Mac and click a link in another app, such as a chat: it should open in a small window. The checks hand Selancar the same event of macOS without changing your default browser
+- [ ] Translate a page from a language macOS has not loaded yet, such as Thai: macOS should ask in the window, load it and then translate. Loading a language is a change of your Mac, so it was not tried
+- [ ] Try the translation on macOS 15 and on macOS 26 before 26.4, where macOS translates in another way. This Mac has only the newest
 
 ## Stage 5
 - [ ] The phone app's license

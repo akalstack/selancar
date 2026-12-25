@@ -85,6 +85,11 @@ extension ChromiumPage: PageActions {
             put(places.map { place in MenuAction.item(place.title) { place.open(link) } }, after: linkItem)
         }
         if let copy, let items = delegate?.menuForSelection(in: self), !items.isEmpty { put([.separator()] + items, after: copy) }
+        if link == nil, copy == nil, let last = menu.items.last(where: { !$0.isHidden }),
+            let items = delegate?.menuForPage(self), !items.isEmpty
+        {
+            put([.separator()] + items, after: last)
+        }
     }
 }
 

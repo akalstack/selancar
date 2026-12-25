@@ -100,6 +100,7 @@ extension ShellModel {
         case .reload, .copyAddress, .find, .findNext, .findPrevious, .zoomIn, .zoomOut, .actualSize, .printPage, .sharePage,
             .takePicture, .developerTools, .pageSource, .toggleBookmark, .showSite:
             isPage
+        case .translatePage: canTranslate
         case .back: canGoBack
         case .forward: canGoForward
         default: false

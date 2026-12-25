@@ -156,6 +156,8 @@ final class ShellModel {
     var notice: Notice?
     @ObservationIgnored var notices = 0
     var isReaderPanelOpen = false
+    var isTranslationOpen = false
+    var selectedTranslation: SelectedTranslation?
     var readerChoice = Preferences.reader
     /// A tab or a page is held. Escape puts it back.
     @ObservationIgnored var cancelHold: (() -> Void)?
@@ -245,7 +247,8 @@ final class ShellModel {
             endQuestions(of: $0)
             endOffer(for: $0)
         }
-        store.selectionMenu = { [unowned self] in selectionMenu() }
+        store.selectionMenu = { [unowned self] in selectionMenu() + translationMenu() }
+        store.pageMenu = { [unowned self] in pageMenu() }
         if isLinkWindow {
             store.sendsOut = { [unowned self] in windows?.sendOut($0, of: self, $1) }
         }
@@ -1110,6 +1113,7 @@ final class ShellModel {
         case .showGallery: false
         case .showPlayer: !media.rows.isEmpty
         case .readerView: canRead
+        case .translatePage: canTranslate
         case .explainSelection, .rewriteSelection: canUseSelection
         case .closeOtherTabs: !otherTabs.isEmpty
         case .nextTab, .previousTab: store.tabs.tabs.count > 1
@@ -1266,6 +1270,7 @@ final class ShellModel {
         case .showGallery: openGallery()
         case .showPlayer: media.focus()
         case .readerView: toggleReader()
+        case .translatePage: toggleTranslation()
         }
     }
 

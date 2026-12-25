@@ -8,7 +8,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     case toggleSidebar, switchSidebarSide, widenSidebar, narrowSidebar, toggleTabLayout, toggleTabSize
     case newWindow, newPrivateWindow, closeWindow, toggleFullScreen
     case toggleBookmark, showBookmarks, showHistory, showDownloads
-    case find, findNext, findPrevious, readerView, showPlayer, zoomIn, zoomOut, actualSize, printPage, sharePage, takePicture,
+    case find, findNext, findPrevious, readerView, translatePage, showPlayer, zoomIn, zoomOut, actualSize, printPage, sharePage,
+        takePicture,
         developerTools, pageSource
     case moveToNewWindow, sleepTab, sleepOtherTabs, pageProblems, showSite, clearSiteData, clearData, importData, checkUpdates
     case settings, customize, standardLook, setup
@@ -87,6 +88,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .find: ("Find in Page…", "doc.text.magnifyingglass", Shortcut("f"), "search text")
         case .readerView:
             ("Reader View", "text.page", Shortcut("r", [.shift, .command]), "article read text only distraction calm serif")
+        case .translatePage:
+            ("Translate Page or Show Original", "character.bubble", nil, "language foreign translation german english indonesian")
         case .findNext: ("Find Next", "chevron.down", Shortcut("g"), "search again")
         case .showPlayer: ("Show Media Player", "play.circle", nil, "music video call song pause play sound what plays")
         case .findPrevious: ("Find Previous", "chevron.up", Shortcut("g", [.shift, .command]), "search again back")
@@ -191,7 +194,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .splitView, .separatePages, .movePageLeft, .movePageRight, .movePageUp, .movePageDown, .widenPage, .narrowPage,
             .equalPages:
             .split
-        case .openAddress, .back, .forward, .reload, .copyAddress, .makeQuickLink, .toggleBookmark, .readerView, .showPlayer,
+        case .openAddress, .back, .forward, .reload, .copyAddress, .makeQuickLink, .toggleBookmark, .readerView, .translatePage,
+            .showPlayer,
             .find, .findNext,
             .findPrevious, .zoomIn,
             .zoomOut,
@@ -248,7 +252,8 @@ public enum ToolbarButton: String, CaseIterable, Sendable, Identifiable {
 
 /// A place in Settings that the command bar can open.
 public enum SettingsPlace: String, CaseIterable, Sendable {
-    case search, quickLinks, tabUse, defaultBrowser, tabs, sidebar, earlier, sleep, privacy, permissions, passwords, extensions,
+    case search, quickLinks, translation, tabUse, defaultBrowser, tabs, sidebar, earlier, sleep, privacy, permissions, passwords,
+        extensions,
         profiles, start,
         downloads,
         importing,
@@ -260,6 +265,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         switch self {
         case .search: "Search Engine"
         case .quickLinks: "Quick Links"
+        case .translation: "Translation"
         case .tabs: "Tabs"
         case .sidebar: "Sidebar"
         case .earlier: "Earlier Tabs"
@@ -285,6 +291,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
 
     public var words: String {
         switch self {
+        case .translation: "language languages translate foreign read always never"
         case .quickLinks: "code ticket number short word address"
         case .search: "default google duckduckgo bing brave ecosia startpage web"
         case .tabs: "layout horizontal vertical size compact groups"

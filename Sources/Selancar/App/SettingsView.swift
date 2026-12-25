@@ -20,7 +20,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             case .extensions: .extensions
             case .profiles: .profiles
             case .appearance, .toolbar, .motion: .appearance
-            case .search, .quickLinks, .start, .downloads, .importing, .updates, .defaultBrowser: .general
+            case .search, .quickLinks, .translation, .start, .downloads, .importing, .updates, .defaultBrowser: .general
             case .shortcuts: .shortcuts
             case .ai: .ai
             }
@@ -212,6 +212,7 @@ private struct GeneralSettings: View {
         QuickLinkSettings(shell: shell)
         EverydaySettings(shell: shell, center: center)
         PageSettings(engine: shell.space.engine)
+        TranslationSettings(sites: shell.space.sites)
         UpdateSettings(updates: center.updates)
         Section { SettingRow("Setup") { Button("Show Setup Again") { shell.openSetup() } } }
     }

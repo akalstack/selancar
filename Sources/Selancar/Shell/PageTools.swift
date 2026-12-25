@@ -14,7 +14,9 @@ struct PageTools: View {
         let asked = shell.passwordQuestion?.question
         let height = max(0, area.height - 24)
         let heights = [
-            hasFind ? findHeight : nil, shell.showsReaderPanel ? ReaderCard.height : nil, question.map(QuestionCard.height),
+            hasFind ? findHeight : nil, shell.showsReaderPanel ? ReaderCard.height : nil,
+            shell.showsTranslation ? min(TranslationCard.height(shell), height) : nil,
+            shell.selectedTranslation.map { min(SelectedTranslationCard.height($0), height) }, question.map(QuestionCard.height),
             shell.shareQuestion.map { _ in ShareCard.height },
             shell.playbackOfferInView.map(PlaybackCard.height), asked.map(PasswordCard.height),
             shell.formQuestion.map { FormCard.height($0.question) },
@@ -39,6 +41,15 @@ struct PageTools: View {
                 }
                 if shell.showsReaderPanel {
                     ReaderCard(shell: shell).frame(height: ReaderCard.height).transition(enters)
+                }
+                if shell.showsTranslation {
+                    TranslationCard(shell: shell).frame(height: min(TranslationCard.height(shell), max(0, area.height - 24)))
+                        .transition(enters)
+                }
+                if let asked = shell.selectedTranslation {
+                    SelectedTranslationCard(shell: shell, asked: asked)
+                        .frame(height: min(SelectedTranslationCard.height(asked), max(0, area.height - 24)))
+                        .transition(enters)
                 }
                 if let question = shell.question {
                     QuestionCard(shell: shell, question: question).frame(height: QuestionCard.height(question)).id(question.id)
