@@ -82,7 +82,7 @@ extension ShellModel {
         case .back: page.canGoBack
         case .forward: page.canGoForward
         // These are about a tab, and it is none yet.
-        case .toggleApp, .makeQuickLink, .readerView, .translatePage, .togglePin: false
+        case .toggleApp, .makeQuickLink, .showMacros, .recordMacro, .readerView, .translatePage, .togglePin: false
         default: nil
         }
     }

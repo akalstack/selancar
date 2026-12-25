@@ -104,7 +104,7 @@ nonisolated enum PageReader {
         var elements: [Element]
     }
 
-    private struct Element: Codable {
+    struct Element: Codable {
         var id: UInt64
         var role: String
         var label: String

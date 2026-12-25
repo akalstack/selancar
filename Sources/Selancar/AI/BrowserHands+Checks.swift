@@ -39,7 +39,7 @@ extension BrowserHands {
             guard URL(string: frame.url).map(PersonCheck.isPart) != true else { continue }
             let spot = Spot(page, FramePlace(frame: frame, frames: frames))
             guard var found = await look(spot, nil) else { continue }
-            if let place = found.place, let corner = await point(place.minX, place.minY, of: spot, isFree: false) {
+            if let place = found.place, let corner = await PageHand.point(place.minX, place.minY, of: spot, isFree: false) {
                 found.box = [corner.x, corner.y, place.width, place.height]
             } else {
                 found.box = nil

@@ -2,12 +2,12 @@ import SelancarCore
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, appearance, tabs, privacy, passwords, extensions, ai, profiles, shortcuts
+    case general, appearance, tabs, privacy, passwords, extensions, ai, macros, profiles, shortcuts
     var id: Self { self }
 
     /// They stand together without a heading.
     static let groups: [[Self]] = [
-        [.general, .appearance, .tabs], [.privacy, .passwords, .extensions], [.ai], [.profiles, .shortcuts],
+        [.general, .appearance, .tabs], [.privacy, .passwords, .extensions], [.ai, .macros], [.profiles, .shortcuts],
     ]
 
     /// What the command bar found is on one of these.
@@ -22,6 +22,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             case .appearance, .toolbar, .motion: .appearance
             case .search, .quickLinks, .translation, .start, .downloads, .importing, .updates, .defaultBrowser: .general
             case .shortcuts: .shortcuts
+            case .macros: .macros
             case .ai: .ai
             }
     }
@@ -52,6 +53,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .ai: Destination.Kind.ask.symbol
         case .profiles: "person.crop.circle"
         case .shortcuts: "keyboard"
+        case .macros: BrowserCommand.showMacros.symbol
         }
     }
 }
@@ -147,6 +149,7 @@ struct SettingsView: View {
         case .extensions: ExtensionSettings(shell: shell, center: center)
         case .profiles: ProfileSettings(shell: shell, center: center)
         case .shortcuts: ShortcutSettings(shell: shell)
+        case .macros: MacroSettings(shell: shell)
         case .ai: AISettingsView(shell: shell)
         }
     }

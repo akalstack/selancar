@@ -13,17 +13,19 @@ struct PageTools: View {
         let hasFind = shell.find.isOpen && shell.view == .page, question = shell.question
         let asked = shell.passwordQuestion?.question
         let height = max(0, area.height - 24)
-        let heights = [
-            hasFind ? findHeight : nil, shell.showsReaderPanel ? ReaderCard.height : nil,
-            shell.showsTranslation ? min(TranslationCard.height(shell), height) : nil,
-            shell.selectedTranslation.map { min(SelectedTranslationCard.height($0), height) }, question.map(QuestionCard.height),
-            shell.shareQuestion.map { _ in ShareCard.height },
-            shell.playbackOfferInView.map(PlaybackCard.height), asked.map(PasswordCard.height),
-            shell.formQuestion.map { FormCard.height($0.question) },
-            shell.sheetInView.map { min(SheetCard.height($0.sheet.shown), height) },
-            shell.applePairing.map(AppleCodeCard.height),
-            shell.extensionQuestion.map { min(ExtensionCard.height($0), height) },
-        ].compactMap { $0 }
+        let heights =
+            [
+                hasFind ? findHeight : nil, shell.showsReaderPanel ? ReaderCard.height : nil,
+                shell.showsTranslation ? min(TranslationCard.height(shell), height) : nil,
+                shell.selectedTranslation.map { min(SelectedTranslationCard.height($0), height) },
+                question.map(QuestionCard.height),
+                shell.shareQuestion.map { _ in ShareCard.height },
+                shell.playbackOfferInView.map(PlaybackCard.height), asked.map(PasswordCard.height),
+                shell.formQuestion.map { FormCard.height($0.question) },
+                shell.sheetInView.map { min(SheetCard.height($0.sheet.shown), height) },
+                shell.applePairing.map(AppleCodeCard.height),
+                shell.extensionQuestion.map { min(ExtensionCard.height($0), height) },
+            ].compactMap { $0 } + MacroCards.heights(shell, limit: height)
         guard !heights.isEmpty else { return .zero }
         let sum = heights.reduce(0, +) + CGFloat(heights.count - 1) * 8
         let width = min(width, area.width - 24)
@@ -46,6 +48,7 @@ struct PageTools: View {
                     TranslationCard(shell: shell).frame(height: min(TranslationCard.height(shell), max(0, area.height - 24)))
                         .transition(enters)
                 }
+                MacroCards(shell: shell, limit: max(0, area.height - 24)).transition(enters)
                 if let asked = shell.selectedTranslation {
                     SelectedTranslationCard(shell: shell, asked: asked)
                         .frame(height: min(SelectedTranslationCard.height(asked), max(0, area.height - 24)))

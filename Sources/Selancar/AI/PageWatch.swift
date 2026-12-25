@@ -4,7 +4,7 @@ import SelancarEngine
 
 /// Stands between a page and everything outside of it, while AI works there. A button could carry private text to
 /// another site by itself, so the page asks here first.
-final class PageWatch: PageGuardian {
+final class PageWatch: PageGuardian, PageAsking {
     let chat: String
     let tab: TabID
     private unowned let hands: BrowserHands

@@ -60,7 +60,7 @@ extension AppTests {
                     case .openChat, .useSkill, .makeRoutine, .askAbout: item.title
                     case .go(let destination): destination.kind == .ask ? destination.kind.title : nil
                     case .openSettings(let place): place == .ai ? place.title : nil
-                    case .switchTo, .openPage, .moveToGroup, .switchProfile, .searchWith, .addQuickLink: nil
+                    case .switchTo, .openPage, .moveToGroup, .switchProfile, .searchWith, .addQuickLink, .runMacro: nil
                     }
                 }
             }

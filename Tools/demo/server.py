@@ -25,6 +25,7 @@
 /draft/     letters that are about to be sent, some with something to hide, see drafts.py
 /shop/      the last step before buying, honest and hostile, see shops.py
 /hands      controls that ignore every script, also in frames of other sites, and made-up tests for people, see hands.py
+/macros/<name>  buttons that come, move, hide and lie, see macros.py
 /languages/<name>  german, german-2 or indonesian, see languages.py
 /links      new windows, background tabs and a script that closes its own tab
 """
@@ -38,6 +39,7 @@ import articles
 import drafts
 import hands
 import languages
+import macros
 import media
 import shops
 
@@ -325,6 +327,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(CLOCK)
         elif path == "/heavy":
             self.send(HEAVY)
+        elif path.startswith("/macros/") and macros.page(path[8:]):
+            self.send(macros.page(path[8:]))
         elif path.startswith("/languages/") and languages.page(path[11:]):
             self.send(languages.page(path[11:]))
         elif path == "/typing":

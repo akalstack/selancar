@@ -78,6 +78,8 @@ final class PageModel {
     @ObservationIgnored var goesOn: (host: String, source: String)?
     /// The address the person wants to see as it is.
     @ObservationIgnored var keptOriginal: URL?
+    /// Starts macros here by itself. Nil on nearly every page.
+    @ObservationIgnored var macros: MacroWatcher?
     /// The page itself, for whatever is about where the tab is: its history, its state, its memory.
     var itself: PageModel { origin ?? self }
 
@@ -315,6 +317,8 @@ final class BrowserStore {
     @ObservationIgnored var passwordEvent: (PageModel, PasswordEvent) -> Void = { _, _ in }
     /// AI works in this tab, or something else needs its page.
     @ObservationIgnored var needsPage: (TabID) -> Bool = { _ in false }
+    /// Something about a page changed: where it is, or whether it is loading.
+    @ObservationIgnored var pageMoved: (TabID, PageModel) -> Void = { _, _ in }
     /// The same tab is in view, but other pages are beside it.
     @ObservationIgnored var splitChanged: (ActionOrigin) -> Void = { _ in }
     /// AI works in the tab that opens another one. The new one then stays behind.
@@ -1189,6 +1193,7 @@ final class BrowserStore {
             if !isPeek {
                 lookForArticle(id, page)
                 lookForLanguage(id, page)
+                pageMoved(id, page)
             }
         }
     }

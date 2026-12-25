@@ -20,6 +20,7 @@ final class Space {
     let search: SearchSettings
     let quickLinks: QuickLinks
     let skillMemory: SkillMemory
+    let macros: Macros
     let packages: Packages
     let downloads: DownloadCenter
     let icons: IconShelf
@@ -38,7 +39,7 @@ final class Space {
         profile: Profile, isPrivate: Bool, engine: any BrowserEngine, folder: URL?, bookmarks: BookmarkShelf? = nil,
         passwords: Passwords? = nil, extensions: Extensions? = nil, downloads: DownloadCenter? = nil,
         playback: PlaybackChoices? = nil, search: SearchSettings? = nil, quickLinks: QuickLinks? = nil,
-        skillMemory: SkillMemory? = nil, packages: Packages? = nil, proxy: ProfileProxy? = nil
+        skillMemory: SkillMemory? = nil, packages: Packages? = nil, macros: Macros? = nil, proxy: ProfileProxy? = nil
     ) {
         self.profile = profile
         self.isPrivate = isPrivate
@@ -50,6 +51,8 @@ final class Space {
         self.search = search ?? SearchSettings(file: folder?.appending(path: "search.json"))
         self.quickLinks = quickLinks ?? QuickLinks(file: folder?.appending(path: "quicklinks.json"))
         self.skillMemory = skillMemory ?? SkillMemory(file: folder?.appending(path: "skillplaces.json"))
+        self.macros =
+            macros ?? Macros(library: folder == nil ? MacroLibrary() : .shared, file: folder?.appending(path: "macros.json"))
         self.packages = packages ?? Packages(file: folder?.appending(path: "packages.json"))
         self.downloads = downloads ?? DownloadCenter(file: folder?.appending(path: "downloads.json"))
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))
@@ -110,7 +113,7 @@ final class Space {
             passwords: space.passwords, extensions: space.extensions, playback: space.playback?.choices,
             search: space.search, quickLinks: QuickLinks(copying: space.quickLinks),
             skillMemory: SkillMemory(copying: space.skillMemory),
-            packages: Packages(copying: space.packages), proxy: space.proxy)
+            packages: Packages(copying: space.packages), macros: Macros(copying: space.macros), proxy: space.proxy)
     }
 
     /// For tests: in memory, with any engine. Own pictures need a folder.
@@ -124,6 +127,8 @@ final class Space {
         await sites.file.flush()
         await search.flush()
         await quickLinks.flush()
+        await macros.library.flush()
+        await macros.flush()
         await look.flush()
         await downloads.file.flush()
         await passwords.file.flush()

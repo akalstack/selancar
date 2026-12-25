@@ -2,6 +2,7 @@
 public enum BrowserCommand: String, CaseIterable, Sendable {
     case newTab, closeTab, closeOtherTabs, reopenTab, openAddress, openCommands
     case back, forward, reload, copyAddress, makeQuickLink
+    case showMacros, recordMacro, newMacro
     case nextTab, previousTab, focusTabs, togglePin, toggleApp, moveTabUp, moveTabDown
     case groupTabs, ungroupTabs, nameGroup, foldGroup, tidyTabs
     case splitView, separatePages, movePageLeft, movePageRight, movePageUp, movePageDown, widenPage, narrowPage, equalPages
@@ -38,6 +39,9 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .reload: ("Reload Page", "arrow.clockwise", Shortcut("r"), "refresh")
         case .copyAddress: ("Copy Address", "link", Shortcut("c", [.shift, .command]), "url link")
         case .makeQuickLink: ("Make a Quick Link…", "link.badge.plus", nil, "shortcut code ticket number address")
+        case .showMacros: ("Macros on This Page", "repeat", nil, "automatic clicks repeat skip run steps")
+        case .recordMacro: ("Record a Macro", "record.circle", nil, "repeat clicks steps automatic")
+        case .newMacro: ("New Macro…", "plus.circle", nil, "repeat clicks steps automatic")
         case .nextTab: ("Next Tab", "arrow.down.square", Shortcut("tab", .control), "")
         case .previousTab: ("Previous Tab", "arrow.up.square", Shortcut("tab", [.control, .shift]), "")
         case .focusTabs: ("Go to Tab List", "list.bullet", Shortcut("t", [.option, .command]), "select keyboard focus")
@@ -194,7 +198,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .splitView, .separatePages, .movePageLeft, .movePageRight, .movePageUp, .movePageDown, .widenPage, .narrowPage,
             .equalPages:
             .split
-        case .openAddress, .back, .forward, .reload, .copyAddress, .makeQuickLink, .toggleBookmark, .readerView, .translatePage,
+        case .openAddress, .back, .forward, .reload, .copyAddress, .makeQuickLink, .showMacros, .recordMacro, .newMacro,
+            .toggleBookmark, .readerView, .translatePage,
             .showPlayer,
             .find, .findNext,
             .findPrevious, .zoomIn,
@@ -252,7 +257,8 @@ public enum ToolbarButton: String, CaseIterable, Sendable, Identifiable {
 
 /// A place in Settings that the command bar can open.
 public enum SettingsPlace: String, CaseIterable, Sendable {
-    case search, quickLinks, translation, tabUse, defaultBrowser, tabs, sidebar, earlier, sleep, privacy, permissions, passwords,
+    case search, quickLinks, macros, translation, tabUse, defaultBrowser, tabs, sidebar, earlier, sleep, privacy, permissions,
+        passwords,
         extensions,
         profiles, start,
         downloads,
@@ -265,6 +271,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         switch self {
         case .search: "Search Engine"
         case .quickLinks: "Quick Links"
+        case .macros: "Macros"
         case .translation: "Translation"
         case .tabs: "Tabs"
         case .sidebar: "Sidebar"
@@ -293,6 +300,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         switch self {
         case .translation: "language languages translate foreign read always never"
         case .quickLinks: "code ticket number short word address"
+        case .macros: "repeat clicks automatic record steps skip cookies newsletter"
         case .search: "default google duckduckgo bing brave ecosia startpage web"
         case .tabs: "layout horizontal vertical size compact groups"
         case .sidebar: "left right hide width"

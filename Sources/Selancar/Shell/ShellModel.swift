@@ -159,6 +159,7 @@ final class ShellModel {
     @ObservationIgnored var notices = 0
     var isReaderPanelOpen = false
     var isTranslationOpen = false
+    let macroDesk = MacroDesk()
     var selectedTranslation: SelectedTranslation?
     var readerChoice = Preferences.reader
     /// A tab or a page is held. Escape puts it back.
@@ -240,6 +241,7 @@ final class ShellModel {
             endOffer(for: $0)
             space.quickLinks.closed($0)
             media.forget($0)
+            endMacros(of: $0)
         }
         store.mediaChanged = { [unowned self] in media.changed($0) }
         store.askToShare = { [unowned self] in ask($0, $1) }
@@ -250,7 +252,7 @@ final class ShellModel {
             endOffer(for: $0)
         }
         store.selectionMenu = { [unowned self] in selectionMenu() + translationMenu() }
-        store.pageMenu = { [unowned self] in pageMenu() }
+        store.pageMenu = { [unowned self] in pageMenu() + macroMenu() }
         if isLinkWindow {
             store.sendsOut = { [unowned self] in windows?.sendOut($0, of: self, $1) }
         }
@@ -278,10 +280,12 @@ final class ShellModel {
             }
         }
         followPeek()
+        followMacros()
         store.askPermission = { [unowned self] in await ask($0, $1, $2) }
         store.passwordEvent = { [unowned self] in take($1, of: $0) }
         store.needsPage = { [unowned self] id in
             chats?.model(of: id)?.isRunning == true || chats?.presences[id] != nil || center?.hands.chat(using: id) != nil
+                || macroDesk.runs.contains { $0.tab == id || $0.home == id }
         }
         space.downloads.began.listen(self) { [unowned self] in stage?.arrange(motion.layerSpring(.slide)) }
         space.downloads.ended.listen(self) { [unowned self] in downloadEnded() }
@@ -333,6 +337,7 @@ final class ShellModel {
         questions = []
         for asked in shareQuestions { asked.question.answer(.no) }
         shareQuestions = []
+        endMacros()
         if !isBehind { profile.leave(self, keepsUnsent: keepsUnsent) }
         if ownsProfile { endingAI = Task { await profile.end() } }
         media.shutDown()
@@ -956,6 +961,9 @@ final class ShellModel {
         case .useSkill(let skill):
             closeBar(from: origin)
             use(skill, from: origin)
+        case .runMacro(let id):
+            closeBar(from: origin)
+            if let macro = macros[id] { runMacro(macro) }
         case .makeRoutine(let text):
             closeBar(from: origin)
             if view == .start { tab?.input.clear() }
@@ -1125,6 +1133,9 @@ final class ShellModel {
         case .reload: page != nil
         case .copyAddress: page?.url != nil
         case .makeQuickLink: canMakeQuickLink
+        case .showMacros: canUseMacros
+        case .recordMacro: canRecord
+        case .newMacro: !space.isPrivate
         case .back: canGoBack
         case .forward: canGoForward
         case .reopenTab: store.tabs.canReopen
@@ -1233,6 +1244,9 @@ final class ShellModel {
         case .forward: goForward(from: origin)
         case .reload: store.activePage?.engine.reload()
         case .makeQuickLink: makeQuickLink()
+        case .showMacros: openMacros(!macroDesk.isOpen)
+        case .recordMacro: startRecording()
+        case .newMacro: newMacro()
         case .copyAddress:
             if let id = store.tabs.activeID { copyAddress(of: id) }
         case .toggleSidebar: toggleSidebar(from: origin)

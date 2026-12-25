@@ -361,6 +361,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         // The menu bar asks about every command it has. A plain letter, which a page hands on too, is none of them.
         let isPlain = event.modifierFlags.isDisjoint(with: [.command, .control, .function])
         if !isPlain, NSApp.mainMenu?.performKeyEquivalent(with: event) == true { return true }
+        if !isPlain, setup == nil, let shortcut = Shortcut(event: event), shell.pressMacro(shortcut) { return true }
         if shell.extensions.pressKeys(event) { return true }
         return super.performKeyEquivalent(with: event)
     }

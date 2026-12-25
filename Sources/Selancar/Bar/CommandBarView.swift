@@ -298,7 +298,7 @@ struct CommandBarRow: View, Equatable {
         case .run(let command): command.feature != nil
         case .openChat, .useSkill, .makeRoutine: true
         case .openSettings(let place): place == .ai
-        case .switchTo, .openPage, .moveToGroup, .switchProfile, .searchWith, .addQuickLink: false
+        case .switchTo, .openPage, .runMacro, .moveToGroup, .switchProfile, .searchWith, .addQuickLink: false
         case .askAbout: true
         }
     }
@@ -344,6 +344,7 @@ struct CommandBarRow: View, Equatable {
         case .run(let command): symbol(command.symbol)
         case .makeRoutine: symbol(BrowserCommand.newRoutine.symbol)
         case .openChat: symbol(Destination.Kind.ask.symbol)
+        case .runMacro: symbol(BrowserCommand.showMacros.symbol)
         case .useSkill: symbol(BrowserCommand.showSkills.symbol)
         case .openSettings: symbol("gearshape")
         case .switchProfile(let id):

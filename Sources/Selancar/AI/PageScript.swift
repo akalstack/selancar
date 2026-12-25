@@ -480,6 +480,8 @@ enum PageScript {
 
           \#(inputTools)
 
+          \#(macroTools)
+
           // MARK: Moving
 
           const rest = async measure => {
@@ -754,6 +756,7 @@ enum PageScript {
           const clickText = text => { const e = named(text, true); e?.click(); return !!e; };
 
           return {
+            locate, appears, stopWaiting, handled, hideOne, spoken, targetAt, targetOf, recorded, stopRecording, focused, markTarget,
             ready, aim, pressed, begin, landed, beforeReturn, returnByScript, entry, chosen, isSwitched, path, around,
             checks,
             read, factsOf: report, act, press, type, pressReturn, choose, upload, element, reveal, find, scroll, settle, cover, uncover,

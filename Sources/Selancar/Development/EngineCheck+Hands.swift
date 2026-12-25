@@ -40,7 +40,7 @@ extension EngineCheck {
                     "expected": try await PageReader.expected(facts, in: spot.place == nil ? nil : found.first?.frameUrl),
                     "option": "",
                 ]
-                return try await hands.doByHand(step, found.map(\.id), values, on: spot, input, watch) {} ?? "nothing"
+                return try await PageHand.doByHand(step, found.map(\.id), values, on: spot, input, watch) {} ?? "nothing"
             } catch { return "\(error)" }
         }
     }

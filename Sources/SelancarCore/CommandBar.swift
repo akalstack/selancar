@@ -24,6 +24,7 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
         case askAbout(QuickLinkMatch, String)
         case openChat(ChatID)
         case useSkill(SkillItem)
+        case runMacro(Macro.ID)
         /// What was typed sounds like something to do again and again.
         case makeRoutine(String)
         case switchProfile(Profile.ID)
@@ -103,6 +104,8 @@ public enum CommandBar {
         public var chats: [(id: ChatID, title: String)] = []
         /// Every skill that is on. Empty while AI chat is off.
         public var skills: [SkillItem] = []
+        /// Macros that can run on the page in view.
+        public var macros: [(id: Macro.ID, name: String)] = []
         public var offersRoutines = false
         public var shortcuts = ShortcutMap()
         public var usage = CommandUsage()
@@ -180,12 +183,18 @@ public enum CommandBar {
             )
         }
         if named != nil { return Array(skills.map(\.item).prefix(limit)) }
-        let actions = stableSorted(skills + commands + groups + (query.isEmpty ? [] : settings + engines + profiles)) {
+        let macros = ranked(sources.macros, query: query) { [$0.name, "macro run"] }.map {
+            (
+                score: $0.score,
+                item: CommandBarItem(action: .runMacro($0.value.id), title: $0.value.name, detail: "Macro")
+            )
+        }
+        let actions = stableSorted(macros + skills + commands + groups + (query.isEmpty ? [] : settings + engines + profiles)) {
             $0.score > $1.score
         }.map(
             \.item)
 
-        if mode == .commands, query.isEmpty { return beginning(skills.map(\.item), sources) }
+        if mode == .commands, query.isEmpty { return beginning((macros + skills).map(\.item), sources) }
 
         let chats = ranked(sources.chats, query: query) { [$0.title] }.map {
             CommandBarItem(action: .openChat($0.value.id), title: $0.value.title, detail: "Chat")

@@ -76,7 +76,11 @@ final class AddressBarView: SurfaceView {
     /// Everything opens the address, only the icon of the site has a use of its own.
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let found = super.hitTest(point), alphaValue > 0 else { return nil }
-        if shell.canRead || shell.showsTranslateMark, reader.frame.contains(convert(point, from: superview)) { return found }
+        if shell.canRead || shell.showsTranslateMark || shell.showsMacroMark,
+            reader.frame.contains(convert(point, from: superview))
+        {
+            return found
+        }
         let isOnIcon = shell.currentSite != nil && button.frame.contains(convert(point, from: superview))
         return isOnIcon ? button : self
     }

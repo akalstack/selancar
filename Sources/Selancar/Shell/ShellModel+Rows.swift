@@ -28,6 +28,7 @@ extension ShellModel {
         let own = chat?.id
         sources.chats = chats?.recentChats.filter { $0.id != own }.map { ($0.id, $0.title) } ?? []
         sources.skills = usableSkills
+        sources.macros = macrosHere.filter { macros.choices.isOn($0.id) }.map { ($0.id, $0.name) }
         sources.offersRoutines = hasRoutines
         sources.shortcuts = look.shortcuts
         sources.usage = usage

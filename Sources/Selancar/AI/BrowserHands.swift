@@ -940,7 +940,7 @@ final class BrowserHands {
         }
         let answer =
             if let step, let input = page as? any PageInput {
-                try await doByHand(step, elements, values, on: spot, input, watch) { try check(chat, tab) }
+                try await PageHand.doByHand(step, elements, values, on: spot, input, watch) { try check(chat, tab) }
             } else { try await run(script, values, on: spot, watch) }
         switch answer {
         case "changed": throw BrowserError.PageChanged
@@ -973,26 +973,7 @@ final class BrowserHands {
     }
 
     func run(on page: any PageActions, _ watch: PageWatch, _ body: @escaping () async throws -> String?) async throws -> String? {
-        let (answers, answer) = AsyncStream<Result<String?, any Error>>.makeStream(bufferingPolicy: .bufferingOldest(1))
-        watch.didAsk = { answer.yield(.success("asks")) }
-        defer { watch.didAsk = nil }
-        let before = page.documentURL
-        Task {
-            do { answer.yield(.success(try await body())) } catch { answer.yield(.failure(error)) }
-            answer.finish()
-        }
-        for await result in answers {
-            switch result {
-            case .success(let text): return text
-            case .failure(let error as PageScriptError): throw Self.explain(error)
-            // The press worked so well that its page is gone.
-            case .failure:
-                if page.documentURL != before || ((page as? Spot)?.page ?? page as? any PageEngine)?.state.isLoading == true {
-                    return "done"
-                }
-            }
-        }
-        throw BrowserError.PageChanged
+        try await PageHand.run(on: page, watch, body)
     }
 
     /// Brings an element into view.
@@ -1000,7 +981,7 @@ final class BrowserHands {
     private func reveal(_ element: UInt64, in tab: TabID, _ page: any PageActions & PageEngine, isCalm: Bool) async -> CGRect? {
         guard let spot = try? spot(of: [element], in: tab, page),
             let box = PageReader.box(try? await spot.run(PageScript.reveal, ["id": Int(element), "isCalm": isCalm])),
-            let corner = await point(box.minX, box.minY, of: spot, isFree: false)
+            let corner = await PageHand.point(box.minX, box.minY, of: spot, isFree: false)
         else { return nil }
         return CGRect(origin: corner, size: box.size).scaled(by: page.zoom)
     }

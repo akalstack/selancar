@@ -87,6 +87,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             command(.copyAddress, in: menu)
             command(.makeQuickLink, in: menu)
+            command(.recordMacro, in: menu)
             menu.addItem(.separator())
             for name in [BrowserCommand.find, .findNext, .findPrevious] { command(name, in: menu) }
         }
