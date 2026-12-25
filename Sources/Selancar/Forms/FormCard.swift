@@ -5,7 +5,7 @@ extension ShellModel {
     /// Whether to save an address or a card, for a page in view.
     var formQuestion: (page: PageModel, question: FormQuestion)? {
         guard view == .page else { return nil }
-        let tabs = store.panes.isEmpty ? [store.activeID].compactMap { $0 } : store.panes
+        let tabs = store.idsInView
         return tabs.lazy.compactMap { [store] in store.models[$0]?.page }
             .compactMap { page in page.formQuestion.map { (page, $0) } }.first
     }

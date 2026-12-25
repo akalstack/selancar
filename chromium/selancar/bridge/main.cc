@@ -81,6 +81,7 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .add_throttles = &selancar::Guard::AddThrottles,
                           .check_download = &selancar::Guard::CheckDownload,
                           .menu_opens = &selancar::MenuOpens,
+                          .peeks_link = &selancar::Engine::PeeksLink,
                           .page_hangs = &selancar::Page::Hangs,
                           .dialog_manager = &selancar::Guard::DialogManager,
                           .password_place = &selancar::Passwords::PlaceFor,

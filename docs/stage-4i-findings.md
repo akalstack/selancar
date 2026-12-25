@@ -13,3 +13,16 @@ Built and tried from 2026-12-25 on with our Chromium 160 on an M4, on pages that
 - **"Sent"** stands on the folded card only when the click went through.
 
 A page can still send something that stands nowhere on it, because its own script decides. No browser can see that before it happens. The card says what the page shows and holds.
+
+## Peek
+`scripts/check-engine.sh chromium --parts peek`, 31 checks with our Chromium.
+
+- **The page decides first.** A click with Shift goes to the page as always. Only when the page leaves it alone and Chromium would open a window of its own, that wish comes to Selancar as a look. So a page that uses Shift itself, such as a list or a map, keeps working.
+- **It is a real tab for the engine from the start,** opened by the page below, with its sign-in and with the page it came from. Keeping it only gives it a place in the list. The time at which the page began was the same before and after, and typed text was still there.
+- **Nothing typed gets lost.** Closing asks. Where there is nobody to ask, because another look comes or the tab below closes, the page becomes a tab behind.
+- **It waits with its tab.** Another tab shows nothing of it, and going back shows it again.
+- **Its address is always in view,** in letters no theme can change, and with "Not secure" where that is so. Questions of its site, passwords and downloads work as in a tab, and stand over the panel.
+- **Not where AI works,** from the menu of a right click, or for forms.
+- **A pinned tab that is no App** now also opens links to other sites this way. Before, only Apps did.
+- **Movement:** the panel is laid out once, and only its layer grows from where the link was pressed. Closed on the way, it goes back from where it is. With keys, and with Reduce Motion, nothing travels. The longest hold of the interface was 27 ms while it opens, in a debug build.
+- **A firm press** asks the page which link is there, and lets go outside the link, so that it is no click as well. The search for the link was tried. The press itself needs a real trackpad and stands in [DEFERRED](DEFERRED.md).

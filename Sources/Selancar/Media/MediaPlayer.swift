@@ -105,7 +105,7 @@ final class MediaPlayer {
         for (id, model) in store.models where items[id] == nil {
             if (model.page?.engine as? any PageMediaSource)?.media != nil { changed(id) }
         }
-        let inView = Set(store.panes + [store.activeID].compactMap { $0 })
+        let inView = Set(store.idsInView)
         for move in list.show(inView, floats: shell.look.floatsVideos) {
             switch move {
             case .float(let id): if !store.isMuted(id) { send(.floatByItself, to: id) }

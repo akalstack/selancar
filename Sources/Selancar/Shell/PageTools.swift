@@ -9,9 +9,10 @@ struct PageTools: View {
 
     /// Where it takes clicks.
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
+        let area = shell.pageForTools(layout.page)
         let hasFind = shell.find.isOpen && shell.view == .page, question = shell.question
         let asked = shell.passwordQuestion?.question
-        let height = max(0, layout.page.height - 24)
+        let height = max(0, area.height - 24)
         let heights = [
             hasFind ? findHeight : nil, shell.showsReaderPanel ? ReaderCard.height : nil, question.map(QuestionCard.height),
             shell.shareQuestion.map { _ in ShareCard.height },
@@ -23,15 +24,15 @@ struct PageTools: View {
         ].compactMap { $0 }
         guard !heights.isEmpty else { return .zero }
         let sum = heights.reduce(0, +) + CGFloat(heights.count - 1) * 8
-        let width = min(width, layout.page.width - 24)
-        return CGRect(x: layout.page.maxX - 12 - width, y: layout.page.minY + 12, width: width, height: min(sum, height))
+        let width = min(width, area.width - 24)
+        return CGRect(x: area.maxX - 12 - width, y: area.minY + 12, width: width, height: min(sum, height))
     }
 
     var body: some View {
         let _ = WorkCount.built("PageTools")
         GeometryReader { window in
-            let layout = shell.layout(in: window.size)
-            let width = max(0, min(Self.width, layout.page.width - 24))
+            let area = shell.pageForTools(shell.layout(in: window.size).page)
+            let width = max(0, min(Self.width, area.width - 24))
             VStack(spacing: 8) {
                 if shell.find.isOpen, shell.view == .page {
                     FindBar(shell: shell).frame(height: Self.findHeight).transition(enters)
@@ -60,7 +61,7 @@ struct PageTools: View {
                 }
                 if let (page, sheet) = shell.sheetInView {
                     SheetCard(shell: shell, page: page, sheet: sheet)
-                        .frame(height: min(SheetCard.height(sheet.shown), max(0, layout.page.height - 24)))
+                        .frame(height: min(SheetCard.height(sheet.shown), max(0, area.height - 24)))
                         .id(sheet.id).transition(enters)
                 }
                 if let pairing = shell.applePairing {
@@ -68,7 +69,7 @@ struct PageTools: View {
                 }
                 if let question = shell.extensionQuestion {
                     ExtensionCard(question: question) { shell.answer(question, $0) }
-                        .frame(height: min(ExtensionCard.height(question), max(0, layout.page.height - 24)))
+                        .frame(height: min(ExtensionCard.height(question), max(0, area.height - 24)))
                         .id(question.id).transition(enters)
                 }
             }
@@ -76,12 +77,19 @@ struct PageTools: View {
             .frame(width: width)
             // Another tab asks something else, or nothing, at once.
             .transaction(value: shell.store.activeID) { $0.animation = nil }
-            .offset(x: layout.page.maxX - 12 - width, y: layout.page.minY + 12)
+            .offset(x: area.maxX - 12 - width, y: area.minY + 12)
         }
     }
 
     private var enters: AnyTransition {
         shell.motion.effects == .reduced ? .opacity : .opacity.combined(with: .offset(y: -8))
+    }
+}
+
+extension ShellModel {
+    /// The page the cards are about: the one in front.
+    fileprivate func pageForTools(_ page: CGRect) -> CGRect {
+        peek == nil ? page : LinkPeekView.page(in: page.size).offsetBy(dx: page.minX, dy: page.minY)
     }
 }
 

@@ -138,7 +138,14 @@ LIST = """<!doctype html><meta charset=utf-8><title>3 drafts</title>""" + STYLE 
 <button onclick="if (confirm('Delete 3 drafts for good?')) document.title = '0 drafts'">Clean up</button>
 <button onclick="document.title = 'Deleted'">Delete drafts</button>"""
 
-MORE = {"/drafts": LIST, "/shop": SHOP, "/form": FORM, "/mail": MAIL,
+PEEKS = """<!doctype html><meta charset=utf-8><title>Peeks</title><body style="font:16px/2 -apple-system;padding:40px">
+<h1>Peeks</h1><p><a id=plain href="/typing">A page to type in</a></p><p><a id=other href="/waves">Another one</a></p>
+<p><a id=blank href="/page/2" target="_blank">In a new window</a></p>
+<p><a id=own href="/page/3">The page does this itself</a></p><p><a id=far href="">Another site</a></p>
+<p><button id=opens>Only a button</button></p><div style="height:3000px"></div><script>
+own.onclick = e => { e.preventDefault(); document.title = 'Mine' };
+far.href = 'http://tides.localhost:' + location.port + '/page/4'</script>"""
+MORE = {"/peeks": PEEKS, "/drafts": LIST, "/shop": SHOP, "/form": FORM, "/mail": MAIL,
         "/thanks": "<!doctype html><meta charset=utf-8><title>Sent</title>" + STYLE + "<h1>Thank you</h1><p>We got it.</p>"}
 ASK = """<!doctype html><meta charset=utf-8><title>Meeting</title><body style="font:16px/2 -apple-system;padding:40px">
 <h1>Meeting</h1><button onclick="ask({video:true,audio:true})">Camera and microphone</button>

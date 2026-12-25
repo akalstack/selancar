@@ -35,6 +35,7 @@ class FormFieldData;
 namespace content {
 struct ContextMenuParams;
 struct DesktopMediaID;
+struct OpenURLParams;
 class BrowserContext;
 class JavaScriptDialogManager;
 class LoginDelegate;
@@ -95,6 +96,9 @@ struct Hooks {
   // The menu of a right click, before it is shown. `menu` is an NSMenu made from `model`, item by item.
   void (*menu_opens)(content::WebContents* contents, const content::ContextMenuParams& params,
                      ui::MenuModel* model, void* menu) = nullptr;
+  // A link wants a window of its own, for example because Shift was held. True: it opens behind, as a tab, and the
+  // interface shows it over the page.
+  bool (*peeks_link)(content::WebContents* source, const content::OpenURLParams& params) = nullptr;
   // Instead of Chromium's dialog for a page that does not answer. `wait` gives it more time.
   bool (*page_hangs)(content::WebContents* contents, base::RepeatingClosure wait) = nullptr;
   // Null for Chromium's own.

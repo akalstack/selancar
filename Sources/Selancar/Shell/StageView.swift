@@ -306,6 +306,48 @@ final class StageView: NSView, ShellStage {
         shell.stage?.focusPage()
     }
 
+    // MARK: A look at a link
+
+    private(set) var linkPeek: LinkPeekView?
+
+    func showPeek(from origin: ActionOrigin) {
+        arrangePeek(with: nil)
+        if origin == .pointer || shell.peek != nil { focusPage() }
+    }
+
+    /// It is there while the page below it is in view.
+    private func arrangePeek(with spring: LayerSpring?) {
+        let id = shell.peek?.id
+        if let view = linkPeek, view.id != id {
+            linkPeek = nil
+            view.leave()
+        }
+        guard let id else { return }
+        if let linkPeek { return linkPeek.follow(over: layout.page, with: spring) }
+        // It comes back with its tab at once. Only a new one comes from its link.
+        let isNew = peekSeen != id
+        peekSeen = id
+        let point = isNew ? shell.presses.place.map { convert($0, from: nil) } : nil
+        let link = point.map { CGRect(x: $0.x - layout.page.minX - 60, y: $0.y - layout.page.minY - 12, width: 120, height: 24) }
+        let view = LinkPeekView(id, shell: shell, from: link)
+        linkPeek = view
+        addSubview(view, positioned: .above, relativeTo: allPages ?? pages)
+        view.open(over: layout.page)
+    }
+    private var peekSeen: TabID?
+
+    func endPeek(from origin: ActionOrigin, then end: @escaping () -> Void) {
+        guard let view = linkPeek else { return end() }
+        linkPeek = nil
+        view.close(from: origin, then: end)
+    }
+
+    func growPeek(_ change: () -> Void) {
+        growsFrom = linkPeek?.pageOnStage
+        change()
+        growsFrom = nil
+    }
+
     // MARK: What the tasks do
 
     /// The AI button gets wider and narrower, and the live picture comes and goes, at any time.
@@ -512,6 +554,8 @@ final class StageView: NSView, ShellStage {
                 view.follow(over: layout.page, pageSize: layout.pageRest, with: spring)
             }
         }
+        // Its page has to leave the panel before it takes its place as a tab.
+        arrangePeek(with: spring)
         dragArea.fill(bounds)
         frameGround.fill(bounds)
         background.fill(bounds)
@@ -879,7 +923,11 @@ final class StageView: NSView, ShellStage {
 
     func focusPage() {
         guard !isAway else { return }
-        if shell.view == .page, let page = shell.store.activePage { page.engine.focus() } else { releaseFocus() }
+        if shell.view == .page, let page = shell.peekPage ?? shell.store.activePage {
+            page.engine.focus()
+        } else {
+            releaseFocus()
+        }
     }
 
     func focusTabs() {

@@ -72,10 +72,10 @@ public struct TabList: Equatable, Sendable {
     /// - Parameter task: The chat AI opens it for. Then it stays out of the list.
     @discardableResult
     public mutating func open(
-        url: URL?, title: String = "", opener: TabID? = nil, origin: TabOrigin? = nil, task: String? = nil,
-        activate: Bool = true, at now: Date = .now
+        _ id: TabID = TabID(), url: URL?, title: String = "", opener: TabID? = nil, origin: TabOrigin? = nil,
+        task: String? = nil, activate: Bool = true, at now: Date = .now
     ) -> TabID {
-        var tab = BrowserTab(id: TabID(), url: url, title: title, lastUsed: now, opener: opener, origin: origin)
+        var tab = BrowserTab(id: id, url: url, title: title, lastUsed: now, opener: opener, origin: origin)
         tab.task = task
         if task == nil { insert(TabTree.Unit(tab), nextTo: opener) } else { tree.aside.append(TabTree.Unit(tab)) }
         if activate || activeID == nil { show(tab.id, at: now) }

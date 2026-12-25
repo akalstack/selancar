@@ -246,7 +246,8 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
 
     /// SwiftUI moves the keyboard to the command bar a moment after it opens. Letters typed before that
     /// wait here, so "Cmd+T, type, Return" works at any speed.
-    override func sendEvent(_ event: NSEvent) {
+    override func sendEvent(_ sent: NSEvent) {
+        guard let event = shell.presses.note(sent, in: self, send: { [weak self] in self?.sendEvent($0) }) else { return }
         switch event.type {
         case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel: shell.labels.hide()
         default: break
@@ -257,6 +258,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         if let cancel = shell.cancelHold, event.characters == "\u{1B}" { return cancel() }
         if event.keyCode == 53, !shell.bar.isOpen, stage.checkPanel?.escape() == true { return }
         if event.keyCode == 53, !shell.bar.isOpen, shell.allPages != nil { return shell.closeAllPages() }
+        if setup == nil, shell.pressInPeek(event) { return }
         if let setup, !event.modifierFlags.contains(.command) {
             if !setup.handle(event) { super.sendEvent(event) }
             return
@@ -353,6 +355,8 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
 
     /// Browser shortcuts come before the page, so a site cannot take them.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        // macOS asks here first for every key with Command.
+        if setup == nil, shell.pressInPeek(event) { return true }
         if handleShortcut(event) { return true }
         // The menu bar asks about every command it has. A plain letter, which a page hands on too, is none of them.
         let isPlain = event.modifierFlags.isDisjoint(with: [.command, .control, .function])

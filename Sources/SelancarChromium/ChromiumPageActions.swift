@@ -68,7 +68,7 @@ extension ChromiumPage: PageActions {
         if delegate.page(self, takesElsewhere: url) { return true }
         guard delegate.page(self, opensApart: url) else { return false }
         let page = ChromiumPage(engine: engine, size: view.bounds.size)
-        delegate.page(self, didOpen: page, placement: .foreground)
+        delegate.page(self, didOpen: page, placement: .peek)
         page.load(url)
         return true
     }

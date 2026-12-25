@@ -6,7 +6,7 @@ extension ShellModel {
     /// The question with steps of a page in view.
     var sheetInView: (page: PageModel, sheet: PageModel.Sheet)? {
         guard view == .page else { return nil }
-        let tabs = store.panes.isEmpty ? [store.activeID].compactMap { $0 } : store.panes
+        let tabs = store.idsInView
         return tabs.lazy.compactMap { [store] in store.models[$0]?.page }
             .compactMap { page in page.sheet.flatMap { $0.shown.isElsewhere == true ? nil : (page, $0) } }.first
     }

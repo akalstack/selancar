@@ -6,7 +6,7 @@ extension ShellModel {
     /// Whether to save a password, for a page in view. Others wait until their tab is looked at.
     var passwordQuestion: (page: PageModel, question: PasswordQuestion)? {
         guard view == .page else { return nil }
-        let tabs = store.panes.isEmpty ? [store.activeID].compactMap { $0 } : store.panes
+        let tabs = store.idsInView
         return tabs.lazy.compactMap { [store] in store.models[$0]?.page }
             .compactMap { page in page.passwordQuestion.map { (page, $0) } }.first
     }

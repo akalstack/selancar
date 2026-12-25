@@ -96,6 +96,8 @@ public enum LinkPlacement: Sendable {
     case foreground, background
     /// In split view with the page the link is on.
     case beside
+    /// Over the page the link is on, for a look at it.
+    case peek
 }
 
 /// One web page. Nothing here may mention a type from a specific engine.

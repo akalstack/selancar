@@ -17,6 +17,12 @@ protocol ShellStage: AnyObject {
     func showLarge(_ diagram: LargeDiagramModel, from place: NSView)
     /// The pages of a task beside each other, over the page in view. They go away when `allPages` is nil.
     func showAllPages()
+    /// A page the person looks at came, waits or is a tab now.
+    func showPeek(from origin: ActionOrigin)
+    /// They closed it. Its page is needed until `end`.
+    func endPeek(from origin: ActionOrigin, then end: @escaping () -> Void)
+    /// It becomes a tab, and grows from where it is.
+    func growPeek(_ change: () -> Void)
     /// A site's test for people, over the page in view. It goes away when none is open.
     func showCheck(_ checks: PersonChecks)
     /// The list beside the input just opened.
@@ -258,6 +264,7 @@ final class ShellModel {
                 )
             }
         }
+        followPeek()
         store.askPermission = { [unowned self] in await ask($0, $1, $2) }
         store.passwordEvent = { [unowned self] in take($1, of: $0) }
         store.needsPage = { [unowned self] id in
@@ -335,6 +342,9 @@ final class ShellModel {
     var hoveredTask: ChatID?
     /// The task whose pages are shown beside each other.
     var allPages: ChatID?
+    /// The page the person looks at has text that was not sent, and they want to close it.
+    var peekAsks = false
+    @ObservationIgnored private(set) lazy var presses = PressWatch(shell: self)
     /// The ones that are there. The page in view may be among them, and then it is not in its usual place.
     var pagesTogether: [TabID] = []
 
@@ -1052,6 +1062,7 @@ final class ShellModel {
         // The Gallery stays without AI once it has macros, which need none.
         if command == .showGallery { return gallerySkills != nil }
         if let feature = command.feature, !ai.isOn(feature) { return false }
+        if let isAvailable = isAvailableInPeek(command) { return isAvailable }
         let page = view == .page ? store.activePage : nil
         // It has a search of its own, and is no page that can be copied, printed or kept.
         if page?.url?.isOwnPage == true {
@@ -1125,7 +1136,7 @@ final class ShellModel {
     }
 
     func perform(_ command: BrowserCommand, from origin: ActionOrigin) {
-        guard isAvailable(command) else { return }
+        guard isAvailable(command), !performInPeek(command, from: origin) else { return }
         switch command {
         case .newTab: openNewTab(from: origin)
         case .closeTab:

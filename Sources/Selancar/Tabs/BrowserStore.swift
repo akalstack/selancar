@@ -230,6 +230,12 @@ final class BrowserStore {
     private(set) var activeID: TabID?
     /// The pages side by side in view, the active one among them. Empty when there is only one.
     private(set) var panes: [TabID] = []
+    private(set) var peek: Peek?
+    /// All pages the person sees now, the one they look at first.
+    var idsInView: [TabID] {
+        let below = panes.isEmpty ? [activeID].compactMap { $0 } : panes
+        return peek.map { isInView($0.id) ? [$0.id] : [] }.map { $0 + below } ?? below
+    }
 
     /// The profile or the private window these tabs belong to.
     let space: Space
@@ -265,6 +271,11 @@ final class BrowserStore {
     /// Something about protected playback can be said or offered now.
     @ObservationIgnored var playbackChanged: () -> Void = {}
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
+    /// Whether this window can show one, and that another one is there or none.
+    @ObservationIgnored var mayPeek: () -> Bool = { false }
+    @ObservationIgnored var peekChanged: (ActionOrigin) -> Void = { _ in }
+    /// The person closed it. The page is there until the interface calls back.
+    @ObservationIgnored var peekEnded: (ActionOrigin, @escaping () -> Void) -> Void = { $1() }
     /// It went to another window, and is not closed.
     @ObservationIgnored var didGiveAway: (TabID) -> Void = { _ in }
     /// Settings or the Gallery, which are no websites and need the window they are in.
@@ -357,6 +368,7 @@ final class BrowserStore {
     /// The active tab, and the ones beside it in a split view.
     func isInView(_ id: TabID) -> Bool {
         guard let active = tabs.activeID else { return false }
+        if let peek, peek.id == id { return isInView(peek.opener) }
         return id == active || tabs.split(of: active)?.panes.contains(id) == true
     }
 
@@ -682,6 +694,7 @@ final class BrowserStore {
             }
         }
         ids.forEach(didGiveAway)
+        leavePeek(of: ids)
         selection.keep(Set(tabs.tabs.map(\.id)), in: outline)
         if tabs.activeID != before { didChangeView() }
         refreshSuggestion()
@@ -716,6 +729,80 @@ final class BrowserStore {
         refreshSuggestion()
     }
 
+    // MARK: A look at a link
+
+    /// A page the person only looks at. It lies over the page it was opened from, and has a model but no place in the list.
+    /// There is one at a time.
+    struct Peek {
+        let id: TabID
+        let opener: TabID
+        let origin: TabOrigin
+        fileprivate(set) var url: URL?
+        fileprivate(set) var title = ""
+    }
+
+    private func beginPeek(_ page: any PageEngine, over opener: TabID, _ origin: TabOrigin) {
+        leavePeek()
+        page.delegate = self
+        page.linkCatcher = linkCatcher
+        let id = TabID()
+        models[id] = TabModel(id: id, place: .page, page: PageModel(engine: page))
+        peek = Peek(id: id, opener: opener, origin: origin, url: nil)
+        peekChanged(.pointer)
+    }
+
+    /// Without a click, for example after a firm press on a link.
+    func peekAt(_ url: URL, from page: any PageEngine) -> Bool {
+        guard let opener = id(of: page), !keepsBehind(opener), isInView(opener), mayPeek() else { return false }
+        let new = engine.makePage()
+        self.page(page, didOpen: new, placement: .peek)
+        new.load(url)
+        return true
+    }
+
+    /// It is a tab from now on, beside the one it was opened from. Its page is the same one.
+    func keepPeek(activates: Bool = true, from origin: ActionOrigin) {
+        guard let peek, models[peek.id]?.page != nil else { return }
+        self.peek = nil
+        keep(peek, activates: activates, from: origin)
+    }
+
+    private func keep(_ peek: Peek, activates: Bool, from origin: ActionOrigin) {
+        change(.neighbors, from: origin, glides: activates) {
+            _ = tabs.open(
+                peek.id, url: peek.url, title: peek.title, opener: tabs[peek.opener] == nil ? nil : peek.opener,
+                origin: peek.origin, activate: activates)
+        }
+        if activates { didChangeView() } else { peekChanged(origin) }
+        refreshSuggestion()
+    }
+
+    func endPeek(from origin: ActionOrigin) {
+        guard let peek else { return }
+        self.peek = nil
+        didClose(peek.id)
+        guard let page = models.removeValue(forKey: peek.id)?.page else { return peekChanged(origin) }
+        page.engine.delegate = nil
+        page.engine.isMuted = true
+        // It stays until it cannot be seen any more.
+        peekEnded(origin) { page.engine.close() }
+    }
+
+    /// Another one comes, or the tab below goes. Text that was typed and not sent is not lost: the page becomes a tab.
+    private func leavePeek(of openers: [TabID]? = nil) {
+        guard let peek, openers?.contains(peek.opener) != false, let page = models[peek.id]?.page else { return }
+        self.peek = nil
+        peekChanged(.keyboard)
+        Task { [weak self] in
+            let isTyped = await page.engine.activity().hasUnsentText
+            guard let self, models[peek.id]?.page === page, tabs[peek.id] == nil else { return }
+            if isTyped { return keep(peek, activates: false, from: .keyboard) }
+            didClose(peek.id)
+            models[peek.id] = nil
+            end(page)
+        }
+    }
+
     // MARK: Closing
 
     func close(_ id: TabID, from origin: ActionOrigin) { close([id], from: origin) }
@@ -723,6 +810,7 @@ final class BrowserStore {
     /// There is always a tab: closing the last one leaves an empty one. An App only lets go of its page and stays.
     /// - Parameter remembers: They can be brought back.
     func close(_ ids: [TabID], from origin: ActionOrigin, remembers: Bool = true) {
+        if let peek, ids == [peek.id] { return endPeek(from: origin) }
         let ids = ids.filter { models[$0] != nil }
         let apps = ids.filter { tabs[$0]?.isApp == true }, gone = ids.filter { tabs[$0]?.isApp != true }
         guard !ids.isEmpty else { return }
@@ -751,6 +839,7 @@ final class BrowserStore {
         for id in ids { states[id] = nil }
         Task { await space.archive.forget(ids) }
         gone.forEach(didClose)
+        leavePeek(of: ids)
         selection.keep(Set(tabs.tabs.map(\.id)), in: outline)
         if tabs.activeID != before { didChangeView() }
         refreshSuggestion()
@@ -1004,7 +1093,8 @@ final class BrowserStore {
 
     /// So a crash does not lose where someone was.
     func rememberState(of id: TabID) {
-        guard !space.isPrivate, let page = models[id]?.page?.itself, page.failure == nil, let state = page.engine.savedState()
+        guard !space.isPrivate, id != peek?.id, let page = models[id]?.page?.itself, page.failure == nil,
+            let state = page.engine.savedState()
         else {
             return
         }
@@ -1014,7 +1104,7 @@ final class BrowserStore {
     /// Before Selancar quits.
     func rememberAllStates() async {
         guard !space.isPrivate else { return }
-        for (id, model) in models {
+        for (id, model) in models where id != peek?.id {
             if let state = model.page?.itself.engine.savedState() { await space.archive.keep(state: state, of: id) }
         }
     }
@@ -1055,17 +1145,25 @@ final class BrowserStore {
             if space.quickLinks.isWaiting, !page.isLoading, page.failure == nil { finished(id, page) }
             if page.wantsProtection || page.url.map({ space.playback?.hasWord(about: $0) == true }) == true { playbackChanged() }
             if let icon = page.favicon, let site = page.url?.siteName { space.icons.keep(icon, for: site) }
-            if tabs[id]?.url != page.url || tabs[id]?.title != page.title {
-                if let site = page.url?.siteName, site != tabs[id]?.url?.siteName, page.url?.host() != nil {
+            // A page that is only looked at is in no list.
+            let isPeek = peek?.id == id
+            let known = isPeek ? (url: peek?.url, title: peek?.title) : (url: tabs[id]?.url, title: tabs[id]?.title)
+            if known.url != page.url || known.title != page.title {
+                if let site = page.url?.siteName, site != known.url?.siteName, page.url?.host() != nil {
                     space.library.arrive(at: site)
                     if !keepsZoom(page) { page.engine.zoom = space.sites.rules.zoom(of: page.url) }
                 }
-                remember(page, isNew: tabs[id]?.url != page.url)
-                if page.failure == nil { arrived(id, page, tabs[id]?.url != page.url) }
-                tabs.update(id, url: page.url, title: page.title)
+                remember(page, isNew: known.url != page.url)
+                if isPeek {
+                    peek?.url = page.url
+                    peek?.title = page.title
+                } else {
+                    if page.failure == nil { arrived(id, page, known.url != page.url) }
+                    tabs.update(id, url: page.url, title: page.title)
+                }
             }
-            if hadFailed != (page.trouble != nil), isInView(id) { didChangeView() }
-            lookForArticle(id, page)
+            if hadFailed != (page.trouble != nil), isInView(id) { isPeek ? peekChanged(.keyboard) : didChangeView() }
+            if !isPeek { lookForArticle(id, page) }
         }
     }
 
@@ -1118,12 +1216,17 @@ extension BrowserStore: PageEngineDelegate {
     }
 
     func page(_ page: any PageEngine, didOpen newPage: any PageEngine, placement: LinkPlacement) {
-        let opener = id(of: page)
+        let looked = id(of: page).flatMap { $0 == peek?.id ? peek : nil }
+        // What a page that is only looked at opens belongs beside the tab it lies over.
+        let opener = looked?.opener ?? id(of: page)
         let source = opener.map { TabOrigin(tab: $0, url: page.state.url, title: page.state.title) }
         let isBehind = opener.map(keepsBehind) ?? false
+        if placement == .peek, !isBehind, let opener, let source, isInView(opener), mayPeek() {
+            return beginPeek(newPage, over: opener, source)
+        }
         let id = add(
-            newPage, url: newPage.state.url, opener: opener, source: source, activate: placement == .foreground && !isBehind,
-            from: .pointer)
+            newPage, url: newPage.state.url, opener: opener, source: source,
+            activate: (placement == .foreground || placement == .peek) && !isBehind, from: .pointer)
         didLoad(newPage.state.url, in: id)
         if let opener { didOpen(id, opener) }
         if placement == .beside, !isBehind, let opener { openBeside(id, opener) }
@@ -1135,7 +1238,9 @@ extension BrowserStore: PageEngineDelegate {
     }
 
     func page(_ page: any PageEngine, opensApart url: URL) -> Bool {
-        guard let id = id(of: page), let home = tabs[id]?.home, let here = page.state.url else { return false }
+        guard let id = id(of: page), let tab = tabs[id], let here = page.state.url else { return false }
+        // A pinned tab that is no App keeps to the site it shows.
+        guard let home = tab.home ?? (tab.isPinned ? here : nil) else { return false }
         return url.host() != nil && here.isSameSite(as: home) && !url.isSameSite(as: home)
     }
 
@@ -1148,7 +1253,11 @@ extension BrowserStore: PageEngineDelegate {
             return true
         }
         guard !needsPage(id) else { return false }
-        if takesElsewhere(id, url) { return true }
+        if takesElsewhere(id, url) {
+            // Nothing came here, so there is nothing to look at.
+            if peek?.id == id, (page as? any PageActions)?.documentURL == nil { endPeek(from: .pointer) }
+            return true
+        }
         // A link to another site leaves protected playback, in the same tab.
         guard space.playback != nil, let player = models[id]?.page?.player,
             PlaybackPlan.leaves(url, from: page.state.url, player: player)

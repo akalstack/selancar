@@ -28,7 +28,7 @@ extension ShellModel {
     /// For the page in view, like all questions of sites.
     var shareQuestion: SiteShareQuestion? {
         guard view == .page else { return nil }
-        let panes = store.tabs.split(of: store.tabs.activeID)?.panes ?? [store.tabs.activeID].compactMap { $0 }
+        let panes = store.idsInView
         return shareQuestions.first { panes.contains($0.tab) && !$0.question.isOver }
     }
 

@@ -43,6 +43,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
@@ -1129,6 +1130,20 @@ void Engine::Move(SelancarPageID id, SelancarWindowID window, int index, bool pi
   }
 }
 
+// Only for a link the person clicked. What a menu, a form or a script wants keeps its own window, and so does a page
+// where AI works.
+bool Engine::PeeksLink(content::WebContents* source, const content::OpenURLParams& params) {
+  Engine& engine = Get();
+  engine.peeks_from_ = 0;
+  Page* page = source ? engine.Find(source) : nullptr;
+  if (!page || page->guard() || !params.is_renderer_initiated || !params.user_gesture ||
+      params.started_from_context_menu || params.post_data || !params.url.SchemeIsHTTPOrHTTPS()) {
+    return false;
+  }
+  engine.peeks_from_ = IdOf(source);
+  return true;
+}
+
 void Engine::OnTabStripModelChanged(TabStripModel* model,
                                     const TabStripModelChange& change,
                                     const TabStripSelectionChange& selection) {
@@ -1144,8 +1159,10 @@ void Engine::OnTabStripModelChanged(TabStripModel* model,
         pages_[id] = std::make_unique<Page>(id, added.contents);
         if (!interface_acts_) {
           tabs::TabInterface* opener = model->GetOpenerOfTabAt(added.index);
-          client_->page_opened(context, window, id, opener ? IdOf(opener->GetContents()) : 0, added.index,
-                               added.contents == selection.new_contents);
+          const SelancarPageID from = opener ? IdOf(opener->GetContents()) : 0;
+          client_->page_opened(context, window, id, from, added.index, added.contents == selection.new_contents,
+                               from && from == peeks_from_);
+          peeks_from_ = 0;
         }
       }
       break;

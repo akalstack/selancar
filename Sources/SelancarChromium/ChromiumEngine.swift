@@ -346,7 +346,9 @@ public final class ChromiumEngine: BrowserEngine {
 
     // MARK: What Chromium reports
 
-    fileprivate func opened(_ id: SelancarPageID, in window: SelancarWindowID, opener: SelancarPageID, isActive: Bool) {
+    fileprivate func opened(
+        _ id: SelancarPageID, in window: SelancarWindowID, opener: SelancarPageID, isActive: Bool, isPeek: Bool
+    ) {
         let row = row(window)
         let page = ChromiumPage(engine: self, size: pageSize(in: row))
         pages[id] = page
@@ -354,7 +356,7 @@ public final class ChromiumEngine: BrowserEngine {
         listen {
             page.guardian = pages[opener]?.guardian
             if let opener = pages[opener], let delegate = opener.delegate {
-                delegate.page(opener, didOpen: page, placement: isActive ? .foreground : .background)
+                delegate.page(opener, didOpen: page, placement: isPeek ? .peek : isActive ? .foreground : .background)
             } else {
                 (row?.delegate ?? delegate)?.engineDidOpen(page, inBackground: !isActive)
             }
@@ -582,11 +584,11 @@ private final class Session {
         client.quit_asked = { Session.from($0).quitAsked() }
         client.will_quit = { Session.from($0).end() }
         client.profile_ready = { Session.from($0).engines[$1]?.loaded($2) }
-        client.page_opened = { context, window, page, opener, _, isActive in
+        client.page_opened = { context, window, page, opener, _, isActive, isPeek in
             // The backstage has a row that is not in the list, so the page that opened it says where it belongs.
             let engines = Session.from(context).engines.values
             let engine = engines.first { $0.row(window) != nil } ?? engines.first { $0.page(opener) != nil }
-            engine?.opened(page, in: window, opener: opener, isActive: isActive)
+            engine?.opened(page, in: window, opener: opener, isActive: isActive, isPeek: isPeek)
         }
         client.page_beside = { context, id, opener in
             Session.page(context, opener) { page in

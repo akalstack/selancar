@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 15
+#define SELANCAR_BRIDGE_VERSION 16
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -306,13 +306,15 @@ typedef struct SelancarClient {
   // Windows can be opened for it now. Not `ok`: its folder could not be read or made.
   void (*profile_ready)(void* context, SelancarProfileID profile, bool ok);
 
-  // A page, script or extension opened a page. `opener` is 0 when there is none.
+  // A page, script or extension opened a page. `opener` is 0 when there is none. `peek`: the person wants to look at it
+  // over the page that opened it.
   void (*page_opened)(void* context,
                       SelancarWindowID window,
                       SelancarPageID page,
                       SelancarPageID opener,
                       int index,
-                      bool active);
+                      bool active,
+                      bool peek);
   // The person wants this new page, just reported with page_opened, side by side with the one that opened it.
   void (*page_beside)(void* context, SelancarPageID id, SelancarPageID opener);
   // A right click in a page. `menu` is the NSMenu, not shown yet. The interface may put items of its own into it: after

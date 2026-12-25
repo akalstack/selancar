@@ -27,6 +27,7 @@ class TabStripModel;
 
 namespace content {
 class WebContents;
+struct OpenURLParams;
 }
 
 namespace selancar {
@@ -51,6 +52,7 @@ class Engine : public TabStripModelObserver {
   // For selancar::Hooks.
   static BrowserWindow* CreateWindow(BrowserWindowInterface* browser);
   static std::unique_ptr<ChromeBrowserMainExtraParts> CreateMainParts();
+  static bool PeeksLink(content::WebContents* source, const content::OpenURLParams& params);
 
   void SetClient(const SelancarClient* client) { client_ = client; }
   const SelancarClient& client() const { return *client_; }
@@ -162,6 +164,8 @@ class Engine : public TabStripModelObserver {
   bool is_quitting_ = false;
   // A page changes its window. It stays the same page.
   bool is_moving_ = false;
+  // The next page this one opens is for a look over it. Only until Chromium has made it, which is at once.
+  SelancarPageID peeks_from_ = 0;
   // Set while the interface itself changes the tabs. It must not hear its own changes back.
   bool interface_acts_ = false;
   std::map<SelancarPageID, std::unique_ptr<Page>> pages_;

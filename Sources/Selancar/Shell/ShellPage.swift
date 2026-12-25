@@ -33,7 +33,7 @@ struct SiteQuestion: Identifiable {
 
 /// What can be done with the page in view.
 extension ShellModel {
-    private var page: PageModel? { view == .page ? store.activePage : nil }
+    private var page: PageModel? { peekPage ?? (view == .page ? store.activePage : nil) }
 
     // MARK: Find
 
@@ -154,7 +154,7 @@ extension ShellModel {
     /// The question for the page in view. Others wait until their tab is looked at.
     var question: SiteQuestion? {
         guard view == .page else { return nil }
-        let panes = store.tabs.split(of: store.tabs.activeID)?.panes ?? [store.tabs.activeID].compactMap { $0 }
+        let panes = store.idsInView
         return questions.first { panes.contains($0.tab) }
     }
 
@@ -167,7 +167,7 @@ extension ShellModel {
             devices = QuestionDevices(kinds, all, chosen: space.sites.rules.devices[site] ?? [:])
         }
         // Its tab can be gone by now.
-        guard store.tabs[tab] != nil else { return nil }
+        guard store.models[tab] != nil else { return nil }
         return await withCheckedContinuation { done in
             let question = SiteQuestion(
                 tab: tab, kinds: kinds, site: site,

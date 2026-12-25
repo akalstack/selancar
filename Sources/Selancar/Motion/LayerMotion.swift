@@ -72,6 +72,22 @@ extension NSView {
         add(spring, "cornerRadius", from: radius / scale - layer.cornerRadius, to: 0, on: layer)
     }
 
+    /// The way back. The view keeps its place and size, and only its layer goes as small as `end` and stays so. For a view
+    /// that is taken away afterwards.
+    func shrink(to end: CGRect, with spring: LayerSpring) {
+        guard let layer, frame.width > 0 else { return }
+        func stay(_ keyPath: String, _ to: Any, from zero: Any) {
+            let animation = spring.animation(keyPath)
+            animation.fromValue = zero
+            animation.toValue = to
+            animation.isRemovedOnCompletion = false
+            add(animation, on: layer, stays: true)
+        }
+        stay("transform.scale", end.width / frame.width - 1, from: 0)
+        let distance = CGPoint(x: end.minX - frame.minX, y: end.minY - frame.minY)
+        stay("position", NSValue(point: distance), from: NSValue(point: .zero))
+    }
+
     /// Something in this view just appeared. It grows out of `point` and fades in, without being laid out again.
     func pop(from scale: CGFloat, at point: CGPoint, with spring: LayerSpring?, fade: Double) {
         guard let layer else { return }
@@ -127,11 +143,11 @@ extension NSView {
         add(animation, on: layer)
     }
 
-    private func add(_ animation: CABasicAnimation, on layer: CALayer) {
+    private func add(_ animation: CABasicAnimation, on layer: CALayer, stays: Bool = false) {
         animation.isAdditive = true
         // The window server may draw a picture of a moment just before it begins. Without this it shows the end for one frame
         // then, about once in twenty times. Every animation in the app has it.
-        animation.fillMode = .backwards
+        animation.fillMode = stays ? .both : .backwards
         // Without this a 120 Hz display may show it at 60.
         animation.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         Self.count += 1

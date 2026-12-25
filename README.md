@@ -50,6 +50,7 @@ The app is not signed by a registered developer. Build it on the Mac you run it 
 | Cmd+1 to Cmd+8, Cmd+9 | Go to a tab, go to the last one |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next, previous tab |
 | Shift+click, Cmd+click | Select several tabs |
+| Shift+click on a link | Look at it over the page. Cmd+Return keeps it as a tab, Escape closes it |
 | Cmd+Option+T | Go to the tab list. Then arrows, Shift, Space, Return, Delete and Escape |
 | Ctrl+Cmd+Up, Ctrl+Cmd+Down | Move the tab |
 | Ctrl+Cmd+G | New group with the tab or the selected tabs |

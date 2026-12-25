@@ -207,6 +207,9 @@ How they work is in [testing.md](testing.md).
 ## Stage 4AA
 - [ ] One real task with a real AI and a real plan that compares a few pages, and a look at the icons below the live picture and at **Show all**
 
+## Stage 4I
+- [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
+
 ## Stage 5
 - [ ] The phone app's license
 - [ ] An iPhone and an Android phone for testing, and the store accounts
