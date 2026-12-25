@@ -130,6 +130,45 @@ extension AppTests {
             #expect(joined >= 2)
         }
 
+        @Test(arguments: [NSAppearance.Name.aqua, .darkAqua], [false, true])
+        func `the open tab stands out in every ready theme, also above a page as black or as white as the window`(
+            _ side: NSAppearance.Name, isStrong: Bool
+        ) async throws {
+            window.appearance = NSAppearance(named: side)
+            DisplayNeeds.shared.ask(for: isStrong ? [.contrast] : [])
+            let look = shell.space.look, before = look.look
+            defer {
+                DisplayNeeds.shared.ask(for: [])
+                shell.look.setTakesPageColor(true)
+                look.goBack(to: before)
+            }
+            shell.motion.override(.reduced)
+            // A page as dark or as bright as the window is the hardest one.
+            let pages = [await page(side == .aqua ? "white" : "black")]
+            var looks = ReadyTheme.allCases.map { theme in (theme.rawValue, { (look: inout Look) in look.colors = .ready(theme) })
+            }
+            looks += ThemeScene.allCases.map { scene in
+                (scene.rawValue, { (look: inout Look) in look = look.wearing(scene.theme()) })
+            }
+            var weak: [String] = []
+            for (name, change) in looks {
+                look.change { change(&$0) }
+                for (index, id) in (pages + pages).enumerated() {
+                    let takesPage = index < pages.count
+                    shell.look.setTakesPageColor(takesPage)
+                    store.select(id, from: .keyboard)
+                    await window.rest()
+                    let tab = try frame(id), pixels = try Pixels(of: window), beside = pixels.at(tab.minX - 5, 20)
+                    let steps = stride(from: tab.minX - 1, through: tab.minX + 2, by: 0.5).map {
+                        Pixels.far(pixels.at($0, 20), beside)
+                    }
+                    let most = steps.max() ?? 0
+                    if most < (isStrong ? 60 : 12) { weak.append("\(name), \(takesPage ? "page \(index)" : "theme"): \(most)") }
+                }
+            }
+            #expect(weak.isEmpty)
+        }
+
         @Test func `above the panel the open tab is round below, and joins the toolbar only where that is`() async throws {
             shell.look.setTakesPageColor(true)
             var ids: [TabID] = []
