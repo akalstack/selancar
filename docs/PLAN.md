@@ -1080,7 +1080,7 @@ Decided on 2026-12-23. One setting with three choices, so that two lists or two 
   - **A file for Bitwarden** with passwords and passkeys, in its own format and locked with a password that the person chooses.
   - **A file with passwords only** (CSV), which most password apps read. It can be read by anyone who opens it. Selancar says so before, and offers to delete it afterwards. Passkeys that do not fit into a file are named.
   - What was moved stays in Selancar until the person deletes it, after trying the other app once.
-- **The same way in:** passkeys and passwords come from a Bitwarden file, and by the Mac's transfer from apps that offer it.
+- **No new way in** (the owner, 2026-12-25: "dont add password import since chrome passwords and other has it built in to save time"). What was there stays: other browsers on this Mac, and a CSV file.
 - **Every export asks for Touch ID or the Mac's password,** also right after another one. AI, macros, routines, skills, extensions and other apps cannot start it, see it or answer its question. Nothing of it is in Replay, logs or crash reports.
 
 ### Routines
@@ -2156,10 +2156,10 @@ Needs the Chromium version and the profile from Apple. After Stage 4AJ and befor
 
 - A security review of the design first, then building it, then a second review of the result
 - Passkeys that Selancar keeps, the sheet for a new one, and the one list in Settings
-- The files for Bitwarden and for others, and the way in
+- The files for Bitwarden and for others. No new way in, see above
 - The transfer of the Mac, which needs a small extension inside the app and Apple's right for password apps. When Apple or macOS does not allow it, the rest does not wait for it
 
-**Pass when:** a passkey made on a test page works after a restart, after an update of the app and after moving it out and in again; a file for Bitwarden was opened by Bitwarden's own importer with made-up entries, and its passkey signs in; without Touch ID nothing leaves; a second program of the same person cannot read or use a passkey; a wrong password, a broken file and a full disk lose nothing and leave no readable rest; private windows keep nothing; and no key or password is found in logs, Replay, crash reports or leftover files.
+**Pass when:** a passkey made on a test page works after a restart, and after an update of the app; a file for Bitwarden was opened by Bitwarden's own importer with made-up entries, and its passkey signs in; without Touch ID nothing leaves; a second program of the same person cannot read or use a passkey; a wrong password, a broken file and a full disk lose nothing and leave no readable rest; private windows keep nothing; and no key or password is found in logs, Replay, crash reports or leftover files.
 
 ### Stage 4AD: Extensions in the window
 Needs the Chromium version and follows Stage 4AE. See **Extensions in the window**.

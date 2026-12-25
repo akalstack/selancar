@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Passkeys kept by Selancar:** a site can make one on this Mac, and Touch ID or the password of your Mac is asked each time it is used. Passwords and passkeys stand in one list by site, with rename and delete
+- **Move your passwords to another app:** under Settings, Passwords, a locked file for Bitwarden with passwords and passkeys, or a CSV file with passwords for other apps. Selancar asks who you are each time, and what was moved stays here until you delete it
 - **Other programs cannot drive Selancar:** a build with our certificate no longer takes the options for trying it, and gives Chromium none that another program started it with, such as a port for a debugger
 - **Sign in for AI, more careful:** for banks, payment, email and accounts that open others you confirm every single time, and no routine can sign in there. **Always Here** lies in a part of the Keychain that no other program can read or write
 - **One Gallery, inside Settings:** apps, skills, packages, themes and macros on one page, with a search and a menu of kinds. Connectors are called apps now, and there are more of them. **Connect** is only there when a service lets Selancar in; for the others **Open** goes to the website, where AI works with the page. Add an app by its address, or request one

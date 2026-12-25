@@ -260,6 +260,11 @@ Services that let Selancar in only after you registered it or asked them. Until 
 - [ ] Connect one or two real services with an account of yours, such as Notion or Linear, sign out and in again
 - [ ] Read the full terms of Sentry and Todoist before the public beta
 
+## Stage 4AI
+- [ ] **Make and use a real passkey** with Touch ID on a site of yours that you can also enter in another way. The checks have no finger, so they only see that macOS keeps the key back
+- [ ] **Bring a file into your real Bitwarden** and sign in with a passkey from it. The checks use Bitwarden's own importer with made-up entries, without an account
+- [ ] **For moving directly to another app (macOS 26):** at Apple, a second app ID for a small extension inside Selancar, `com.akalstack.selancar.passwords`, with the capability **AutoFill Credential Provider** (`com.apple.developer.authentication-services.autofill-credential-provider`), and a Developer ID profile of its own for it. Its Info.plist then says `SupportsCredentialExchange` with version 1.0. Until then the two files are the way
+
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
 - [ ] Make Selancar the default browser of this Mac and click a link in another app, such as a chat: it should open in a small window. The checks hand Selancar the same event of macOS without changing your default browser
