@@ -205,6 +205,12 @@ class PasskeySheet : public Sheet,
     }
     AuthenticatorRequestSheetModel* sheet = view_->model();
     const Step step = model_->step();
+    // AI took the tab while the sheet was open. What was asked for the person is not for its page any more.
+    Page* tab = page();
+    if (!tab || tab->is_used_by_ai()) {
+      sheet->OnCancel();
+      return;
+    }
     switch (action) {
       case SELANCAR_SHEET_CHOOSE:
         if (index < 0) {
@@ -347,6 +353,10 @@ class DeviceSheet : public Sheet, public permissions::ChooserController::View {
 };
 
 }  // namespace
+
+Page* Sheet::page() const {
+  return Engine::Get().Find(page_);
+}
 
 Sheet::Sheet(content::WebContents* contents) : id_(NextID()), page_(Engine::Get().Find(contents)->id()),
       window_(contents->ForSecurityDropFullscreen(display::kInvalidDisplayId)) {

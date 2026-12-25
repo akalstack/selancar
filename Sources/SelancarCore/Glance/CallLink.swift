@@ -12,10 +12,27 @@ public struct CallLink: Equatable, Sendable {
         var hosts: [String]
         /// The path begins with one of them, and goes on after it.
         var paths: [String]
+        /// A service whose rooms stand right after its name.
+        var room: Room?
+
+        /// Never any path: some of them send on to another site.
+        enum Room {
+            /// "/abc-defg-hij"
+            case code
+            /// "/tide-watch"
+            case word
+
+            func fits(_ path: String) -> Bool {
+                switch self {
+                case .code: path.wholeMatch(of: /\/[a-z]{3}-[a-z]{4}-[a-z]{3}/) != nil
+                case .word: path.wholeMatch(of: /\/[A-Za-z0-9_-]{3,}/) != nil
+                }
+            }
+        }
     }
 
     private static let services = [
-        Service(name: "Google Meet", hosts: ["meet.google.com"], paths: ["/"]),
+        Service(name: "Google Meet", hosts: ["meet.google.com"], paths: ["/lookup/"], room: .code),
         Service(name: "Zoom", hosts: ["zoom.us", ".zoom.us"], paths: ["/j/", "/my/", "/w/", "/s/", "/wc/"]),
         Service(
             name: "Microsoft Teams", hosts: ["teams.microsoft.com", "teams.cloud.microsoft"],
@@ -23,8 +40,8 @@ public struct CallLink: Equatable, Sendable {
         Service(name: "Microsoft Teams", hosts: ["teams.live.com"], paths: ["/meet/"]),
         Service(name: "Webex", hosts: [".webex.com"], paths: ["/meet/", "/join/", "/webappng/", "/wbxmjs/"]),
         Service(name: "FaceTime", hosts: ["facetime.apple.com"], paths: ["/join"]),
-        Service(name: "Whereby", hosts: ["whereby.com"], paths: ["/"]),
-        Service(name: "Jitsi Meet", hosts: ["meet.jit.si"], paths: ["/"]),
+        Service(name: "Whereby", hosts: ["whereby.com"], paths: [], room: .word),
+        Service(name: "Jitsi Meet", hosts: ["meet.jit.si"], paths: [], room: .word),
         Service(name: "Slack", hosts: ["app.slack.com"], paths: ["/huddle/"]),
     ]
 
@@ -38,7 +55,8 @@ public struct CallLink: Equatable, Sendable {
         guard !path.contains("//"), !path.contains("/.."), !path.contains("\\") else { return nil }
         let service = Self.services.first { service in
             service.hosts.contains { $0.hasPrefix(".") ? host.hasSuffix($0) && host.count > $0.count : host == $0 }
-                && service.paths.contains { path.hasPrefix($0) && (path.count > $0.count || $0 == "/join") }
+                && (service.room?.fits(path) == true
+                    || service.paths.contains { path.hasPrefix($0) && (path.count > $0.count || $0 == "/join") })
         }
         guard let service, path.count > 1 else { return nil }
         (self.service, self.url) = (service.name, url)

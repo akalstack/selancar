@@ -18,6 +18,7 @@ import Testing
         "https://evil.example/meet.google.com/abc", "https://meet.google.com:8443/abc", "https://notzoom.us/j/1",
         "https://zoom.us/rec/1", "https://zoom.us/j/../rec/1", "https://xn--zoom-0qa.us/j/1", "javascript:alert(1)",
         "file:///etc/hosts", "zoommtg://zoom.us/join", "https://meet.google.com/",
+        "https://meet.google.com/linkredirect?dest=https://evil.example", "https://meet.jit.si/a/b", "https://whereby.com/",
     ])
     func `everything else is no call`(address: String) {
         #expect(service(address) == nil)

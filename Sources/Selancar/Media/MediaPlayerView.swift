@@ -130,7 +130,7 @@ struct MediaRow: View {
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }
-        .onChange(of: player.focusWish) { if isOpen { isFocused = true } }
+        .onChange(of: player.focusWish) { if isOpen, !isAlone { isFocused = true } }
         .onChange(of: isFocused) { if isFocused, KeyboardRing.shared.isShown { player.show(item.id) } }
     }
 

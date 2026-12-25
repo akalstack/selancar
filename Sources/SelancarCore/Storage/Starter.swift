@@ -35,6 +35,24 @@ public struct Starter: Equatable, Sendable {
             }
     }
 
+    /// What such a build keeps of the environment: where the person's things are, as macOS says it and not whoever starts the app,
+    /// and the languages.
+    public static func environment(
+        _ given: [String: String], home: String?, name: String?, shell: String?, temporary: String?
+    ) -> [String: String] {
+        var kept = given.filter { ["LANG", "LC_ALL", "LC_CTYPE", "__CF_USER_TEXT_ENCODING"].contains($0.key) }
+        kept["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin"
+        for (key, value) in ["HOME": home, "USER": name, "LOGNAME": name, "SHELL": shell, "TMPDIR": temporary] {
+            kept[key] = value
+        }
+        return kept
+    }
+
+    /// The names of what makes macOS take another folder for the app or for the person's home.
+    public static func isLedAstray(by given: [String: String]) -> [String] {
+        ["CFProcessPath", "CFFIXED_USER_HOME"].filter { given[$0] != nil }
+    }
+
     public var isAPerson: Bool {
         // `open` in a shell hands on what the shell had around it. An installed app may be opened by a link in a terminal.
         if isMacOS { return isInstalled || !environment.contains("SHLVL") }

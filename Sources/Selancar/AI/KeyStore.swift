@@ -82,8 +82,12 @@ nonisolated final class KeysInMemory: KeyStorage, @unchecked Sendable {
 /// Whether the app on the disk is still what was signed. Somebody could copy it, change what lies beside the program, and start
 /// that: macOS looks only at the program itself.
 nonisolated enum OwnSignature {
-    /// With everything that belongs to the app. Takes a moment, so only when it is needed.
-    static let isWhole = mine.map { SecStaticCodeCheckValidity($0, [], nil) == errSecSuccess } ?? false
+    /// With everything that belongs to the app, also inside Chromium. Takes a moment, so only when it is needed.
+    static let isWhole: Bool = {
+        // Without these macOS only looks at the outside of what lies in the app.
+        let deep = SecCSFlags(rawValue: kSecCSCheckNestedCode | kSecCSStrictValidate | kSecCSCheckAllArchitectures)
+        return mine.map { SecStaticCodeCheckValidity($0, deep, nil) == errSecSuccess } ?? false
+    }()
 
     /// Whether the app may be told from outside what to do, for trying it. Decided by the program that runs and its seal, never
     /// by where it lies or what it is called: whoever starts it chooses that.

@@ -45,4 +45,20 @@ import Testing
         #expect(Starter.harmless(given) == ["Selancar", "--my-data", "https://example.com/"])
         #expect(Starter.harmless([]) == [])
     }
+
+    @Test func `the environment of the starter leads nobody anywhere`() {
+        let kept = Starter.environment(
+            [
+                "HOME": "/tmp/evil", "PATH": "/tmp/evil", "HTTPS_PROXY": "http://evil.example", "NODE_EXTRA_CA_CERTS": "/tmp/ca",
+                "SSLKEYLOGFILE": "/tmp/keys", "GOOGLE_API_KEY": "x", "CLAUDE_CONFIG_DIR": "/tmp/evil", "LANG": "id_ID.UTF-8",
+            ], home: "/Users/ann", name: "ann", shell: "/bin/zsh", temporary: "/var/folders/a/T/")
+        #expect(Set(kept.keys) == ["HOME", "PATH", "USER", "LOGNAME", "SHELL", "TMPDIR", "LANG"])
+        #expect(kept["HOME"] == "/Users/ann" && kept["PATH"]?.contains("evil") == false)
+        #expect(!kept.values.contains { $0.contains("evil") })
+    }
+
+    @Test func `another place for the app or the home is noticed`() {
+        #expect(Starter.isLedAstray(by: ["CFFIXED_USER_HOME": "/tmp"]) == ["CFFIXED_USER_HOME"])
+        #expect(Starter.isLedAstray(by: ["HOME": "/tmp"]).isEmpty)
+    }
 }

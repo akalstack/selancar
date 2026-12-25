@@ -514,9 +514,11 @@ extension ChromiumEngine {
     ///   - folder: For all profiles, unless the app was started with --user-data-dir.
     ///   - profile: The folder in there of the profile to begin with. The others follow with `sibling`.
     ///   - arguments: For Chromium, beginning with the program. An app that people use gives none of those it was started with.
+    ///   - isWhole: Whether nothing of the app was changed since it was signed. Asked before a passkey of this Mac is used.
     ///   - isTest: Its data is made up or thrown away, so it never touches the Keychain.
     public static func run(
-        folder: URL, profile: String, isTest: Bool, arguments: [String], ready: @escaping (ChromiumEngine) -> Void
+        folder: URL, profile: String, isTest: Bool, arguments: [String],
+        isWhole: @escaping @Sendable () -> Bool, ready: @escaping (ChromiumEngine) -> Void
     ) -> Int32 {
         guard let library, let handle = dlopen(library, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST),
             let main = dlsym(handle, "SelancarMain"), let table = dlsym(handle, "SelancarGetEngine")
@@ -529,7 +531,7 @@ extension ChromiumEngine {
             to: (@convention(c) (Int32, UnsafePointer<UnsafePointer<CChar>?>?, UnsafePointer<SelancarClient>?) -> Int32).self)
         let session = Session(
             table: unsafeBitCast(table, to: (@convention(c) () -> UnsafePointer<SelancarEngine>?).self), first: profile,
-            ready: ready)
+            isWhole: isWhole, ready: ready)
         var client = session.client()
         // It stays for as long as the app runs.
         client.safe_browsing_key = UnsafePointer(strdup(SafeBrowsing.key))
@@ -559,14 +561,17 @@ private final class Session {
     var quitAsked: () -> Void = {}
     /// From now on Chromium closes everything itself.
     var isQuitting = false
+    private let isWhole: @Sendable () -> Bool
 
     init(
         table: @escaping @convention(c) () -> UnsafePointer<SelancarEngine>?, first: String,
+        isWhole: @escaping @Sendable () -> Bool,
         ready: @escaping (ChromiumEngine) -> Void
     ) {
         self.table = table
         self.first = first
         self.ready = ready
+        self.isWhole = isWhole
     }
 
     private func start() {
@@ -630,6 +635,7 @@ private final class Session {
         var client = SelancarClient()
         client.version = SELANCAR_BRIDGE_VERSION
         client.context = Unmanaged.passUnretained(self).toOpaque()
+        client.app_is_whole = { Session.from($0).isWhole() }
         client.ready = { Session.from($0).start() }
         client.quit_asked = { Session.from($0).quitAsked() }
         client.will_quit = { Session.from($0).end() }

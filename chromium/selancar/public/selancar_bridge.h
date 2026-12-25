@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 22
+#define SELANCAR_BRIDGE_VERSION 23
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -315,6 +315,8 @@ typedef struct SelancarClient {
   // Google's key for its lists of dangerous sites. Without one, or with an empty one, nothing is asked and
   // nothing is warned of. The addresses of pages are never sent.
   const char* safe_browsing_key;
+  // Whether nothing of the app was changed since it was signed. Without that there are no passkeys of this Mac.
+  bool (*app_is_whole)(void* context);
 
   // The engine runs. The interface can make its window now.
   void (*ready)(void* context);

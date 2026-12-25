@@ -154,6 +154,8 @@ struct Hooks {
   // Whether this request may make or use a passkey of this Mac. Chromium has checked that `caller` may ask for `rp_id`.
   bool (*may_use_passkeys_of_mac)(content::RenderFrameHost* frame, const url::Origin& caller, const std::string& rp_id,
                                   device::FidoRequestType type) = nullptr;
+  // Nothing of the app was changed since it was signed.
+  bool (*app_is_whole)() = nullptr;
   base::OnceClosure (*show_device_sheet)(content::RenderFrameHost* owner,
                                          std::unique_ptr<permissions::ChooserController> controller) = nullptr;
 

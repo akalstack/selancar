@@ -975,10 +975,10 @@ private struct TabCell: View {
         .overlay(alignment: .topTrailing) {
             if let badge {
                 CountBadge(count: badge).offset(x: 7, y: -7)
-            } else if isPinned, let unread = page?.unread {
-                UnreadBadge(unread: unread).padding(3)
             } else if isCalendar, let minutes = shell.space.glances.countdown {
                 WordBadge(text: say("\(minutes) min")).padding(3)
+            } else if isPinned, let unread = page?.unread {
+                UnreadBadge(unread: unread).padding(3)
             } else if isPinned, showsSound {
                 SoundBars(isMoving: page?.hasSound == true && !isMuted).padding(3)
             }

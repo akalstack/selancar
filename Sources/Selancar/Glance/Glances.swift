@@ -36,13 +36,14 @@ final class Glances {
     @ObservationIgnored private var events: [CalendarEvent] = []
     /// Tiles of a calendar that are there now. Without one nothing is read.
     @ObservationIgnored private var followers = 0
+    @ObservationIgnored private var cleared = 0
     @ObservationIgnored private var clock: Task<Void, Never>?
     @ObservationIgnored private var watch: NSObjectProtocol?
     @ObservationIgnored private var gitHubAt = Date.distantPast
     @ObservationIgnored private var reading: Task<Void, Never>?
 
     /// One for the whole Mac. It asks macOS for nothing before somebody presses the button.
-    private static let mac: any CalendarSource = AppFolders.usesScratch ? NoCalendars() : MacCalendars()
+    private static let mac: any CalendarSource = AppFolders.isApart ? NoCalendars() : MacCalendars()
 
     /// - Parameter now: Tests say what time it is.
     init(file: URL?, isPrivate: Bool, source: (any CalendarSource)? = nil, now: @escaping () -> Date = { .now }) {
@@ -80,6 +81,7 @@ final class Glances {
         guard followers == 0 else { return }
         clock?.cancel()
         (events, state, calendars) = ([], nil, [])
+        cleared += 1
     }
 
     private func look() {
@@ -97,7 +99,10 @@ final class Glances {
         case .allowed:
             // Whoever allowed it later hears it again, should they take it back.
             if choice.saidRefusal { change { $0.saidRefusal = false } }
-            calendars = await source.calendars()
+            let number = cleared, names = await source.calendars()
+            // Turned off, or the last tile gone, while macOS answered.
+            guard choice.isOffered, number == cleared else { return }
+            calendars = names
             guard !calendars.isEmpty else { return show(.empty) }
             guard let chosen = choice.calendars else { return show(.choose(calendars)) }
             let start = Calendar.autoupdatingCurrent.startOfDay(for: now())
@@ -106,7 +111,7 @@ final class Glances {
                 DayGlance.soon)
             let found = chosen.isEmpty ? [] : await source.events(from: start, to: end, in: chosen)
             // Something else may have been chosen meanwhile.
-            guard chosen == choice.calendars, choice.isOffered else { return }
+            guard chosen == choice.calendars, choice.isOffered, number == cleared else { return }
             events = found
             tick()
         }

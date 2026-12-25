@@ -10,6 +10,26 @@ enum LaunchOptions {
     /// of every app that gets our certificate, and with it the rights to what the person keeps.
     static let takesAll = !AppFolders.isTheApp || OwnSignature.takesOptions
 
+    /// The environment of the starter would lead an AI over its proxy or to its certificates, and Chromium to its keys. Its
+    /// arguments would stand in for choices of the person.
+    static func forgetStarter() {
+        let given = ProcessInfo.processInfo.environment
+        // They tell the libraries of macOS that the app or its data lie elsewhere, and were read before anything here.
+        guard Starter.isLedAstray(by: given).isEmpty else { exit(1) }
+        // Who it was is asked before the traces are gone.
+        _ = starter
+        var place = [CChar](repeating: 0, count: Int(PATH_MAX))
+        let hasPlace = confstr(_CS_DARWIN_USER_TEMP_DIR, &place, place.count) > 0
+        let person = getpwuid(getuid()).map(\.pointee)
+        let kept = Starter.environment(
+            given, home: person.map { String(cString: $0.pw_dir) }, name: person.map { String(cString: $0.pw_name) },
+            shell: person.map { String(cString: $0.pw_shell) }, temporary: hasPlace ? String(cString: place) : nil)
+        for name in given.keys where kept[name] == nil { unsetenv(name) }
+        for (name, value) in kept { setenv(name, value, 1) }
+        UserDefaults.standard.removeVolatileDomain(forName: UserDefaults.argumentDomain)
+        UserDefaults.standard.setVolatileDomain([:], forName: UserDefaults.argumentDomain)
+    }
+
     static func has(_ name: String) -> Bool { arguments.contains(name) }
 
     static func value(after name: String) -> String? {

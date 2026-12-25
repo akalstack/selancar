@@ -31,6 +31,10 @@ final class Glance {
     @ObservationIgnored private var isInside = false
     /// Where the pointer came to the last tile, on the screen.
     @ObservationIgnored private var point = CGPoint.zero
+    /// The arrow keys and Tab are in it, so it stays without the pointer.
+    @ObservationIgnored var hasKeyboard = false
+    /// Where the pointer was at an answer in the card, which can be smaller afterwards.
+    @ObservationIgnored private var answered: CGPoint?
     @ObservationIgnored private var waiting: Task<Void, Never>?
     @ObservationIgnored private var leaving: Task<Void, Never>?
 
@@ -42,7 +46,7 @@ final class Glance {
 
     /// Nil when the usual label says all there is.
     func kind(of tab: TabID) -> Kind? {
-        guard let pinned = shell.store.tabs[tab], pinned.isPinned else { return nil }
+        guard !shell.space.isPrivate, let pinned = shell.store.tabs[tab], pinned.isPinned else { return nil }
         if shell.media.items[tab] != nil { return .player }
         switch GlanceSite(pinned.isApp ? pinned.home ?? pinned.url : pinned.url) {
         case .calendar: return glances.state == nil ? nil : .calendar
@@ -52,10 +56,10 @@ final class Glance {
     }
 
     private var gitHubIsConnected: Bool {
-        !shell.space.isPrivate
-            && shell.center?.connectors.all.contains {
-                if case .web(let address, _) = $0.place { address.hasPrefix("https://api.githubcopilot.com/") } else { false }
-            } == true
+        shell.center?.connectors.all.contains {
+            guard case .web(let address, let hasKey) = $0.place else { return false }
+            return address.hasPrefix("https://api.githubcopilot.com/") && ($0.signedIn || hasKey)
+        } == true
     }
 
     /// While a page sees the screen, everybody in the call sees the card too.
@@ -100,7 +104,12 @@ final class Glance {
         case .player: break
         case .calendar: await glances.refresh()
         case .gitHub:
-            await glances.readGitHub { [weak center = shell.center] in try await center?.open().glanceAtGitHub() }
+            let glances = glances, center = shell.center
+            let read = Task { await glances.readGitHub { [weak center] in try await center?.open().glanceAtGitHub() } }
+            guard glances.gitHub == nil else { return }
+            // It can take a while, and the card of the tile before is not about this one.
+            if isShown { hide() }
+            await read.value
         }
     }
 
@@ -126,8 +135,24 @@ final class Glance {
         guard isShown else { return }
         leaving = Task { [weak self] in
             try? await Task.sleep(for: .seconds(Self.grace))
-            guard !Task.isCancelled, let self, !isInside, tile == nil || tile != card?.tab else { return }
+            while let place = self?.answered, place == NSEvent.mouseLocation, !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Self.grace))
+            }
+            guard !Task.isCancelled, let self, !isInside, !hasKeyboard, tile == nil || tile != card?.tab else { return }
             close()
+        }
+    }
+
+    /// The next card, such as the events after the choice of calendars, may not lie below the pointer. It stays until that moves.
+    func didAnswer() { answered = NSEvent.mouseLocation }
+
+    private func hide() {
+        isShown = false
+        let old = card
+        Task { [weak self] in
+            // It fades first. What nobody sees must not take the keyboard or draw.
+            try? await Task.sleep(for: .seconds(0.4))
+            if let self, !isShown, card == old { card = nil }
         }
     }
 
@@ -135,9 +160,9 @@ final class Glance {
     func close() {
         waiting?.cancel()
         leaving?.cancel()
-        (tile, isInside) = (nil, false)
+        (tile, isInside, hasKeyboard, answered) = (nil, false, false, nil)
         guard isShown else { return }
-        isShown = false
+        hide()
         if card?.kind == .calendar { glances.didSayRefusal() }
     }
 }

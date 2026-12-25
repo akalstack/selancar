@@ -31,18 +31,24 @@ pub struct GitHubItem {
 }
 
 pub fn is_github(connector: &Connector) -> bool {
-    matches!(&connector.place, ConnectorPlace::Web { address, .. } if address.starts_with(PLACE))
+    matches!(&connector.place, ConnectorPlace::Web { address, has_key } if address.starts_with(PLACE) && (connector.signed_in || *has_key))
 }
 
 const REVIEWS: (&str, &str) = ("search_pull_requests", "is:open is:pr archived:false review-requested:@me");
-const MENTIONS: (&str, &str) = ("search_issues", "is:open archived:false mentions:@me");
+/// Each of the two tools finds only its own kind.
+const MENTIONS: [(&str, &str); 2] =
+    [("search_pull_requests", "is:open is:pr archived:false mentions:@me"), ("search_issues", "is:open is:issue archived:false mentions:@me")];
 
 pub async fn look(hub: &Hub, connector: &Connector) -> Result<GitHubGlance, Trouble> {
     let (reviews, mut items) = ask(hub, connector, REVIEWS, true).await?;
-    let (mentions, others) = ask(hub, connector, MENTIONS, false).await?;
-    for item in others {
-        if !items.iter().any(|known| known.url == item.url) {
-            items.push(item);
+    let mut mentions = 0u32;
+    for question in MENTIONS {
+        let (count, others) = ask(hub, connector, question, false).await?;
+        mentions = mentions.saturating_add(count);
+        for item in others {
+            if !items.iter().any(|known| known.url == item.url) {
+                items.push(item);
+            }
         }
     }
     items.truncate(MOST);
@@ -113,6 +119,11 @@ mod tests {
         for other in ["https://api.githubcopilot.com.evil.example/mcp/", "http://api.githubcopilot.com/mcp/", "https://github.example/"] {
             assert!(!is_github(&connector(other, vec![])), "{other}");
         }
+        let mut out = connector("https://api.githubcopilot.com/mcp/", vec![]);
+        out.place = ConnectorPlace::Web { address: "https://api.githubcopilot.com/mcp/".into(), has_key: false };
+        assert!(is_github(&out));
+        out.signed_in = false;
+        assert!(!is_github(&out), "signed out");
     }
 
     #[test]

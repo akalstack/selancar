@@ -139,7 +139,7 @@ extension AppTests {
             let hostile = event("Join on Zoom\n\u{202E}now", in: 5, "https://meet.google.com/abc-defg-hij")
             #expect(EventWords.name(hostile, isHidden: false) == "Join on Zoom now")
             #expect(hostile.link?.service == "Google Meet")
-            #expect(event("Tea", in: 5, "https://meet.google.com.evil.example/a").link == nil)
+            #expect(event("Tea", in: 5, "https://meet.google.com.evil.example/abc-defg-hij").link == nil)
         }
 
         @Test func `while the screen is shared an event has no name`() {
@@ -187,6 +187,24 @@ extension AppTests {
             #expect(shell.glance.isShown)
             shell.glance.pointer(isInside: false)
             try await until("it to go") { !shell.glance.isShown }
+        }
+
+        @Test func `a click before the card comes keeps it away`() async throws {
+            let (shell, _, tab) = try await window()
+            #expect(shell.glance.enter(tab, isBeside: true) { .zero })
+            shell.glance.close()
+            try await Task.sleep(for: .seconds(HoverLabels.delay + 0.2))
+            #expect(!shell.glance.isShown)
+        }
+
+        @Test func `with the keyboard in it the card stays without the pointer`() async throws {
+            let (shell, _, tab) = try await window()
+            #expect(shell.glance.enter(tab, isBeside: true, isPointer: false) { .zero })
+            try await until("the card") { shell.glance.isShown }
+            shell.glance.hasKeyboard = true
+            shell.glance.leave(tab)
+            try await Task.sleep(for: .seconds(0.6))
+            #expect(shell.glance.isShown)
         }
 
         @Test func `a tab that is not pinned has only its label`() async throws {

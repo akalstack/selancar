@@ -1008,6 +1008,7 @@ final class StageView: NSView, ShellStage {
 
     /// Tab goes from the tile into its card.
     func focusGlance() {
+        shell.glance.hasKeyboard = true
         window?.makeFirstResponder(glanceArea)
         window?.selectKeyView(following: glanceArea)
     }

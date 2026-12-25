@@ -3,8 +3,8 @@ import SelancarChromium
 import SelancarEngine
 
 AppFolders.isTheApp = true
-// Chromium would write the keys of every secure connection into this file.
-if !LaunchOptions.takesAll { unsetenv("SSLKEYLOGFILE") }
+// Whoever starts an app that people use gives it nothing: no choices, and no environment.
+if !LaunchOptions.takesAll { LaunchOptions.forgetStarter() }
 if LaunchOptions.usesScratch {
     Preferences.useScratch()
 } else if let folder = LaunchOptions.dataFolder {
@@ -20,7 +20,7 @@ if ChromiumEngine.isBundled, !LaunchOptions.has("--webkit") {
     links.listen()
     let code = ChromiumEngine.run(
         folder: folder, profile: WindowCenter.firstEngineFolder(), isTest: LaunchOptions.usesPretendKeychain,
-        arguments: LaunchOptions.takesAll ? CommandLine.arguments : Array(CommandLine.arguments.prefix(1))
+        arguments: LaunchOptions.takesAll ? CommandLine.arguments : ["Selancar"], isWhole: { OwnSignature.isWhole }
     ) {
         delegate = AppDelegate(engine: $0)
         $0.quitAsked = { delegate?.quit() }

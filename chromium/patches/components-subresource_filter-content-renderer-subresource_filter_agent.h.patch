@@ -1,8 +1,16 @@
 diff --git a/components/subresource_filter/content/renderer/subresource_filter_agent.h b/components/subresource_filter/content/renderer/subresource_filter_agent.h
-index 22ab7037f8..4f2e33146b 100644
+index 22ab7037f8..63cac30ee7 100644
 --- a/components/subresource_filter/content/renderer/subresource_filter_agent.h
 +++ b/components/subresource_filter/content/renderer/subresource_filter_agent.h
-@@ -120,6 +120,9 @@ class SubresourceFilterAgent
+@@ -17,6 +17,7 @@
+ #include "mojo/public/cpp/bindings/associated_remote.h"
+ #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
+ #include "url/gurl.h"
++#include "url/origin.h"
+ 
+ namespace blink {
+ class WebDocumentSubresourceFilter;
+@@ -120,6 +121,9 @@ class SubresourceFilterAgent
    virtual const mojom::ActivationState
    GetInheritedActivationStateForNewDocument();
  

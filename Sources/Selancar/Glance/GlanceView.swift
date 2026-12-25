@@ -66,7 +66,10 @@ private struct GlanceCard: View {
                 text: say("macOS asks for your calendar. Events stay on this Mac, and AI does not see them.")
             ) {
                 Button(say("Not Now")) { answer { glances.offer(false) } }.buttonStyle(.quiet)
-                Button(say("Show Events")) { Task { await glances.ask() } }.buttonStyle(.main)
+                Button(say("Show Events")) {
+                    shell.glance.didAnswer()
+                    Task { await glances.ask() }
+                }.buttonStyle(.main)
             }
         case .refused:
             GlanceWords(
@@ -82,7 +85,11 @@ private struct GlanceCard: View {
             ) {
                 Button(say("Open System Settings")) { answer { SystemPlace.accounts.open() } }.buttonStyle(.quiet)
             }
-        case .choose(let calendars): CalendarChoosing(glances: glances, calendars: calendars)
+        case .choose(let calendars):
+            CalendarChoosing(calendars: calendars) {
+                shell.glance.didAnswer()
+                glances.choose($0)
+            }
         case .day(let day): DayView(shell: shell, tab: card.tab, day: day)
         }
     }
@@ -126,8 +133,8 @@ private struct GlanceWords<Buttons: View>: View {
 
 /// Which calendars count in this profile. All are offered the first time, and nothing of them is shown before.
 private struct CalendarChoosing: View {
-    let glances: Glances
     let calendars: [CalendarName]
+    let choose: (Set<String>) -> Void
     @State private var leftOut: Set<String> = []
 
     var body: some View {
@@ -142,7 +149,7 @@ private struct CalendarChoosing: View {
             .frame(height: min(220, CGFloat(calendars.count) * CalendarTicks.row))
             HStack {
                 Spacer(minLength: 0)
-                Button(say("Show These")) { glances.choose(Set(calendars.map(\.id)).subtracting(leftOut)) }.buttonStyle(.main)
+                Button(say("Show These")) { choose(Set(calendars.map(\.id)).subtracting(leftOut)) }.buttonStyle(.main)
             }
         }
     }
@@ -194,7 +201,7 @@ private struct DayView: View {
                     TimelineView(.everyMinute) { time in
                         Text(EventWords.when(next, at: time.date)).words(12).monospacedDigit().foregroundStyle(Theme.quiet)
                     }
-                    Text(EventWords.name(next, isHidden: hidesNames)).words(15, .semibold).foregroundStyle(Theme.ink).lineLimit(2)
+                    Text(EventWords.name(next, isHidden: hidesNames)).words(15, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
                     if let link = next.link {
                         // The service is named by Selancar, and nothing of the invitation stands on the button.
                         Button(say("Join on \(link.service)")) {

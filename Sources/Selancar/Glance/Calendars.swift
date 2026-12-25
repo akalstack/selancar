@@ -60,11 +60,13 @@ final class MacCalendars: CalendarSource {
             guard !calendars.isEmpty else { return [] }
             return open.events(matching: open.predicateForEvents(withStart: start, end: end, calendars: calendars)).compactMap {
                 event in
+                // One that repeats has the same name each time.
                 guard event.status != .canceled, let start = event.startDate, let end = event.endDate else { return nil }
                 let own = event.attendees?.first { $0.isCurrentUser }
                 guard own?.participantStatus != .declined else { return nil }
                 return CalendarEvent(
-                    id: event.calendarItemIdentifier, title: event.title ?? "", start: start, end: end,
+                    id: "\(event.calendarItemIdentifier) \(start.timeIntervalSince1970)", title: event.title ?? "", start: start,
+                    end: end,
                     isAllDay: event.isAllDay, link: CallLink.first(in: event.url, event.location, event.notes))
             }
         }

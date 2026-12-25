@@ -3,7 +3,7 @@
 # macOS. Then it looks whether another program gets into the part of the Keychain that holds Always Here. Needs the app signed with our certificate:
 #   SELANCAR_TAKES_OPTIONS=1 SELANCAR_SIGN_TIME=none scripts/with-signature.sh scripts/chromium/bundle.sh arm64
 #   python3 -B scripts/testing/run.py --screen scripts/check-keychain.sh
-# The profile is made up and deleted afterwards. The key "Selancar Safe Storage" stays: it is the one of the app.
+# The profile is made up and deleted afterwards, and so is the app: it takes orders of whoever starts it. The key "Selancar Safe Storage" stays: it is the one of the app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app="${APP:-build/chromium-arm64/Selancar.app}"
@@ -16,7 +16,8 @@ port=8127
 work="$(mktemp -d)"
 python3 Tools/demo/server.py $port >/dev/null 2>&1 &
 server=$!
-finish() { kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; rm -rf "$work"; }
+# It takes orders and has the real rights, so it never stays behind.
+finish() { rm -rf "$app"; kill "$server" 2>/dev/null || true; wait "$server" 2>/dev/null || true; rm -rf "$work"; }
 trap finish EXIT
 
 run() {
@@ -89,4 +90,4 @@ run "wait:1;passkey:delete;passkey:list;quit"
 says "passkeys 0 " "the passkeys could not be deleted"
 trap finish EXIT
 echo "ok    and none is left after they were deleted"
-echo "Now sign the app again without SELANCAR_TAKES_OPTIONS, or delete it: other programs can give this one orders."
+echo "The app that was checked is deleted, because other programs could give it orders. Build it again with make build."

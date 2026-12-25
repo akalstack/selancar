@@ -23,6 +23,7 @@ cd "$(dirname "$0")/.."
 
 fail() { echo "error: $1" >&2; exit 1; }
 step() { echo "== $1"; }
+unset SELANCAR_TAKES_OPTIONS
 
 out=build/release
 work="$(mktemp -d)"
@@ -84,6 +85,10 @@ else
   scripts/sign.sh "$work/Selancar.app"
 fi
 app="$work/Selancar.app"
+# One that does what its starter says is only for our own checks.
+if [ "$dry" = no ] && plutil -extract SelancarTakesOptions raw "$app/Contents/Info.plist" >/dev/null 2>&1; then
+  fail "This app takes options of whoever starts it."
+fi
 # Without it everybody who updates would lose what they allowed with Always Here.
 if [ "$dry" = no ] && [ ! -f "$app/Contents/embedded.provisionprofile" ]; then
   echo "error: Apple's profile is missing or does not fit the certificate. See docs/releasing.md." >&2; exit 1

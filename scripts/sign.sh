@@ -51,6 +51,9 @@ sign() {
 # SELANCAR_TAKES_OPTIONS=1 is only for the check of the Keychain. Sign again without it afterwards.
 if [ "$identity" != - ] && [ -z "${SELANCAR_TAKES_OPTIONS:-}" ]; then
   plutil -remove SelancarTakesOptions "$app/Contents/Info.plist" 2>/dev/null || true
+  if plutil -extract SelancarTakesOptions raw "$app/Contents/Info.plist" >/dev/null 2>&1; then
+    echo "error: $app would still take options of whoever starts it." >&2; exit 1
+  fi
 fi
 
 # Never one of an earlier build.

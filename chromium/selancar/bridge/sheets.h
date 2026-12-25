@@ -31,6 +31,8 @@ namespace selancar {
 
 // A question of Chromium with several steps, which the interface draws: passkeys, and the choice of a device. The words
 // are Chromium's, in the language of the person.
+class Page;
+
 class Sheet {
  public:
   explicit Sheet(content::WebContents* contents);
@@ -40,6 +42,8 @@ class Sheet {
 
  protected:
   void Send(base::DictValue sheet);
+  // Null when it is gone.
+  Page* page() const;
   virtual void Do(SelancarSheetAction action, int index, const std::u16string& text) = 0;
 
  private:

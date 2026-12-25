@@ -254,19 +254,18 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel: shell.labels.hide()
         default: break
         }
-        if shell.glance.isShown {
-            switch event.type {
-            case .keyDown where event.keyCode == 53:
-                let wasInside = stage.isInGlance(event)
-                shell.glance.close()
-                if wasInside { makeFirstResponder(stage.tabs) }
-                return
-            // Along the tiles the arrow keys say what follows, and Tab goes into the card.
-            case .keyDown where firstResponder is TabListView: break
-            case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel:
-                if !stage.isInGlance(event) { shell.glance.close() }
-            default: break
-            }
+        switch event.type {
+        case .keyDown where event.keyCode == 53 && shell.glance.isShown:
+            let wasInside = stage.isInGlance(event)
+            shell.glance.close()
+            if wasInside { makeFirstResponder(stage.tabs) }
+            return
+        // Along the tiles the arrow keys say what follows, and Tab goes into the card.
+        case .keyDown where firstResponder is TabListView: break
+        // Also one that is only about to come.
+        case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel:
+            if !stage.isInGlance(event) { shell.glance.close() }
+        default: break
         }
         KeyboardRing.shared.note(event)
         if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { stage.tabs.dropCursor() }
@@ -372,6 +371,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
     /// Browser shortcuts come before the page, so a site cannot take them.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         // macOS asks here first for every key with Command.
+        if event.modifierFlags.contains(.command) { shell.glance.close() }
         if setup == nil, shell.isForTools(event, at: firstResponder) { return super.performKeyEquivalent(with: event) }
         if setup == nil, shell.pressInPeek(event) { return true }
         if handleShortcut(event) { return true }

@@ -29,7 +29,7 @@ for attempt in 1 2 3 4 5 6 7 8; do
   rm -f "$logs/stopped-by-guard"
   code=0
   CAN_LOWER_JOBS=""; [ "$jobs" -le 4 ] || CAN_LOWER_JOBS=1
-  guarded autoninja -C "$out" -j "$jobs" "$target" || code=$?
+  guarded autoninja -C "$out" -j "$jobs" ${KEEP_GOING:+-k "$KEEP_GOING"} "$target" || code=$?
   [ -f "$logs/stopped-by-guard" ] && [ $code -ne 0 ] || break
   [ "$(cat "$logs/stopped-by-guard")" != swap ] || jobs=4
   for minute in $(seq 1 120); do check_space "$CONTINUE_ABOVE" 2>/dev/null && break; sleep 60; done

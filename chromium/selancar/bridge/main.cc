@@ -27,6 +27,8 @@
 #include "selancar/bridge/suggestion_list.h"
 #include "selancar/hooks.h"
 #include "selancar/permission_hook.h"
+#include <algorithm>
+
 #include "selancar/public/selancar_bridge.h"
 
 namespace {
@@ -47,7 +49,8 @@ constexpr std::string_view kOff =
 // Chromium only reads the last switch of a name, so what a developer gives has to go into ours.
 std::string TakeSwitch(std::string_view name, std::string_view ours, std::vector<const char*>& arguments) {
   std::string all = std::string(name).append(ours);
-  std::erase_if(arguments, [&](const char* argument) {
+  // The first is the name of the program, whatever it says.
+  auto [begin, end] = std::ranges::remove_if(arguments.begin() + (arguments.empty() ? 0 : 1), arguments.end(), [&](const char* argument) {
     const std::string_view text(argument);
     if (!text.starts_with(name)) {
       return false;
@@ -55,6 +58,7 @@ std::string TakeSwitch(std::string_view name, std::string_view ours, std::vector
     all.append(",").append(text.substr(name.size()));
     return true;
   });
+  arguments.erase(begin, end);
   return all;
 }
 
@@ -100,6 +104,11 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .ask_to_save_card = &selancar::Forms::AskToSaveCard,
                           .create_passkey_sheet = &selancar::CreatePasskeySheet,
                           .may_use_passkeys_of_mac = &selancar::Passkeys::MayUse,
+                          .app_is_whole =
+                              [] {
+                                const SelancarClient& app = selancar::Engine::Get().client();
+                                return app.app_is_whole && app.app_is_whole(app.context);
+                              },
                           .show_device_sheet = &selancar::ShowDeviceSheet,
                           .ask_about_extension = &selancar::ExtensionCenter::Ask,
                           .may_debug = &selancar::Drivers::May,
