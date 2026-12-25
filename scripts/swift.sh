@@ -7,9 +7,14 @@
 # imports, the flags and the compiler. So a checkout can only get what it would have compiled itself. For that, the
 # folder of the checkout must not be part of what is compiled: the compiler calls it "/^src", also in #filePath, and
 # Sources/SelancarLanguage/SourceFile.swift finds the real one. SELANCAR_CACHE=off builds without it.
+#
+# Swift before 6.4 builds without it: its build system has no cache, and with "/^src" it does not find its own files.
 set -eu
 cd "$(dirname "$0")/.."
 here="$(pwd -P)"
+if [ "${SELANCAR_CACHE:-}" != off ]; then
+  case "$(swift --version 2>/dev/null)" in *"Swift version 6."[0-3]*) SELANCAR_CACHE=off ;; esac
+fi
 if [ "${SELANCAR_CACHE:-}" != off ]; then
   if [ -z "${SELANCAR_CACHE:-}" ]; then
     kept="$(git config selancar.rust 2>/dev/null || true)"
