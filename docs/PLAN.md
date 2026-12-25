@@ -359,7 +359,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - A dot on a letter shows that a task there needs an answer.
   - Six fit in the narrowest sidebar. With more, the last place is **…** with the rest. The one in view is always in the row.
   - The media player and the Continue card stand above the row. The tab list scrolls behind neither.
-  - **With tabs on top or a hidden sidebar** the letters stand at the left of the toolbar, up to three, and with more only the one in view with its list. While the sidebar shows the row, the toolbar has no letter, so there is never one thing twice.
+  - **With tabs on top or a hidden sidebar** the letters stand at the left of the first row, with tabs on top before the first tab, up to three, and with more only the one in view with its list. While the sidebar shows the row, the toolbar has no letter, so there is never one thing twice.
   - The tabs change in place with a short fade. Nothing slides, because no finger moves it.
 - **Ways to switch:** a letter in the row, the command bar, the menu, a sideways swipe with two fingers on the sidebar, **Shift and the wheel of a mouse** there, or **Control-1** to **Control-9**. The shortcuts can be changed, because macOS can use the same ones for its desktops. With tabs on top there is no swipe.
   - **With a mouse** (the owner, 2026-12-25): Shift and one step of the wheel over the sidebar goes to the profile before or after, in the same direction as the swipe. The tabs slide over in about 0.2 seconds. One turn of the wheel is one profile: more steps count only after a short rest, so nobody lands two too far. A wheel that tilts sideways does the same without Shift, and a mouse with a touch surface follows the finger like a trackpad. Without Shift the wheel scrolls the list as always.
@@ -399,7 +399,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **The toolbar takes the color of the page,** from Dia and Safari: with one page in view, the row with back and the address has the color of the page's upper edge, so both are one sheet.
   - Words and symbols on it stay readable in every color, also with Increase Contrast. A page without one clear color there has the normal toolbar, and so do the new tab, chats, Settings and warnings.
   - It changes in the same step as the page, without a fade, and not while scrolling. Side by side, each bar has the color of its own page.
-  - Only a bar that touches its page takes the color. With tabs on top the tabs are between the two, so the toolbar keeps the theme there (built so on 2026-12-25).
+  - Only a bar that touches its page takes the color. With tabs on top the toolbar touches the page since the new design of 2026-12-25, so it takes the color there too, together with the open tab.
   - The sidebar, tabs and AI panel keep the theme. A page can only change this color: marks such as "Not secure" always stand out. A switch in Appearance turns it off.
 - **Pins as tiles,** from Dia: equal tiles in rows at the top of the sidebar, with the icon in the middle. Until the first pin, and while a tab is dragged, one empty tile with a dashed edge shows where it can go, with one short hint that can be dismissed for good.
 - **A group is one card,** from Dia: in the sidebar its name with the arrow and its tabs lie on one soft field, the tabs a little further in.
@@ -410,18 +410,24 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **Not taken over:** a second row of buttons for one page, and rows of logos in an empty chat.
 - **No "Add" button in the corner** (looked at again on 2026-12-25, when the owner asked). In Dia it opens a page, a chat or a note beside the current one. Here the AI button, the row for a new tab, the command window and dragging a tab do that already, and one filled button on every page would be the loudest thing in the window.
 
-**Tabs on top**, designed again on 2026-12-23 with Safari as a reference, not as a copy
+**Tabs on top**, designed again on 2026-12-25 by the owner's wish, with Chrome as the reference and our own look. It replaces the bar of tabs below the toolbar from 2026-12-23.
 
-- **Order:** the row with the window buttons, back, forward, the address bar and the AI button is on top. The tabs are below it, right above the page. So the toolbar is in the same place as with tabs in the sidebar, and changing the layout moves only the tabs.
-- **One bar for all tabs:** a quiet field as wide as the page, 34 points high, with the tabs in it. The open tab is raised in it: 28 points high, lighter, with a soft edge that also shows in dark. The other tabs have the same text without a background, a thin line between them, and a soft background under the pointer.
-- **Tabs share the bar equally,** up to 240 points each, changed on 2026-12-24. So a few tabs do not spread over the whole window. The close button takes the place of the icon under the pointer, so nothing moves.
-- **The button for a new tab stands right beside the last tab,** asked for by the owner on 2026-12-24, as in Chrome. It moves along when tabs come and go. When there are more tabs than fit, it stays at the end of the bar while they scroll. Behind it is the button that tidies them.
-- **When tabs are closed one after the other with the pointer,** the others keep their width until the pointer leaves the bar, so the next close button is under it.
-- **The first row:** back, forward and reload, the address with the title, and the AI button. All of it stands on the ground of the window without a box around it. The open tab is a small white card.
-- **Many tabs** shrink together, down to the icon. The open tab keeps its name and its close button. When even icons do not fit, the bar scrolls with a soft edge, and the open tab always comes into view.
-- **Pinned tabs** are icons at the start. **A group** lies on a soft field in its color, with its name before the first one. Folded, only the name and the number stay.
-- **The AI panel** stands beside all of it at full height, as with the sidebar. The toolbar and the tabs become narrower together with the page.
-- The empty part of the bar moves the window, and a double click there does what the Mac's title bar does. With one tab the bar stays, so the page does not jump.
+- **Order, as in Chrome:** the tabs are the first row, beside the window buttons. Below it is the toolbar with back, forward, reload, the address and the AI button, then the page. So a tab holds what belongs to it, its address too.
+- **One sheet:** the open tab, the toolbar and the page are one piece. The open tab grows out of the toolbar in the same color, without a line between them, with our round corners above and a small soft curve where it meets the toolbar. As the toolbar touches the page now, both take the color of the page here as well, see **The toolbar takes the color of the page**.
+- **It is always clear which one is open,** also when page and window are both dark or both light: a soft edge runs around its free sides, stronger with Increase Contrast.
+- **The other tabs** lie on the ground of the window with only icon and name. Under the pointer they get a soft round background that does not touch the toolbar. A thin line stands between two of them, but not beside the open one or one with a background.
+- **Sizes:** the row is 40 points high and a tab 34, up to 240 wide, all equal. The first one begins right after the window buttons and the profile, in full screen at the edge.
+- **The close button is at the right end of the tab,** as in the sidebar and in Chrome. It always shows on the open tab, and on others under the pointer. Its place is kept free, so the name never changes. This replaces the cross that took the place of the icon.
+- **Many tabs** shrink together. Below about 90 points only the open tab keeps its close button, then the names go and the icons stay. The open tab never gets smaller than its icon, a few letters and its button. When even icons do not fit, the row scrolls with a soft edge, and the open tab always comes into view.
+- **When tabs are closed one after the other with the pointer,** the others keep their width until the pointer leaves the row, so the next close button is under it.
+- **The button for a new tab stands right beside the last tab,** and at the end of the row when they scroll. Behind it is the button that tidies them. At least 60 points at the right stay empty to move the window. A double click there does what the Mac's title bar does.
+- **The profile** is one letter between the window buttons and the first tab, because the tabs belong to it. Its glow lies behind that first part of the row. A click shows the others.
+- **Pinned tabs** are icons at the start, and a pinned one that is open is joined to the toolbar like any other. **A group** has its name as a small label in its color before its first tab and a thin line in that color below its tabs, which goes around the open one. Folded, only the label and the number stay.
+- **Pages side by side** are one tab with their icons. As each page has a bar of its own then, the tab is joined to the sheet they lie on, in the color of the theme and not of one page.
+- **The AI panel** begins below the row of tabs, beside the toolbar and the page. The tabs keep the whole width of the window, so none of them gets smaller or moves when the chat opens.
+- **Movement:** switching shows only the new shape, at once. Tabs make room in under 0.2 seconds when one opens or closes. A dragged tab follows the pointer in the row and comes off when it is pulled down.
+- With one tab the row stays, so the page does not jump.
+- **Not taken over from Chrome:** the gray field around the address, the row of bookmarks and the buttons at the right end. Our address keeps its domain and title, bookmarks are in the command window and the new tab, and extensions have their one button.
 
 - **The name of a tab never changes its look** (the owner, 2026-12-25: "text should not change when hover or clicked just like chrome, only background change").
   - Every tab has the same weight, size, ink and place for its name: open or not, under the pointer, pressed, selected, dragged or just clicked. Only the background says which is which, and it has to be clear enough for that alone, in every theme and with Increase Contrast.
@@ -431,7 +437,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **Close button in a tab**, decided on 2026-12-23: a small quiet cross that belongs to the row, not a second box in it.
   - It appears when the pointer is on the tab, as large as the site's icon and as far from the right edge as the icon is from the left. Its soft round background shows only when the pointer is on the cross itself.
   - The place to click is larger than what is drawn, as high as the tab.
-  - The title does not change when it appears: in the sidebar its place is free already, and with tabs on top it takes the place of the icon.
+  - The title does not change when it appears: its place is free already, in the sidebar and with tabs on top.
   - Every small button inside a row looks the same: groups, downloads, history, files in a message and lists.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
 - **Width of the address bar,** changed on 2026-12-25: it begins right after back, forward and reload, and has all the room up to the buttons at the end of the row, in both layouts. **Open, the field and its list are as wide as the bar at rest** (the owner, 2026-12-25), however wide the window is; the limit of 900 points is gone, because a wide bar that got shorter with a click looked broken. It follows the window, the sidebar and the AI panel smoothly, and its left edge stays where it is.
@@ -2166,6 +2172,13 @@ After Stage 4AF and before the one build at the end. See **Replay**.
 - **Save as Video**
 
 **Pass when:** made-up tasks with clicks, typing, scrolling, two tabs, a question, a card, Stop and a step without a picture play as they happened, compared with what the page itself noted; dragging through a task of 100 steps drops no frames; the tests with hostile pages hold for the new pictures, for the notes and for every frame of a saved video; nothing typed in a covered field is found in any file, not even its length; AI and other apps can start neither the film nor the video; a task takes no longer with it than without; two hundred steps stay below 25 MB; an older Replay opens; and it works in a narrow window, in both languages, light and dark, with Reduce Motion, by keyboard and VoiceOver.
+
+### Stage 4AL: Tabs on top, with Chrome as the reference
+Belongs to the redesign, after its small fixes of 2026-12-25. See **Tabs on top**.
+
+- The two rows in their new order, the open tab joined to the toolbar and the page, and everything tabs can do today
+
+**Pass when:** all of Stage 4U still works, except that the toolbar is now one row lower than with the sidebar; no line or gap shows between tab, toolbar and page, on normal and sharp screens, at every window width, while a page loads and changes its color; the open tab is told apart at once on black, white and colored pages, with every ready theme and in Increase Contrast; opening the AI panel moves no tab; the buttons of the window stand in the middle of the row, also in full screen and after leaving it; and a restart brings back tabs, groups and pins of the old layout.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
