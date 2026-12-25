@@ -830,6 +830,9 @@ Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right,
   - While it shows the page that **Show page** leads to, that button is gone, because both do the same. When AI is done, the picture fades out and **Show page** comes back.
   - It fades in, in its place, once the chat has arrived. The page does not shrink into it and does not grow out of it, see **Between page and full chat** in section 4.
 - **Open the page:** a click on the picture shows the real page with the chat beside it, to watch or take over. Closing the panel or choosing a tab leads back to the person's own page.
+  - **The way back says where it goes,** changed on 2026-12-25 after "Back to my page" had opened the full chat. It has the icon and name of the page, such as "Back to Google Docs", and stands there only when the tab the person used last is a website.
+  - **When the chat was started in a tab of its own,** there is no page to go back to and so no such button. The button that makes the chat larger leads to the full chat, and nothing else does.
+  - **Closing never opens something larger.** When there is no page to go back to, the close button closes only the panel, and AI's page stays in view. The AI button opens the chat again.
 - **A click on a task always opens its chat,** decided on 2026-12-23, also when its page was already opened with **Show page**. What is beside it follows from what is in view:
 
   | In view when the task is clicked | What happens |
