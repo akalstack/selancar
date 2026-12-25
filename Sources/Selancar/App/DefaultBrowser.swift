@@ -10,17 +10,22 @@ final class DefaultBrowser {
         /// Nil when nobody may ask, as for a script or a test.
         var current: () -> DefaultBrowserOffer.Earlier?
         var isThere: (_ id: String) -> Bool
-        var makeDefault: (_ id: String) async -> Void
+        var makeDefault: @MainActor (_ id: String) async -> Void
         var ownID: String
 
+        private static func ofThisMac() -> DefaultBrowserOffer.Earlier? {
+            guard !AppFolders.isApart, let link = URL(string: "https://example.com"),
+                let app = NSWorkspace.shared.urlForApplication(toOpen: link), let id = Bundle(url: app)?.bundleIdentifier
+            else { return nil }
+            return .init(name: FileManager.default.displayName(atPath: app.path).replacing(/\.app$/, with: ""), id: id)
+        }
+
         static let mac = System(
-            current: {
-                guard !AppFolders.isApart, let link = URL(string: "https://example.com"),
-                    let app = NSWorkspace.shared.urlForApplication(toOpen: link), let id = Bundle(url: app)?.bundleIdentifier
-                else { return nil }
-                return .init(name: FileManager.default.displayName(atPath: app.path).replacing(/\.app$/, with: ""), id: id)
+            current: { ofThisMac() },
+            isThere: { id in
+                guard !AppFolders.isApart else { return false }
+                return NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) != nil
             },
-            isThere: { !AppFolders.isApart && NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil },
             makeDefault: { id in
                 // A script or a test changes nothing about this Mac.
                 guard !AppFolders.isApart else { return }
@@ -28,7 +33,7 @@ final class DefaultBrowser {
                 guard let app = own ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) else { return }
                 for kind in ["http", "https"] {
                     // One question of macOS is for both.
-                    if System.mac.current()?.id == id { break }
+                    if ofThisMac()?.id == id { break }
                     try? await NSWorkspace.shared.setDefaultApplication(at: app, toOpenURLsWithScheme: kind)
                 }
             },

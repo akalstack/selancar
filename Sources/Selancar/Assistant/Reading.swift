@@ -35,6 +35,7 @@ final class Reading {
     @ObservationIgnored private weak var scroll: NSScrollView?
     @ObservationIgnored private var anchor: Anchor?
     @ObservationIgnored private var shownOffset: CGFloat = 0
+    @ObservationIgnored private var shownWidth: CGFloat = 0
     @ObservationIgnored private var isPlacing = false
     @ObservationIgnored private var seenLead: Int?
     @ObservationIgnored private var seenRequest: Int?
@@ -115,7 +116,10 @@ final class Reading {
     @objc private func ended() { isLive = false }
 
     @objc private func scrolled() {
-        guard !isSetting, !isPlacing else { return }
+        guard !isSetting, !isPlacing, let document = scroll?.documentView else { return }
+        // SwiftUI scrolls when the text gets another width. Nobody did that, and the next layout puts it right.
+        guard isLive || document.frame.width == shownWidth else { return }
+        isHeld = false
         remember()
         if isLive || NSApp.currentEvent?.type == .scrollWheel {
             wish = nil
@@ -149,7 +153,17 @@ final class Reading {
 
     private func remember() {
         shownOffset = offset
-        let line = offset + TurnLayout.lead
+        shownWidth = scroll?.documentView?.frame.width ?? 0
+        if isHeld, var held = anchor, let y = place(of: held) {
+            (held.y, held.below) = (y, y - offset)
+            anchor = held
+        } else {
+            isHeld = false
+            find(at: offset + TurnLayout.lead)
+        }
+    }
+
+    private func find(at line: CGFloat) {
         for turn in marks.keys {
             guard let top = top(of: turn) else {
                 if marks[turn]?.view == nil { marks[turn] = nil }
@@ -190,7 +204,7 @@ final class Reading {
                 return true
             }
             seenLead = lead
-            carried = 0
+            isHeld = false
             follows = false
             isScrolledBack = false
             wish = nil
@@ -225,7 +239,7 @@ final class Reading {
 
     /// The chat comes into view where it was left, or at its newest text.
     private func arrive(_ newest: Int) {
-        carried = 0
+        isHeld = false
         if let anchor {
             guard let y = place(of: anchor) else {
                 guard geometries[anchor.turn] != nil, chat.turns.contains(where: { $0.id == anchor.turn }) else {
@@ -255,14 +269,20 @@ final class Reading {
     /// Something above what is read changed its height.
     private func keepInPlace() {
         guard let anchor, !chat.folds.isChanging, let y = place(of: anchor) else { return }
-        let step = y - anchor.y + carried
-        carried = 0
-        if abs(step) > 0.5 { set(offset + step) }
+        if abs(y - offset - anchor.below) > 0.5 { set(y - anchor.below) }
     }
 
-    /// The whole view is lower in the window now by `distance`. The line that is read keeps its height there.
-    func carry(by distance: CGFloat) { if anchor != nil { carried += distance } }
-    @ObservationIgnored private var carried: CGFloat = 0
+    /// The view gets another size and place, and the line that is `distance` below its top keeps its height in the window.
+    /// It stays the one that counts until the person scrolls. With another line each time, going back and forth would lead
+    /// away from what was read.
+    func hold(at distance: CGFloat, while resize: () -> CGFloat) {
+        if !isHeld, anchor != nil, !isPlacing {
+            find(at: offset + distance)
+            isHeld = true
+        }
+        anchor?.below -= resize()
+    }
+    @ObservationIgnored private var isHeld = false
 
     private var openRequest: Int? {
         guard chat.needsAnswer, let last = chat.entries.last, case .request = last.content else { return nil }

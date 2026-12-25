@@ -269,6 +269,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
     }
 
     private func moveRow(by step: Int) {
+        shell.pointerAtRest = shell.pointerPlace()
         let rows = shell.inputRows
         model?.moveRow(by: step, count: rows.count, from: rows.home(shell.inputDestination?.kind))
     }
@@ -303,7 +304,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
     }
 
     /// The input came to another place, where it has other buttons.
-    func dissolve(over duration: Double = MotionToken.dissolve, _ pace: FadePace = .easeInOut) {
+    func dissolveButtons(over duration: Double = MotionToken.dissolve, _ pace: FadePace = .easeInOut) {
         for view in [leading, trailing] { view.dissolve(over: duration, pace) }
     }
 
@@ -1031,7 +1032,7 @@ private struct InputRows: View {
     var body: some View {
         let _ = WorkCount.built("InputRows")
         let rows = shell.inputRows, kind = shell.inputKind
-        let selected = shell.input?.row ?? rows.home(kind)
+        let selected = shell.markedIndex
         VStack(spacing: 0) {
             ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                 CommandBarRow(

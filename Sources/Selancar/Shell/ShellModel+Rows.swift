@@ -127,7 +127,7 @@ extension ShellModel {
     }
 
     /// Up to three that say where the text goes, and four that were found.
-    static let mostStartRows = 7
+    nonisolated static let mostStartRows = 7
 
     /// What the button at the end of an input shows and says: about the chosen row, or else about the text.
     func returnButton(_ row: CommandBarItem?, _ kind: Destination.Kind?, _ title: String) -> (face: ReturnFace, title: String) {
@@ -156,6 +156,14 @@ extension ShellModel {
             let search = search(query, .address)
             return { await search().map { Array($0.prefix(Self.mostStartRows)) } }
         }
+    }
+
+    /// - Returns: False when only the rows moved below a pointer that lies still, or the keys were used meanwhile.
+    func pointerMoved() -> Bool {
+        let pointer = pointerPlace()
+        guard pointer != pointerAtRest, pointer != bar.pointerAtOpening else { return false }
+        pointerAtRest = pointer
+        return true
     }
 
     func lookAgain() {

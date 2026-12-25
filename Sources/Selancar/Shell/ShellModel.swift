@@ -367,6 +367,10 @@ final class ShellModel {
     @ObservationIgnored var taskInputs: [ChatID: InputModel] = [:]
     @ObservationIgnored let listInput = InputModel(includesPage: false)
     let taskSearch = TaskSearch()
+    /// Where the pointer was when it last chose a row, or when the keys did.
+    @ObservationIgnored var pointerAtRest = CGPoint.zero
+    /// Where the pointer is on the screen. A test has its own.
+    @ObservationIgnored var pointerPlace: () -> CGPoint = { NSEvent.mouseLocation }
     /// The task in the list that the pointer rests on.
     var hoveredTask: ChatID?
     /// The task whose pages are shown beside each other.
@@ -777,9 +781,8 @@ final class ShellModel {
             if tab.input.row != nil || startSearch.hasKeysWaiting, !startSearch.isReady {
                 return startSearch.whenReady { [unowned self] in submitInput() }
             }
-            let rows = inputRows
-            if let row = tab.input.row, rows.indices.contains(row) { return run(rows[row].action, from: .keyboard) }
-            if let destination = inputDestination { go(to: destination, from: .keyboard) }
+            if let row = markedRow, startSearch.isReady { return run(row.action, from: .keyboard) }
+            if let destination = inputDestination { take(destination, from: .keyboard) }
         } else {
             // What is typed while AI asks something is the answer, unless it is to wait.
             let waits = chat?.needsAnswer == true ? isOther && !look.sendsWhenDone : isOther != look.sendsWhenDone
@@ -957,6 +960,7 @@ final class ShellModel {
 
     /// Arrow keys are about the rows for what is typed now. Tab is not, but it keeps its place among them.
     func pressInBar(_ key: KeyEquivalent) {
+        pointerAtRest = pointerPlace()
         let isTab = key == .tab || key == .backTab, step = key == .backTab ? -1 : 1
         if isTab, !bar.search.hasKeysWaiting { return bar.cycle(destinations(for: bar.whole), by: step) }
         bar.search.whenReady { [weak self] in
@@ -976,12 +980,48 @@ final class ShellModel {
         if bar.selection != nil || bar.search.hasKeysWaiting, !bar.search.isReady {
             return bar.search.whenReady { [weak self] in self?.submitBar(from: origin) }
         }
-        let items = barItems
-        if let index = bar.selection, items.indices.contains(index) {
-            run(items[index].action, from: origin)
+        if let row = markedRow, bar.search.isReady {
+            run(row.action, from: origin)
         } else if let destination = barDestination {
-            go(to: destination, from: origin)
+            take(destination, from: origin)
         }
+    }
+
+    /// What the first row says, also before the rows are found: an address that is open in a tab leads to that tab.
+    private func take(_ destination: Destination, from origin: ActionOrigin) {
+        if case .open(let url) = destination,
+            let open = CommandBar.tab(
+                showing: url, in: store.tabs.tabs, active: store.tabs.activeID, recent: store.recentIDs)
+        {
+            return run(.switchTo(open.id), from: origin)
+        }
+        go(to: destination, from: origin)
+    }
+
+    /// The row that Return opens, in the list that is open: the one the arrow keys or the pointer chose, or else the one for
+    /// what the button says. The list marks it, and Return asks here too, so the mark is never wrong. Nil when Return does
+    /// something that is no row.
+    var markedIndex: Int? {
+        let rows = bar.isOpen ? barItems : inputRows
+        let chosen = bar.isOpen ? bar.selection : input?.row
+        if let chosen, rows.indices.contains(chosen) { return chosen }
+        return rows.home(bar.isOpen ? bar.kind : inputKind)
+    }
+
+    private var markedRow: CommandBarItem? {
+        markedIndex.map { (bar.isOpen ? barItems : inputRows)[$0] }
+    }
+
+    /// The pointer moved onto a row or away from it. The mark goes along, and Return with it: there is only one.
+    func point(at item: CommandBarItem, isInside: Bool) {
+        let isBar = bar.isOpen, rows = isBar ? barItems : inputRows
+        guard let index = rows.firstIndex(where: { $0.id == item.id }) else { return }
+        let now = isBar ? bar.selection : tab?.input.row
+        // The first row of the command window is chosen without anything else.
+        let rest = isBar && bar.mode == .commands ? 0 : nil
+        let next = isInside ? index : now == index ? rest : now
+        guard now != next else { return }
+        if isBar { bar.pointed(at: next) } else { tab?.input.row = next }
     }
 
     func run(_ action: CommandBarItem.Action, from origin: ActionOrigin) {
@@ -1400,7 +1440,14 @@ final class CommandBarModel {
     @ObservationIgnored private var closings = 0
     private(set) var isEdited = false
     /// The row below the input. Nil means that Enter goes where the input says.
-    var selection: Int?
+    var selection: Int? { didSet { isPointed = false } }
+    /// The pointer chose it, so the list stays where it is.
+    @ObservationIgnored private(set) var isPointed = false
+
+    func pointed(at row: Int?) {
+        selection = row
+        isPointed = true
+    }
     /// What the person picked with Tab.
     private(set) var choice: Destination.Kind?
     var text = "" {

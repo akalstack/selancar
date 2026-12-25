@@ -285,7 +285,7 @@ extension AppTests {
                 return text.convert(CGPoint(x: 0, y: text.top(ofCharacter: character)), to: nil).y
             }
             let read = try line()
-            for isFull in [true, false, true] {
+            for isFull in [true, false, true, false] {
                 if isFull { shell.showFullChat(from: .pointer) } else { shell.showPage(from: .pointer) }
                 await window.rest()
                 let now = try height(of: read.character, in: read.row)

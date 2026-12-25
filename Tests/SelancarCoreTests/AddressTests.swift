@@ -142,6 +142,44 @@ struct CommandBarTests {
         #expect(keys("example.com", now: .open, chosen: 2) == [nil, "Tab", "↩"])
     }
 
+    /// "youtube" on a new tab: the site is open in a tab, was visited often, and its sign-in was passed on the way.
+    @Test func `while typing each page is listed once, and an open tab stands for its address`() {
+        func page(_ address: String, _ title: String, _ visits: Int = 5) -> RecentPage {
+            RecentPage(url: URL(string: "https://\(address)")!, title: title, visits: visits)
+        }
+        var sources = CommandBar.Sources()
+        sources.found = [
+            page("www.youtube.com/", "YouTube"), page("youtube.com/?themeRefresh=1", "YouTube"),
+            page("accounts.google.com/ServiceLogin?continue=youtube", "YouTube"),
+            page("youtube.com/feed/library", "Library - YouTube"),
+        ]
+        sources.pages = sources.found
+        let site = URL(string: "https://youtube.com/")!, ways: [Destination] = [.open(site), .search("youtube", site)]
+        func rows(_ mode: CommandBarMode = .address) -> [CommandBarItem] {
+            CommandBar.items(query: "youtube", mode: mode, destinations: ways, from: sources)
+        }
+        for mode in [CommandBarMode.address, .commands] {
+            let titles = rows(mode).filter { $0.way?.kind != .search }.map(\.title)
+            #expect(titles == ["YouTube", "Library - YouTube"], "\(mode)")
+            #expect(rows(mode).first?.action == .go(.open(site)))
+        }
+        // With a tab of it the first row is that tab, and Return is still about it.
+        let home = URL(string: "https://www.youtube.com")!
+        let tab = BrowserTab(id: TabID(), url: home, title: "YouTube"),
+            second = BrowserTab(id: TabID(), url: home, title: "YouTube")
+        sources.tabs = [tab, second]
+        sources.recentTabs = [second.id, tab.id]
+        for mode in [CommandBarMode.address, .commands] {
+            let rows = rows(mode)
+            #expect(rows.first?.action == .switchTo(second.id) && rows.first?.way == .open(site))
+            #expect(rows.count { $0.title == "YouTube" } == 1, "\(rows.map(\.title))")
+            #expect(rows.home(.open) == 0 && rows.keys(of: 0, now: .open, chosen: 0) == "↩")
+        }
+        // The page in view is loaded again and not left.
+        sources.active = second.id
+        #expect(rows().first?.action == .go(.open(site)) && !rows().contains { $0.action == .switchTo(tab.id) })
+    }
+
     @Test func `the button says where Return goes, and a long name is cut`() {
         #expect(ReturnFace(nil, engine: .google) == .quiet && ReturnFace(.ask, engine: .google) == .arrow)
         #expect(ReturnFace(.search, engine: .google) == .place("Google") && ReturnFace(.open, engine: .google) == .place("Open"))
@@ -197,7 +235,7 @@ struct CommandBarTests {
         #expect(Set(BrowserCommand.allCases.map(\.symbol)).count == BrowserCommand.allCases.count, "each has its own icon")
     }
 
-    @Test func `before typing, the page in view and a second tab of a page are not offered`() {
+    @Test func `the page in view, a second tab of a page and what was only passed are not offered`() {
         func tab(_ address: String, _ title: String) -> BrowserTab {
             BrowserTab(id: TabID(), url: URL(string: address)!, title: title)
         }
@@ -224,8 +262,9 @@ struct CommandBarTests {
         #expect(
             made("") == [.switchTo(sources.tabs[2].id), .switchTo(sources.tabs[5].id), .openPage(sources.pages[3].url)],
             "the tab used last stands for the page")
-        #expect(made("tides").contains(.switchTo(sources.tabs[1].id)), "typed, each tab can be found")
-        #expect(made("passed") == [.openPage(sources.pages[2].url)])
+        // The same while typing, since the plan asks for it (2026-12-25). Until then every tab and every page came back.
+        #expect(made("tides") == [.switchTo(sources.tabs[2].id), .switchTo(sources.tabs[5].id)])
+        #expect(made("passed").isEmpty)
     }
 
     @Test func `a page that sends on to another site at once was only passed`() {

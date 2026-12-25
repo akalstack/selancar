@@ -98,7 +98,7 @@ extension AppTests {
         }
 
         private func check(
-            _ name: String, _ looks: [Look], ground: Bool = true, moves way: Double = 0,
+            _ name: String, _ looks: [Look], ground: Bool = true,
             at place: SourceLocation = #_sourceLocation
         ) throws {
             let first = try #require(looks.first), last = try #require(looks.last)
@@ -113,16 +113,7 @@ extension AppTests {
                 (starts.max() ?? 0) - (starts.min() ?? 0) <= 2 * pixel, "\(name): icon and name part: \(Set(starts))",
                 sourceLocation: place)
             let icons = looks.map(\.icon)
-            #expect(
-                zip(icons, icons.dropFirst()).allSatisfy { way * ($1 - $0) >= (way == 0 ? -.infinity : -0.5) },
-                "\(name): it goes back and forth: \(icons)", sourceLocation: place)
-            if way == 0 {
-                #expect((icons.max() ?? 0) - (icons.min() ?? 0) <= 1, "\(name): it moves: \(icons)", sourceLocation: place)
-            } else {
-                #expect(way * (last.icon - first.icon) > 50, "\(name): from \(first.icon) to \(last.icon)", sourceLocation: place)
-                let between = icons.filter { abs($0 - first.icon) > 1 && abs($0 - last.icon) > 1 }
-                #expect(!between.isEmpty, "\(name): it jumps: \(icons)", sourceLocation: place)
-            }
+            #expect((icons.max() ?? 0) - (icons.min() ?? 0) <= 1, "\(name): it moves: \(icons)", sourceLocation: place)
             guard ground else { return }
             let range = (min(first.ground, last.ground) - 0.012)...(max(first.ground, last.ground) + 0.012)
             let grounds = looks.map(\.ground)
@@ -138,8 +129,8 @@ extension AppTests {
             window.appearance = NSAppearance(named: look == .dark ? .darkAqua : .aqua)
             _ = shell.store.open(URL(string: "https://www.waves.example/tides/today")!, from: .keyboard)
             await window.rest()
-            try check("opening", try await film { shell.openBar(.address, from: origin) }, moves: -1)
-            try check("closing", try await film { shell.closeBar(from: origin) }, moves: 1)
+            try check("opening", try await film { shell.openBar(.address, from: origin) })
+            try check("closing", try await film { shell.closeBar(from: origin) })
         }
 
         @Test func `the list of commands never empties the address below it`() async throws {

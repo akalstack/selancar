@@ -35,6 +35,10 @@ public struct CommandBarItem: Identifiable, Equatable, Sendable {
     public var detail: String
     /// Stands above the first row of a group.
     public var heading: String? = nil
+    /// The address that was typed is open in this tab already, so the row that says where the text goes leads there.
+    public var typed: Destination? = nil
+    /// What Return does with the text when it takes this row.
+    public var way: Destination? { if case .go(let way) = action { way } else { typed } }
     public var id: Action { action }
 }
 
@@ -132,16 +136,17 @@ public enum CommandBar {
         var others = stableSorted(sources.tabs.filter { $0.id != sources.active && $0.url != nil }) {
             places[$0.id, default: .max] < places[$1.id, default: .max]
         }
-        // Before anything is typed the list says where to go: not here, and nowhere twice. What is typed can still mean one
-        // certain tab of several.
+        // The list says where to go, and nowhere twice. Before anything is typed also not here.
         var shown = Shown()
-        if query.isEmpty {
-            if let page = sources.page {
-                let title = sources.tabs.first { $0.id == sources.active }?.displayTitle
-                _ = shown.isNew(page, title ?? page.shortAddress)
-            }
-            others = others.filter { shown.isNew($0.url!, $0.displayTitle) }
+        if query.isEmpty, let page = sources.page {
+            let title = sources.tabs.first { $0.id == sources.active }?.displayTitle
+            _ = shown.isNew(page, title ?? page.shortAddress)
         }
+        // The address that was typed has a row already, which is its tab when it is open in one.
+        for case .open(let url) in destinations {
+            _ = shown.isNew(url, tab(showing: url, in: sources)?.displayTitle ?? name(of: url, in: sources) ?? query)
+        }
+        others = others.filter { shown.isNew($0.url!, $0.displayTitle) }
         let tabs = ranked(others, query: asked) { [$0.title, $0.url?.siteName ?? ""] }.map { tab in
             CommandBarItem(action: .switchTo(tab.value.id), title: tab.value.displayTitle, detail: say("Switch to tab"))
         }
@@ -242,7 +247,6 @@ public enum CommandBar {
         var seen = listed.union(sources.bookmarks.compactMap(\.bookmark.url?.samePage))
         let known = (sources.found + sources.pages).filter {
             guard seen.insert($0.url.samePage).inserted else { return false }
-            guard query.isEmpty else { return true }
             // Only passed on the way to another site.
             return $0.visits > 0 && !$0.url.isSignIn && shown.isNew($0.url, $0.title.isEmpty ? $0.url.shortAddress : $0.title)
         }
@@ -315,8 +319,26 @@ public enum CommandBar {
         }
     }
 
+    /// The tab that has this page open, the one used last if there are several. Nil for the page in view, which Return
+    /// loads again.
+    private static func tab(showing url: URL, in sources: Sources) -> BrowserTab? {
+        tab(showing: url, in: sources.tabs, active: sources.active, recent: sources.recentTabs)
+    }
+
+    /// Return and the row it takes are about the same tab, so both ask here.
+    public static func tab(showing url: URL, in tabs: [BrowserTab], active: TabID?, recent: [TabID]) -> BrowserTab? {
+        let page = url.samePage
+        guard tabs.first(where: { $0.id == active })?.url?.samePage != page else { return nil }
+        let open = tabs.filter { $0.id != active && $0.url?.samePage == page }
+        return recent.lazy.compactMap { id in open.first { $0.id == id } }.first ?? open.first
+    }
+
     /// "selancar, Google" and "selancar, Ask AI".
     private static func row(to destination: Destination, _ query: String, in sources: Sources) -> CommandBarItem {
+        if case .open(let url) = destination, let tab = tab(showing: url, in: sources) {
+            return CommandBarItem(
+                action: .switchTo(tab.id), title: tab.displayTitle, detail: say("Switch to tab"), typed: destination)
+        }
         let words =
             switch destination {
             case .open(let url): (name(of: url, in: sources) ?? query, destination.kind.title)

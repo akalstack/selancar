@@ -235,7 +235,7 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .newRoutine:
             (say("New Routine…"), "clock.badge.checkmark", nil, say(search: "ai schedule automation repeat every day watch page"))
         case .routineFromChat:
-            (say("Make a Routine of This Chat…"), "repeat", nil, say(search: "ai schedule automation repeat task"))
+            (say("Make a Routine of This Chat…"), "calendar.badge.clock", nil, say(search: "ai schedule automation repeat task"))
         case .showSkills: (say("Show Skills"), "text.book.closed", nil, say(search: "ai prompts instructions saved actions"))
         case .newSkill: (say("New Skill…"), "text.badge.plus", nil, say(search: "ai prompt instructions add"))
         case .skillFromChat: (say("Make a Skill of This Chat…"), "text.append", nil, say(search: "ai prompt instructions save"))

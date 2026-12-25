@@ -70,6 +70,9 @@ final class ChatSurface: SurfaceView {
         NSAccessibility.unignoredChildren(from: [title, actions, transcript, status, reach])
     }
 
+    /// Between the title and the text.
+    private static let gap: CGFloat = 6
+
     static func columnLeft(_ width: CGFloat) -> CGFloat { max(16, (width - TranscriptView.columnWidth) / 2) }
 
     func arrange(_ layout: ShellLayout, from old: ShellLayout, with spring: LayerSpring?, fades: Bool, motion: MotionSettings) {
@@ -116,7 +119,7 @@ final class ChatSurface: SurfaceView {
         ground.move(to: CGRect(origin: .zero, size: target.size), with: spring)
         // Everything inside belongs to one of the edges of the surface and moves with it.
         let bar = layout.view == .page ? ShellLayout.chatHeader : ShellLayout.fullChatHeader
-        let header = bar + 6
+        let header = bar + Self.gap
         title.move(to: inside(CGRect(x: 0, y: 0, width: target.width, height: bar)), with: spring)
         actions.move(
             to: inside(CGRect(x: target.width - ChatActions.width, y: 0, width: ChatActions.width, height: bar)), with: spring)
@@ -213,9 +216,16 @@ final class ChatSurface: SurfaceView {
         let place = layout.chat()
         // Nothing of it may move in the window.
         shift = CGPoint(x: shift.x + place.minX - before.x, y: shift.y + place.minY - before.y)
-        arrange(layout, from: old, with: nil, isShown: true, fades: false, slides: true)
+        let resize = { [self] in
+            arrange(layout, from: old, with: nil, isShown: true, fades: false, slides: true)
+            return onStage(.zero).y - wordsBefore
+        }
         if page.isAssistantOpen, let chat = shell.shownChat {
-            shell.reading(of: chat).carry(by: onStage(.zero).y - wordsBefore)
+            // The highest line that can be seen in both.
+            let top = max(page.chat().minY + ShellLayout.chatHeader, full.chat().minY + ShellLayout.fullChatHeader) + Self.gap
+            shell.reading(of: chat).hold(at: top - wordsBefore + TurnLayout.lead, while: resize)
+        } else {
+            _ = resize()
         }
 
         CATransaction.begin()

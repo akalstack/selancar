@@ -520,6 +520,11 @@ final class StageView: NSView, ShellStage {
         veil.cover(shell.bar.isOpen && shell.bar.mode == .commands)
         // The command window lies above it and leaves it as it is.
         showAddress()
+        if addressHead.isOverBar {
+            if addressHead.superview !== self { addSubview(addressHead, positioned: .above, relativeTo: bar) }
+        } else if addressHead.superview !== toolbar {
+            toolbar.addSubview(addressHead, positioned: .above, relativeTo: address)
+        }
         addressHead.handOver(in: layout)
         pages.handOverAddress()
         lookForPointer()
@@ -693,7 +698,7 @@ final class StageView: NSView, ShellStage {
         // What these show follows the view. SwiftUI would draw all of them on every frame of the movement for that.
         if spring != nil, layout.view != old.view || layout.isAssistantOpen != old.isAssistantOpen {
             if !isOtherSize { navigation.dissolve() }
-            input.dissolve()
+            input.dissolveButtons()
         }
         if !leavesPage { sidePanel.arrange(at: layout.sidePanel, isOpen: layout.isSidePanelOpen, with: spring) }
         if fades, layout.isSidePanelOpen, !old.isSidePanelOpen { sidePanel.fadeIn(over: MotionToken.fade) }
@@ -750,7 +755,7 @@ final class StageView: NSView, ShellStage {
         arrangeShadow(from: old, with: spring, behind: edge)
         // It goes with the edge, as one piece.
         input.arrange(layout, with: edge ?? inPanel, fades: fades)
-        if let edge { input.dissolve(over: edge.duration, .middle) }
+        if let edge { input.dissolveButtons(over: edge.duration, .middle) }
         glow.isReduced = motion.effects == .reduced
         if isOtherTab, spring == nil { glow.jump() }
         backdrop.arrange(layout, stays: staysNew, with: beside)

@@ -226,11 +226,12 @@ final class AddressHead: NSView {
         isOpen ? layout.openAddressBar(height: AddressBarView.height) : layout.addressBar
     }
 
+    /// It belongs to the open address, which lies over the toolbar. The list of commands grows over it.
+    var isOverBar: Bool { !shell.bar.isAtRest && shell.bar.mode == .address }
+
     /// The bar opened or closed.
     func handOver(in layout: ShellLayout) {
         let model = shell.bar
-        // The list of commands grows over it.
-        layer?.zPosition = !model.isAtRest && model.mode == .address ? 1 : 0
         isOpen = model.isOpen && model.mode == .address
         frame = place(in: layout)
         content.fill(bounds)

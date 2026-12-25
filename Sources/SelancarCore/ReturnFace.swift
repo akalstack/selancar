@@ -43,7 +43,7 @@ extension [CommandBarItem] {
     private var ways: [(index: Int, kind: Destination.Kind)] {
         var seen: Set<Destination.Kind> = []
         return enumerated().compactMap { index, item in
-            guard case .go(let way) = item.action, seen.insert(way.kind).inserted else { return nil }
+            guard let way = item.way, seen.insert(way.kind).inserted else { return nil }
             return (index, way.kind)
         }
     }

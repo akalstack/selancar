@@ -174,7 +174,7 @@ struct CommandBarView: View {
             // There or not, never in between: the domain and the title change places with it.
             .opacity((isAddress && !bar.isOpen) || bar.hasSent ? 0 : 1)
             .frame(height: inputHeight)
-            let chosen = bar.selection ?? items.home(bar.kind)
+            let chosen = shell.markedIndex
             rows(items, height: size.height - inputHeight) { index, item in
                 CommandBarRow(
                     shell: shell, item: item, isSelected: index == chosen,
@@ -217,7 +217,9 @@ struct CommandBarView: View {
                 FadingScroll { LazyVStack(spacing: 0) { list }.padding(Self.padding) }
                     .frame(height: max(0, height))
                     .onChange(of: bar.selection) { old, new in
-                        if let new { scroll.follow(new, from: old ?? new) { items.indices.contains($0) ? items[$0].id : nil } }
+                        if let new, !bar.isPointed {
+                            scroll.follow(new, from: old ?? new) { items.indices.contains($0) ? items[$0].id : nil }
+                        }
                     }
                     .onChange(of: items.first?.id) { _, first in if let first { scroll.scrollTo(first, anchor: .top) } }
             }
@@ -254,8 +256,7 @@ struct CommandBarRow: View, Equatable {
     let radius: CGFloat
     let action: () -> Void
     /// Where the pointer was when the row appeared. A row that comes to a pointer at rest was not pointed at.
-    @State private var restingPointer = NSEvent.mouseLocation
-    @State private var isHovering = false
+    @State private var restingPointer: CGPoint?
     /// Over the row or its button.
     @State private var isInside = false
 
@@ -303,17 +304,20 @@ struct CommandBarRow: View, Equatable {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(
                 Rounded(radius).fill(
-                    isSelected ? Theme.hover : isHovering ? Theme.field : .clear)
+                    isSelected ? Theme.hover : .clear)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.985))
-        // Pointing at a row only lights it up. Return keeps going where the input says.
         .onContinuousHover { phase in
-            let pointer = NSEvent.mouseLocation
-            if case .active = phase, pointer != restingPointer, pointer != shell.bar.pointerAtOpening { isHovering = true }
-            if case .ended = phase { isHovering = false }
+            switch phase {
+            case .active:
+                guard let restingPointer, shell.pointerPlace() != restingPointer, shell.pointerMoved() else { return }
+                shell.point(at: item, isInside: true)
+            case .ended: shell.point(at: item, isInside: false)
+            }
         }
+        .onAppear { restingPointer = shell.pointerPlace() }
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(isAI ? AIMark.prefix + "row" : "row")
     }
@@ -357,7 +361,7 @@ struct CommandBarRow: View, Equatable {
         switch item.action {
         case .go: KeyCaps(keys: keys ?? "")
         case .run: KeyCaps(keys: item.detail)
-        case .switchTo where isSelected || isHovering: detail
+        case .switchTo where isSelected: detail
         case .switchTo:
             Sign("square.on.square").font(.system(size: 11)).foregroundStyle(Theme.symbol).accessibilityLabel(item.detail)
         case .openPage(let url) where url.siteName == item.detail: EmptyView()
