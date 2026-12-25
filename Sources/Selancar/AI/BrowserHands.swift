@@ -317,6 +317,7 @@ final class BrowserHands {
         change(chat) { $0.lastAction = .now }
         let watch = works[chat]?.watches[tab] ?? PageWatch(chat: chat, tab: tab, hands: self)
         works[chat]?.watches[tab] = watch
+        watch.beginStep()
         page.guardian = watch
         return watch
     }

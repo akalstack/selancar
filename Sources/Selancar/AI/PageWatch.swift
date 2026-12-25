@@ -10,6 +10,8 @@ final class PageWatch: PageGuardian, PageAsking {
     private unowned let hands: BrowserHands
     /// Addresses the permission gate has agreed to for the step under way.
     var allowed: [URL] = []
+    /// The person sent the page somewhere since AI's last step. Where it goes until the next one is not AI's doing.
+    private var isLed = false
     /// The page waits for the person right now.
     private(set) var isAsking = false
     /// The page stands still until its own question is answered. No script runs in it, so nothing may wait for one.
@@ -30,7 +32,11 @@ final class PageWatch: PageGuardian, PageAsking {
         return messages.isEmpty ? nil : messages.joined(separator: " ")
     }
 
+    func personLeads() { isLed = true }
+    func beginStep() { isLed = false }
+
     func page(_ page: any PageEngine, mayOpen url: URL) async -> Bool {
+        if isLed { return true }
         guard hands.holds(tab, for: chat) else { return true }
         if url.scheme == "about" { return true }
         let now = (page as? any PageActions)?.documentURL

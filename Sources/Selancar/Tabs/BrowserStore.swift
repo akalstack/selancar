@@ -614,6 +614,7 @@ final class BrowserStore {
     func goForward(_ page: PageModel) { step(page, isBack: false) }
 
     private func step(_ page: PageModel, isBack: Bool) {
+        page.engine.personLeads()
         if page.origin != nil, let id = id(of: page.engine) { return closeReader(id, byHand: true) }
         if isBack ? page.engine.state.canGoBack : page.engine.state.canGoForward {
             return isBack ? page.engine.goBack() : page.engine.goForward()

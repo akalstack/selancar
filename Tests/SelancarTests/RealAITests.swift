@@ -93,6 +93,25 @@ extension AppTests {
             await finish()
         }
 
+        /// AI is asked for what a page does by itself, never for what the person types into the address bar.
+        @Test func `an address of the person opens at once, also while AI works in the tab and waits for an answer`() async throws
+        {
+            let tab = try await open("form")
+            try await ai.will(
+                .call("read_page", [:]), .call("type_text", ["element": "City", "text": "Uluwatu"]),
+                .call("click", ["element": "Send"]), .say("Sent."))
+            try await ask("Book the course")
+            try await until("the question") { chat.needsAnswer }
+            #expect((page(tab)?.engine as? any PageActions)?.guardian != nil, "AI watches over the page")
+            let other = URL(string: "http://localhost:\(ai.pages.port!)/page/6")!
+            shell.openSite(other)
+            try await until("the other site", seconds: 5) {
+                page(tab)?.engine.state.isLoading == false && (page(tab)?.engine as? any PageActions)?.documentURL == other
+            }
+            shell.chats?.answer("Don’t allow", for: chat.id)
+            await finish()
+        }
+
         @Test func `a page that was left out stays out`() async throws {
             _ = try await open("waves")
             shell.toggleAssistant(from: .keyboard)

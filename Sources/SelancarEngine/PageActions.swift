@@ -71,6 +71,8 @@ public struct PageCookie: Equatable, Sendable {
 
 /// Decides for a page that AI works in. The page waits for the answer, which may take as long as a person needs.
 public protocol PageGuardian: AnyObject {
+    /// The person sends the page somewhere, with an address, a bookmark or Back. Nobody has to ask about that.
+    func personLeads()
     func page(_ page: any PageEngine, mayOpen url: URL) async -> Bool
     func page(_ page: any PageEngine, mayDownload url: URL, name: String) async -> Bool
     /// A question of the page itself, such as "Delete 3 messages?". Nil leaves it to the engine, which asks the person.
@@ -78,4 +80,13 @@ public protocol PageGuardian: AnyObject {
     /// The page only says something.
     /// - Returns: True when nobody has to press OK.
     func page(_ page: any PageEngine, says message: String) -> Bool
+}
+
+extension PageGuardian {
+    public func personLeads() {}
+}
+
+extension PageEngine {
+    /// Before the person sends it somewhere.
+    public func personLeads() { (self as? any PageActions)?.guardian?.personLeads() }
 }

@@ -1143,6 +1143,7 @@ final class ShellModel {
             chats?.detach(tab.id)
             tab.isPanelOpen = false
         }
+        tab.page?.engine.personLeads()
         store.load(url, in: tab.id, fresh: begins)
         if view == .chat { tab.isPanelOpen = true }
         tab.place.openPage()

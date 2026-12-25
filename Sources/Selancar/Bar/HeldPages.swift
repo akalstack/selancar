@@ -52,6 +52,7 @@ extension ShellModel {
     private func openHeld(_ held: StoppedPage, from tab: TabID) {
         guard let url = held.url, let page = store.models[tab]?.page else { return }
         if notice?.kind == Self.heldKind { closeNotice() }
+        page.engine.personLeads()
         if held.isWindow { store.open(url, opener: tab, from: .pointer) } else { page.engine.load(url) }
     }
 
