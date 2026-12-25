@@ -12,6 +12,8 @@ extension ChatController {
 
     func isRunOfRoutine(_ chat: String) -> Bool { core?.app(chat).map(isOfRoutine) ?? false }
 
+    func worksAlone(_ chat: String) -> Bool { core?.app(chat).map(worksAlone) ?? false }
+
     func home(of chat: String) -> TabID? {
         guard let id = core?.app(chat) else { return nil }
         let mine = host.allTabs.filter { owners[$0.id] == id }
@@ -204,7 +206,8 @@ extension ChatController {
         hidePointers(of: id)
         if case .stopped = ending { return }
         if !isLookedAt(id) { withAnimation(host.motion.fade) { models[id]?.setNews(true) } }
-        guard !isOfRoutine(id) else { return }
+        // Another app says itself that it is done, where the person asked it.
+        guard !worksAlone(id) else { return }
         News.tell(
             models[id]?.title ?? say("AI"), ending == .done ? say("AI is done") : say("AI stopped before it was done"),
             aloud: ending == .done && isLookedAt(id) ? spokenAnswer(of: id) : nil)

@@ -1,3 +1,4 @@
+import struct SelancarAI.OfOutside
 import SelancarAssistant
 import SelancarCore
 import SelancarEngine
@@ -279,8 +280,8 @@ final class ChatController {
         guard let chat = book.chatID(of: tab) else { return }
         book.detach(tab)
         presences[tab] = nil
-        // A routine goes on, as nobody has to look at it.
-        if book.tabs(of: chat).isEmpty, !ofRoutines.contains(chat) { stop(chat) }
+        // A routine or another app goes on, as nobody has to look at it.
+        if book.tabs(of: chat).isEmpty, !worksAlone(chat) { stop(chat) }
         takeOverOwners()
     }
 
@@ -309,6 +310,19 @@ final class ChatController {
 
     func keepApart(_ id: ChatID) { ofRoutines.insert(id) }
     func isOfRoutine(_ id: ChatID) -> Bool { ofRoutines.contains(id) }
+
+    /// Chats in which another AI app works, such as Claude Code in a terminal. They are in the list like all others.
+    private(set) var outside: [ChatID: OfOutside] = [:]
+
+    func setOutside(_ id: ChatID, _ app: OfOutside) {
+        guard outside[id] != app else { return }
+        outside[id] = app
+        // Until it was read, it could have been a run.
+        if ofRoutines.remove(id) != nil { takeOverRecent() }
+    }
+
+    /// Nobody waits for it in the window, and it does not end with a tab.
+    func worksAlone(_ id: ChatID) -> Bool { isOfRoutine(id) || outside[id] != nil }
 
     private func takeOverRecent() {
         let recent = book.recent.map(\.id).filter { !ofRoutines.contains($0) }

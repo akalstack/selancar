@@ -110,6 +110,14 @@ struct ChatMenuButton: View {
                     core.setTellsWhenDone(!isOn, for: chat.id)
                 }
             }
+            // Nobody can write to another app here, so a page is given to it like this.
+            if chats.outside[chat.id] != nil, let tab = shell.tab, tab.page != nil, shell.store.tabs[tab.id]?.task == nil {
+                if chats.core?.shares(tab.id, with: chat.id) == true {
+                    Button(say("Stop Sharing This Tab")) { chats.core?.share(tab.id, false, with: chat.id) }
+                } else {
+                    Button(say("Share This Tab")) { chats.core?.share(tab.id, true, with: chat.id) }
+                }
+            }
             Button(say("Undo All Changes")) {
                 Task {
                     let count = await chats.core?.undoAll(chat.id) ?? 0

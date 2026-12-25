@@ -156,7 +156,11 @@ final class InputBarView: SurfaceView, ShapesPointer {
                 ? (shell.isListOpen && shell.view == .page
                     ? (shell.input?.includesPage == true && shell.pageIsForAI
                         ? say("Ask about this page") : say("Give AI a new task"))
-                    : shell.chat == nil ? say("Ask about this page") : say("Reply"))
+                    : shell.chat == nil
+                        ? say("Ask about this page")
+                        // It works for another app, and hears only that one.
+                        : shell.chat.map { shell.chats?.outside[$0.id] != nil } == true
+                            ? say("Ask your AI in a new chat") : say("Reply"))
                 : shell.ai.isOn(.chat) ? say("Search, open a site or ask") : say("Search or open a site")
         text.setAccessibilityLabel(asks ? say("Message to AI") : text.placeholder)
         let destination = asks ? nil : shell.inputDestination

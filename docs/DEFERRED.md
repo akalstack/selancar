@@ -221,6 +221,10 @@ How they work is in [testing.md](testing.md).
 - [ ] Look at it once: the checks measure that no word is cut in a large and in the smallest window, but not whether a line that wraps looks good
 - [ ] The website in Indonesian, when you want it. [languages.md](languages.md) says what it needs
 
+## Stage 4G
+- [ ] **Connect your own Claude Code:** Settings, AI, Other AI apps in Selancar, Connect… beside Claude Code. It shows the command first. Then start `claude` again and ask it to read a page in Selancar: a card asks once, with Ask before acting chosen. The same works for Codex, OpenCode, Claude and Cursor. It was tried with a pretend app, because the real one uses your plan
+- [ ] For Ramu and other apps, choose Another AI app and paste the text into their MCP settings
+
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
 - [ ] Make Selancar the default browser of this Mac and click a link in another app, such as a chat: it should open in a small window. The checks hand Selancar the same event of macOS without changing your default browser

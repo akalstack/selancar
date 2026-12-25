@@ -30,11 +30,23 @@ pub struct ToolSet {
     pub memory: bool,
     /// The person connected a notes folder.
     pub notes: bool,
+    /// For another AI app on this computer: a short list that says all at once.
+    pub outside: bool,
 }
 
 impl ToolSet {
-    pub const ALL: Self =
-        Self { browsing: true, acting: true, small: false, pictures: true, connectors: true, routines: true, skills: true, memory: true, notes: true };
+    pub const ALL: Self = Self {
+        browsing: true,
+        acting: true,
+        small: false,
+        pictures: true,
+        connectors: true,
+        routines: true,
+        skills: true,
+        memory: true,
+        notes: true,
+        outside: false,
+    };
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -82,6 +94,9 @@ pub fn same_step(name: &str, args: &Value, reply: &str) -> String {
 
 /// What an AI gets from the start.
 pub fn tools(set: ToolSet) -> Vec<Tool> {
+    if set.outside {
+        return all_tools(set).into_iter().filter(|t| crate::outside::talk::TOOLS.contains(&t.name)).collect();
+    }
     let (later, mut now): (Vec<_>, Vec<_>) = all_tools(set).into_iter().partition(|t| !set.small && group_of(t.name).is_some());
     let groups: Vec<_> = GROUPS.iter().filter(|(name, _)| later.iter().any(|t| group_of(t.name) == Some(name))).collect();
     if !groups.is_empty() {

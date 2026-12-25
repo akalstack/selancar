@@ -45,7 +45,7 @@ impl ChatState {
         let gate = lock(&self.gate);
         let mut check = Check { level: Level::Act, needs };
         check.needs.retain(|n| matches!(n, Need::Never(_)));
-        match gate.check(&check, &self.shared.rules(), &[], now()) {
+        match gate.check(&check, &self.rules(), &[], now()) {
             Verdict::Deny(why) => Some(Reply::error(why)),
             _ => None,
         }
@@ -102,7 +102,7 @@ impl ChatState {
 
         let mut step = connector_step(&connector, &tool);
         step.important = gate::is_important(&check.needs);
-        let verdict = lock(&self.gate).check(&check, &self.shared.rules(), &[], now());
+        let verdict = lock(&self.gate).check(&check, &self.rules(), &[], now());
         let refused = |step: &mut Step| {
             step.state = StepState::NotAllowed;
             step.ended_at = Some(now());

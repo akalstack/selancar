@@ -34,7 +34,7 @@ impl ChatState {
         }
         let check = Check { level, needs };
         step.important = gate::is_important(&check.needs);
-        let verdict = lock(&self.gate).check(&check, &self.shared.rules(), &[], now());
+        let verdict = lock(&self.gate).check(&check, &self.rules(), &[], now());
         match verdict {
             Verdict::Allow => Ok(()),
             Verdict::Deny(why) => {
@@ -58,7 +58,7 @@ impl ChatState {
     pub(super) fn may_ask(self: &Arc<Self>, step: &mut Step, level: Level) -> Result<(), Reply> {
         let fence = lock(&self.gate).fence.clone();
         let needs = fence.map(|f| Need::Never(f.words())).into_iter().collect();
-        let verdict = lock(&self.gate).check(&Check { level, needs }, &self.shared.rules(), &[], now());
+        let verdict = lock(&self.gate).check(&Check { level, needs }, &self.rules(), &[], now());
         match verdict {
             Verdict::Deny(why) => {
                 self.refused(step);

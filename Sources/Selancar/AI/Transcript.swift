@@ -261,6 +261,7 @@ nonisolated struct Transcript: Sendable {
             kind, question.title, detail: question.details.joined(separator: "\n"),
             options: Self.options(of: question), tab: question.tab)
         request.connector = question.connector
+        request.asker = question.asker
         request.waiting = waitingQuestions
         request.draft = Self.draft(question)
         entries.append(ChatEntry(id: id("question " + question.id), content: .request(request)))

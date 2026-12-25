@@ -19,9 +19,9 @@ final class AICore {
     @ObservationIgnored private(set) var core: Core?
     @ObservationIgnored private var opening: Task<Core, any Error>?
     @ObservationIgnored private var closing: Task<Void, Never>?
-    /// The profiles that use it now. With the last one it closes.
     /// The profiles with a routine that only runs a macro. Those go on while AI is off.
     private(set) var macroProfiles: Set<String>
+    /// The profiles that use it now. With the last one it closes.
     @ObservationIgnored private var users: Set<ObjectIdentifier> = []
     /// Questions without a chat, by the name the core gave them.
     @ObservationIgnored var passing: [String: PassingChat] = [:]
@@ -39,6 +39,7 @@ final class AICore {
     private(set) var uses: [AppUse] = []
     private(set) var settings: AiSettings?
     @ObservationIgnored private(set) var skills: Skills!
+    @ObservationIgnored private(set) var otherApps: OtherApps!
     @ObservationIgnored private(set) var programs: [AIProvider: ProgramHelper] = [:]
     @ObservationIgnored private var settingsWork: Task<Void, Never>?
 
@@ -50,6 +51,7 @@ final class AICore {
         macroProfiles = home.isTemporary ? [] : Set(Preferences.load("macroRoutines", [String]()))
         sources = home.isTemporary ? [] : Preferences.load("aiSources", [AISource]())
         skills = Skills(shared: self)
+        otherApps = OtherApps(shared: self)
         for provider in Self.apps where downloadSize(kind: AIModels.kind(of: provider)) != nil {
             programs[provider] = ProgramHelper(provider, shared: self)
         }
@@ -115,6 +117,7 @@ final class AICore {
         pressure = nil
         settings = nil
         skills.forget()
+        otherApps.forget()
         looking = []
         let task = Task { await last.shutDown() }
         closing = task
@@ -171,6 +174,7 @@ final class AICore {
         uses = try await core.appUses()
         await refreshAPIs(core)
         await skills.begin(core)
+        await otherApps.begin(core)
         for program in programs.values { await program.look() }
     }
 

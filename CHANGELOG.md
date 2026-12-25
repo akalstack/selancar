@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Other AI apps can work in Selancar:** connect Claude Code in a terminal, Codex, OpenCode, Claude, Cursor or any app that uses MCP under Settings, AI. Each works in a task of its own in the background, with the same cards, **Watch** and **Stop** as Selancar's AI, and sees your tabs only when you share them. Selancar shows what it changes in the other app first and can take it out again. Only apps on this Mac can connect, and only after you said yes once
 - **Selancar in Indonesian:** every window, menu, question and notice, also those of AI, the Gallery and macOS. It follows the language of your Mac, or choose one in Settings or setup. Commands are found by their English and their Indonesian name, and AI answers in the language you write in
 - **AI asks before important steps on Indonesian sites as it does on English ones,** whatever language Selancar has, and it asks more often on a page in a language it does not know
 - **Macros:** steps that Selancar repeats on a site for you, without AI. Record what you do, point at a button and choose **Click This Whenever It Appears**, or write the steps yourself. A macro starts by hand, with keys, when a page opens or when something appears, and it finds its button also after the site moved it. One that starts by itself can never buy, send, post, delete, sign in or fill in a password. By hand it asks first. Passwords, cards and codes are never recorded. Four are ready to turn on: press Skip on YouTube, go on watching, refuse optional cookies and close newsletter boxes

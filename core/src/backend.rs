@@ -269,6 +269,7 @@ mod tests {
             undo: Default::default(),
             connectors: vec![],
             routine: None,
+            outside: None,
             waiting: vec![],
         }
     }

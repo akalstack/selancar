@@ -120,10 +120,11 @@ final class BrowserHands {
         return shell
     }
 
-    /// The window closes, or a new one takes over what worked behind. Tabs of runs go along, and the runs do not notice.
+    /// The window closes, or a new one takes over what worked behind. Tabs of runs and of other apps go along, and neither
+    /// notices.
     /// - Parameter other: Nil for another window of the profile, or the place behind them.
     func move(from shell: ShellModel, to other: ShellModel?) {
-        for (chat, work) in works where chats?.isRunOfRoutine(chat) == true {
+        for (chat, work) in works where chats?.worksAlone(chat) == true {
             let tabs = shell.store.inOrder(work.opened)
             guard !tabs.isEmpty, chats?.isWorking(chat) == true, let next = other ?? host.place(), next !== shell else {
                 continue
@@ -139,7 +140,7 @@ final class BrowserHands {
     /// Tasks without any tab, asked in the panel of this window. Nobody waits for them any more when it closes.
     func tasks(only shell: ShellModel) -> [String] {
         works.filter { chat, work in
-            work.place === shell && chats?.isWorking(chat) == true && chats?.isRunOfRoutine(chat) != true
+            work.place === shell && chats?.isWorking(chat) == true && chats?.worksAlone(chat) != true
                 && ([work.current, work.asked, work.home].compactMap { $0 } + work.opened).allSatisfy { host.model($0) == nil }
         }.map(\.key)
     }

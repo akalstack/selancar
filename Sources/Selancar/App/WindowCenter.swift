@@ -35,8 +35,12 @@ final class WindowCenter {
     /// What the AI of all of them shares: the core, the AI apps and the keys.
     @ObservationIgnored var aiHome = LaunchOptions.aiHome
     @ObservationIgnored private lazy var aiCore = aiHome.map {
-        AICore(home: $0, ai: ai, first: profiles.first.id.value.uuidString)
+        let core = AICore(home: $0, ai: ai, first: profiles.first.id.value.uuidString)
+        core.otherApps.windows = self
+        return core
     }
+    var otherApps: OtherApps? { aiCore?.otherApps }
+    @ObservationIgnored let outsideWindow = OutsideWindow()
     /// The window used last. Menus, Settings and the library are about it.
     private(set) var front: ShellModel?
     /// The same among those with tabs, and never a private one.
@@ -200,6 +204,13 @@ final class WindowCenter {
 
     private func profile(of ai: ProfileAI) -> Profile? { profileAIs.first { $0.value === ai }.flatMap { profiles[$0.key] } }
     func profileName(of ai: ProfileAI) -> String? { profile(of: ai)?.name }
+
+    /// Another AI app begins to work in this profile, and it may have no window.
+    func wake(_ profile: String) {
+        guard let profile = profiles.all.first(where: { $0.outsideID == profile }) else { return }
+        let ai = aiOf(profile)
+        Task { _ = try? await ai.center?.open() }
+    }
 
     /// AI of every profile, in their order.
     var allAIs: [ProfileAI] { profiles.all.compactMap { profileAIs[$0.id] } }

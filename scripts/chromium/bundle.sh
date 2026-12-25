@@ -18,7 +18,7 @@ main() {
   app="${SELANCAR_BUNDLE:-build/chromium-$arch/Selancar.app}"
   keeps="${SELANCAR_KEEP_CHROMIUM:-}"
   if [ -n "$keeps" ]; then
-    rm -rf "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks/Sparkle.framework" "$app/Contents/_CodeSignature"
+    rm -rf "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources" "$app/Contents/Frameworks/Sparkle.framework" "$app/Contents/_CodeSignature"
     mkdir -p "$app/Contents/MacOS"
     cp -R build/Selancar.app/Contents/Frameworks/Sparkle.framework "$app/Contents/Frameworks/"
   else
@@ -28,6 +28,7 @@ main() {
     cp -R build/Selancar.app/Contents/Frameworks "$app/Contents/Frameworks"
   fi
   cp -R build/Selancar.app/Contents/Resources "$app/Contents/Resources"
+  cp -R build/Selancar.app/Contents/Helpers "$app/Contents/Helpers"
   lipo -thin "$mac_arch" build/Selancar.app/Contents/MacOS/Selancar -output "$app/Contents/MacOS/Selancar" 2>/dev/null ||
     cp build/Selancar.app/Contents/MacOS/Selancar "$app/Contents/MacOS/Selancar"
   lipo "$app/Contents/MacOS/Selancar" -verify_arch "$mac_arch" || {

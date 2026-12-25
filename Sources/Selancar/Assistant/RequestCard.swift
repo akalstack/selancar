@@ -74,11 +74,14 @@ struct RequestCard: View {
             }
             .modifier(FoldsAway(isAnswered: request.answer != nil, isOn: request.draft != nil) { card })
             .accessibilityElement(children: .contain)
-            .accessibilityLabel(say("Selancar asks: \(request.text)"))
+            .accessibilityLabel("\(heading): \(request.text)")
             // The same in every theme, so nobody has to wonder who asks.
             .themed(nil).environment(\.look, look)
         }
     }
+
+    /// The card is always Selancar's. It says for whom, when that is another app.
+    private var heading: String { request.asker.map { say("Selancar asks for \($0)") } ?? say("Selancar asks") }
 
     /// Which page asks, and how many questions there are.
     private var place: some View {
@@ -111,7 +114,7 @@ struct RequestCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     if isOpen, page != nil || request.waiting > 0 { place.padding(.bottom, 4) }
-                    Text(say("Selancar asks")).words(12, .semibold).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                    Text(heading).words(12, .semibold).foregroundStyle(Theme.accent).accessibilityHidden(true)
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         if let id = request.connector {
                             ConnectorIcon(connectors: connectors, id: id, size: 16).alignmentGuide(.firstTextBaseline) {

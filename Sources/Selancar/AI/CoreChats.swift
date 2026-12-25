@@ -105,6 +105,7 @@ final class CoreChats {
             let id = ChatID(summary.id)
             connect(id, summary.id)
             if summary.routine != nil { controller.keepApart(id) }
+            if let app = summary.outside { controller.setOutside(id, app) }
             controller.put(
                 SelancarCore.Chat(
                     id: id, title: summary.title.isEmpty ? say("Chat") : summary.title, startedAt: Self.date(summary.createdAt),
@@ -162,7 +163,7 @@ final class CoreChats {
         }
     }
 
-    /// A run of a routine began a chat of its own.
+    /// A run of a routine or another app began a chat of its own. Which of them it is comes with its first news.
     private func adopt(_ core: String) -> ChatID? {
         guard !gone.contains(core) else { return nil }
         let id = ChatID(core)
@@ -182,6 +183,11 @@ final class CoreChats {
         if appIDs[core] == nil, let id = adopt(core) { transcripts[id]?.begin() }
         // Its group of tabs needs the name.
         if let id = appIDs[core], infos[id] == nil, controller.isOfRoutine(id) { await refresh(id) }
+        // Another app went on after a pause, and its first step can be quicker than the news of it.
+        if let id = appIDs[core], controller.outside[id] != nil, transcripts[id]?.isWorking == false {
+            await refresh(id)
+            if infos[id]?.working == true { transcripts[id]?.begin() }
+        }
     }
 
     /// Chats that were deleted. A late word from one does not bring it back.
@@ -219,7 +225,12 @@ final class CoreChats {
     /// - Parameter shell: The window it was asked in.
     @discardableResult
     func ask(_ question: Question, in tab: TabID?, of chat: ChatID? = nil, from shell: ShellModel? = nil) -> ChatID {
-        let known = chat ?? tab.flatMap { controller.owners[$0] }
+        var known = chat ?? tab.flatMap { controller.owners[$0] }
+        // Nobody can write to another app here. The person's own AI answers, in a chat of its own.
+        if let theirs = known, controller.outside[theirs] != nil {
+            known = nil
+            if let tab { controller.release(tab) }
+        }
         let id = known ?? ChatID()
         if known == nil {
             controller.put(SelancarCore.Chat(id: id, title: Self.title(question), startedAt: .now, updatedAt: .now))
@@ -343,8 +354,9 @@ final class CoreChats {
         if let core = coreIDs[id] { center.engine?.stop(chat: core) }
     }
 
-    /// Runs of routines are not stopped by hand here. The core ends them, and knows which of them to begin again.
-    func stopAll() { for (id, transcript) in transcripts where transcript.isWorking && !controller.isOfRoutine(id) { stop(id) } }
+    /// Runs of routines and other apps are not stopped by hand here. The core ends them. It knows which runs to begin
+    /// again, and an app that the person stopped would have to wait for them.
+    func stopAll() { for (id, transcript) in transcripts where transcript.isWorking && !controller.worksAlone(id) { stop(id) } }
 
     /// The person clicked or typed where AI works.
     func pause(_ core: String) {
@@ -358,6 +370,7 @@ final class CoreChats {
 
     func goOn(_ id: ChatID) {
         guard let core = coreIDs[id] else { return }
+        if infos[id]?.isHeld == true { return run(id) { try await $0.goOn(chat: core) } }
         if transcripts[id]?.isPaused == true || transcripts[id]?.isHeld == true {
             for tab in hands.works[core]?.paused ?? [] { hands.hold(tab, of: core, false) }
             return center.engine?.unpause(chat: core) ?? ()
@@ -575,6 +588,23 @@ final class CoreChats {
         return Int((try? await center.engine?.undoAll(chat: core)) ?? 0)
     }
 
+    /// A page of the person, given to another app.
+    func share(_ tab: TabID, _ isOn: Bool, with id: ChatID) {
+        guard let core = coreIDs[id] else { return }
+        Task { [host, controller] in
+            defer { keep(host, controller) }
+            if isOn {
+                guard let facts = try? await hands.tabFacts(tab) else { return }
+                try? await center.engine?.shareTabs(chat: core, tabs: [facts])
+            } else {
+                try? await center.engine?.unshareTab(chat: core, tab: tab.text)
+            }
+            await refresh(id)
+        }
+    }
+
+    func shares(_ tab: TabID, with id: ChatID) -> Bool { infos[id]?.sharedTabs.contains(tab.text) == true }
+
     func didClose(_ tab: TabID) {
         hands.didClose(tab)
         for (id, info) in infos where info.sharedTabs.contains(tab.text) || info.aiTabs.contains(tab.text) {
@@ -670,6 +700,7 @@ final class CoreChats {
     private func take(_ chat: CoreChat, for id: ChatID) {
         let before = infos[id]?.waiting.count ?? 0
         infos[id] = chat
+        if let app = chat.outside { controller.setOutside(id, app) }
         if chat.working, chat.waiting.count > before { Self.announce(say("Waits until AI is done")) }
         if let model = controller.models[id] {
             if model.ai != chat.ai { model.ai = chat.ai }
@@ -687,9 +718,11 @@ final class CoreChats {
     private func show(_ id: ChatID) {
         guard let transcript = transcripts[id] else { return }
         let info = infos[id]
-        let asked = transcript.messages.last { $0.author == .person }.map { Self.date($0.at) } ?? .now
+        // Another app has no question of the person. Its work began with its own message.
+        let asked =
+            (transcript.messages.last { $0.author == .person } ?? transcript.messages.last).map { Self.date($0.at) } ?? .now
         let title = info?.title.isEmpty == false ? info!.title : controller.book[id]?.title ?? say("Chat")
-        controller.models[id]?.setPaused(transcript.isPaused || transcript.isHeld)
+        controller.models[id]?.setPaused(transcript.isPaused || transcript.isHeld || info?.isHeld == true)
         controller.put(
             SelancarCore.Chat(
                 id: id, title: title, entries: transcript.entries, status: transcript.words,

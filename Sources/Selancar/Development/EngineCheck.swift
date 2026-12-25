@@ -87,7 +87,7 @@ final class EngineCheck {
             ("warnings", warnings), ("proxy", proxy), ("hands", hands), ("offers", offers), ("media", media), ("codecs", codecs),
             ("solve", solve), ("several", several), ("drafts", drafts), ("shops", shops), ("cards", results), ("peek", peeks),
             ("links", links),
-            ("translate", translate), ("macros", macroRuns), ("macrotasks", macroTasks),
+            ("translate", translate), ("macros", macroRuns), ("macrotasks", macroTasks), ("outside", outside),
             ("input", input),
             ("resizing", resizing),
             ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("forms", forms), ("apple", apple),

@@ -23,7 +23,13 @@ extension ShellModel {
         sources.profiles = windows?.otherProfiles(than: space) ?? []
         sources.commands = BrowserCommand.allCases.filter { $0 != .openCommands && $0.profileNumber == nil && isAvailable($0) }
         sources.groups = store.tabs.groups.filter { $0.id != store.tabs.active?.groupID }
-        sources.settings = SettingsPlace.allCases.filter { $0 != .ai || !ai.features.isAllOff }
+        sources.settings = SettingsPlace.allCases.filter {
+            switch $0 {
+            case .ai: !ai.features.isAllOff
+            case .otherApps: ai.isOn(.chat)
+            default: true
+            }
+        }
         if !space.isPrivate { sources.engines = space.search.choice.all.filter { $0 != space.search.engine } }
         let own = chat?.id
         sources.chats = chats?.recentChats.filter { $0.id != own }.map { ($0.id, $0.title) } ?? []

@@ -25,6 +25,7 @@ pub mod macros;
 pub mod notebook;
 pub mod notes;
 pub mod offers;
+pub mod outside;
 pub mod pictures;
 pub mod routines;
 mod say;

@@ -30,6 +30,7 @@ use tokio::sync::{Notify, mpsc};
 
 mod core;
 mod memory;
+mod outside;
 mod routines;
 mod skills;
 mod waiting;
@@ -216,6 +217,7 @@ impl Engine {
                 undo: BTreeMap::new(),
                 connectors: vec![],
                 routine: None,
+                outside: None,
                 waiting: vec![],
             };
             let id = record.id.clone();
@@ -234,9 +236,13 @@ impl Engine {
     pub async fn chat(&self, chat: String) -> Result<Chat> {
         // One that is open is in memory already.
         if let Some(session) = self.opened(&chat) {
-            return Ok(describe(&session));
+            return Ok(describe(&session, self.inner.is_held(&session)));
         }
-        self.on_disk(move |inner| Ok(describe(&*inner.session(&chat)?))).await
+        self.on_disk(move |inner| {
+            let session = inner.session(&chat)?;
+            Ok(describe(&session, inner.is_held(&session)))
+        })
+        .await
     }
 
     pub async fn rename_chat(&self, chat: String, title: String) -> Result<()> {
@@ -466,6 +472,10 @@ impl Engine {
         self.on_core(async move {
             // What the last task had to keep to still holds.
             let session = inner.session(&chat)?;
+            if inner.is_outside(&session) {
+                inner.let_go_on(&session);
+                return Ok(());
+            }
             let last = lock(&session.state.record).messages.iter().rfind(|m| m.author == Author::Person).map(|m| (m.only_sites.clone(), m.skill.clone()));
             let (only_sites, skill) = last.unwrap_or_default();
             inner.send(&chat, Outgoing { text: say!("Go on where you stopped."), only_sites, skill, ..Default::default() }, Delivery::WhenDone)
@@ -488,6 +498,7 @@ impl Engine {
     /// Stops the task. It always works, because an AI app is ended when it does not listen.
     pub fn stop(&self, chat: String) {
         if let Some(session) = self.opened(&chat) {
+            self.inner.hold(&session);
             self.inner.stop(&session);
         }
     }
@@ -883,7 +894,7 @@ fn steps(state: &ChatState) -> Vec<Step> {
     record.messages.iter().flat_map(|m| &m.parts).filter_map(|p| if let MessagePart::Step { step } = p { Some(step.clone()) } else { None }).collect()
 }
 
-fn describe(session: &Session) -> Chat {
+fn describe(session: &Session, is_held: bool) -> Chat {
     let state = &session.state;
     let working = lock(&state.running).is_some();
     let question = state.question();
@@ -909,6 +920,8 @@ fn describe(session: &Session) -> Chat {
         waiting_problem: lock(&state.waiting_problem).clone(),
         connectors: record.connectors,
         routine: record.routine.map(|r| r.id),
+        outside: record.outside,
+        is_held,
     }
 }
 
@@ -1036,6 +1049,7 @@ impl Inner {
     fn send(&self, chat: &str, new: Outgoing, delivery: Delivery) -> Result<()> {
         self.must_be_on()?;
         let session = self.session(chat)?;
+        self.must_be_ours(&session)?;
         if new.text.trim().is_empty() && new.attachments.is_empty() && new.skill.is_none() {
             return Ok(());
         }
@@ -1391,6 +1405,7 @@ impl Inner {
     async fn again(&self, chat: &str, text: Option<String>, ai: Option<AiChoice>) -> Result<()> {
         self.must_be_on()?;
         let session = self.session(chat)?;
+        self.must_be_ours(&session)?;
         // Before anything leaves the chat.
         let skill = lock(&session.state.record).messages.iter().rfind(|m| m.author == Author::Person).and_then(|m| m.skill.clone());
         if let Some(skill) = &skill {

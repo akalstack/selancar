@@ -39,6 +39,7 @@ pub fn chat(folder: &std::path::Path, browser: Arc<crate::browser::Pretend>, mod
         undo: Default::default(),
         connectors: vec![],
         routine: None,
+        outside: None,
         waiting: vec![],
     };
     ChatState::new(Arc::new(shared), record)

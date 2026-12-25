@@ -5,6 +5,7 @@ use crate::actions::{Step, TabFacts};
 use crate::cards::ResultCard;
 use crate::gallery::ConnectorSignIn;
 use crate::gate::{Choice, Mode};
+use crate::outside::OfOutside;
 use crate::routines::RoutineNews;
 use crate::skills::SkillText;
 use crate::table::Table;
@@ -284,6 +285,10 @@ pub struct ChatSummary {
     #[serde(default)]
     #[uniffi(default)]
     pub routine: Option<String>,
+    /// Another AI app works in it.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub outside: Option<OfOutside>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -317,6 +322,12 @@ pub struct Chat {
     /// The id of the routine that started it.
     #[uniffi(default)]
     pub routine: Option<String>,
+    /// Another AI app works in it. The person writes to that one where it runs.
+    #[uniffi(default)]
+    pub outside: Option<OfOutside>,
+    /// It was stopped, and does nothing before the person lets it go on.
+    #[uniffi(default = false)]
+    pub is_held: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -341,6 +352,9 @@ pub struct Question {
     pub connector: Option<String>,
     /// What would be sent, read from the page. Never kept in the chat, and AI does not get it.
     pub draft: Option<crate::draft::DraftCard>,
+    /// The name of the app from outside that asks. Nil when it is the AI of this chat.
+    #[uniffi(default = None)]
+    pub asker: Option<String>,
 }
 
 #[allow(clippy::large_enum_variant)] // Boxes cannot cross to Swift.

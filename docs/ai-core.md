@@ -356,6 +356,9 @@ Measured on 2026-12-24 with version 2.6.7: it starts in 0.2 seconds, and the fir
 - **It gives no permission:** it is no answer to a card, Full access ends before it begins, and the stricter of its own mode and the chat's holds.
 - **Waits although it was to be sent now:** a skill, because it is a task of its own, and files for our own loop. The list says why.
 
+## Other AI apps in Selancar
+Claude Code in a terminal and other apps can work here, once the person connected them. `src/outside` has the parts: `callers` says who is there, `bridge` is the small program `selancar-mcp`, `talk` the protocol. `engine/outside.rs` gives each connection a chat of its own (`Record.outside`), and every step of it goes through the same broker as those of an AI app that Selancar starts. `ToolSet.outside` picks the tools. The app opens the door with `Core.open_door` and says who signed a program (`OutsideWatcher.program`). [stage-4g-findings.md](stage-4g-findings.md) has what this protects against and what not.
+
 ## APIs and the own agent loop
 
 One client speaks three styles: OpenAI (`/chat/completions`), Anthropic (`/messages`) and Ollama's own (`/api/chat`).

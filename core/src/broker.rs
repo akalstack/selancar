@@ -305,6 +305,7 @@ impl ChatState {
             memory: self.shared.common.settings().memory_on,
             notes: self.has_notes(),
             pictures: !self.no_pictures.load(Ordering::Relaxed),
+            outside: lock(&self.record).outside.is_some(),
             ..tools::ToolSet::ALL
         }
     }
@@ -397,6 +398,16 @@ impl ChatState {
         if let Some(running) = lock(&self.running).as_mut() {
             running.open.retain(|(open, _)| open != id);
         }
+    }
+
+    /// What the person allowed for good, they allowed the AI of Selancar. An app from outside asks for itself.
+    fn rules(&self) -> Rules {
+        if lock(&self.record).outside.is_some() { Rules::default() } else { self.shared.rules() }
+    }
+
+    /// The app from outside that works here.
+    fn outside_name(&self) -> Option<String> {
+        lock(&self.record).outside.as_ref().map(|o| o.name.clone())
     }
 
     fn message_id(&self) -> String {
@@ -591,7 +602,7 @@ impl ChatState {
         let mut checked = 0;
         // Held from before the last look at the page until the answer is used.
         let mut asking = None;
-        let rules = || self.shared.rules();
+        let rules = || self.rules();
         loop {
             let mut facts = match self.browser_call(self.shared.browser.facts(self.id.clone(), action.clone())).await {
                 Ok(facts) => facts,
@@ -848,14 +859,29 @@ impl ChatState {
         }
     }
 
-    async fn open_card(self: &Arc<Self>, card: Card, needs: &[Need], choices: Vec<Choice>) -> Reaction {
+    async fn open_card(self: &Arc<Self>, card: Card, needs: &[Need], mut choices: Vec<Choice>) -> Reaction {
+        if self.outside_name().is_some() {
+            choices.retain(|c| *c != Choice::AlwaysOnThisSite);
+        }
         let Card { title, details, site, tab, by_page, kind, connector, draft, has_turn } = card;
         let _turn = match (has_turn, self.asking.try_lock()) {
             (true, _) => None,
             (false, Ok(turn)) => Some(turn),
             (false, Err(_)) => Some(self.wait_to_ask(tab.clone()).await),
         };
-        let question = Question { id: random_id(12), title, details, site, tab, choices, important: gate::is_important(needs), kind, connector, draft };
+        let question = Question {
+            id: random_id(12),
+            title,
+            details,
+            site,
+            tab,
+            choices,
+            important: gate::is_important(needs),
+            kind,
+            connector,
+            draft,
+            asker: self.outside_name(),
+        };
         let (answer, answered) = oneshot::channel();
         *lock(&self.question) = Some(OpenQuestion { question: question.clone(), answer, by_page });
         self.status(Status::WaitingForPerson);
@@ -884,7 +910,7 @@ impl ChatState {
         let stop = lock(&self.running).as_ref().map(|r| r.stop.clone()).unwrap_or_default();
         let check = gate::needs_of_event(&event, &tab, &lock(&self.gate));
         let once = self.just_allowed(&tab.id);
-        let rules = self.shared.rules();
+        let rules = self.rules();
         let verdict = lock(&self.gate).check(&check, &rules, &once, now());
         let (needs, choices) = match verdict {
             Verdict::Allow => return true,
@@ -915,7 +941,7 @@ impl ChatState {
         }
         let stop = lock(&self.running).as_ref().map(|r| r.stop.clone()).unwrap_or_default();
         let check = self.needs(&action, &facts);
-        let rules = self.shared.rules();
+        let rules = self.rules();
         let verdict = lock(&self.gate).check(&check, &rules, &[], now());
         let (needs, choices) = match verdict {
             Verdict::Allow => {
@@ -1038,7 +1064,7 @@ impl ChatState {
                 text.push(tools::render_page(tab, &outcome.page, part, size, &mut lock(&self.numbers)));
                 text.extend(self.skills_for(&tab.url));
                 let offers = offers::usable(outcome.offers.clone()).len();
-                if offers > 0 && self.tool_set().browsing && lock(&self.gate).mode_now() != Mode::ReadOnly {
+                if offers > 0 && self.tool_set().browsing && !self.tool_set().outside && lock(&self.gate).mode_now() != Mode::ReadOnly {
                     text.push(format!("This page offers {offers} actions of its own to AI. The tool page_actions of the group page lists them."));
                 }
             }
@@ -1053,7 +1079,8 @@ impl ChatState {
         if are_new && !outcome.macros.is_empty() && self.tool_set().browsing && lock(&self.gate).mode_now() != Mode::ReadOnly {
             let list: Vec<_> = outcome.macros.iter().take(12).map(macro_line).collect();
             let list = tools::untrusted("the person's macros", &list.join("\n"));
-            let how = if self.tool_set().small { "run_macro" } else { "use_tool, the tool run_macro and the arguments macro and blanks" };
+            let how =
+                if self.tool_set().small || self.tool_set().outside { "run_macro" } else { "use_tool, the tool run_macro and the arguments macro and blanks" };
             text.push(format!("The person has macros for this site. When one does what is asked, run it with {how} instead of doing its steps:\n{list}"));
         }
         if let Some(tab) = &outcome.opened {

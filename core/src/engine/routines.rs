@@ -219,6 +219,7 @@ impl Inner {
             undo: BTreeMap::new(),
             connectors: plan.connectors.clone(),
             routine: Some(OfRoutine { id: routine.to_owned(), sites: plan.sites.clone(), may_act: plan.may_act, notes: plan.notes }),
+            outside: None,
         };
         for site in &plan.sites {
             for address in [format!("https://{site}"), format!("http://{site}")] {

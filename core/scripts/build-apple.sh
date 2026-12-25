@@ -15,17 +15,21 @@ rm -rf "$out"
 mkdir -p "$out/headers" "$out/swift"
 
 if [ "${1:-}" = "--fast" ]; then
-	cargo build --lib
+	cargo build --lib --bin selancar-mcp
 	cp "$target/debug/libselancar_ai.a" "$out/libselancar_ai.a"
+	cp "$target/debug/selancar-mcp" "$out/selancar-mcp"
 else
 	archs=aarch64
 	[ "${1:-}" = "--universal" ] && archs="aarch64 x86_64"
 	set --
 	for arch in $archs; do
-		cargo build --lib --release --target "$arch-apple-darwin"
+		cargo build --lib --bin selancar-mcp --release --target "$arch-apple-darwin"
 		set -- "$@" "$target/$arch-apple-darwin/release/libselancar_ai.a"
 	done
 	lipo -create -output "$out/libselancar_ai.a" "$@"
+	set --
+	for arch in $archs; do set -- "$@" "$target/$arch-apple-darwin/release/selancar-mcp"; done
+	lipo -create -output "$out/selancar-mcp" "$@"
 fi
 
 bindgen() { cargo run --quiet --features bindgen --bin uniffi-bindgen -- "$@"; }
@@ -36,5 +40,8 @@ bindgen --modulemap --module-name SelancarAIFFI --modulemap-filename module.modu
 rm -rf SelancarAI/SelancarAIFFI.xcframework
 xcodebuild -create-xcframework -library "$out/libselancar_ai.a" -headers "$out/headers" \
 	-output SelancarAI/SelancarAIFFI.xcframework >/dev/null
+# The program that other AI apps start. scripts/build.sh puts it into the app.
+strip -x "$out/selancar-mcp"
+cp "$out/selancar-mcp" SelancarAI/SelancarAIFFI.xcframework/selancar-mcp
 cp "$out/swift/SelancarAI.swift" SelancarAI/Sources/SelancarAI/SelancarAI.swift
 echo "Built SelancarAI/SelancarAIFFI.xcframework for: $(lipo -archs "$out/libselancar_ai.a")"

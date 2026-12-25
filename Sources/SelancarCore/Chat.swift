@@ -132,6 +132,8 @@ public struct ChatRequest: Equatable, Sendable {
     public var connector: String?
     /// What would be sent, for an approval that sends something.
     public var draft: SendDraft?
+    /// The other AI app it is for, when it is not for Selancar's own AI.
+    public var asker: String?
     /// So many more cards of this chat come after it.
     public var waiting = 0
 

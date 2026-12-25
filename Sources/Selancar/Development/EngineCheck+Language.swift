@@ -1,4 +1,5 @@
 import AppKit
+import SelancarAI
 import SelancarCore
 import SwiftUI
 
@@ -88,6 +89,18 @@ extension EngineCheck {
                 ("\(page)", { shell.showLibrary(page) }, { NSApp.windows.first { $0 !== window && $0.isKeyWindow }?.close() }))
         }
         all.append(("routines", { shell.showRoutines() }, { NSApp.windows.first { $0 !== window && $0.isKeyWindow }?.close() }))
+        if let windows = shell.windows {
+            let ask = OutsideAsk(
+                app: "1", name: "Claude Code",
+                program: OutsideProgram(
+                    path: "/usr/bin/x", name: "Claude Code", maker: nil, team: nil, identifier: nil, runsOthers: false))
+            all.append(
+                (
+                    "another app asks",
+                    { windows.outsideWindow.show(OutsideCard(ask: ask, profiles: windows.profiles.all) { _, _ in }) {} },
+                    { windows.outsideWindow.hide() }
+                ))
+        }
         all.append(("setup", { shell.openSetup() }, nothing))
         for step in 1...7 { all.append(("setup \(step)", { window.setup?.next() }, nothing)) }
         all.append(("after setup", { window.setup?.leave() }, nothing))

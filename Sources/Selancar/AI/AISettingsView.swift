@@ -18,6 +18,9 @@ struct AISettingsView: View {
         if let center = shell.center {
             if shell.ai.isOn(.chat) { ThemePicturesSetting(center: center) }
             WhoAnswers(center: center)
+            if center.shared.otherApps.isAvailable, !shell.space.isPrivate {
+                OtherAppsSettings(shell: shell, apps: center.shared.otherApps)
+            }
             if shell.hasRoutines { RoutineSettings(shell: shell, routines: center.routines) }
             MemorySettings(shell: shell, memory: center.memory)
             Permissions(center: center, shell: shell)

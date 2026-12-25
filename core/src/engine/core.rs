@@ -212,6 +212,10 @@ pub(super) struct House {
     pictures: Mutex<HashMap<String, Stop>>,
     /// Sign-ins that wait for the person in their browser.
     signing_in: Mutex<HashMap<AiKind, SigningIn>>,
+    /// Other AI apps on this computer.
+    pub outside: outside::Outside,
+    /// Milliseconds after which a task of one counts as done.
+    pub outside_rests: AtomicU64,
 }
 
 impl House {
@@ -261,7 +265,7 @@ impl House {
         self.theirs(kind).or_else(|| self.ours(kind))
     }
 
-    fn theirs(&self, kind: AiKind) -> Option<PathBuf> {
+    pub fn theirs(&self, kind: AiKind) -> Option<PathBuf> {
         if let Some(chosen) = lock(&self.programs).get(&kind).cloned() {
             return chosen.is_file().then_some(chosen);
         }
@@ -506,7 +510,7 @@ pub struct Core {
     pub(super) house: Arc<House>,
     clock: Arc<dyn Clock>,
     pace: Pace,
-    handle: tokio::runtime::Handle,
+    pub(super) handle: tokio::runtime::Handle,
     _runtime: Runtime,
 }
 
@@ -550,6 +554,8 @@ impl Core {
             getting: Mutex::default(),
             pictures: Mutex::default(),
             signing_in: Mutex::default(),
+            outside: Default::default(),
+            outside_rests: outside::idle(),
         };
         Ok(Arc::new(Self { house: Arc::new(house), clock, pace, handle, _runtime: runtime }))
     }
@@ -643,6 +649,7 @@ impl Core {
     pub async fn remove_profile(&self, id: String) -> Result<()> {
         let house = self.house.clone();
         self.on_core(async move {
+            house.leave_profile(&id);
             let open = lock(&house.profiles).remove(&id).and_then(|p| p.upgrade());
             if let Some(profile) = open {
                 profile.end().await;
@@ -668,6 +675,7 @@ impl Core {
         let house = self.house.clone();
         let _ = self
             .on_core(async move {
+                house.close_door();
                 let all: Vec<_> = house.profiles().into_iter().map(|p| tokio::spawn(async move { p.end().await })).collect();
                 for one in all {
                     let _ = one.await;
@@ -1086,6 +1094,10 @@ impl Core {
                 (s.models_apart, s.routine_ai, s.quick_ai) = (new.models_apart, new.routine_ai, new.quick_ai);
                 s.tidies_memory = new.tidies_memory;
             });
+            // First, so that nothing comes in while the rest ends.
+            if !on {
+                house.close_door();
+            }
             for profile in house.profiles() {
                 if !on {
                     profile.close_all().await;
@@ -1099,6 +1111,11 @@ impl Core {
                 }
             }
             house.wake_all();
+            if on {
+                let handle = tokio::runtime::Handle::current();
+                let house = house.clone();
+                tokio::task::spawn_blocking(move || house.follow_door(&handle)).await.map_err(|_| other(say!("The folder could not be opened.")))??;
+            }
             Ok(())
         })
         .await

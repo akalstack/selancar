@@ -3,6 +3,7 @@
 use crate::chat::*;
 use crate::connectors::Connector;
 use crate::gate::{Memory, Mode, Rules};
+use crate::outside::{OfOutside, OutsideApp};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
 use std::fs;
@@ -32,6 +33,9 @@ pub struct Record {
     pub connectors: Vec<String>,
     #[serde(default)]
     pub routine: Option<OfRoutine>,
+    /// Another AI app works here, and none of Selancar.
+    #[serde(default)]
+    pub outside: Option<OfOutside>,
     /// Goes out when the AI is done.
     #[serde(default)]
     pub waiting: Vec<WaitingMessage>,
@@ -100,6 +104,8 @@ pub struct CommonSettings {
     pub logins: Vec<Login>,
     /// Chats of OpenCode that could not be removed yet, by login.
     pub leftovers: Vec<Leftover>,
+    /// Other AI apps that the person let in.
+    pub outside: Vec<OutsideApp>,
 }
 
 impl Default for CommonSettings {
@@ -121,6 +127,7 @@ impl Default for CommonSettings {
             apps: vec![],
             logins: vec![],
             leftovers: vec![],
+            outside: vec![],
         }
     }
 }
@@ -275,6 +282,7 @@ impl Store {
             updated_at: record.updated_at,
             ai: record.ai.clone(),
             routine: record.routine.as_ref().map(|r| r.id.clone()),
+            outside: record.outside.clone(),
         };
         write_json(&dir.join("summary.json"), &summary)
     }
@@ -398,6 +406,7 @@ mod tests {
             undo: BTreeMap::new(),
             connectors: vec![],
             routine: None,
+            outside: None,
             waiting: vec![],
         }
     }

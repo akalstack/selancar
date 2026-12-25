@@ -12,7 +12,7 @@ python3 Tools/demo/server.py ${CHECK_PORT:-8126} & server=$!
 profile="$(mktemp -d)"
 # A home of its own, with a made-up helper program in it for extensions, as apps put theirs there for Chrome.
 home="$(mktemp -d)"
-trap 'kill $server ${vault:-} ${locked:-} ${proxy:-} ${pretend:-} 2>/dev/null || true; rm -rf "$profile" "$home"' EXIT INT TERM
+trap 'kill $server ${vault:-} ${locked:-} ${proxy:-} ${pretend:-} ${other:-} 2>/dev/null || true; rm -rf "$profile" "$home"' EXIT INT TERM
 Tools/demo/helper.py --install "$home"
 # A made-up Chrome to import from. The real one is never opened.
 python3 Tools/demo/browsers.py "$home/library" > /dev/null
@@ -49,10 +49,15 @@ set -- --use-fake-device-for-media-stream=device-count=2 "$@"
 # The call of that page is with itself. It has no name on the network, which macOS would have to allow.
 case " $* " in *codecs*) set -- --disable-features=WebRtcHideLocalIpsWithMdns --allow-loopback-in-peer-connection "$@" ;; esac
 # A pretend AI, for tasks that meet a test for people.
-case " $* " in *solve* | *several* | *drafts* | *shops* | *cards* | *tasks* | *language*)
+case " $* " in *solve* | *several* | *drafts* | *shops* | *cards* | *tasks* | *outside* | *language*)
   # By a name, because AI asks before it opens an address on this Mac.
   PAGES="http://closed.example:${CHECK_PORT:-8126}" python3 -B Tools/demo/pretend_ai.py $((${CHECK_PORT:-8126} + 20)) > /dev/null & pretend=$!
   set -- --ai-api "http://127.0.0.1:$((${CHECK_PORT:-8126} + 20))/v1" "$@" ;;
+esac
+# Another AI app that works in Selancar. It stands beside it, because one that Selancar starts itself gets nothing.
+case " $* " in *outside*)
+  python3 -B Tools/demo/other_app.py "$home" "http://shop.example:${CHECK_PORT:-8126}" & other=$!
+  set -- --other-app "$home" "$@" ;;
 esac
 # Another language than English: "id", or a made-up one, "eo", with every text longer and with other letters.
 case " $* " in *language*)

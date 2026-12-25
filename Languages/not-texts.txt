@@ -9,6 +9,7 @@
  Keep its language and answer with only the new text.
  Pictures need AI, which is off.
  The person is asked in Customize who makes the pictures. They need nothing more from you.
+ Use 
  Write only this diagram or chart again, in a simpler way.
  scrolling goes one page up or down.
  x    xx
@@ -32,6 +33,7 @@ Alt
 Answer with JSON only, in this form: {"groups": [{"name": "Surf trip", "tabs": [1, 4]}]}
 Anthropic
 Antigravity
+AppleLanguages
 Application Support/
 Arc
 Arc/User Data
@@ -51,6 +53,7 @@ Chrome
 Chrome Safe Storage
 Chromium Framework.framework
 Claude
+Claude Code
 Cloudflare
 Codex
 Comma
@@ -58,6 +61,7 @@ Command
 Content-Disposition
 Continue watching
 Ctrl
+Cursor
 Decline all
 Default
 Dia
@@ -92,11 +96,13 @@ Lanjutkan menonton
 Left
 Lewati
 Lewati Iklan
+Library/Application Support/Claude/claude_desktop_config.json
 License
 LicenseShortName
 LicenseShortName|License|Artist|Restrictions|ObjectName
 Login Data
 Login Data For Account
+MacOS
 Make this text clearer.
 Make this text friendlier.
 Make this text more formal.
@@ -182,6 +188,7 @@ Wikipedia
 Wingdings
 Ya
 Yes
+Yours
 Zen
 a file
 a group
@@ -196,6 +203,8 @@ address bar at an end
 address bar at an end, pointed at
 address bar, pointed at
 all {0}
+anchor apple generic
+args = [{0}]
 bottom left
 bottom right
 choose {0} {1}
@@ -203,6 +212,7 @@ click {0} {1}
 code {0}
 color {0}
 colors {0} at {1} degrees
+command = {0}
 corners {0}
 example.com, shop.example.com
 field on a page
@@ -262,11 +272,13 @@ text that steps back
 the main button
 the mark of the app
 the theme {0}
+tool_timeout_sec = 3600
 top left
 top right
 type {0} {1} {2}
 ui-serif, 'New York', Georgia, serif
 web site
+while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.1; done; app="$2"; shift 2; exec /usr/bin/open -n "$app" --args "$@"
 wrap {0}
 x     xxx
 x    xxx
@@ -278,13 +290,11 @@ x x   xx
 xx xx xx
 xxx   xxx
 xxxxx  x
+{"command": {0}, "args": [{1}]}
 {0} ORDER BY last DESC LIMIT ?
 {0} for everything
 {0} icons
 {0} {1} ai skill
 {0} {1} {2} engine
 {0}/{1}/Chromium Framework
-AppleLanguages
-while /bin/kill -0 "$1" 2>/dev/null; do /bin/sleep 0.1; done; app="$2"; shift 2; exec /usr/bin/open -n "$app" --args "$@"
- Use 
-Yours
+{\n  "mcpServers": {\n    "{0}": {1}\n  }\n}
