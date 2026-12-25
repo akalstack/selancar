@@ -634,7 +634,8 @@ final class WindowCenter {
         spaces[profile.id]?.profile = profile
     }
 
-    @ObservationIgnored private var passkeyCounts: [Profile.ID: Int] = [:]
+    /// Nil inside when they could not be read.
+    @ObservationIgnored private var passkeyCounts: [Profile.ID: Int?] = [:]
 
     /// What to say before one is deleted.
     func whatGoes(with id: Profile.ID) -> String {
@@ -643,12 +644,15 @@ final class WindowCenter {
             ai.map { _ in say("chats") }, ai?.connectors.all.isEmpty == false ? say("connected apps") : nil,
             !routines.isEmpty ? say("routines") : nil,
         ].compactMap { $0 }
-        let passkeys = passkeyCounts[id] ?? 0
         let parts = say(all: [say("tabs"), say("history"), say("bookmarks"), say("sign-ins")] + own)
         let text =
             routines.contains { $0.isRunning }
             ? say("Its \(parts) are gone for good. A routine that works now stops. Downloaded files stay.")
             : say("Its \(parts) are gone for good. Downloaded files stay.")
+        guard let passkeys = passkeyCounts[id, default: 0] else {
+            return text + " "
+                + say("Its passkeys go too, and they could not be read now. Make sure that you can sign in in another way.")
+        }
         guard passkeys > 0 else { return text }
         return text + " "
             + say(
@@ -660,8 +664,8 @@ final class WindowCenter {
     func readWhatGoes(with id: Profile.ID) async {
         guard let profile = profiles[id] else { return }
         let vault = spaces[id]?.passwords.passkeys ?? .of(profile, folder: AppFolders.profile(id))
-        await vault.read()
-        passkeyCounts[id] = vault.passkeys.count
+        let isKnown = await vault.read()
+        passkeyCounts.updateValue(isKnown || !vault.hasPlace ? vault.passkeys.count : nil, forKey: id)
     }
 
     /// With everything in it: history, bookmarks, data of sites, open tabs, chats, connectors and routines. Downloaded
@@ -675,15 +679,19 @@ final class WindowCenter {
             front?.notify(Notice(text: say("The profile could not be deleted. Try again")))
             return
         }
+        let space = space(of: profile)
+        // While the profile is still there: nobody would find a key again that stays behind without it.
+        guard await space.passwords.passkeys.deleteAll() else {
+            front?.notify(Notice(text: say("The profile could not be deleted. Try again")))
+            return
+        }
         guard profiles.remove(id) else { return }
         profileFile.save(profiles)
-        let space = space(of: profile)
         let mine = windows.filter { $0.shell.space.profile.id == id }
         // There has to be a window, or the app would quit.
         if mine.count == windows.count { open(profiles.first) }
         for open in mine { close(open) }
         await space.engine.deleteProfile()
-        await space.passwords.passkeys.deleteAll()
         await space.flush()
         space.proxy.forget()
         spaces[id] = nil

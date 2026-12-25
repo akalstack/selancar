@@ -162,13 +162,17 @@ extension AppTests {
             let first = try #require(vault.passkeys.first)
             #expect(await vault.rename(first, to: "  Work ") && storage.all()?.contains { $0.title == "Work" } == true)
             #expect(await vault.delete(first) && storage.all()?.count == 1)
-            await vault.deleteAll()
-            #expect(storage.all() == [] && vault.passkeys.isEmpty)
+            // A Keychain that says no: they are still shown, so nobody believes they are gone.
+            storage.isFull = true
+            #expect(await vault.deleteAll() == false && vault.passkeys.count == 1)
+            storage.isFull = false
+            #expect(await vault.deleteAll() && storage.all() == [] && vault.passkeys.isEmpty)
+            #expect(await made().problem == .no && storage.all() == [])
         }
 
         @Test func `what goes to the engine has no private key in it`() async throws {
             let answer = await made()
-            let key = try #require(storage.key(of: answer.id ?? Data(), LAContext())).pkcs8()
+            let key = try #require(storage.key(of: answer.id ?? Data(), PersonsYes(context: LAContext()))).pkcs8()
             let said = String(decoding: try JSONEncoder().encode(answer), as: UTF8.self)
             #expect(!said.contains(key.base64EncodedString()) && !said.contains(key.suffix(32).base64EncodedString()))
         }
@@ -196,7 +200,15 @@ extension AppTests {
             moving.password = "twelve letters"
             #expect(!moving.canMove)
             moving.again = "twelve letters"
+            var asked = ""
+            vault.identify = { _, reason, _ in
+                asked = reason
+                // What is ticked while macOS asks was not part of the question.
+                moving.passkeys = []
+                return true
+            }
             await moving.move()
+            #expect(asked == "move 2 passwords and 1 passkey to another app")
             guard case .done(let done) = moving.state else { return #expect(Bool(false), "\(moving.problem ?? "no file")") }
             #expect(done.logins == 1 && done.passkeys == 1 && done.missing == ["gone.example"])
             #expect(moving.password.isEmpty && !String(decoding: try Data(contentsOf: file), as: UTF8.self).contains("tides"))

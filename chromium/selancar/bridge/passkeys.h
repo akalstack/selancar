@@ -34,8 +34,12 @@ class Passkeys {
   // What a site hears when it asks whether this browser can keep one.
   static bool CanKeep(content::BrowserContext* context);
 
-  // The person has just clicked in one of our own lists or sheets. Counts for one passkey, and only for a moment.
-  static void PersonChose(content::WebContents* contents);
+  // The person has just clicked on a passkey in one of our own lists or sheets. Counts once, only for a moment, and only for
+  // a request that was there before the click. A list knows the frame and not the site, a sheet the site and not the frame.
+  static void PersonChose(content::WebContents* contents,
+                          content::RenderFrameHost* frame,
+                          const std::string& rp_id,
+                          device::FidoRequestType type);
 
   // From the interface, see passkey_asked in selancar_bridge.h.
   static void Answer(uint64_t id, const char* json);

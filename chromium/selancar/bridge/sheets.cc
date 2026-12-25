@@ -104,6 +104,10 @@ class PasskeySheet : public Sheet,
     }
   }
 
+  void ChosePasskey() {
+    Passkeys::PersonChose(contents_.get(), nullptr, model_->relying_party_id, model_->request_type);
+  }
+
   void Tell() {
     if (!view_ || !model_) {
       return;
@@ -181,12 +185,12 @@ class PasskeySheet : public Sheet,
         if (step == Step::kMechanismSelection && index < static_cast<int>(model_->mechanisms.size())) {
           const std::string_view kind = KindOf(model_->mechanisms[index]);
           if (kind == "mac" || kind == "passkey") {
-            Passkeys::PersonChose(contents_.get());
+            ChosePasskey();
           }
           base::RepeatingClosure go = model_->mechanisms[index].callback;
           go.Run();
         } else if (index < static_cast<int>(model_->creds.size())) {
-          Passkeys::PersonChose(contents_.get());
+          ChosePasskey();
           if (step == Step::kSelectAccount) {
             model_->OnAccountSelected(index);
           } else if (step == Step::kPreSelectAccount) {
@@ -202,7 +206,7 @@ class PasskeySheet : public Sheet,
         }
         if (sheet->GetAcceptButtonState() == AuthenticatorRequestSheetModel::AcceptButtonState::kEnabled) {
           if (step == Step::kChromeProfileCreatePasskey) {
-            Passkeys::PersonChose(contents_.get());
+            ChosePasskey();
           }
           sheet->OnAccept();
         }

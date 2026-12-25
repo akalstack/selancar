@@ -10,8 +10,6 @@ enum AppFolders {
     /// Only `main.swift` says so. Everything else that has this code in it, such as a test, never gets near what the person
     /// has, no matter what it does first.
     static var isTheApp = false
-    /// Not the bare program, as it lies in the folder where it was built. That one has no signature that opens anything.
-    static let isAnApp = Bundle.main.bundleURL.pathExtension == "app"
 
     /// Not the browser somebody uses every day. Nothing real is read or written then.
     static var isApart: Bool { usesScratch || LaunchOptions.dataFolder != nil || isTestBuild }

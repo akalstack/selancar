@@ -15,12 +15,12 @@ enum Rehearsal {
     /// Whether macOS keeps the key of a made-up passkey back from Selancar itself while nobody is asked.
     private static func asksForPasskey(in group: String) -> String {
         let place = KeychainPasskeys(group: group, name: "check"), key = PasskeyKey(site: "tides.example", user: Data([1]))
-        defer { place.removeAll() }
+        defer { _ = place.removeAll() }
         let passkey = Passkey(id: key.id, site: key.site, user: key.user, name: "made-up", made: .now)
         guard place.add(passkey, key), place.all()?.map(\.id) == [key.id] else { return "not kept" }
         let nobody = LAContext()
         nobody.interactionNotAllowed = true
-        return place.key(of: key.id, nobody) == nil ? "asks" : "open"
+        return place.key(of: key.id, PersonsYes(context: nobody)) == nil ? "asks" : "open"
     }
 
     static func startIfRequested(center: WindowCenter, shell: ShellModel, window: BrowserWindow) {

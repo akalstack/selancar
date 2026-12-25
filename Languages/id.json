@@ -4039,7 +4039,6 @@
     "make a passkey for {0}": "membuat kunci sandi untuk {0}",
     "Move passwords and passkeys to another app": "Pindahkan kata sandi dan kunci sandi ke aplikasi lain",
     "Move to another app": "Pindahkan ke aplikasi lain",
-    "move your passwords to another app": "memindahkan kata sandi Anda ke aplikasi lain",
     "Move…": "Pindahkan…",
     "None of it could be read. Nothing was written.": "Tidak ada yang bisa dibaca. Tidak ada yang ditulis.",
     "not used yet": "belum dipakai",
@@ -4047,7 +4046,6 @@
     "Passkey": "Kunci sandi",
     "Passkey, {0}": "Kunci sandi, {0}",
     "Passkeys do not fit into this file and stay here: {0}": "Kunci sandi tidak bisa masuk ke file ini dan tetap di sini: {0}",
-    "Passkeys that Selancar makes are kept on this Mac only. A file is the way to have them on another device too, or after you lose this Mac.": "Kunci sandi yang dibuat Selancar hanya disimpan di Mac ini. Dengan file, Anda juga bisa memilikinya di perangkat lain, atau setelah Mac ini hilang.",
     "Password for the file": "Kata sandi untuk file",
     "Passwords and passkeys": "Kata sandi dan kunci sandi",
     "Passwords and passkeys, locked with a password": "Kata sandi dan kunci sandi, dikunci dengan kata sandi",
@@ -4063,6 +4061,9 @@
     "{0} passkeys": "{0} kunci sandi",
     "{0} passwords": "{0} kata sandi",
     "{0} still knows this passkey, and it cannot be brought back. Make sure that you can sign in there in another way.": "{0} masih mengenal kunci sandi ini, dan kunci ini tidak bisa dikembalikan. Pastikan Anda bisa masuk ke sana dengan cara lain.",
-    "“{0}” has {1}.": "“{0}” berisi {1}."
+    "“{0}” has {1}.": "“{0}” berisi {1}.",
+    "Its passkeys go too, and they could not be read now. Make sure that you can sign in in another way.": "Kunci sandinya juga ikut hilang, dan sekarang tidak bisa dibaca. Pastikan Anda bisa masuk dengan cara lain.",
+    "move {0} to another app": "memindahkan {0} ke aplikasi lain",
+    "Passkeys that Selancar makes are kept on this Mac only. A file is the way to have them on another device too, or after you lose this Mac. Because they can move, they are as well protected as in a password app, but not as well as a passkey that is locked into the chip of a Mac.": "Kunci sandi buatan Selancar hanya disimpan di Mac ini. Dengan file, Anda juga bisa memakainya di perangkat lain, atau setelah kehilangan Mac ini. Karena bisa dipindahkan, perlindungannya sebaik di aplikasi kata sandi, tetapi tidak sebaik kunci sandi yang terkunci di dalam chip Mac."
   }
 }

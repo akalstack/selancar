@@ -43,7 +43,7 @@ struct PasskeyTests {
         let key = PasskeyKey(site: site, user: user), secret = try key.kept()
         var said = ""
         dump(key, to: &said)
-        said += "\(key) \(String(reflecting: key)) \(MovedPasskey(key: key, name: "ann"))"
+        said += "\(key) \(String(reflecting: key)) \(MovedPasskey(key: key, name: "ann", made: .now))"
         let raw = try #require((JSONSerialization.jsonObject(with: secret) as? [String: Any])?["key"] as? String)
         #expect(!said.contains(raw) && !said.contains("32 bytes") && !said.contains(site))
     }
@@ -99,7 +99,8 @@ struct PasskeyTests {
         let key = PasskeyKey(site: site, user: user)
         let file = try BitwardenFile.write(
             [FoundLogin(url: "https://tides.example/in", username: "ann", password: "made-up \"ö\"", note: "two\nlines")],
-            [MovedPasskey(key: key, name: "ann", display: "Ann")], password: "twelve letters")
+            [MovedPasskey(key: key, name: "ann", display: "Ann", made: Date(timeIntervalSince1970: 1_800_000_000))],
+            password: "twelve letters")
         let text = String(decoding: file, as: UTF8.self)
         #expect(!text.contains("tides") && !text.contains("made-up") && text.contains("\"kdfIterations\" : 600000"))
         #expect(try open(file, "twelve letterz") == nil)
@@ -112,6 +113,7 @@ struct PasskeyTests {
         #expect(
             UUID(uuidString: passkey["credentialId"] as? String ?? "").map { withUnsafeBytes(of: $0.uuid) { Data($0) } } == key.id
         )
+        #expect(passkey["creationDate"] as? String == "2027-01-15T08:00:00Z")
         // As the web writes base64.
         let value = try #require(passkey["keyValue"] as? String)
         #expect(!value.contains { "+/=".contains($0) })

@@ -13,17 +13,19 @@
 #include "base/base64.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/functional/callback_helpers.h"
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
+#include "base/strings/string_util.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/time/time.h"
 #include "base/values.h"
 #include "chrome/browser/profiles/profile.h"
 #include "content/public/browser/browser_context.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
@@ -63,17 +65,15 @@ constexpr base::TimeDelta kClickCounts = base::Seconds(2);
 
 struct Click {
   base::WeakPtr<content::WebContents> contents;
+  std::optional<content::GlobalRenderFrameHostId> frame;
+  std::string site;
+  device::FidoRequestType type = device::FidoRequestType::kGetAssertion;
   base::TimeTicks at;
 };
 
 Click& LastClick() {
   static base::NoDestructor<Click> click;
   return *click;
-}
-
-bool TakeClick(content::WebContents* contents) {
-  const Click click = std::exchange(LastClick(), Click());
-  return contents && click.contents.get() == contents && base::TimeTicks::Now() - click.at < kClickCounts;
 }
 
 std::map<uint64_t, Answered>& Questions() {
@@ -151,8 +151,11 @@ class ChoiceSheet : public Sheet {
 
 class OwnPasskeys : public device::FidoAuthenticator, public content::WebContentsObserver {
  public:
-  OwnPasskeys(content::WebContents* contents, const url::Origin& caller, SelancarPageID page)
-      : content::WebContentsObserver(contents), caller_(caller), page_(page) {}
+  OwnPasskeys(content::RenderFrameHost* frame, const url::Origin& caller, SelancarPageID page)
+      : content::WebContentsObserver(content::WebContents::FromRenderFrameHost(frame)),
+        frame_(frame->GetGlobalId()),
+        caller_(caller),
+        page_(page) {}
   OwnPasskeys(const OwnPasskeys&) = delete;
   OwnPasskeys& operator=(const OwnPasskeys&) = delete;
   ~OwnPasskeys() override { End(); }
@@ -165,21 +168,24 @@ class OwnPasskeys : public device::FidoAuthenticator, public content::WebContent
   void GetPlatformCredentialInfoForRequest(const device::CtapGetAssertionRequest& request,
                                            const device::CtapGetAssertionOptions& options,
                                            GetPlatformCredentialInfoForRequestCallback callback) override {
-    Look(request, base::BindOnce(
-                      [](std::string rp_id, GetPlatformCredentialInfoForRequestCallback callback, base::DictValue answer) {
-                        std::vector<device::DiscoverableCredentialMetadata> all;
-                        if (const base::ListValue* found = answer.FindList("found")) {
-                          for (const base::Value& one : *found) {
-                            all.emplace_back(device::AuthenticatorType::kTouchID, rp_id, BytesOf(one.GetDict(), "id"),
-                                             UserOf(one.GetDict()), "Selancar", std::nullopt);
-                          }
-                        }
-                        using Recognized = device::FidoRequestHandlerBase::RecognizedCredential;
-                        const Recognized has =
-                            all.empty() ? Recognized::kNoRecognizedCredential : Recognized::kHasRecognizedCredential;
-                        std::move(callback).Run(std::move(all), has);
-                      },
-                      request.rp_id, std::move(callback)));
+    // Stays when the page goes out of view: Chromium waits for this before it offers anything, also a phone.
+    first_look_ =
+        Look(request,
+             base::BindOnce(
+                 [](std::string rp_id, GetPlatformCredentialInfoForRequestCallback callback, base::DictValue answer) {
+                   std::vector<device::DiscoverableCredentialMetadata> all;
+                   if (const base::ListValue* found = answer.FindList("found")) {
+                     for (const base::Value& one : *found) {
+                       all.emplace_back(device::AuthenticatorType::kTouchID, rp_id, BytesOf(one.GetDict(), "id"),
+                                        UserOf(one.GetDict()), "Selancar", std::nullopt);
+                     }
+                   }
+                   using Recognized = device::FidoRequestHandlerBase::RecognizedCredential;
+                   const Recognized has =
+                       all.empty() ? Recognized::kNoRecognizedCredential : Recognized::kHasRecognizedCredential;
+                   std::move(callback).Run(std::move(all), has);
+                 },
+                 request.rp_id, std::move(callback)));
   }
 
   void MakeCredential(device::CtapMakeCredentialRequest request,
@@ -199,24 +205,28 @@ class OwnPasskeys : public device::FidoAuthenticator, public content::WebContent
     question.Set("name", request.user.name.value_or(""));
     question.Set("display", request.user.display_name.value_or(""));
     question.Set("excluded", IDs(request.exclude_list));
+    made_ = std::move(callback);
     auto make = base::BindOnce(&OwnPasskeys::Make, weak_.GetWeakPtr(), request.rp.id, std::move(question));
-    if (TakeClick(web_contents())) {
-      return std::move(make).Run(std::move(callback), 0);
+    if (TakeClick(request.rp.id, device::FidoRequestType::kMakeCredential)) {
+      return std::move(make).Run(0);
     }
-    Choose("newPasskey", request.rp.id, request.user.name.value_or(""), base::ListValue(),
-           base::BindOnce(std::move(make), std::move(callback)));
+    Choose("newPasskey", request.rp.id, request.user.name.value_or(""), base::ListValue(), std::move(make));
   }
 
   void GetAssertion(device::CtapGetAssertionRequest request,
                     device::CtapGetAssertionOptions options,
                     GetAssertionCallback callback) override {
+    used_ = std::move(callback);
     // Looked up again: the person may have deleted one since.
-    auto next = base::BindOnce(&OwnPasskeys::Offer, weak_.GetWeakPtr(), request.rp_id, request.client_data_hash,
-                               std::move(callback));
-    Look(request, std::move(next));
+    Look(request, base::BindOnce(&OwnPasskeys::Offer, weak_.GetWeakPtr(), request.rp_id, request.client_data_hash));
   }
 
-  void Cancel() override { End(); }
+  void Cancel() override {
+    // Chromium wants no answer any more.
+    made_.Reset();
+    used_.Reset();
+    End();
+  }
   device::AuthenticatorType GetType() const override { return device::AuthenticatorType::kTouchID; }
   std::string GetId() const override { return "SelancarPasskeys"; }
   std::optional<device::FidoTransportProtocol> AuthenticatorTransport() const override {
@@ -252,20 +262,42 @@ class OwnPasskeys : public device::FidoAuthenticator, public content::WebContent
     return page && !page->is_used_by_ai();
   }
 
-  void Ask(base::DictValue question, Answered answered) {
+  // The address the person sees above the page, also when a frame in it asks.
+  std::string PageHost() const { return web_contents()->GetPrimaryMainFrame()->GetLastCommittedOrigin().host(); }
+
+  bool IsFromElsewhere(const std::string& site) const {
+    const auto is_inside = [&site](const std::string& host) {
+      return host == site || base::EndsWith(host, base::StrCat({".", site}));
+    };
+    return !is_inside(PageHost()) || !is_inside(caller_.host());
+  }
+
+  // Whether the person has just clicked on a passkey for exactly this. Never for a page of another site or a frame in
+  // one: our own sheet names both.
+  bool TakeClick(const std::string& site, device::FidoRequestType type) {
+    const Click click = std::exchange(LastClick(), Click());
+    return web_contents() && click.contents.get() == web_contents() && (!click.frame || click.frame == frame_) &&
+           click.type == type && (click.site.empty() || click.site == site) && click.at > since_ &&
+           base::TimeTicks::Now() - click.at < kClickCounts && !IsFromElsewhere(site);
+  }
+
+  uint64_t Ask(base::DictValue question, Answered answered) {
     const uint64_t id = NextID();
     Questions()[id] = std::move(answered);
     open_.push_back(id);
     question.Set("caller", caller_.Serialize());
     const SelancarClient& client = Engine::Get().client();
     client.passkey_asked(client.context, page_, id, base::WriteJson(question).value_or("{}").c_str());
+    return id;
   }
 
   // No answer comes any more, and macOS takes its question back.
-  void End() {
+  void End(uint64_t except = 0) {
     sheet_.reset();
     for (const uint64_t id : std::exchange(open_, {})) {
-      if (Questions().erase(id)) {
+      if (id == except) {
+        open_.push_back(id);
+      } else if (Questions().erase(id)) {
         const SelancarClient& client = Engine::Get().client();
         client.passkey_ended(client.context, id);
       }
@@ -274,20 +306,23 @@ class OwnPasskeys : public device::FidoAuthenticator, public content::WebContent
 
   // Chromium still waits, so it hears a no.
   void Refuse() {
-    base::OnceClosure refuse = std::move(refuse_);
-    End();
-    if (refuse) {
-      std::move(refuse).Run();
+    End(first_look_);
+    // Only one of them is there. Either can end this object.
+    if (made_) {
+      return std::move(made_).Run(device::MakeCredentialStatus::kUserConsentDenied, std::nullopt);
+    }
+    if (used_) {
+      std::move(used_).Run(device::GetAssertionStatus::kUserConsentDenied, {});
     }
   }
 
-  void Look(const device::CtapGetAssertionRequest& request, Answered answered) {
+  uint64_t Look(const device::CtapGetAssertionRequest& request, Answered answered) {
     base::DictValue question;
     question.Set("kind", "look");
     question.Set("site", request.rp_id);
     question.Set("hasList", !request.allow_list.empty());
     question.Set("ids", IDs(request.allow_list));
-    Ask(std::move(question), std::move(answered));
+    return Ask(std::move(question), std::move(answered));
   }
 
   void Choose(std::string_view kind,
@@ -304,8 +339,10 @@ class OwnPasskeys : public device::FidoAuthenticator, public content::WebContent
     sheet.Set("kind", kind);
     sheet.Set("title", site);
     sheet.Set("detail", name);
-    // Named when the page is not from the site the passkey is for.
-    if (caller_.host() != site) {
+    // Named when the page or the frame that asks is not from the site the passkey is for.
+    if (const std::string page = PageHost(); page != site) {
+      sheet.Set("caller", page);
+    } else if (caller_.host() != site) {
       sheet.Set("caller", caller_.host());
     }
     sheet.Set("rows", std::move(rows));
@@ -329,30 +366,31 @@ class OwnPasskeys : public device::FidoAuthenticator, public content::WebContent
             weak_.GetWeakPtr(), std::move(chosen)));
   }
 
-  void Make(std::string site, base::DictValue question, MakeCredentialCallback callback, std::optional<int> yes) {
-    using Status = device::MakeCredentialStatus;
-    if (!yes || !IsForPerson()) {
-      return std::move(callback).Run(Status::kUserConsentDenied, std::nullopt);
+  void Make(std::string site, base::DictValue question, std::optional<int> yes) {
+    if (!made_) {
+      return;
     }
-    auto [now, later] = base::SplitOnceCallback(std::move(callback));
-    refuse_ = base::BindOnce(std::move(later), Status::kUserConsentDenied, std::nullopt);
-    Ask(std::move(question), base::BindOnce(&OwnPasskeys::Made, weak_.GetWeakPtr(), site, std::move(now)));
+    if (!yes || !IsForPerson()) {
+      return std::move(made_).Run(device::MakeCredentialStatus::kUserConsentDenied, std::nullopt);
+    }
+    Ask(std::move(question), base::BindOnce(&OwnPasskeys::Made, weak_.GetWeakPtr(), site));
   }
 
-  void Made(const std::string& site, MakeCredentialCallback callback, base::DictValue answer) {
+  void Made(const std::string& site, base::DictValue answer) {
     using Status = device::MakeCredentialStatus;
-    refuse_.Reset();
+    if (!made_) {
+      return;
+    }
     const std::string problem = TextOf(answer, "problem");
     const Bytes id = BytesOf(answer, "id"), key = BytesOf(answer, "key");
     std::unique_ptr<device::PublicKey> public_key =
-        key.empty() ? nullptr
-                    : device::PublicKey::FromSpkiDer(
-                          base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs256), key);
+        key.empty()
+            ? nullptr
+            : device::PublicKey::FromSpkiDer(base::strict_cast<int32_t>(device::CoseAlgorithmIdentifier::kEs256), key);
     if (!problem.empty() || id.empty() || !public_key) {
-      return std::move(callback).Run(problem == "excluded" ? Status::kUserConsentButCredentialExcluded
-                                     : problem == "no"     ? Status::kUserConsentDenied
-                                                           : Status::kAuthenticatorResponseInvalid,
-                                     std::nullopt);
+      // Also when something failed: Chromium takes no word of a broken answer from a platform, and would wait on.
+      return std::move(made_).Run(
+          problem == "excluded" ? Status::kUserConsentButCredentialExcluded : Status::kUserConsentDenied, std::nullopt);
     }
     // No model number, because Selancar does not say that it is somebody else.
     static constexpr std::array<uint8_t, 16> kNoModel{};
@@ -364,16 +402,16 @@ class OwnPasskeys : public device::FidoAuthenticator, public content::WebContent
         device::AttestationObject(std::move(data), std::make_unique<device::NoneAttestationStatement>()));
     response.is_resident_key = true;
     response.transports = {device::FidoTransportProtocol::kInternal};
-    std::move(callback).Run(Status::kSuccess, std::move(response));
+    std::move(made_).Run(Status::kSuccess, std::move(response));
   }
 
-  void Offer(std::string site,
-             std::array<uint8_t, 32> hash,
-             GetAssertionCallback callback,
-             base::DictValue answer) {
+  void Offer(std::string site, std::array<uint8_t, 32> hash, base::DictValue answer) {
+    if (!used_) {
+      return;
+    }
     const base::ListValue* found = answer.FindList("found");
     if (!found || found->empty()) {
-      return std::move(callback).Run(device::GetAssertionStatus::kUserConsentButCredentialNotRecognized, {});
+      return std::move(used_).Run(device::GetAssertionStatus::kUserConsentButCredentialNotRecognized, {});
     }
     std::vector<std::string> ids;
     base::ListValue rows;
@@ -387,44 +425,39 @@ class OwnPasskeys : public device::FidoAuthenticator, public content::WebContent
     }
     const bool is_one = ids.size() == 1;
     const std::string name = is_one ? TextOf(found->front().GetDict(), "name") : std::string();
-    auto use = base::BindOnce(&OwnPasskeys::Use, weak_.GetWeakPtr(), site, hash, std::move(ids), std::move(callback));
-    const bool has_click = TakeClick(web_contents());
+    auto use = base::BindOnce(&OwnPasskeys::Use, weak_.GetWeakPtr(), site, hash, std::move(ids));
+    const bool has_click = TakeClick(site, device::FidoRequestType::kGetAssertion);
     if (is_one && has_click) {
       return std::move(use).Run(0);
     }
     Choose("ownPasskey", site, name, std::move(rows), std::move(use));
   }
 
-  void Use(std::string site,
-           std::array<uint8_t, 32> hash,
-           std::vector<std::string> ids,
-           GetAssertionCallback callback,
-           std::optional<int> index) {
-    using Status = device::GetAssertionStatus;
+  void Use(std::string site, std::array<uint8_t, 32> hash, std::vector<std::string> ids, std::optional<int> index) {
+    if (!used_) {
+      return;
+    }
     if (!index || *index < 0 || *index >= static_cast<int>(ids.size()) || !IsForPerson()) {
-      return std::move(callback).Run(Status::kUserConsentDenied, {});
+      return std::move(used_).Run(device::GetAssertionStatus::kUserConsentDenied, {});
     }
     base::DictValue question;
     question.Set("kind", "use");
     question.Set("site", site);
     question.Set("id", ids[*index]);
     question.Set("hash", base::Base64Encode(hash));
-    auto [now, later] = base::SplitOnceCallback(std::move(callback));
-    refuse_ = base::BindOnce(std::move(later), Status::kUserConsentDenied,
-                             std::vector<device::AuthenticatorGetAssertionResponse>());
-    Ask(std::move(question), base::BindOnce(&OwnPasskeys::Used, weak_.GetWeakPtr(), site, std::move(now)));
+    Ask(std::move(question), base::BindOnce(&OwnPasskeys::Used, weak_.GetWeakPtr(), site));
   }
 
-  void Used(const std::string& site, GetAssertionCallback callback, base::DictValue answer) {
+  void Used(const std::string& site, base::DictValue answer) {
     using Status = device::GetAssertionStatus;
-    refuse_.Reset();
+    if (!used_) {
+      return;
+    }
     std::optional<device::AuthenticatorData> data =
         device::AuthenticatorData::DecodeAuthenticatorData(BytesOf(answer, "data"));
     const Bytes signature = BytesOf(answer, "signature"), id = BytesOf(answer, "id");
     if (!data || signature.empty() || id.empty() || data->application_parameter() != crypto::hash::Sha256(site)) {
-      return std::move(callback).Run(TextOf(answer, "problem") == "no" ? Status::kUserConsentDenied
-                                                                       : Status::kAuthenticatorResponseInvalid,
-                                     {});
+      return std::move(used_).Run(Status::kUserConsentDenied, {});
     }
     device::AuthenticatorGetAssertionResponse response(std::move(*data), signature,
                                                        device::FidoTransportProtocol::kInternal);
@@ -432,15 +465,20 @@ class OwnPasskeys : public device::FidoAuthenticator, public content::WebContent
     response.user_entity = UserOf(answer);
     std::vector<device::AuthenticatorGetAssertionResponse> all;
     all.push_back(std::move(response));
-    std::move(callback).Run(Status::kSuccess, std::move(all));
+    std::move(used_).Run(Status::kSuccess, std::move(all));
   }
 
-  // The page itself, which is not always from the site of the passkey.
+  const content::GlobalRenderFrameHostId frame_;
+  const base::TimeTicks since_ = base::TimeTicks::Now();
+  // The frame that asks. Neither it nor the page around it is always from the site of the passkey.
   const url::Origin caller_;
   const SelancarPageID page_;
   std::vector<uint64_t> open_;
   std::unique_ptr<ChoiceSheet> sheet_;
-  base::OnceClosure refuse_;
+  uint64_t first_look_ = 0;
+  // Whom Chromium waits for. Run once, or dropped when it cancels.
+  MakeCredentialCallback made_;
+  GetAssertionCallback used_;
   base::WeakPtrFactory<OwnPasskeys> weak_{this};
 };
 
@@ -451,8 +489,8 @@ class OwnDiscovery : public device::FidoDiscoveryBase {
   ~OwnDiscovery() override = default;
 
   void Start() override {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&OwnDiscovery::Tell, weak_.GetWeakPtr()));
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(FROM_HERE,
+                                                             base::BindOnce(&OwnDiscovery::Tell, weak_.GetWeakPtr()));
   }
 
  private:
@@ -489,7 +527,7 @@ std::unique_ptr<device::FidoDiscoveryBase> Passkeys::Create(content::RenderFrame
   if ((context->IsOffTheRecord() && type == device::FidoRequestType::kMakeCredential) || !HasPlace(context)) {
     return nullptr;
   }
-  return std::make_unique<OwnDiscovery>(std::make_unique<OwnPasskeys>(contents, caller, page->id()));
+  return std::make_unique<OwnDiscovery>(std::make_unique<OwnPasskeys>(frame, caller, page->id()));
 }
 
 // static
@@ -498,9 +536,13 @@ bool Passkeys::CanKeep(content::BrowserContext* context) {
 }
 
 // static
-void Passkeys::PersonChose(content::WebContents* contents) {
+void Passkeys::PersonChose(content::WebContents* contents,
+                           content::RenderFrameHost* frame,
+                           const std::string& rp_id,
+                           device::FidoRequestType type) {
   if (contents) {
-    LastClick() = Click{contents->GetWeakPtr(), base::TimeTicks::Now()};
+    LastClick() = Click{contents->GetWeakPtr(), frame ? std::optional(frame->GetGlobalId()) : std::nullopt, rp_id, type,
+                        base::TimeTicks::Now()};
   }
 }
 

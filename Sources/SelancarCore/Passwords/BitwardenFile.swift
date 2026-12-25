@@ -7,8 +7,9 @@ public struct MovedPasskey: Equatable, Sendable {
     public var key: PasskeyKey
     public var name: String
     public var display: String
-    public init(key: PasskeyKey, name: String, display: String = "") {
-        (self.key, self.name, self.display) = (key, name, display)
+    public var made: Date
+    public init(key: PasskeyKey, name: String, display: String = "", made: Date) {
+        (self.key, self.name, self.display, self.made) = (key, name, display, made)
     }
 }
 
@@ -93,12 +94,12 @@ public enum BitwardenFile {
     /// Always locked. There is no way here to write passkeys that everybody could read.
     /// Slow for many. Never call it on the main thread.
     public static func write(
-        _ logins: [FoundLogin], _ passkeys: [MovedPasskey], password: String, at date: Date = .now
+        _ logins: [FoundLogin], _ passkeys: [MovedPasskey], password: String
     ) throws -> Data {
         guard password.count >= shortestPassword else { throw Problem.weakPassword }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes
-        var plain = try encoder.encode(Vault(items: items(logins, passkeys, at: date)))
+        var plain = try encoder.encode(Vault(items: items(logins, passkeys)))
         defer { plain.resetBytes(in: plain.startIndex..<plain.endIndex) }
         // Its text is the salt, not what it stands for.
         let salt = Data(try random(16)).base64EncodedString()
@@ -110,8 +111,7 @@ public enum BitwardenFile {
         return try encoder.encode(locked)
     }
 
-    private static func items(_ logins: [FoundLogin], _ passkeys: [MovedPasskey], at date: Date) -> [Item] {
-        let day = date.formatted(.iso8601)
+    private static func items(_ logins: [FoundLogin], _ passkeys: [MovedPasskey]) -> [Item] {
         func item(_ name: String, _ note: String, _ login: Login) -> Item {
             Item(id: UUID().uuidString.lowercased(), type: 1, name: name, notes: note.isEmpty ? nil : note, login: login)
         }
@@ -126,7 +126,7 @@ public enum BitwardenFile {
                 credentialId: text(id: passkey.key.id), keyType: "public-key", keyAlgorithm: "ECDSA", keyCurve: "P-256",
                 keyValue: key.webBase64, rpId: passkey.key.site, userHandle: passkey.key.user.webBase64, userName: passkey.name,
                 counter: "0", rpName: passkey.key.site, userDisplayName: passkey.display,
-                discoverable: "true", creationDate: day)
+                discoverable: "true", creationDate: passkey.made.formatted(.iso8601))
             return item(
                 passkey.key.site, "",
                 Login(uris: [Address(uri: "https://" + passkey.key.site)], username: passkey.name, fido2Credentials: [credential])

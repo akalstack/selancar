@@ -22,9 +22,13 @@ struct MovingSheet: View {
                         say("Everything also stays in Selancar. Delete it here only when it works in the other app."))
                 }
             } else {
-                goals
-                what
-                if moving.goal == .bitwarden { lock } else { warning }
+                // What macOS asked about is what moves.
+                Group {
+                    goals
+                    what
+                    if moving.goal == .bitwarden { lock } else { warning }
+                }
+                .disabled(moving.state == .working)
             }
         } buttons: {
             if case .done(let done) = moving.state {

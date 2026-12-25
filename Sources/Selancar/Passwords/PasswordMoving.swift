@@ -60,7 +60,12 @@ final class PasswordMoving: Identifiable {
         let goal = goal, lock = Secret(password), hasKeys = goal == .bitwarden && !passkeys.isEmpty
         // The list may close while macOS asks.
         let chosen = passwords.logins.saved.filter { logins.contains($0.id) }
-        guard let person = await passwords.passkeys.ask(say("move your passwords to another app"), opens: hasKeys) else {
+        let chosenKeys = hasKeys ? passwords.passkeys.passkeys.filter { passkeys.contains($0.id) } : []
+        let parts = [
+            chosen.isEmpty ? nil : say(chosen.count, "1 password", "\(chosen.count) passwords"),
+            chosenKeys.isEmpty ? nil : say(chosenKeys.count, "1 passkey", "\(chosenKeys.count) passkeys"),
+        ].compactMap { $0 }
+        guard let person = await passwords.passkeys.ask(say("move \(say(all: parts)) to another app"), opens: hasKeys) else {
             return state = .choosing
         }
         // One yes opens what was chosen now, and nothing later.
@@ -80,9 +85,9 @@ final class PasswordMoving: Identifiable {
             }
         }
         if hasKeys {
-            keys = await passwords.passkeys.keys(of: passkeys, person)
+            keys = await passwords.passkeys.keys(of: Set(chosenKeys.map(\.id)), person)
             let read = Set(keys.map(\.key.id))
-            done.missing += passwords.passkeys.passkeys.filter { passkeys.contains($0.id) && !read.contains($0.id) }.map(\.site)
+            done.missing += chosenKeys.filter { !read.contains($0.id) }.map(\.site)
         }
         (done.logins, done.passkeys) = (found.count, keys.count)
         guard done.logins + done.passkeys > 0 else {

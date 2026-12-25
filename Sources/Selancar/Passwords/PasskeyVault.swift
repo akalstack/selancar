@@ -21,6 +21,8 @@ final class PasskeyVault: PasskeyKeeper {
     /// Whether the place may be opened.
     @ObservationIgnored private let isFine: @concurrent @Sendable () async -> Bool
     @ObservationIgnored private var reading: Task<Bool, Never>?
+    /// The profile goes.
+    @ObservationIgnored private var isClosing = false
 
     /// The one question that macOS shows. There is only one in the whole app, so nobody answers another one by mistake.
     private static var open: Open?
@@ -109,6 +111,7 @@ final class PasskeyVault: PasskeyKeeper {
             return PasskeyAnswer(problem: .no)
         }
         person.invalidate()
+        guard !isClosing else { return PasskeyAnswer(problem: .no) }
         let key = PasskeyKey(site: question.site, user: user)
         let passkey = Passkey(
             id: key.id, site: key.site, user: user, name: String((question.name ?? "").prefix(200)),
@@ -132,7 +135,8 @@ final class PasskeyVault: PasskeyKeeper {
         defer { person.invalidate() }
         // As it is now: it could have been deleted while macOS asked.
         guard var passkey = passkeys.first(where: { $0.id == question.id && $0.site == question.site }),
-            let key = await Self.away({ [id = passkey.id] in storage.key(of: id, person) }), key.belongs(to: passkey)
+            let key = await Self.away({ [id = passkey.id, yes = PersonsYes(context: person)] in storage.key(of: id, yes) }),
+            key.belongs(to: passkey)
         else { return PasskeyAnswer(problem: .failed) }
         guard let signed = try? key.sign(hash: hash) else { return PasskeyAnswer(problem: .failed) }
         if !isPrivate {
@@ -192,10 +196,18 @@ final class PasskeyVault: PasskeyKeeper {
         return true
     }
 
-    /// With the profile.
-    func deleteAll() async {
-        if let storage { await Self.away { storage.removeAll() } }
+    /// With the profile. None can be made meanwhile.
+    /// - Returns: Whether all are gone.
+    func deleteAll() async -> Bool {
+        isClosing = true
+        if let storage, await !Self.away({ storage.removeAll() }) {
+            isClosing = false
+            reading = nil
+            await read()
+            return false
+        }
         passkeys = []
+        return true
     }
 
     // MARK: Moving
@@ -205,10 +217,11 @@ final class PasskeyVault: PasskeyKeeper {
     func keys(of ids: Set<Data>, _ person: LAContext) async -> [MovedPasskey] {
         guard let storage else { return [] }
         let chosen = passkeys.filter { ids.contains($0.id) }
+        let yes = PersonsYes(context: person)
         return await Self.away {
             chosen.compactMap { passkey in
-                guard let key = storage.key(of: passkey.id, person), key.belongs(to: passkey) else { return nil }
-                return MovedPasskey(key: key, name: passkey.name, display: passkey.display)
+                guard let key = storage.key(of: passkey.id, yes), key.belongs(to: passkey) else { return nil }
+                return MovedPasskey(key: key, name: passkey.name, display: passkey.display, made: passkey.made)
             }
         }
     }

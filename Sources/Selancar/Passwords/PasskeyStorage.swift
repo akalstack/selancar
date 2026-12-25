@@ -10,10 +10,16 @@ nonisolated protocol PasskeyStorage: Sendable {
     /// Never replaces one.
     func add(_ passkey: Passkey, _ key: PasskeyKey) -> Bool
     /// - Parameter person: Has said yes. Without that, macOS asks by itself or gives nothing.
-    func key(of id: Data, _ person: LAContext) -> PasskeyKey?
+    func key(of id: Data, _ person: PersonsYes) -> PasskeyKey?
     func update(_ passkey: Passkey) -> Bool
     func remove(_ id: Data) -> Bool
-    func removeAll()
+    /// - Returns: False when something may still be there.
+    func removeAll() -> Bool
+}
+
+/// The yes of a person, on its way to where the keys are read. One question has one context, and nobody else uses it meanwhile.
+nonisolated struct PersonsYes: @unchecked Sendable {
+    let context: LAContext
 }
 
 /// In a part of the Keychain that macOS opens only to Selancar. Each passkey is two entries: what is known of it, and its key,
@@ -74,8 +80,8 @@ nonisolated struct KeychainPasskeys: PasskeyStorage {
         return true
     }
 
-    func key(of id: Data, _ person: LAContext) -> PasskeyKey? {
-        let query = key(id).merging([kSecReturnData: true, kSecUseAuthenticationContext: person]) { $1 }
+    func key(of id: Data, _ person: PersonsYes) -> PasskeyKey? {
+        let query = key(id).merging([kSecReturnData: true, kSecUseAuthenticationContext: person.context]) { $1 }
         var found: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess, let data = found as? Data else { return nil }
         return try? PasskeyKey(kept: data)
@@ -92,9 +98,9 @@ nonisolated struct KeychainPasskeys: PasskeyStorage {
         return SecItemDelete(about(id) as CFDictionary) == errSecSuccess
     }
 
-    func removeAll() {
-        SecItemDelete(key() as CFDictionary)
-        SecItemDelete(about() as CFDictionary)
+    func removeAll() -> Bool {
+        // The keys first, so what is left over still shows that there is something.
+        [key(), about()].allSatisfy { [errSecSuccess, errSecItemNotFound].contains(SecItemDelete($0 as CFDictionary)) }
     }
 }
 
@@ -113,7 +119,7 @@ nonisolated final class PasskeysInMemory: PasskeyStorage, @unchecked Sendable {
             return true
         }
     }
-    func key(of id: Data, _ person: LAContext) -> PasskeyKey? { lock.withLock { kept[id]?.key } }
+    func key(of id: Data, _ person: PersonsYes) -> PasskeyKey? { lock.withLock { kept[id]?.key } }
     func update(_ passkey: Passkey) -> Bool {
         lock.withLock {
             guard !isFull, kept[passkey.id] != nil else { return false }
@@ -122,5 +128,11 @@ nonisolated final class PasskeysInMemory: PasskeyStorage, @unchecked Sendable {
         }
     }
     func remove(_ id: Data) -> Bool { lock.withLock { kept.removeValue(forKey: id) != nil } }
-    func removeAll() { lock.withLock { kept = [:] } }
+    func removeAll() -> Bool {
+        lock.withLock {
+            guard !isFull else { return false }
+            kept = [:]
+            return true
+        }
+    }
 }

@@ -87,15 +87,33 @@ nonisolated final class KeysInMemory: KeyStorage, @unchecked Sendable {
 /// that: macOS looks only at the program itself.
 nonisolated enum OwnSignature {
     /// With everything that belongs to the app. Takes a moment, so only when it is needed.
-    static let isWhole = holds([])
-    /// The program and its note about itself. Quick.
-    static let hasOwnNote = holds(SecCSFlags(rawValue: kSecCSDoNotValidateResources))
+    static let isWhole = mine.map { SecStaticCodeCheckValidity($0, [], nil) == errSecSuccess } ?? false
 
-    private static func holds(_ flags: SecCSFlags) -> Bool {
-        var app: SecStaticCode?
-        guard SecStaticCodeCreateWithPath(Bundle.main.bundleURL as CFURL, [], &app) == errSecSuccess, let app else {
-            return false
-        }
-        return SecStaticCodeCheckValidity(app, flags, nil) == errSecSuccess
-    }
+    /// Whether the app may be told from outside what to do, for trying it. Decided by the program that runs and its seal, never
+    /// by where it lies or what it is called: whoever starts it chooses that.
+    static let takesOptions: Bool = {
+        // What cannot be read counts as ours, which takes none.
+        guard let about else { return false }
+        if (about[kSecCodeInfoPList] as? [String: Any])?["SelancarTakesOptions"] as? Bool == true { return true }
+        // The bare program, as it lies in the folder where it was built.
+        return about[kSecCodeInfoTeamIdentifier] == nil && Bundle.main.bundleURL.pathExtension.lowercased() != "app"
+    }()
+
+    /// What the seal says, with the note about the app as it was signed, and not what lies beside the program now.
+    private static let about: [CFString: Any]? = {
+        var about: CFDictionary?
+        guard let mine,
+            SecCodeCopySigningInformation(mine, SecCSFlags(rawValue: kSecCSSigningInformation), &about) == errSecSuccess
+        else { return nil }
+        return about as? [CFString: Any]
+    }()
+
+    /// The app on the disk that belongs to the program that runs, when macOS finds that both are the same.
+    private static let mine: SecStaticCode? = {
+        var running: SecCode?, app: SecStaticCode?
+        guard SecCodeCopySelf([], &running) == errSecSuccess, let running,
+            SecCodeCheckValidity(running, [], nil) == errSecSuccess, SecCodeCopyStaticCode(running, [], &app) == errSecSuccess
+        else { return nil }
+        return app
+    }()
 }

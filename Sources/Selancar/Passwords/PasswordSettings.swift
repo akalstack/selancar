@@ -324,7 +324,7 @@ private struct MovingSection: View {
         } footer: {
             Text(
                 say(
-                    "Passkeys that Selancar makes are kept on this Mac only. A file is the way to have them on another device too, or after you lose this Mac."
+                    "Passkeys that Selancar makes are kept on this Mac only. A file is the way to have them on another device too, or after you lose this Mac. Because they can move, they are as well protected as in a password app, but not as well as a passkey that is locked into the chip of a Mac."
                 )
             )
             .modifier(SettingsFooter())
