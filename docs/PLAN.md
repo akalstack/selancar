@@ -326,6 +326,15 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 
 **For people who build sites:** Chromium's developer tools, in the tab or in their own window, and the page's source.
 
+- **Docked as in Chrome** (the owner, 2026-12-25; until then they only opened in a window of their own): **right** (the first time), **bottom**, **left** or **a separate window**. The choice is where Chrome has it, in the ··· menu of the tools, and also in the menu bar and the command bar. Shift-Command-D goes back to the place before, as there.
+- **The place and the size are remembered,** for each profile, and the tools open there the next time.
+- **They belong to their page.** Another tab shows without them, and coming back shows them as they were, with the chosen element, the console and what was typed. Side by side, they stand inside the pane of their page. Moving between places keeps all of that too.
+- **They look like a part of the window:** on the sheet of the page, with the same handle between them as everywhere, and light or dark with the theme. What is inside stays Chromium's own.
+- **The page really gets narrower,** so its layout can be tried by dragging, and the size shows while dragging. The device toolbar works as in Chrome.
+- **Beside the AI panel** both fit when there is room. In a narrow window the tools go to the bottom, and back when there is room again, without changing what was chosen.
+- **Shortcuts:** Option-Command-I opens and closes them, Option-Command-J goes to the console, Option-Command-C chooses an element, and **Inspect** is in the menu of a right click.
+- They open at once, without a movement. AI cannot open, read or use them, and they never open on Selancar's own pages.
+
 **When something goes wrong**
 - **A regular icon above the words** (the owner, 2026-12-25), on "Could not open" and the other full pages of this kind, as everywhere else where nothing is yet. A family of drawings from the drops of the logo was made and looked at, and the owner did not like it.
   - Plain words for each reason: no internet, no site with this name, no answer, a page that crashed. For whoever looks for more, the name Chromium has for it stands below.
@@ -2003,6 +2012,11 @@ Needs the Chromium version. Right after Stage 4J, because both touch passwords. 
 Right after Stage 4AE and before 4AD. See **Search engine**.
 
 **Pass when:** with the switch off nothing leaves the Mac while typing, seen from the network and not only from the code; with it on, addresses, questions for AI, pasted text, long numbers and private windows still send nothing; no cookie or name goes along; letters show in the next frame with a slow, a broken and a missing answer; no row moves when suggestions arrive, and Return pressed at that moment does what the row said; the terms of each engine were read, with a note; and the privacy page of the website says what is sent and to whom.
+
+### Stage 4AH: Developer tools in the tab
+Needs the Chromium version, after Stage 4AG and before 4AD. See **For people who build sites**.
+
+**Pass when:** each of the four places works with tabs in the sidebar and on top, side by side, with the AI panel, in full screen and at the smallest window; going through all four keeps the chosen element, the console and breakpoints; a paused page and a crashed one leave the window usable; clicks, keys, the caret, menus, dragging and the pointer land where they are seen, also in the device toolbar and on a second screen with another scale; closing the tab, the pane or the window leaves no tools behind; the place and size return after a restart; and AI's own work in a tab goes on while they are open.
 
 ### Stage 4AD: Extensions in the window
 Needs the Chromium version and follows Stage 4AE. See **Extensions in the window**.
