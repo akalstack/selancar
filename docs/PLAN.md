@@ -134,6 +134,7 @@ Asked for by the owner on 2026-12-24. After opening `example.atlassian.net/brows
 - **No greeting.** "Good evening. Where to?" was removed by the owner on 2026-12-23. The page starts with the logo, a little larger than before and close above the input, and the two sit as one group above the middle, with about a third of the free room over them (measured against Dia on 2026-12-25, when the owner asked for it). The text inside the input says what can be typed.
 - **Below the input:** **Skills**, **Routines**, **Tasks** and **Gallery** as small buttons, asked for by the owner on 2026-12-25 instead of the icons of pinned sites, because the sidebar has those already. **Skills** opens the same list as "/", in the input of this tab. The others open where they always do. Only what works now is there, so without AI most of them are gone, and a narrow window shows only the symbols.
   - **Drawn icons, not small buttons** (the owner, 2026-12-25, after seeing Dia's): each is a small picture of its own with its word below it, in one row with room between them. Drawn for Selancar, all in one hand, with a little depth and in the colors of the theme, light and dark. An icon set of a theme can replace them. None carries a badge.
+  - **A click on Tasks does not move its picture** (the owner, 2026-12-25: "clicking it should not need an animation", only for Tasks and only the icon). Its small movement ends with the click and does not play again when the row glides aside below the pointer, only after the pointer has left and come back. The list opens and closes as before.
   - **Each has one small movement of its own under the pointer** (the owner, 2026-12-25: "when hovering it will animated just like Dia do but still calm"). It tells what the button does: the line for typing blinks in the card of Skills, the arrows of Routines turn once, a tick draws itself in Tasks, and the pictures of the Gallery spread a little.
     - It plays once, in about half a second, without a bounce, and rests in its first look again. It does not repeat while the pointer stays. Leaving early lets it go back from where it is.
     - Only the picture moves, inside its own place. The word, the neighbours and the input stand still, and a click never waits. It plays for the keyboard's focus too.
@@ -878,7 +879,7 @@ Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right,
 
 **Marks on tabs**
 
-The website's icon always stays, so tabs are easy to recognise. A small mark sits at its corner only when it means something now.
+The website's icon always stays, so tabs are easy to recognise. It is 16 points in tabs and in the address bar, and 20 on pinned tiles, which have more room (the owner, 2026-12-25, about 20 everywhere: "is not the logo is too big?"). A small mark sits at its corner only when it means something now.
 
 | Tab | Mark |
 |---|---|
@@ -1531,7 +1532,7 @@ This is the main thing that should make Selancar feel special.
 | Send a message | The text leaves the input and becomes the person's bubble in the chat. The input is empty and ready at once |
 | Answer a question | The chosen answer lifts out of the card, travels to its place and becomes the person's bubble, while the other choices fade and the question stays. A typed answer does the same from the input |
 | AI opens a page | The edge of the chat draws back and the page is there, see **Between page and full chat** |
-| Open AI | The page has its new width at once, and the panel slides into the free room from the right, like the sidebar on the left. It takes about 0.2 seconds, without a bounce, and the input can be typed in from the first moment (the owner, 2026-12-25: opening the chat should feel fast). A chat in a tab of its own is there at once |
+| Open AI | The page has its new width at once, and the panel slides in over its old edge from the right, like the sidebar on the left. No empty strip shows between them. It takes about 0.2 seconds, without a bounce, and the input can be typed in from the first moment (the owner, 2026-12-25: opening the chat should feel fast). A chat in a tab of its own is there at once |
 | Click the address | It can be typed in where it stands, and the list opens below it |
 | Send from the command window or a new tab | An address or a search opens at once and nothing travels. A question goes on in its chat, see "Where the command goes" |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
@@ -1613,8 +1614,9 @@ After Return, a movement shows where to look next, but only for a question to AI
 
 When the sidebar or the AI panel opens or closes, a split view changes, or the tabs move to the top, **the page has its new size at once.** Only the panel moves.
 
-- **Opening:** at the click the page gets its final width, in one step. The panel slides into the room that is free now, whose ground already has the panel's color, so no strip of another color shows.
-- **Closing:** the page gets its full width at once and lies finished under the panel, which slides away over it.
+- **Never an empty strip** (the owner, 2026-12-25, about the list of tasks: "it has some black or empty space about page since page is instantly resized but the task still animated"). Every point of the window shows the page or the panel in every frame, never bare ground. It holds for the list, the chat, extensions and the sidebar, beside a page, a new tab and a full chat.
+- **Opening:** the panel comes in over the page. At the click the page gets its final width, in one step, and where the panel has not arrived yet the page's old picture stays, sharp and still. Finished surfaces only: nothing of the panel is drawn or filled in while it moves.
+- **Closing:** the page gets its full width at once and lies finished under the panel, which slides away over it. When the page needs a moment to draw its new part, the panel begins to leave with that picture, at the latest after 0.1 seconds, and then the color of the page stands there and not a dark one.
 - **The page never slides, stretches, blends or fades.** It is laid out once. Until its new picture is there, which is a few frames on an ordinary page, the old one stays sharp at its place, cut at the new edge or with the page's own color beside it. The panel never waits for a slow page.
 - **What is being read stays in view:** the same paragraph is at the same height afterwards, also when the lines wrap differently.
 - **Quickly one after the other,** the last one counts: the page goes straight to that size, and the panel turns around from where it is.
