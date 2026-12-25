@@ -1437,7 +1437,7 @@ This is the main thing that should make Selancar feel special.
 | Send a message | The text leaves the input and becomes the person's bubble in the chat. The input is empty and ready at once |
 | Answer a question | The chosen answer lifts out of the card, travels to its place and becomes the person's bubble, while the other choices fade and the question stays. A typed answer does the same from the input |
 | AI opens a page | The edge of the chat draws back and the page is there, see **Between page and full chat** |
-| Open AI | The panel slides in from the right while the page makes room, like the sidebar on the left. Both take about 0.2 seconds, without a bounce, and the input can be typed in from the first moment (the owner, 2026-12-25: opening the chat should feel fast). A chat in a tab of its own is there at once |
+| Open AI | The page has its new width at once, and the panel slides into the free room from the right, like the sidebar on the left. It takes about 0.2 seconds, without a bounce, and the input can be typed in from the first moment (the owner, 2026-12-25: opening the chat should feel fast). A chat in a tab of its own is there at once |
 | Click the address | It can be typed in where it stands, and the list opens below it |
 | Send from the command window or a new tab | An address or a search opens at once and nothing travels. A question goes on in its chat, see "Where the command goes" |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
@@ -1515,17 +1515,18 @@ After Return, a movement shows where to look next, but only for a question to AI
 - If a page is ready sooner, it shows sooner.
 - If the target is not in view, the box fades where it is. With Reduce Motion it always fades.
 
-**The page changes its width**, decided on 2026-12-23
+**The page changes its width**, changed on 2026-12-25 by the owner: "the resizing of page should be immediately like Dia do", for example when the chat opens. Until then the page moved and blended together with the panel.
 
-When the sidebar or the AI panel opens or closes, a split view changes, or the tabs move to the top, the page changes its size with that movement and not before or after it.
+When the sidebar or the AI panel opens or closes, a split view changes, or the tabs move to the top, **the page has its new size at once.** Only the panel moves.
 
-- **One movement:** the page's edge and the panel's edge travel together, without a gap. During the same time the page as it was blends into the page as it will be. Nothing jumps at the start or at the end.
-- **The page is laid out once,** in the background, at its new size. The blend begins when that is ready. A slow page keeps its old look and blends a little later, but never jumps.
+- **Opening:** at the click the page gets its final width, in one step. The panel slides into the room that is free now, whose ground already has the panel's color, so no strip of another color shows.
+- **Closing:** the page gets its full width at once and lies finished under the panel, which slides away over it.
+- **The page never slides, stretches, blends or fades.** It is laid out once. Until its new picture is there, which is a few frames on an ordinary page, the old one stays sharp at its place, cut at the new edge or with the page's own color beside it. The panel never waits for a slow page.
 - **What is being read stays in view:** the same paragraph is at the same height afterwards, also when the lines wrap differently.
-- **The same both ways,** opening and closing, and it can turn around halfway.
-- **From the keyboard** it is the same movement, only quicker.
-- **Dragging an edge or the window** follows the hand directly, without a blend. Video and games keep playing.
-- Choosing another tab is switching and has no such movement. Reduce Motion only fades.
+- **Quickly one after the other,** the last one counts: the page goes straight to that size, and the panel turns around from where it is.
+- **From the keyboard** the panel is there at once too.
+- **Dragging an edge or the window** follows the hand directly. Video and games keep playing.
+- With Reduce Motion the panel is there at once as well.
 
 **Small windows and menus**
 - They open at the size of their content, up to most of the window, and then scroll. Text is never cut through the middle, and a soft edge shows that there is more.
@@ -1902,11 +1903,11 @@ Runs beside 0B in the current app, with a pretend AI that plays prepared answers
 Starts after Stage 4H, and before new surfaces are added in Stage 4I where possible.
 
 - Every switch in the table of section 4, looked at in films and fixed
-- A page that changes its width together with the panel, the sidebar and a split view
+- A page that has its new width at once when the panel, the sidebar or a split view changes (changed on 2026-12-25)
 - The close button of a tab, and the other small buttons in rows
 - Every small window, menu and list looked at with short, long and very long content
 
-**Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; no frame shows a jump, a gap or an empty strip while a page changes its width, on light and heavy pages and also on a busy Mac; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
+**Pass when:** each switch is right from the first frame in recorded films, by click, keyboard and AI, with tabs in the sidebar and on top, in one and two windows, also when done ten times quickly; the same chat does not move by a point between two tabs that share it; a page changes its width in one step, never in several, and no frame shows it stretched, blended or beside a strip of a wrong color, on light and heavy pages and also on a busy Mac; and no text is cut or covered at 760 by 480 points, at a large size, and with long names in English and Indonesian.
 
 ### Stage 4U: Tabs on top
 Starts after Stage 4N, which makes switching calm.
