@@ -574,6 +574,15 @@ const SelancarEngine kTable = {
     .page_guard = [](SelancarPageID id,
                      bool on) { WithPage(id, [&](Page& page) { page.SetGuarded(on); }); },
     .page_answer = &Page::Answer,
+    .blocking_rules = [](const char* path, const char* version) { Blocking::Use(path, version); },
+    .blocking_version = [](SelancarTextDone done, void* context) { done(context, true, Blocking::Version().c_str()); },
+    .blocking_set = [](SelancarProfileID id, bool on, const char* off) {
+      Engine::Get().SetBlocking(id, Blocking::Read(on, off ? off : ""));
+    },
+    .page_blocked = [](SelancarPageID id) -> int {
+      Page* page = Engine::Get().Find(id);
+      return page ? page->blocked() : 0;
+    },
     .passwords_set_place = [](SelancarProfileID id, SelancarPasswordPlace place) {
       Engine::Get().SetPasswordPlace(id, place);
     },
@@ -840,6 +849,22 @@ void Engine::SetPasswordPlace(SelancarProfileID id, SelancarPasswordPlace place)
   if (found->second.passwords) {
     found->second.passwords->SetPlace(place);
   }
+}
+
+void Engine::SetBlocking(SelancarProfileID id, Blocking::Choice choice) {
+  if (auto found = homes_.find(id); found != homes_.end()) {
+    found->second.blocking = std::move(choice);
+  }
+}
+
+Blocking::Choice Engine::BlockingOf(Profile* profile) {
+  const SelancarProfileID owner = profile ? ProfileIDOf(profile->GetOriginalProfile()) : 0;
+  for (const auto& [id, home] : homes_) {
+    if (owner && (profile->IsOffTheRecord() ? home.parent == owner : id == owner)) {
+      return home.blocking;
+    }
+  }
+  return {};
 }
 
 SelancarWindow* Engine::WindowFor(SelancarWindowID id) {

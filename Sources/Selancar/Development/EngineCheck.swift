@@ -99,7 +99,8 @@ final class EngineCheck {
             ("crash", crash),
             ("hidden", hiddenControl),
             ("sleeping", sleeping),
-            ("tabs", manyTabs), ("extensions", tabExtension), ("blocker", adBlocker), ("panel", panelExtension),
+            ("tabs", manyTabs), ("extensions", tabExtension), ("blocker", adBlocker), ("blocking", blocking),
+            ("panel", panelExtension),
             ("together", extensionsInWindow),
             ("bitwarden", bitwarden), ("language", language),
         ]
@@ -618,6 +619,9 @@ final class EngineCheck {
             _ = await wait { self.page.title.hasPrefix("Ads|") && self.page.title != "Ads|waiting" }
             return page.title
         }
+        // Ours would do it already.
+        shell.space.blocking.set(false)
+        defer { shell.space.blocking.set(true) }
         check("without a blocker the advertisement comes", await ads() == "Ads|came", page.title)
         let before = Set(shell.extensions.buttons.map(\.id))
         let problem = await engine.loadExtension(at: URL(fileURLWithPath: folder))

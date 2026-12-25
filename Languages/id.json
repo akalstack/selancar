@@ -4083,6 +4083,13 @@
     "Kept on this Mac only. It cannot be moved. If you lose this Mac, you need another way to sign in.": "Hanya disimpan di Mac ini. Tidak bisa dipindahkan. Jika Mac ini hilang, Anda perlu cara lain untuk masuk.",
     "Locked with a password": "Dikunci dengan kata sandi",
     "Move passwords to another app": "Pindahkan kata sandi ke aplikasi lain",
-    "Puts your passwords into a file for another app. Passkeys do not go along: they are kept on this Mac only and cannot be moved. If you lose this Mac, you need another way to sign in to those sites.": "Menaruh kata sandi Anda ke dalam file untuk aplikasi lain. Kunci sandi tidak ikut: semuanya hanya disimpan di Mac ini dan tidak bisa dipindahkan. Jika Mac ini hilang, Anda perlu cara lain untuk masuk ke situs-situs itu."
+    "Puts your passwords into a file for another app. Passkeys do not go along: they are kept on this Mac only and cannot be moved. If you lose this Mac, you need another way to sign in to those sites.": "Menaruh kata sandi Anda ke dalam file untuk aplikasi lain. Kunci sandi tidak ikut: semuanya hanya disimpan di Mac ini dan tidak bisa dipindahkan. Jika Mac ini hilang, Anda perlu cara lain untuk masuk ke situs-situs itu.",
+    "Always on in private windows": "Selalu aktif di jendela pribadi",
+    "Block ads and trackers": "Blokir iklan dan pelacak",
+    "Blocked on this page: {0}": "Diblokir di halaman ini: {0}",
+    "Counts for pages you open from now on. You can turn it off for one site at the icon in the address bar.": "Berlaku untuk halaman yang Anda buka mulai sekarang. Anda bisa menonaktifkannya untuk satu situs lewat ikon di bilah alamat.",
+    "Lists of ads and trackers": "Daftar iklan dan pelacak",
+    "Off for this site": "Nonaktif untuk situs ini",
+    "What other companies put into a page. Ads of the site itself stay": "Yang ditaruh perusahaan lain di sebuah halaman. Iklan dari situs itu sendiri tetap ada"
   }
 }

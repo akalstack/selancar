@@ -26,6 +26,7 @@ final class Space {
     let icons: IconShelf
     let passwords: Passwords
     let proxy: ProfileProxy
+    let blocking: Blocking
     let extensions: Extensions
     @ObservationIgnored let archive: PageArchive
     /// Nil when there is only one engine.
@@ -66,6 +67,7 @@ final class Space {
         }
         self.proxy = proxy ?? .of(profile, folder: folder)
         self.proxy.lead(engine)
+        blocking = Blocking(engine: engine.blocking, file: folder?.appending(path: "blocking.json"), isPrivate: isPrivate)
         maker.proxy = { [proxy = self.proxy] in proxy.engineProxy }
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
         sites.tellPermissions(engine, isPrivate: isPrivate)

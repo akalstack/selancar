@@ -216,6 +216,7 @@ struct PrivacySettings: View {
         .onChange(of: range) { isDone = false }
         .onChange(of: kinds) { isDone = false }
         if let playback = space.playback { PlaybackSettings(playback: playback) { _ = shell.store.open($0, from: .pointer) } }
+        BlockingSettings(blocking: space.blocking)
         WarningSettings(engine: space.engine)
         NameSettings(engine: space.engine)
         DeviceSettings(engine: space.engine)

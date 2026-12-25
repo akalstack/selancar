@@ -44,6 +44,21 @@ extension ChromiumEngine: PasskeyEngine {
     }
 }
 
+extension ChromiumEngine: BlockingEngine {
+    public func setBlocking(isOn: Bool, off: [String]) {
+        whenReady { [bridge, id] in bridge.blocking_set(id, isOn, off.joined(separator: ",")) }
+    }
+
+    public func useBlockingRules(path: String, version: String) {
+        whenReady { [bridge] in bridge.blocking_rules(path, version) }
+    }
+
+    public func blockingVersion() async -> String {
+        await ready()
+        return (try? await answer { bridge.blocking_version($0, $1) }) ?? ""
+    }
+}
+
 extension ChromiumEngine: PasswordEngine {
     public func setPasswordPlace(_ place: PasswordPlace) {
         let place =

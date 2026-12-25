@@ -14,6 +14,8 @@ source_set("hooks") {
 # Linked into the Chromium framework.
 source_set("bridge") {
   sources = [
+    "bridge/blocking.cc",
+    "bridge/blocking.h",
     "bridge/browser_window.cc",
     "bridge/browser_window.h",
     "bridge/devices.cc",
@@ -159,6 +161,7 @@ source_set("bridge") {
     "//components/password_manager/core/browser",
     "//components/password_manager/core/common",
     "//components/pdf/browser",
+    "//components/subresource_filter/content/browser",
     "//components/performance_manager",
     "//pdf/mojom",
     "//components/permissions",

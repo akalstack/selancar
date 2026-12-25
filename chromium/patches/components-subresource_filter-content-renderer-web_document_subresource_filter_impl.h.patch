@@ -1,0 +1,46 @@
+diff --git a/components/subresource_filter/content/renderer/web_document_subresource_filter_impl.h b/components/subresource_filter/content/renderer/web_document_subresource_filter_impl.h
+index a362e277ce..67149f3de6 100644
+--- a/components/subresource_filter/content/renderer/web_document_subresource_filter_impl.h
++++ b/components/subresource_filter/content/renderer/web_document_subresource_filter_impl.h
+@@ -33,7 +33,7 @@ class WebDocumentSubresourceFilterImpl final
+     BuilderImpl(url::Origin document_origin,
+                 mojom::ActivationState activation_state,
+                 base::File ruleset_file,
+-                base::OnceClosure first_disallowed_load_callback);
++                base::RepeatingClosure first_disallowed_load_callback);
+ 
+     BuilderImpl(const BuilderImpl&) = delete;
+     BuilderImpl& operator=(const BuilderImpl&) = delete;
+@@ -46,19 +46,19 @@ class WebDocumentSubresourceFilterImpl final
+     url::Origin document_origin_;
+     mojom::ActivationState activation_state_;
+     base::File ruleset_file_;
+-    base::OnceClosure first_disallowed_load_callback_;
++    base::RepeatingClosure first_disallowed_load_callback_;
+     scoped_refptr<base::SingleThreadTaskRunner> main_task_runner_;
+   };
+ 
+   // See DocumentSubresourceFilter description.
+   //
+-  // Invokes |first_disallowed_load_callback|, if it is non-null, on the first
+-  // reportDisallowedLoad() call.
++  // Invokes |first_disallowed_load_callback|, if it is non-null, on every
++  // reportDisallowedLoad() call. Selancar counts them.
+   WebDocumentSubresourceFilterImpl(
+       url::Origin document_origin,
+       mojom::ActivationState activation_state,
+       scoped_refptr<const MemoryMappedRuleset> ruleset,
+-      base::OnceClosure first_disallowed_load_callback);
++      base::RepeatingClosure first_disallowed_load_callback);
+ 
+   WebDocumentSubresourceFilterImpl(const WebDocumentSubresourceFilterImpl&) =
+       delete;
+@@ -108,7 +108,7 @@ class WebDocumentSubresourceFilterImpl final
+ 
+   mojom::ActivationState activation_state_;
+   DocumentSubresourceFilter filter_;
+-  base::OnceClosure first_disallowed_load_callback_;
++  base::RepeatingClosure first_disallowed_load_callback_;
+   base::WeakPtrFactory<WebDocumentSubresourceFilterImpl> weak_ptr_factory_{
+       this};
+ };

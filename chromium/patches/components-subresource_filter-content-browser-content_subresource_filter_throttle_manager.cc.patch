@@ -1,0 +1,110 @@
+diff --git a/components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.cc b/components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.cc
+index bee91374de..2d209ec9ee 100644
+--- a/components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.cc
++++ b/components/subresource_filter/content/browser/content_subresource_filter_throttle_manager.cc
+@@ -24,6 +24,7 @@
+ #include "components/subresource_filter/content/browser/profile_interaction_manager.h"
+ #include "components/subresource_filter/content/browser/safe_browsing_child_navigation_throttle.h"
+ #include "components/subresource_filter/content/browser/safe_browsing_page_activation_throttle.h"
++#include "components/subresource_filter/content/browser/subresource_filter_observer_manager.h"
+ #include "components/subresource_filter/content/browser/utils.h"
+ #include "components/subresource_filter/content/common/utils.h"
+ #include "components/subresource_filter/content/mojom/subresource_filter.mojom.h"
+@@ -46,6 +47,7 @@
+ #include "content/public/common/url_utils.h"
+ #include "net/base/net_errors.h"
+ #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
++#include "selancar/hooks.h"
+ #include "third_party/blink/public/common/associated_interfaces/associated_interface_provider.h"
+ #include "third_party/blink/public/common/features.h"
+ #include "third_party/blink/public/common/tokens/tokens.h"
+@@ -54,6 +56,40 @@
+ 
+ namespace subresource_filter {
+ 
++namespace {
++
++// Says at the end of a navigation whether the filter works on this page, as
++// SafeBrowsingPageActivationThrottle does. That one asks a list of Google.
++class SelancarActivationThrottle : public content::NavigationThrottle {
++ public:
++  using content::NavigationThrottle::NavigationThrottle;
++
++  ThrottleCheckResult WillProcessResponse() override {
++    mojom::ActivationState state;
++    state.activation_level =
++        selancar::GetHooks().blocks_ads(*navigation_handle())
++            ? mojom::ActivationLevel::kEnabled
++            : mojom::ActivationLevel::kDisabled;
++    if (auto* manager = SubresourceFilterObserverManager::FromWebContents(
++            navigation_handle()->GetWebContents())) {
++      manager->NotifyPageActivationComputed(navigation_handle(), state);
++    }
++    return PROCEED;
++  }
++
++  const char* GetNameForLogging() override {
++    return "SelancarActivationThrottle";
++  }
++};
++
++void TellBlocked(content::WebContents* contents) {
++  if (selancar::GetHooks().ad_blocked) {
++    selancar::GetHooks().ad_blocked(contents);
++  }
++}
++
++}  // namespace
++
+ // static
+ const int ContentSubresourceFilterThrottleManager::kUserDataKey;
+ 
+@@ -574,6 +610,10 @@ void ContentSubresourceFilterThrottleManager::OnChildFrameNavigationEvaluated(
+ 
+   ad_evidence.UpdateFilterListResult(
+       InterpretLoadPolicyAsEvidence(load_policy));
++
++  if (load_policy == LoadPolicy::DISALLOW && page_ && page_->IsPrimary()) {
++    TellBlocked(navigation_handle->GetWebContents());
++  }
+ }
+ 
+ void ContentSubresourceFilterThrottleManager::
+@@ -583,7 +623,13 @@ void ContentSubresourceFilterThrottleManager::
+   CHECK(!navigation_handle.IsSameDocument());
+   CHECK(!ShouldInheritActivation(navigation_handle.GetURL()));
+ 
+-  if (IsInSubresourceFilterRoot(&navigation_handle) && database_manager_) {
++  if (selancar::GetHooks().blocks_ads) {
++    if (IsInSubresourceFilterRoot(&navigation_handle)) {
++      registry.AddThrottle(
++          std::make_unique<SelancarActivationThrottle>(registry));
++    }
++  } else if (IsInSubresourceFilterRoot(&navigation_handle) &&
++             database_manager_) {
+     registry.AddThrottle(std::make_unique<SafeBrowsingPageActivationThrottle>(
+         registry, profile_interaction_manager_.get(), database_manager_));
+   }
+@@ -741,6 +787,11 @@ void ContentSubresourceFilterThrottleManager::MaybeShowNotification(
+   CHECK(page_);
+   CHECK_EQ(&GetSubresourceFilterRootPage(frame_host), page_);
+ 
++  // The interface says it where the person looks for it, and nowhere else.
++  if (selancar::GetHooks().blocks_ads) {
++    return;
++  }
++
+   if (current_committed_load_has_notified_disallowed_load_) {
+     return;
+   }
+@@ -840,6 +891,10 @@ ContentSubresourceFilterThrottleManager::GetAdEvidenceForFrame(
+ }
+ 
+ void ContentSubresourceFilterThrottleManager::DidDisallowFirstSubresource() {
++  if (page_ && page_->IsPrimary()) {
++    TellBlocked(content::WebContents::FromRenderFrameHost(
++        &receiver_.CurrentTargetFrame()));
++  }
+   MaybeShowNotification(&receiver_.CurrentTargetFrame());
+ }
+ 

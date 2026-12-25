@@ -17,6 +17,7 @@
 #include "base/time/time.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
+#include "selancar/bridge/blocking.h"
 #include "selancar/bridge/task_clock.h"
 #include "selancar/public/selancar_bridge.h"
 
@@ -64,6 +65,9 @@ class Engine : public TabStripModelObserver {
   // Also for a private one, with those it fills in.
   Passwords* PasswordsOf(Profile* profile);
   void SetPasswordPlace(SelancarProfileID id, SelancarPasswordPlace place);
+  void SetBlocking(SelancarProfileID id, Blocking::Choice choice);
+  // Also for a private one, which has its own. Of a profile that is not of the interface, what everybody begins with.
+  Blocking::Choice BlockingOf(Profile* profile);
 
   void Start();
   void Stop();
@@ -145,6 +149,7 @@ class Engine : public TabStripModelObserver {
     raw_ptr<Profile> profile = nullptr;
     std::unique_ptr<ScopedProfileKeepAlive> keep_alive;
     SelancarPasswordPlace password_place = SELANCAR_PASSWORDS_OFF;
+    Blocking::Choice blocking;
     std::unique_ptr<Passwords> passwords;
     std::unique_ptr<ExtensionCenter> extensions;
     std::unique_ptr<SitePermissions> permissions;

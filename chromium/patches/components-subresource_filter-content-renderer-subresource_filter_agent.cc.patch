@@ -1,0 +1,24 @@
+diff --git a/components/subresource_filter/content/renderer/subresource_filter_agent.cc b/components/subresource_filter/content/renderer/subresource_filter_agent.cc
+index fd8479fe6c..be1ae33b9d 100644
+--- a/components/subresource_filter/content/renderer/subresource_filter_agent.cc
++++ b/components/subresource_filter/content/renderer/subresource_filter_agent.cc
+@@ -350,8 +350,8 @@ void SubresourceFilterAgent::ConstructFilter(
+     return;
+   }
+ 
+-  base::OnceClosure first_disallowed_load_callback(
+-      base::BindOnce(&SubresourceFilterAgent::
++  base::RepeatingClosure first_disallowed_load_callback(
++      base::BindRepeating(&SubresourceFilterAgent::
+                          SignalFirstSubresourceDisallowedForCurrentDocument,
+                      weak_ptr_factory_.GetWeakPtr()));
+   auto filter = std::make_unique<WebDocumentSubresourceFilterImpl>(
+@@ -393,7 +393,7 @@ void SubresourceFilterAgent::WillCreateWorkerFetchContext(
+           url::Origin::Create(GetDocumentURL()),
+           filter_for_last_created_document_->filter().activation_state(),
+           std::move(ruleset_file),
+-          base::BindOnce(&SubresourceFilterAgent::
++          base::BindRepeating(&SubresourceFilterAgent::
+                              SignalFirstSubresourceDisallowedForCurrentDocument,
+                          weak_ptr_factory_.GetWeakPtr())));
+ }

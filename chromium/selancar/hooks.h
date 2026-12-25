@@ -40,6 +40,7 @@ struct OpenURLParams;
 class BrowserContext;
 class JavaScriptDialogManager;
 class LoginDelegate;
+class NavigationHandle;
 class NavigationThrottleRegistry;
 class RenderFrameHost;
 class WebContents;
@@ -98,6 +99,10 @@ struct Hooks {
   bool (*may_quit)() = nullptr;
   // For pages that ask the interface before they leave, download or show a question.
   void (*add_throttles)(content::NavigationThrottleRegistry& registry) = nullptr;
+  // Whether ads and trackers are blocked on the page that opens. Asked before anything of it is loaded.
+  bool (*blocks_ads)(content::NavigationHandle& navigation) = nullptr;
+  // One request of a page was blocked.
+  void (*ad_blocked)(content::WebContents* contents) = nullptr;
   // Returns what Chromium should call with its own decision.
   base::OnceCallback<void(bool)> (*check_download)(content::WebContents* contents,
                                                    const GURL& url,

@@ -46,6 +46,8 @@ final class SitePanelModel {
     var question: String {
         reach.map { say("You will be signed out of \($0).") } ?? say("You will be signed out of every part of this site.")
     }
+    /// How many requests for ads and trackers were blocked on the page. Nil where nothing is.
+    fileprivate(set) var blocked: Int?
     /// Nil where nothing can be chosen.
     fileprivate(set) var playback: PlaybackState?
     /// Nil while the page uses none.
@@ -53,9 +55,10 @@ final class SitePanelModel {
     enum PlaybackState { case normal, protected }
 
     /// What the arrow keys go through, from above.
-    enum Line: Equatable { case device(SiteDevice.Kind), permission(SitePermission), always, engine, data }
+    enum Line: Equatable { case device(SiteDevice.Kind), permission(SitePermission), blocking, always, engine, data }
     var all: [Line] {
-        (devices?.kinds ?? []).map(Line.device) + kinds.map(Line.permission) + (playback == .protected ? [.always] : [])
+        (devices?.kinds ?? []).map(Line.device) + kinds.map(Line.permission) + (blocked == nil ? [] : [.blocking])
+            + (playback == .protected ? [.always] : [])
             + (playback == nil ? [] : [.engine])
             + (hasData ? [.data] : [])
     }
@@ -83,6 +86,7 @@ extension ShellModel {
         sitePanel.isClearing = false
         sitePanel.kept = nil
         sitePanel.reach = nil
+        sitePanel.blocked = space.blocking.choice.blocks(on: site.url).flatMap { _ in sitePage?.engine.blockedCount() }
         let isPlayer = space.playback != nil && site.url.scheme == "https"
         sitePanel.playback = isPlayer ? (isPlaybackProtected ? .protected : .normal) : nil
         sitePanel.line = origin == .keyboard && sitePanel.lines > 0 ? 0 : nil
@@ -123,6 +127,15 @@ extension ShellModel {
         guard let origin = sitePanel.site?.origin, space.sites.permissions[origin]?[kind] != isAllowed else { return }
         space.sites.setPermission(isAllowed, [kind], for: origin)
         withAnimation(motion.fade) { sitePanel.hasChanged = true }
+    }
+
+    var blocksAdsOnSite: Bool { sitePanel.site.flatMap { space.blocking.choice.blocks(on: $0.url) } ?? false }
+
+    /// The page loads again at once, because what is blocked was never there.
+    func setBlocksAds(_ isOn: Bool) {
+        guard sitePanel.blocked != nil, let url = sitePanel.site?.url, blocksAdsOnSite != isOn else { return }
+        space.blocking.set(isOn, on: url)
+        reloadSite()
     }
 
     /// Whether this site opens with protected playback next time.
@@ -221,6 +234,7 @@ extension ShellModel {
             setPermission(kind, all[next].isAllowed)
         case .return, .space:
             switch panel.marked {
+            case .blocking: setBlocksAds(!blocksAdsOnSite)
             case .always: setAlwaysProtected(!alwaysProtectsSite)
             case .engine: switchPlayback()
             case .data: if panel.kept?.isEmpty == false { panel.isAsking = true }
@@ -307,6 +321,7 @@ struct SitePanelView: View {
             }
             ForEach(panel.kinds) { permission($0, site) }
             if panel.hasChanged { reload }
+            if let count = panel.blocked { blocking(count) }
             if let state = panel.playback { playback(state, site) }
             if panel.hasData { data }
         }
@@ -366,6 +381,19 @@ struct SitePanelView: View {
             }
         }
         .accessibilityElement(children: .contain).accessibilityLabel(kind.title).accessibilityValue(answer.title)
+    }
+
+    private func blocking(_ count: Int) -> some View {
+        row(
+            "shield", BlockingSettings.title,
+            detail: shell.blocksAdsOnSite ? say("Blocked on this page: \(count)") : say("Off for this site"),
+            isMarked: panel.marked == .blocking
+        ) {
+            Toggle(
+                BlockingSettings.title, isOn: Binding(get: { shell.blocksAdsOnSite }, set: { shell.setBlocksAds($0) })
+            )
+            .toggleStyle(.switch).controlSize(.small).labelsHidden()
+        }
     }
 
     @ViewBuilder

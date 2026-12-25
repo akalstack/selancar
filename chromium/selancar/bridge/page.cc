@@ -510,6 +510,8 @@ void Page::OnDidAddMessageToConsole(content::RenderFrameHost* frame,
                            .Set("kind", "error")
                            .Set("what", text)
                            .Set("detail", base::StrCat({where, ":", base::NumberToString(line)})));
+    } else if (text.starts_with("Failed to load resource") && text.find("ERR_BLOCKED_BY_CLIENT") != std::string::npos) {
+      // An ad or a tracker, or something an extension keeps out. That is no trouble of the page.
     } else if (text.starts_with("Failed to load resource")) {
       troubles_.Append(base::DictValue().Set("kind", "file").Set("what", where).Set("detail", text));
     } else if (text.find("Content Security Policy") != std::string::npos) {
@@ -529,7 +531,7 @@ void Page::DidFinishNavigation(content::NavigationHandle* navigation) {
       !navigation->IsSameDocument()) {
     wants_protection_ = needs_protection_ = false;
     troubles_.clear();
-    http_status_ = retry_after_ = refused_ = 0;
+    http_status_ = retry_after_ = refused_ = blocked_ = 0;
     if (const net::HttpResponseHeaders* headers = navigation->GetResponseHeaders()) {
       http_status_ = headers->response_code();
       base::TimeDelta wait;

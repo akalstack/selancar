@@ -9,6 +9,7 @@ pub mod agent;
 pub mod api;
 pub mod apps;
 pub mod backend;
+pub mod blocking;
 pub mod broker;
 pub mod cards;
 pub mod chat;

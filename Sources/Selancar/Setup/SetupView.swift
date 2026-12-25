@@ -796,6 +796,7 @@ private struct ReadyStep: View {
     let model: SetupModel
 
     var body: some View {
+        let blocking = model.shell.space.blocking
         VStack(alignment: .leading, spacing: 0) {
             StepText(
                 title: say("Ready"),
@@ -812,6 +813,16 @@ private struct ReadyStep: View {
                     choice(.week, say("Try It for a Week"), say("After that Selancar asks once if you want to keep it"))
                     choice(.notNow, say("Not Now"), say("You can change it in Settings"))
                 }
+            }
+            if blocking.isPossible, !blocking.isPrivate {
+                VStack(spacing: 0) {
+                    SwitchRow(
+                        title: BlockingSettings.title,
+                        detail: say("What other companies put into a page. Ads of the site itself stay"),
+                        isOn: blocking.isOn, inset: 13
+                    ) { blocking.set($0) }
+                }
+                .padding(.vertical, 3).card().padding(.top, 8)
             }
         }
     }

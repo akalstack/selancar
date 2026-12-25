@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 21
+#define SELANCAR_BRIDGE_VERSION 22
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -726,6 +726,16 @@ typedef struct SelancarEngine {
   // A guarded page asks with page_asks before it leaves, downloads or shows a question.
   void (*page_guard)(SelancarPageID page, bool on);
   void (*page_answer)(uint64_t id, SelancarAnswer answer);
+
+  // Ads and trackers. The rules are for all profiles: a file as Chromium reads it, and a name for this version of it.
+  // It takes some seconds in the background, and the version from before counts until then, also after a restart.
+  void (*blocking_rules)(const char* path, const char* version);
+  // The version that is ready, or "".
+  void (*blocking_version)(SelancarTextDone done, void* context);
+  // For pages that open from now on. `off` are hosts with commas between them, each with everything below it.
+  void (*blocking_set)(SelancarProfileID profile, bool on, const char* off);
+  // How many requests of the page that is open were blocked.
+  int (*page_blocked)(SelancarPageID page);
 
   // Passwords. Sites are such as "https://example.com".
   void (*passwords_set_place)(SelancarProfileID profile, SelancarPasswordPlace place);

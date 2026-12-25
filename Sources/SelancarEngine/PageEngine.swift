@@ -170,6 +170,8 @@ public protocol PageEngine: AnyObject {
     func restore(_ state: Data, url: URL)
     /// What the page needs right now, in bytes. Nil when nobody can tell.
     func memoryUse() -> Int?
+    /// How many requests for ads and trackers were blocked on the page that is open. Nil when the engine blocks none.
+    func blockedCount() -> Int?
     /// The process that draws it. Pages of one site can share it. Nil while there is none.
     var process: Int32? { get }
     /// From its top to its end, also what is not in view. For the person alone.
@@ -180,6 +182,7 @@ public protocol PageEngine: AnyObject {
 
 extension PageEngine {
     public var process: Int32? { nil }
+    public func blockedCount() -> Int? { nil }
     public func wholePicture() async -> CGImage? { await snapshot() }
     public func topEdge() async -> CGImage? { await snapshot() }
     public var ground: NSColor? { nil }
@@ -336,6 +339,18 @@ public enum EngineAbility: CaseIterable, Sendable {
     case askAI, extensions, passwords, passkeys
 }
 
+/// Keeps requests for ads and trackers from leaving, in the pages of one profile or its private windows.
+public protocol BlockingEngine: AnyObject {
+    /// For pages that open from now on, and before the first one.
+    /// - Parameter off: Sites where nothing is blocked, such as "news.example" with everything below it.
+    func setBlocking(isOn: Bool, off: [String])
+    /// The rules, for all profiles. The ones from before count until these are ready, also after a restart.
+    /// - Parameter version: Another one for other rules.
+    func useBlockingRules(path: String, version: String)
+    /// The version that is ready, or "".
+    func blockingVersion() async -> String
+}
+
 /// Makes the pages of one profile, or of one private window. They share cookies and everything else sites keep, and
 /// nothing with the pages of another engine.
 public protocol BrowserEngine: AnyObject {
@@ -344,6 +359,8 @@ public protocol BrowserEngine: AnyObject {
     var extensions: (any ExtensionEngine)? { get }
     /// Nil when the engine cannot keep any.
     var passwords: (any PasswordEngine)? { get }
+    /// Nil when the engine cannot block ads and trackers.
+    var blocking: (any BlockingEngine)? { get }
     /// Addresses and cards that it fills into forms.
     var forms: (any FormEngine)? { get }
 
@@ -431,6 +448,7 @@ extension BrowserEngine {
     public var abilities: Set<EngineAbility> { Set(EngineAbility.allCases) }
     public var extensions: (any ExtensionEngine)? { nil }
     public var passwords: (any PasswordEngine)? { nil }
+    public var blocking: (any BlockingEngine)? { nil }
     public var forms: (any FormEngine)? { nil }
     public func arrange(_ pages: [any PageEngine], pinnedCount: Int, active: (any PageEngine)?, in window: NSWindow) {}
     public func setGroups(_ groups: [EngineTabGroup], in window: NSWindow) {}

@@ -329,4 +329,5 @@ class BlankPage: PageEngine {
         load(url)
     }
     func memoryUse() -> Int? { 50_000_000 }
+    func blockedCount() -> Int? { nil }
 }

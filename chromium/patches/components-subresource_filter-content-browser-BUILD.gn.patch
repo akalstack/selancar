@@ -1,0 +1,12 @@
+diff --git a/components/subresource_filter/content/browser/BUILD.gn b/components/subresource_filter/content/browser/BUILD.gn
+index 41e369ef51..c457b2384e 100644
+--- a/components/subresource_filter/content/browser/BUILD.gn
++++ b/components/subresource_filter/content/browser/BUILD.gn
+@@ -71,6 +71,7 @@ static_library("browser") {
+     "//content/public/common",
+     "//ipc",
+     "//net",
++    "//selancar:hooks",
+     "//third_party/blink/public/common",
+     "//third_party/protobuf:protobuf_lite",
+     "//url",

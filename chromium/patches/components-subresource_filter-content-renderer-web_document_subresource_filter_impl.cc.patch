@@ -1,0 +1,51 @@
+diff --git a/components/subresource_filter/content/renderer/web_document_subresource_filter_impl.cc b/components/subresource_filter/content/renderer/web_document_subresource_filter_impl.cc
+index 6be3923384..b1e286d1f7 100644
+--- a/components/subresource_filter/content/renderer/web_document_subresource_filter_impl.cc
++++ b/components/subresource_filter/content/renderer/web_document_subresource_filter_impl.cc
+@@ -47,7 +47,7 @@ WebLoadPolicy ToWebLoadPolicy(LoadPolicy load_policy) {
+ }
+ 
+ void ProxyToTaskRunner(scoped_refptr<base::SingleThreadTaskRunner> task_runner,
+-                       base::OnceClosure callback) {
++                       base::RepeatingClosure callback) {
+   task_runner->PostTask(FROM_HERE, std::move(callback));
+ }
+ 
+@@ -59,7 +59,7 @@ WebDocumentSubresourceFilterImpl::WebDocumentSubresourceFilterImpl(
+     url::Origin document_origin,
+     mojom::ActivationState activation_state,
+     scoped_refptr<const MemoryMappedRuleset> ruleset,
+-    base::OnceClosure first_disallowed_load_callback)
++    base::RepeatingClosure first_disallowed_load_callback)
+     : activation_state_(activation_state),
+       filter_(std::move(document_origin),
+               activation_state,
+@@ -122,7 +122,7 @@ uint64_t WebDocumentSubresourceFilterImpl::GetRulesetId() const {
+ 
+ void WebDocumentSubresourceFilterImpl::ReportDisallowedLoad() {
+   if (!first_disallowed_load_callback_.is_null()) {
+-    std::move(first_disallowed_load_callback_).Run();
++    first_disallowed_load_callback_.Run();
+   }
+ }
+ 
+@@ -149,7 +149,7 @@ WebDocumentSubresourceFilterImpl::BuilderImpl::BuilderImpl(
+     url::Origin document_origin,
+     mojom::ActivationState activation_state,
+     base::File ruleset_file,
+-    base::OnceClosure first_disallowed_load_callback)
++    base::RepeatingClosure first_disallowed_load_callback)
+     : document_origin_(std::move(document_origin)),
+       activation_state_(std::move(activation_state)),
+       ruleset_file_(std::move(ruleset_file)),
+@@ -169,8 +169,8 @@ WebDocumentSubresourceFilterImpl::BuilderImpl::Build() {
+   }
+   return std::make_unique<WebDocumentSubresourceFilterImpl>(
+       document_origin_, activation_state_, std::move(ruleset),
+-      base::BindOnce(&ProxyToTaskRunner, main_task_runner_,
+-                     std::move(first_disallowed_load_callback_)));
++      base::BindRepeating(&ProxyToTaskRunner, main_task_runner_,
++                          first_disallowed_load_callback_));
+ }
+ 
+ }  // namespace subresource_filter

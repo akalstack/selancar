@@ -19,6 +19,7 @@
 /typing     writes what is typed, scrolled and clicked in its title
 /suggest?q=<words>  proposes two searches. /suggested has in its title what was asked, and gives a cookie
 /ads        asks for an advertisement script, and writes in its title whether it came
+/ads/page   made-up ads and trackers of every kind. /ads/asked has in its title what was asked for, see ads.py
 /cookie     keeps a cookie, and says in its title whether it was there
 /passkey?make  makes a passkey without asking who is there, or uses one with ?use, and says in its title what came of it
 /opener     a click opens a tab that closes itself
@@ -43,6 +44,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import ads
 import articles
 import drafts
 import hands
@@ -409,6 +411,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send("not an answer" if words == "broken" else json.dumps([words, [f"{words} {more}" for more in ("table", "today")]]))
         elif path == "/suggested":
             self.send("<!doctype html><title>" + html.escape(json.dumps(ASKED)) + "</title>", "wave=1; HttpOnly")
+        elif path.startswith("/ads/"):
+            ads.answer(self, path[5:])
         elif path == "/ads":
             self.send(ADS)
         elif path == "/opener":

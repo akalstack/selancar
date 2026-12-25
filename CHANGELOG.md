@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Ads and trackers are blocked,** from the start and without an extension: what other companies on public lists put into a page is never asked for, so pages are calmer. The icon of the site in the address bar says how many were blocked and turns it off for that site alone. Settings, Privacy has the switch for the whole profile, and private windows always block. Addresses are compared on your Mac and sent nowhere. Ads of the site itself, as in many videos, stay
 - **Extensions beside the page share one place with AI:** an extension with a side panel, such as those of ChatGPT and Claude, opens where the AI panel is, as wide as that, and icons in its head change between them. Nothing you typed is lost. With AI off the place belongs to your extensions
 - **One button for all extensions,** only there when you have one. Its list says what each may do on this site and changes it: read it, only when clicked, or off here. Keep up to three beside it and drag them into your order. The command window finds each by its name
 - **See when an extension controls a tab:** the tab has its icon, and a line above the page names it, with **Stop**. AI and an extension never work in the same tab, and an extension cannot begin again after Stop until you allow it. Groups an extension makes are your own groups

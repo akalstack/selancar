@@ -8,6 +8,7 @@
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
 #include "base/no_destructor.h"
+#include "selancar/bridge/blocking.h"
 #include "selancar/bridge/browser_window.h"
 #include "selancar/bridge/drivers.h"
 #include "selancar/bridge/engine.h"
@@ -81,6 +82,8 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .create_main_parts = &selancar::Engine::CreateMainParts,
                           .may_quit = &selancar::Engine::MayQuit,
                           .add_throttles = &selancar::Guard::AddThrottles,
+                          .blocks_ads = &selancar::Blocking::IsOn,
+                          .ad_blocked = &selancar::Blocking::Blocked,
                           .check_download = &selancar::Guard::CheckDownload,
                           .menu_opens = &selancar::MenuOpens,
                           .peeks_link = &selancar::Engine::PeeksLink,

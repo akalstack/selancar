@@ -306,6 +306,8 @@ extension ChromiumPage {
         return CGImageSourceCreateImageAtIndex(file, 0, nil)
     }
 
+    func blockedCount() -> Int? { Int(bridge.page_blocked(id)) }
+
     func memoryUse() -> Int? {
         let bytes = bridge.page_memory(id)
         return bytes > 0 ? Int(bytes) : nil

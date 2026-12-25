@@ -31,7 +31,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         let main = NSMenu()
         add("Selancar", to: main) { menu in
             menu.addItem(
-                withTitle: say("About Selancar"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+                withTitle: say("About Selancar"), action: #selector(NSApplication.showAboutSelancar(_:)),
                 keyEquivalent: "")
             if shell.isAvailable(.checkUpdates) { command(.checkUpdates, in: menu) }
             menu.addItem(.separator())

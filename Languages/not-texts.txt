@@ -326,3 +326,9 @@ xxxxx  x
 {0}/{1}/Chromium Framework
 {\n  "mcpServers": {\n    "{0}": {1}\n  }\n}
 SelancarTakesOptions
+EasyList
+EasyPrivacy
+The EasyList authors
+ABPindo
+Blocking
+GPL 3.0, CC BY-SA 3.0
