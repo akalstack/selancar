@@ -30,12 +30,15 @@ import Testing
         }
     }
 
-    @Test func `everything can be read with up to five colors made by chance, along the whole window`() {
+    @Test(arguments: SeededChance.parts)
+    func `everything can be read with up to five colors made by chance, along the whole window`(part: Int) {
         var chance = SeededChance(seed: 41)
         for count in 0..<120 {
             let colors = (0...count % 5).map { _ in Shade(UInt32.random(in: 0...0xFFFFFF, using: &chance)) }
             let blend = Blend(colors, direction: .random(in: 0..<360, using: &chance))
-            let palette = PaletteMaker.make(from: blend, amount: .random(in: 0...1, using: &chance)).palette
+            let amount = Double.random(in: 0...1, using: &chance)
+            guard count % SeededChance.parts.count == part else { continue }
+            let palette = PaletteMaker.make(from: blend, amount: amount).palette
             for side in Side.allCases {
                 for need in palette.needs(side) where !need.isMet {
                     Issue.record("\(colors.map { String($0.hex, radix: 16) }) \(side): \(need.name) \(need.contrast)")
@@ -64,26 +67,25 @@ import Testing
     }
 
     /// What has no shadow of its own: cards, the row below the pointer, the chosen tab, what the person said.
-    @Test func `cards, rows and the chosen tab stand apart in every theme, with little color and with all of it`() {
+    @Test(arguments: [0, 0.25, 0.5, 0.75, 1])
+    func `cards, rows and the chosen tab stand apart in every theme, with little color and with all of it`(amount: Double) {
         for theme in ReadyTheme.allCases where theme != .selancar {
-            for amount in [0, 0.25, 0.5, 0.75, 1] {
-                let palette = theme.made(amount).palette
-                for side in [Side(isDark: false), Side(isDark: true)] {
-                    func step(_ role: Palette.Role, on ground: Palette.Role) -> Double {
-                        let below = palette[ground][side]
-                        return abs(SeenColor(palette[role][side].over(below)).lightness - SeenColor(below).lightness)
-                    }
-                    func expect(_ role: Palette.Role, on grounds: Palette.Role..., least: Double) {
-                        for ground in grounds {
-                            let step = step(role, on: ground)
-                            #expect(step >= least, "\(theme.name) \(amount), dark \(side.isDark): \(role) on \(ground) \(step)")
-                        }
-                    }
-                    expect(.field, on: .surface, .panel, .input, least: 0.03)
-                    expect(.hover, on: .surface, .panel, least: 0.03)
-                    expect(.highlight, on: .panel, .chrome, least: 0.025)
-                    expect(.bubble, on: .surface, least: 0.04)
+            let palette = theme.made(amount).palette
+            for side in [Side(isDark: false), Side(isDark: true)] {
+                func step(_ role: Palette.Role, on ground: Palette.Role) -> Double {
+                    let below = palette[ground][side]
+                    return abs(SeenColor(palette[role][side].over(below)).lightness - SeenColor(below).lightness)
                 }
+                func expect(_ role: Palette.Role, on grounds: Palette.Role..., least: Double) {
+                    for ground in grounds {
+                        let step = step(role, on: ground)
+                        #expect(step >= least, "\(theme.name) \(amount), dark \(side.isDark): \(role) on \(ground) \(step)")
+                    }
+                }
+                expect(.field, on: .surface, .panel, .input, least: 0.03)
+                expect(.hover, on: .surface, .panel, least: 0.03)
+                expect(.highlight, on: .panel, .chrome, least: 0.025)
+                expect(.bubble, on: .surface, least: 0.04)
             }
         }
     }

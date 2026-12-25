@@ -184,12 +184,15 @@ import Testing
         for (dark, bright) in Self.hard { try Self.check(theme.palette, Self.picture(dark, bright), theme.name) }
     }
 
-    @Test func `200 themes by chance can be read on pictures by chance`() throws {
+    @Test(arguments: SeededChance.parts)
+    func `200 themes by chance can be read on pictures by chance`(part: Int) throws {
         var chance = SeededChance(seed: 20_261_225)
-        for _ in 0..<200 {
+        for index in 0..<200 {
             func color() -> UInt32 { .random(in: 0...0xFFFFFF, using: &chance) }
-            let palette = PaletteMaker.make(from: Blend(Shade(color())), amount: .random(in: 0...1, using: &chance)).palette
+            let (main, amount) = (color(), Double.random(in: 0...1, using: &chance))
             let (one, two) = (color(), color())
+            guard index % SeededChance.parts.count == part else { continue }
+            let palette = PaletteMaker.make(from: Blend(Shade(main)), amount: amount).palette
             let isDark = Shade(one).luminance < Shade(two).luminance
             try Self.check(palette, Self.picture(isDark ? one : two, isDark ? two : one), "chance")
         }

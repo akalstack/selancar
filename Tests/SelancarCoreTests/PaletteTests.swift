@@ -17,11 +17,13 @@ import Testing
     @Test(arguments: ReadyTheme.allCases)
     func `every ready theme can be read`(theme: ReadyTheme) { #expect(problems(theme.palette) == []) }
 
-    @Test func `200 colors by chance can be read, with much and with little color`() {
+    @Test(arguments: SeededChance.parts)
+    func `200 colors by chance can be read, with much and with little color`(part: Int) {
         var chance = SeededChance(seed: 20_261_224)
-        for _ in 0..<200 {
+        for index in 0..<200 {
             let color = Shade(UInt32.random(in: 0...0xFFFFFF, using: &chance))
             let amount = Double.random(in: 0...1, using: &chance)
+            guard index % SeededChance.parts.count == part else { continue }
             let made = PaletteMaker.make(from: Blend(color), amount: amount)
             #expect(problems(made.palette) == [], "from \(String(color.hex, radix: 16)) with \(amount)")
         }
@@ -54,6 +56,8 @@ import Testing
 
 /// The same numbers in every run.
 struct SeededChance: RandomNumberGenerator {
+    /// A test with many cases by chance runs them in parts beside each other: each part draws all, and looks at its own.
+    static let parts = 0..<8
     private var state: UInt64
     init(seed: UInt64) { state = seed }
     mutating func next() -> UInt64 {

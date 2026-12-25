@@ -1,4 +1,5 @@
 import AppKit
+import PictureMaths
 import SelancarEngine
 import Testing
 
@@ -139,31 +140,20 @@ nonisolated struct Film {
         else { return nil }
         paper.interpolationQuality = .medium
         paper.draw(picture, in: CGRect(x: 0, y: 0, width: columns, height: rows))
-        return (0..<columns * rows).map {
-            SIMD4(Float(bytes[$0 * 4]), Float(bytes[$0 * 4 + 1]), Float(bytes[$0 * 4 + 2]), Float(bytes[$0 * 4 + 3])) / 255
-        }
+        return PictureMaths.squares(of: bytes)
     }
 
     nonisolated static func difference(_ one: SIMD4<Float>, _ two: SIMD4<Float>) -> Float {
-        let far = one - two
-        return max(abs(far.x), abs(far.y), abs(far.z), abs(far.w))
+        PictureMaths.difference(one, two)
     }
+
+    private var maths: PictureMaths { PictureMaths(columns: columns, rows: rows, square: square) }
 
     /// Squares of a picture for which something holds, as the rectangle around them, and how many.
     nonisolated func area(
         in part: CGRect? = nil, without hidden: [CGRect] = [], where holds: (Int) -> Bool
     ) -> (frame: CGRect, count: Int) {
-        var frame = CGRect.null, count = 0
-        for index in 0..<columns * rows {
-            let place = CGRect(
-                x: CGFloat(index % columns) * square, y: CGFloat(index / columns) * square, width: square,
-                height: square)
-            if let part, !part.contains(place) { continue }
-            if hidden.contains(where: { $0.intersects(place) }) || !holds(index) { continue }
-            frame = frame.union(place)
-            count += 1
-        }
-        return (frame, count)
+        maths.area(in: part, without: hidden, where: holds)
     }
 
     /// Pictures that are neither how it was nor how it ends. For what has to be there at once.
@@ -171,7 +161,7 @@ nonisolated struct Film {
         guard let first = pictures.first, let last = pictures.last else { return ["no pictures"] }
         return pictures.compactMap { picture in
             func far(_ other: Picture) -> (frame: CGRect, count: Int) {
-                self.area(in: part, without: hidden) { Self.difference(picture.squares[$0], other.squares[$0]) > tolerance }
+                maths.apart(picture.squares, other.squares, by: tolerance, in: part, without: hidden)
             }
             let fromFirst = far(first), fromLast = far(last)
             guard fromFirst.count > 2, fromLast.count > 2 else { return nil }
@@ -181,21 +171,9 @@ nonisolated struct Film {
 
     /// The same pictures with larger squares, in which words are only a shade of gray.
     func coarse(_ factor: Int) -> Film {
-        let wide = columns / factor, high = rows / factor
-        let pictures = pictures.map { picture in
-            Picture(
-                time: picture.time,
-                squares: (0..<wide * high).map { index in
-                    var sum = SIMD4<Float>.zero
-                    for x in 0..<factor {
-                        for y in 0..<factor {
-                            sum += picture.squares[(index / wide * factor + y) * columns + index % wide * factor + x]
-                        }
-                    }
-                    return sum / Float(factor * factor)
-                })
-        }
-        return Film(pictures: pictures, columns: wide, rows: high, square: square * CGFloat(factor))
+        Film(
+            pictures: pictures.map { Picture(time: $0.time, squares: maths.coarse($0.squares, factor)) },
+            columns: columns / factor, rows: rows / factor, square: square * CGFloat(factor))
     }
 
     /// Squares that are for a moment lighter or darker than both before and after. In something that only fades or changes
@@ -203,11 +181,8 @@ nonisolated struct Film {
     func flashes(in part: CGRect? = nil, without hidden: [CGRect] = [], tolerance: Float = 0.08) -> [String] {
         guard let first = pictures.first, let last = pictures.last else { return ["no pictures"] }
         return pictures.compactMap { picture in
-            let found = area(in: part, without: hidden) { index in
-                let (now, before, after) = (picture.squares[index], first.squares[index], last.squares[index])
-                let low = pointwiseMin(before, after) - tolerance, high = pointwiseMax(before, after) + tolerance
-                return any(now .< low) || any(now .> high)
-            }
+            let found = maths.outside(
+                picture.squares, before: first.squares, after: last.squares, by: tolerance, in: part, without: hidden)
             guard found.count > 2 else { return nil }
             return "\(Int(picture.time * 1000)) ms: \(found.count) squares in \(found.frame)"
         }
