@@ -15,6 +15,8 @@ final class SnapshotView: NSView {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
+    var hasPicture: Bool { !isHidden && still.layer?.contents != nil }
+
     override var isFlipped: Bool { true }
 
     override func hitTest(_ point: NSPoint) -> NSView? { nil }

@@ -16,6 +16,20 @@ final class PagesView: NSView {
     private(set) var area: CGRect = .zero
     private var isPreviewed = false
 
+    /// Where a page is in the window, and its own color.
+    struct Place {
+        var tab: TabID
+        var frame: CGRect
+        var ground: NSColor?
+    }
+    var places: [Place] { hosts.compactMap(\.place) }
+    /// How a page looked until it got a new size, see `keepsOld`.
+    var oldPicture: (CGImage, TabID) -> Void = { _, _ in }
+    /// The sidebar or the panel slides over a part of the pages that goes away.
+    var keepsOld = false
+    /// Something in view is not drawn at its size yet.
+    var isFitting: Bool { hosts.contains { !$0.isHidden && $0.isFitting } }
+
     init(shell: ShellModel) {
         self.shell = shell
         hosts = [PageHostView(shell: shell)]
@@ -92,7 +106,8 @@ final class PagesView: NSView {
                 layout.view == .chat && id != nil && shell.pictured == id || id.map(shell.pagesTogether.contains) == true
             host.arrange(
                 tab: id, page: isPictured ? nil : shell.tab?.page, frame: area, rest: layout.pageRest,
-                offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start, movement)
+                offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start,
+                keepsOld: keepsOld, movement)
             host.setPlace(
                 layout.hasCards && layout.view == .page ? .card : .sheet, with: movement.spring)
             // The toolbar has its address now, in the same place.
@@ -118,7 +133,7 @@ final class PagesView: NSView {
             host.bar.alphaValue = 1
             host.arrange(
                 tab: id, page: shell.pagesTogether.contains(id) ? nil : store.models[id]?.page, frame: frame, rest: frame.size,
-                isHidden: false, isFit && !wasHere ? .none : movement)
+                isHidden: false, keepsOld: keepsOld, isFit && !wasHere ? .none : movement)
             host.setPlace(.card, with: movement.spring)
             if let bar = bars[id] {
                 host.bar.arrange(bar, isActive: id == store.activeID, with: movement.spring)

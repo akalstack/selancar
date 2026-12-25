@@ -571,6 +571,14 @@ public struct ShellLayout: Equatable, Sendable {
         assistantPanel.offsetBy(dx: hasPanel || !slidesOut ? 0 : panelTravel, dy: 0)
     }
 
+    /// What is left between the sidebar and the panel, with the empty space beside each. Closed, they wait outside the
+    /// window, and this reaches to its edge.
+    public var betweenPanels: CGRect {
+        let start = side == .left ? sidebar.maxX + Self.margin : 0
+        let end = min(list().minX, side == .right ? sidebar.minX : .infinity) - Self.margin
+        return CGRect(x: start, y: 0, width: max(0, end - start), height: window.height)
+    }
+
     /// The page of an extension has the same place as the chat and the list.
     public func extensionPanel(slidesOut: Bool = true) -> CGRect { list(slidesOut: slidesOut) }
 

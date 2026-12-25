@@ -175,6 +175,97 @@ extension AppTests {
             }
         }
 
+        // MARK: The sidebar and the panel beside a page, a new tab and a full chat
+
+        /// The owner on 2026-12-25: "it has some black or empty space about page since page is instantly resized but the task
+        /// still animated". The ground of the window is one loud color here, and is never seen but in the thin gaps.
+        @Test(arguments: [NSAppearance.Name.aqua, .darkAqua], ["a page", "a new tab", "a full chat"])
+        func `no bare ground is seen while the sidebar or the panel opens and closes`(
+            _ look: NSAppearance.Name, _ beside: String
+        ) async throws {
+            window.appearance = NSAppearance(named: look)
+            shell.look.set(.vertical)
+            switch beside {
+            case "a page": _ = await page("reef")
+            case "a new tab": _ = store.openNewTab(from: .keyboard)
+            default:
+                await pageAndChat()
+                shell.showFullChat(from: .keyboard)
+            }
+            await window.rest()
+            let stage = window.stage, loud = NSView(frame: stage.bounds)
+            loud.wantsLayer = true
+            loud.layer?.backgroundColor = NSColor(srgbRed: 1, green: 0, blue: 1, alpha: 1).cgColor
+            stage.addSubview(loud)
+            CATransaction.flush()
+            try await Task.sleep(for: .milliseconds(60))
+            let covered = try #require(Film.now(of: window)), ground = covered.pictures[0].squares[covered.columns * 50 + 70]
+            stage.addSubview(loud, positioned: .below, relativeTo: stage.oldSheet)
+            await window.rest()
+
+            func bare(_ film: Film) -> [String] {
+                film.pictures.compactMap { picture in
+                    let seen = film.area { Film.difference(picture.squares[$0], ground) < 0.1 }
+                    return seen.count == 0 ? nil : "\(Int(picture.time * 1000)) ms: \(seen.count) squares in \(seen.frame)"
+                }
+            }
+            let list = { shell.isListOpen ? shell.closeList(from: .pointer) : shell.openList(from: .pointer) }
+            let sidebar = { shell.toggleSidebar(from: .pointer) }
+            for (name, move) in [("the list", list), ("the sidebar", sidebar)] {
+                for way in ["there", "back"] {
+                    let film = try await Film.take(of: window, seconds: 0.5) { move() }
+                    #expect(film.pictures.count > 12)
+                    #expect(bare(film) == [], "\(name), \(way), beside \(beside)")
+                    await window.rest()
+                }
+                let film = try await Film.take(of: window, seconds: 0.7) {
+                    for pause in [30, 60, 20, 90, 45, 0] {
+                        move()
+                        try await Task.sleep(for: .milliseconds(pause))
+                    }
+                }
+                #expect(bare(film) == [], "\(name), quickly, beside \(beside)")
+                await window.rest()
+                #expect(stage.oldSheet.isHidden)
+            }
+        }
+
+        @Test func `the old picture of the page stays until the panel is over it`() async throws {
+            let id = await page("reef")
+            shell.toggleAssistant(from: .pointer)
+            try await until("the old picture") { window.stage.oldSheet.pictured == [id] }
+            await window.rest()
+            #expect(window.stage.oldSheet.isHidden && window.stage.oldSheet.pictured.isEmpty)
+        }
+
+        /// The logo and the input go together, one way, from where they were.
+        @Test func `a new tab makes room for the list without a jump`() async throws {
+            _ = store.openNewTab(from: .keyboard)
+            await window.rest()
+            let stage = window.stage, logo = try #require(all(LogoLayerView.self).first)
+            func middles() -> (logo: CGFloat, input: CGFloat)? {
+                guard let whole = stage.layer?.presentation(), let layer = logo.layer?.presentation() else { return nil }
+                return (whole.convert(layer.bounds, from: layer).midX, stage.input.frameOnScreen.midX)
+            }
+            for opens in [true, false] {
+                CATransaction.flush()
+                let before = try #require(middles())
+                if opens { shell.openList(from: .pointer) } else { shell.closeList(from: .pointer) }
+                var seen: [(logo: CGFloat, input: CGFloat)] = []
+                let start = ContinuousClock.now
+                while start.duration(to: .now) < .milliseconds(240) {
+                    CATransaction.flush()
+                    if let now = middles() { seen.append(now) }
+                    try await Task.sleep(for: .milliseconds(8))
+                }
+                await window.rest()
+                #expect(seen.allSatisfy { abs($0.logo - $0.input) < 1 }, "they go together")
+                let way = seen.map(\.input), end = layout.input(height: shell.inputHeight).midX
+                #expect(way.contains { abs($0 - before.input) > 5 && abs($0 - end) > 5 }, "they are on their way")
+                #expect(way == (opens ? way.sorted(by: >) : way.sorted()), "one way, and no bounce")
+            }
+        }
+
         // MARK: Between a page and the full chat
 
         /// How far things are from the window's left side, at many moments of a movement.
