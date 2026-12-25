@@ -15,7 +15,7 @@ struct OtherAppsTests {
                 home: folder.appending(path: "home"), copies: folder.appending(path: "before"),
                 helper: "/Applications/Selancar.app/Contents/Helpers/selancar-mcp")
         }
-        let pass = "/Users/ann/made up/1.json"
+        let pass = "/private/made up/1.json"
 
         init(_ files: [String: String] = [:]) throws {
             for (name, text) in files {
