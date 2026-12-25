@@ -109,7 +109,7 @@ final class ChatSurface: SurfaceView {
             view.fill(CGRect(origin: CGPoint(x: -shift.x, y: -shift.y), size: layout.window))
         }
         // Beside a page it is a sheet of its own. Full it is the lower part of the one with the toolbar.
-        let isInSheet = layout.view != .page && layout.tabs == .vertical
+        let isInSheet = layout.view != .page
         corners = isInSheet ? .lower : .all
         border = isInSheet ? nil : Theme.sheetEdge
         fade(to: layout.view == .start || (!slides && !isShown) ? 0 : 1, over: chatFade(layout, spring, fades))
@@ -237,7 +237,7 @@ final class ChatSurface: SurfaceView {
         self.cover = cover
         cover.mask.frame = CGRect(origin: CGPoint(x: -place.minX, y: -place.minY), size: layout.window)
         cover.body.cornerRadius = shell.space.look.style.radius(radius)
-        cover.body.maskedCorners = layout.tabs == .vertical ? .lower : .all
+        cover.body.maskedCorners = .lower
         cover.head.cornerRadius = cover.body.cornerRadius
         // It reaches a little below the round corners of what it stands on.
         cover.head.frame = CGRect(x: panel.minX, y: panel.minY, width: panel.width, height: full.card.minY - panel.minY + radius)

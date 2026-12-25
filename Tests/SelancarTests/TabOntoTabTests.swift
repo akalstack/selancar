@@ -12,11 +12,19 @@ extension AppTests {
         private var store: BrowserStore { shell.store }
         private var stage: StageView { window.stage }
 
-        init() { (shell, window) = testWindow() }
+        /// Presses are only understood while the app looks at its events, as it always does when it runs.
+        private let pointer: RealPointer
+        init() {
+            (shell, window) = testWindow()
+            pointer = RealPointer(in: window)
+        }
 
         private func open(_ count: Int) async -> [TabID] {
+            let first = store.tabs.tabs.map(\.id)
             let ids = (0..<count).map { store.open(URL(string: "https://site\($0).example/")!, from: .keyboard) }
             store.select(ids[0], from: .keyboard)
+            // The new tab every window begins with is not a part of this.
+            first.forEach { store.close($0, from: .keyboard) }
             await window.rest()
             return ids
         }
@@ -30,24 +38,21 @@ extension AppTests {
                 y: list.y + frame.minY + frame.height * (isVertical ? part : 0.5))
         }
 
-        private func mouse(_ type: NSEvent.EventType, _ point: CGPoint) throws {
-            let event = try #require(
-                NSEvent.mouseEvent(
-                    with: type, location: stage.convert(point, to: nil), modifierFlags: [],
-                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
-                    eventNumber: 0, clickCount: 1, pressure: 1))
-            window.sendEvent(event)
+        private func mouse(_ type: NSEvent.EventType, _ point: CGPoint) async throws {
+            MotionBench.mouse(type, point, in: window)
+            // No hand is quicker, and SwiftUI on macOS 27 does not count a press that is over in the same moment.
+            if type != .leftMouseUp { try await Task.sleep(for: .milliseconds(30)) }
         }
 
         /// Takes a tab to a place in small steps, as a hand that aims.
         private func carry(_ id: TabID, to end: CGPoint) async throws {
             let start = try point(id)
-            try mouse(.leftMouseDown, start)
+            try await mouse(.leftMouseDown, start)
             let steps = max(4, Int(hypot(end.x - start.x, end.y - start.y) / 3))
             for step in 1...steps {
                 let part = CGFloat(step) / CGFloat(steps)
                 let place = CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part)
-                try mouse(.leftMouseDragged, place)
+                try await mouse(.leftMouseDragged, place)
                 try await Task.sleep(for: .milliseconds(24))
             }
         }
@@ -66,7 +71,7 @@ extension AppTests {
             try await carry(ids[1], to: place)
             try await untilLit()
             #expect(store.tabs.split(of: ids[2]) == nil && store.tabs.isArranged(like: order), "not before letting go")
-            try mouse(.leftMouseUp, place)
+            try await mouse(.leftMouseUp, place)
             await window.rest()
             #expect(store.tabs.split(of: ids[1])?.panes == [ids[2], ids[1]])
             #expect(store.tabs.activeID == ids[1] && stage.pages.split?.panes.count == 2)
@@ -82,7 +87,7 @@ extension AppTests {
             try await carry(ids[1], to: place)
             try await untilLit()
             shell.cancelHold?()
-            try mouse(.leftMouseUp, place)
+            try await mouse(.leftMouseUp, place)
             await window.rest()
             #expect(store.tabs.tabs.map(\.id) == ids && store.tabs.split(of: ids[2]) == nil)
             #expect(store.tabs.activeID == ids[0] && shell.notice == nil)
@@ -95,7 +100,7 @@ extension AppTests {
             let place = try point(ids[1])
             try await carry(ids[5], to: place)
             try await until("the reason") { shell.labels.isShown && shell.labels.label.text == ShellModel.tooMany }
-            try mouse(.leftMouseUp, place)
+            try await mouse(.leftMouseUp, place)
             await window.rest()
             #expect(store.tabs.split(of: ids[1])?.panes.count == 4 && !shell.labels.isShown)
         }
@@ -105,19 +110,19 @@ extension AppTests {
             shell.openSideBySide([ids[0], ids[1]], from: .keyboard)
             await window.rest()
             let start = try point(ids[1]), end = CGPoint(x: start.x, y: start.y + 90)
-            try mouse(.leftMouseDown, start)
+            try await mouse(.leftMouseDown, start)
             // Longer than the hand has to be still. Nothing on screen says when that is over.
             try await Task.sleep(for: .seconds(TabAim.pause * 2))
-            try mouse(.leftMouseDragged, end)
+            try await mouse(.leftMouseDragged, end)
             #expect(store.tabs.split(of: ids[1]) == nil)
             shell.cancelHold?()
-            try mouse(.leftMouseUp, end)
+            try await mouse(.leftMouseUp, end)
             await window.rest()
             #expect(store.tabs.split(of: ids[1]) != nil, "Escape puts it back")
 
-            try mouse(.leftMouseDown, start)
-            try mouse(.leftMouseDragged, end)
-            try mouse(.leftMouseUp, end)
+            try await mouse(.leftMouseDown, start)
+            try await mouse(.leftMouseDragged, end)
+            try await mouse(.leftMouseUp, end)
             await window.rest()
             #expect(store.tabs.split(of: ids[1])?.panes == [ids[0], ids[1]])
         }
@@ -131,11 +136,11 @@ extension AppTests {
             let corner = CGPoint(
                 x: stage.tabs.frame.minX + row.maxX - 2, y: stage.tabs.frame.minY + row.minY + 3)
             defer { window.pretendPointer = nil }
-            MotionBench.hover(corner, in: window)
+            await pointer.move(to: corner)
             for left in [5, 4, 3] {
                 await window.rest()
-                try mouse(.leftMouseDown, corner)
-                try mouse(.leftMouseUp, corner)
+                try await mouse(.leftMouseDown, corner)
+                try await mouse(.leftMouseUp, corner)
                 try await until("one tab less") { store.tabs.tabs.count == left }
             }
             #expect(store.tabs.tabs.map(\.id) == [ids[0], ids[4], ids[5]] && store.tabs.activeID == ids[0])
@@ -149,13 +154,13 @@ extension AppTests {
                 try #require(TabArea.arrangement(for: shell).frames(store.outline).tabs[id])
             }
             let row = try frame(ids[2])
-            let cross = CGPoint(x: stage.tabs.frame.minX + row.minX + 8, y: stage.tabs.frame.minY + row.midY)
+            let cross = CGPoint(x: stage.tabs.frame.minX + row.maxX - 19, y: stage.tabs.frame.minY + row.midY)
             defer { window.pretendPointer = nil }
-            MotionBench.hover(cross, in: window)
+            await pointer.move(to: cross)
             for left in [7, 6] {
                 await window.rest()
-                try mouse(.leftMouseDown, cross)
-                try mouse(.leftMouseUp, cross)
+                try await mouse(.leftMouseDown, cross)
+                try await mouse(.leftMouseUp, cross)
                 try await until("one tab less") { store.tabs.tabs.count == left }
             }
             #expect(try frame(ids[4]) == row)

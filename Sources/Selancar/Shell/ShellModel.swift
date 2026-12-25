@@ -191,6 +191,8 @@ final class ShellModel {
 
     /// Set by the stage. Tabs on top share this width.
     var windowWidth: CGFloat = 0
+    /// The gradient of a theme goes over all of it.
+    var windowHeight: CGFloat = 0
     /// The toolbar has the color of the page in view. Nil as the theme has it. The stage knows when that page is seen.
     var toolbarTint: Shade?
     var isFullScreen = false { didSet { if isFullScreen != oldValue { stage?.arrange(nil) } } }
@@ -428,6 +430,7 @@ final class ShellModel {
         }
         layout.playerHeight = layout.isSidebarShown && !media.isPanelOpen ? media.closedHeight : 0
         layout.endButtons = endButtons
+        layout.tabBadgeWidth = tabBadgeWidth
         layout.hasMediaButton = !media.rows.isEmpty && !layout.isSidebarOpen
         return layout
     }
@@ -444,7 +447,9 @@ final class ShellModel {
     }
 
     /// How many places the profiles take there, or the sign of a private window, which has a word too.
-    var letters: Int { space.isPrivate ? SpaceBadge.privatePlaces : toolbarProfiles.count }
+    var letters: Int {
+        look.tabs == .horizontal ? 0 : space.isPrivate ? SpaceBadge.privatePlaces : toolbarProfiles.count
+    }
 
     /// A download or an update shows its button at any time, also when nothing else moves.
     func makeRoomForButtons() { stage?.arrange(motion.layerSpring(.makeRoom)) }

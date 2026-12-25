@@ -58,7 +58,10 @@ extension AppTests {
         private func said(_ limit: Int) async throws -> String {
             let all = try JSONSerialization.jsonObject(with: Data(try await ai.seen().utf8)) as? [[String: Any]] ?? []
             let messages = all.last?["messages"] as? [[String: Any]] ?? []
-            return String(messages.dropFirst().map { "\($0["role"] ?? ""): \($0["content"] ?? "") \($0["tool_calls"] ?? "")" }.joined(separator: "\n").suffix(limit))
+            return String(
+                messages.dropFirst().map { "\($0["role"] ?? ""): \($0["content"] ?? "") \($0["tool_calls"] ?? "")" }.joined(
+                    separator: "\n"
+                ).suffix(limit))
         }
 
         private func done() async throws { try await until("the end") { shell.chat?.isRunning == false } }
@@ -172,7 +175,7 @@ extension AppTests {
             try await ask("Buy the wax")
             try await until("the question") { chat.needsAnswer }
             let rows = try #require(chat.turns.last).entries.map(\.id)
-            let row = try #require(acts.now.row(in: chat.id, rows: rows, takesLost: false))
+            let row = try #require(acts.now.row(in: chat.id, rows: rows, isNewest: true))
             #expect(row < rows.last!, "above the question")
             // It holds nothing up: the question can be answered, and Stop works.
             shell.stopAnswer()

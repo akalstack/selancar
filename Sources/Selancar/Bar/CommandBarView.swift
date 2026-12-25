@@ -87,8 +87,7 @@ struct CommandBarView: View {
             }
         } surface: { progress, shape in
             BarSurface(
-                shape: shape, progress: progress, isHovering: bar.isPointedAt, isAddress: isAddress,
-                isOnSheet: shell.barPlace == nil)
+                shape: shape, progress: progress, isHovering: bar.isPointedAt, isAddress: isAddress)
         }
         .animation(motion.move(.commandBarResults), value: open.height)
         // Another tab is there at once, also when it puts the bar elsewhere.

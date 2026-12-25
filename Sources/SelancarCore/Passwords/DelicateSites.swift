@@ -17,7 +17,8 @@ public enum DelicateSites {
         }
     }
 
-    static let all = Set([money, mail, accounts, companies].flatMap { $0.split(whereSeparator: \.isWhitespace).map(String.init) })
+    static let all = Set(
+        [money, mail, accounts, companies].flatMap { $0.split(whereSeparator: \.isWhitespace).map(String.init) })
 
     /// Banks, payment, trading and taxes. Only banks get an address that ends in ".bank".
     private static let money = """

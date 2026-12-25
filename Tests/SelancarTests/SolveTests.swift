@@ -66,7 +66,9 @@ extension AppTests {
             #expect(view.isDescendant(of: panel) && view.frame.size == size, "the site sees no other window")
             #expect(shell.store.activeID == mine && shell.store.activePage?.engine.view.frame == before)
             // The button stands at the left edge of a wide page.
-            try await until("the place of the button", sees: { "\((try? checks.items) as Any)" }) { (try? self.checks)?.items.first?.place != nil }
+            try await until("the place of the button", sees: { "\((try? checks.items) as Any)" }) {
+                (try? self.checks)?.items.first?.place != nil
+            }
             await window.rest()
             let place = try #require(try checks.items.first?.place)
             let hole = try #require(view.superview)
@@ -96,7 +98,12 @@ extension AppTests {
             let item = try #require(try checks.items.first)
             try checks.solve(item.chat, in: shell)
             try checks.skip()
-            try await until("the end", sees: { "\((try? checks.openID) as Any) \((try? checks.items) as Any) \(shell.chat?.entries.map(\.content) as Any)" }) { shell.chat?.isRunning == false }
+            try await until(
+                "the end",
+                sees: {
+                    "\((try? checks.openID) as Any) \((try? checks.items) as Any) \(shell.chat?.entries.map(\.content) as Any)"
+                }
+            ) { shell.chat?.isRunning == false }
             #expect(panel == nil)
             #expect(try await ai.seen().contains("Do not try this site again"))
             await shell.profile.end()

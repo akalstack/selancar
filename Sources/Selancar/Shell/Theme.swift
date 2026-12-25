@@ -44,7 +44,6 @@ enum Theme {
     /// The address bar while nobody uses it, on the frame of the window.
     static let bar = ThemeColor(.bar)
     static let barHover = ThemeColor(.barHover)
-    static func barHover(onSheet: Bool) -> ThemeColor { onSheet ? hover : barHover }
     static let hairline = ThemeColor(.hairline)
     /// Around every surface with Increase Contrast.
     static let strongEdge = ThemeColor(.strongEdge)
@@ -136,7 +135,7 @@ enum Theme {
     }
 
     /// The sheets on the ground of the window: the sidebar, the page with its toolbar, the AI panel.
-    static let sheetRadius: CGFloat = 14
+    static let sheetRadius = Corner.sheet
     /// What lies in a sheet with the same space around it follows its corners: buttons, tabs, the address, cards.
     static let buttonRadius = Corner.radius(in: sheetRadius)
     /// Where macOS lets the cards of a form begin. What stands below a form begins and ends there too.

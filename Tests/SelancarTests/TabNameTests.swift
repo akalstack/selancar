@@ -15,7 +15,9 @@ extension AppTests {
             shell.look.set(TabLayout.vertical)
             _ = await page("reef")
             let id = await page("bay")
-            func tile() -> CGRect? { TabArea.arrangement(for: shell).frames(store.outline).emptyTile }
+            func tile() -> CGRect? {
+                (TabArea.arrangement(for: shell) as? VerticalTabArrangement)?.pinPlace(store.outline, held: [])?.tile
+            }
             #expect(tile() != nil && !shell.look.knowsPins)
             store.setPinned(true, [id], from: .keyboard)
             try await until("the hint has done its work") { shell.look.knowsPins }
@@ -56,6 +58,9 @@ extension AppTests {
             _ layout: TabLayout, _ side: NSAppearance.Name
         ) async throws {
             shell.look.set(layout)
+            // On the color of a page the open one may need light letters instead of dark ones.
+            shell.look.setTakesPageColor(false)
+            defer { shell.look.setTakesPageColor(true) }
             window.appearance = NSAppearance(named: side)
             let first = await page("a-reef-with-a-long-name-that-has-to-end-somewhere"), second = await page("bay")
             store.select(second, from: .keyboard)
@@ -122,7 +127,7 @@ extension AppTests {
             shell.look.setTakesPageColor(true)
             #expect(shell.toolbarTint != nil)
             shell.look.set(TabLayout.horizontal)
-            #expect(shell.toolbarTint == nil, "the tabs are between the two")
+            #expect(isNear(shell.toolbarTint, reefColor), "tabs on top lie above the toolbar, so nothing is between the two")
             shell.look.set(TabLayout.vertical)
         }
 

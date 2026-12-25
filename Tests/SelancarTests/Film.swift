@@ -56,6 +56,10 @@ final class PaintedPage: BlankPage {
             layer?.contents = painted()
         }
         var ground: NSColor {
+            if name == "black" || name == "white" {
+                return NSColor(
+                    srgbRed: name == "white" ? 1 : 0, green: name == "white" ? 1 : 0, blue: name == "white" ? 1 : 0, alpha: 1)
+            }
             let hue = CGFloat(name.utf8.reduce(7) { ($0 * 31 + Int($1)) % 100 }) / 100
             return NSColor(hue: hue, saturation: 0.25, brightness: 0.95, alpha: 1)
         }

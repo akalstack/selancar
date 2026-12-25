@@ -8,6 +8,8 @@ public struct PaneBar: Sendable {
     public let frame: CGRect
     /// It is a part of the toolbar. The others stand between two pages.
     public let isOnTop: Bool
+    /// Of the toolbar, in the window.
+    private let toolbarMiddle: CGFloat
     public private(set) var buttons: [ToolbarButton]
     public private(set) var hasFold: Bool, hasClose = true, hasMenu = true
 
@@ -28,10 +30,10 @@ public struct PaneBar: Sendable {
     ///   - canFold: Another page is open, so this one can be folded.
     ///   - meets: Whether another bar is beside it, at its left and right.
     init(
-        frame: CGRect, isOnTop: Bool, buttons wanted: [ToolbarButton], canFold: Bool = true,
+        frame: CGRect, isOnTop: Bool, toolbarMiddle: CGFloat = 0, buttons wanted: [ToolbarButton], canFold: Bool = true,
         meets: (left: Bool, right: Bool) = (false, false)
     ) {
-        (self.frame, self.isOnTop, buttons, hasFold) = (frame, isOnTop, wanted, canFold)
+        (self.frame, self.isOnTop, self.toolbarMiddle, buttons, hasFold) = (frame, isOnTop, toolbarMiddle, wanted, canFold)
         // A narrow one needs the room for its address.
         let seam = frame.width < 300 ? 0 : Self.seam
         inset = (meets.left ? seam : 0, meets.right ? seam : 0)
@@ -46,7 +48,7 @@ public struct PaneBar: Sendable {
 
     // MARK: In the coordinates of the bar
 
-    private var rowMiddle: CGFloat { isOnTop ? ShellLayout.rowMiddle - frame.minY : 3 + ShellLayout.addressHeight / 2 }
+    private var rowMiddle: CGFloat { isOnTop ? toolbarMiddle - frame.minY : 3 + ShellLayout.addressHeight / 2 }
 
     private func row(_ x: CGFloat, _ count: Int) -> CGRect {
         CGRect(
@@ -98,7 +100,7 @@ extension ShellLayout {
                 return (
                     id,
                     PaneBar(
-                        frame: top[id] ?? below, isOnTop: top[id] != nil, buttons: paneButtons,
+                        frame: top[id] ?? below, isOnTop: top[id] != nil, toolbarMiddle: rowMiddle, buttons: paneButtons,
                         canFold: split.canFold(id),
                         meets: (pages.values.contains { $0.maxX <= page.minX }, pages.values.contains { $0.minX >= page.maxX }))
                 )
@@ -119,7 +121,9 @@ extension ShellLayout {
             left[index] = min(left[index], right[index] - least)
         }
         return columns.indices.map {
-            CGRect(x: left[$0], y: 0, width: max(0, right[$0] - left[$0]), height: Self.toolbarHeight)
+            CGRect(
+                x: left[$0], y: toolbarBottom - Self.toolbarHeight, width: max(0, right[$0] - left[$0]),
+                height: Self.toolbarHeight)
         }
     }
 }

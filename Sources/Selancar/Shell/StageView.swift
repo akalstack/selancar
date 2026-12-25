@@ -27,8 +27,7 @@ final class StageView: NSView, ShellStage {
     private var tail: HostView<AnyView>?
     /// Only with tabs on top.
     private let tabBar: TabBarView
-    private let navigationGround: NSView
-    private let actionGround: NSView
+    private let tabBadge: HostView<AnyView>
     let address: AddressBarView
     let addressHead: AddressHead
     private let extensions: NSView
@@ -37,6 +36,8 @@ final class StageView: NSView, ShellStage {
     private let sheet = SheetView()
     /// The upper part of that sheet, in the color of the page below it.
     private let tint = TintView(radius: Theme.sheetRadius)
+    /// With tabs on top one line goes around the open tab and the toolbar, also when the page gives them its color.
+    private let rim = SurfaceView(border: Theme.sheetEdge, radius: Theme.sheetRadius)
     /// That sheet and all that stands in the toolbar. They change as one picture between a page and the full chat.
     private let toolbar: StillView
     /// The same for the tabs, which stand there when they are on top.
@@ -123,17 +124,16 @@ final class StageView: NSView, ShellStage {
                 shell.toggleSidebar(from: .pointer)
             }, on: { [unowned shell] in shell.sidebarButtonPlace },
             tint: { [unowned shell] in shell.isSidebarBesideButton ? nil : shell.toolbarTint })
-        let onBar: () -> PicturePlace? = { [unowned shell] in shell.barPlace }
-        navigation = host(NavigationButtons(shell: shell), isCalm: true, on: onBar, tint: tinted)
+        navigation = host(NavigationButtons(shell: shell), isCalm: true, tint: tinted)
         tabBar = TabBarView(shell: shell)
-        navigationGround = host(BarGround(), on: onBar)
-        actionGround = host(BarGround(), on: onBar)
+        tabBadge = host(SpaceBadge(shell: shell), isCalm: true) { .bar }
+        tabBadge.movesWindow = false
         player = host(MediaPlayerView(shell: shell), isCalm: true)
-        mediaButton = host(MediaButton(shell: shell), on: onBar, tint: tinted)
-        keptButtons = host(KeptButtons(shell: shell), isCalm: true, on: onBar, tint: tinted)
+        mediaButton = host(MediaButton(shell: shell), tint: tinted)
+        keptButtons = host(KeptButtons(shell: shell), isCalm: true, tint: tinted)
         address = AddressBarView(shell: shell)
         addressHead = AddressHead(shell: shell)
-        extensions = host(ExtensionButtons(shell: shell), isCalm: true, on: onBar, tint: tinted)
+        extensions = host(ExtensionButtons(shell: shell), isCalm: true, tint: tinted)
         sidePanel = ExtensionPanelView(shell: shell)
         backdrop = StartBackdrop(shell.space.look)
         customizing = CustomizePanel(shell: shell)
@@ -146,10 +146,9 @@ final class StageView: NSView, ShellStage {
         sitePanel = host(SitePanelView(shell: shell).keepingPeopleSafe())
         labelArea = host(HoverLabelArea(labels: shell.labels))
         toolbar = StillView([
-            sheet, sheetGround, tint, tabBar, navigationGround, actionGround, navigation, mediaButton, keptButtons, address,
-            addressHead, extensions,
+            sheet, sheetGround, tint, rim, navigation, mediaButton, keptButtons, address, addressHead, extensions,
         ])
-        tabPlace = StillView([tabs])
+        tabPlace = StillView([tabBar, tabs, tabBadge])
         glanceArea = host(GlanceArea(shell: shell))
         super.init(frame: .zero)
         labelArea.clickArea = { .zero }
@@ -257,6 +256,7 @@ final class StageView: NSView, ShellStage {
         super.setFrameSize(newSize)
         guard newSize != layout.window else { return }
         shell.windowWidth = newSize.width
+        shell.windowHeight = newSize.height
         arrange(nil)
     }
 
@@ -674,10 +674,10 @@ final class StageView: NSView, ShellStage {
         panelEdge?.isHidden = !layout.hasPanel
         panelEdge?.move(to: layout.panelEdge, with: beside)
         [sidebar, sidebarGround, profileGlow].forEach { $0.isHidden = false }
-        barGlow.isHidden = layout.tabs == .vertical || shell.letters == 0
+        barGlow.isHidden = layout.tabs == .vertical || layout.tabBadgeWidth == 0
         barGlow.fill(
-            CGRect(x: 0, y: 0, width: min(bounds.width, layout.navigation.minX + 260), height: ShellLayout.toolbarHeight))
-        barGlow.stand(behind: layout.navigation.minX + ShellLayout.button / 2)
+            CGRect(x: 0, y: 0, width: min(bounds.width, layout.tabBadge.maxX + 220), height: ShellLayout.tabRow))
+        barGlow.stand(behind: layout.tabBadge.midX)
         profiles.isHidden = !layout.hasProfileRow || !(layout.isSidebarShown || old.isSidebarShown)
         sidebarEdge.isHidden = !layout.isSidebarShown
         sidebarEdge.move(to: layout.sidebarEdge, with: beside)
@@ -688,19 +688,18 @@ final class StageView: NSView, ShellStage {
         figure.move(to: layout.sidebar, with: spring)
         figure.isHidden = sidebar.isHidden
         barPicture.isHidden = layout.tabs == .vertical
-        barPicture.fill(CGRect(x: 0, y: 0, width: bounds.width, height: layout.card.minY))
+        barPicture.fill(CGRect(x: 0, y: 0, width: bounds.width, height: ShellLayout.tabRow + PictureGround.fade))
         let tradesTabs = tabsBefore != shell.look.tabs
         tabsBefore = shell.look.tabs
         // On top they get narrower one by one, inside a view that is as large as it will be.
         tabs.move(
             to: layout.tabArea(contentWidth: tabContentWidth), with: tradesTabs || layout.tabs == .horizontal ? nil : spring)
         profiles.move(to: layout.profileRow, with: tradesTabs ? nil : spring)
-        for (view, frame) in [
-            (tabBar, layout.tabBar), (navigationGround, layout.navigationGroup), (actionGround, layout.actionGroup),
-        ] as [(NSView, CGRect)] {
-            view.isHidden = layout.tabs == .vertical || frame.isEmpty
-            view.move(to: frame, with: beside)
-        }
+        if tradesTabs { (window as? BrowserWindow)?.fitTitleBar() }
+        tabBar.isHidden = layout.tabs == .vertical
+        tabBar.fill(layout.tabBar)
+        tabBadge.isHidden = layout.tabBadgeWidth == 0
+        tabBadge.fill(Self.reach(layout.tabBadge))
         arrangePlayer(from: old, with: tradesTabs ? nil : spring, beside: beside)
         // From the side to the top, or back.
         if tradesTabs, spring != nil { tabs.fadeIn(over: MotionToken.fade) }
@@ -730,16 +729,16 @@ final class StageView: NSView, ShellStage {
         }
 
         sheet.move(to: layout.sheet, with: beside)
-        // Tabs on top have no sheet around the page, and several pages lie on the ground there.
-        sheet.isHidden =
-            layout.tabs == .horizontal && !(layout.view == .start || staysNew || (layout.view == .chat && !layout.hasPage))
+        sheet.toolbarBottom = layout.toolbarBottom
+        sheet.border = layout.tabs == .vertical ? Theme.sheetEdge : nil
+        rim.isHidden = layout.tabs == .vertical
+        rim.move(to: layout.sheet, with: beside)
         sheetGround.move(to: layout.sheet, with: beside)
         sheetGround.keepGround(with: beside)
-        sheetGround.isHidden = sheet.isHidden
         tint.move(
             to: CGRect(
                 x: layout.sheet.minX, y: layout.sheet.minY, width: layout.sheet.width,
-                height: max(0, ShellLayout.toolbarHeight - layout.sheet.minY)), with: beside)
+                height: layout.toolbarOfSheet), with: beside)
         arrangeStart(from: old, with: beside)
         // From the live picture to the page itself, and back.
         let active = layout.view == .page ? shell.store.activeID : nil
@@ -1053,10 +1052,10 @@ final class StageView: NSView, ShellStage {
         }
     }
 
-    /// The toolbar has the color of the page right below it. With tabs on top those are in between, so there it keeps the
-    /// theme, and side by side each bar has the color of its own page.
+    /// The toolbar and the open tab on top have the color of the page right below. Side by side each bar has the color of
+    /// its own page, and the tab the one of the theme.
     func showTint() {
-        let isOne = layout.view == .page && layout.split == nil && layout.tabs == .vertical && newTab == nil
+        let isOne = layout.view == .page && layout.split == nil && newTab == nil
         let color = isOne ? shell.barColor(pages.tint) : nil
         if shell.toolbarTint != color { shell.toolbarTint = color }
         tint.color = color
@@ -1071,8 +1070,6 @@ final class StageView: NSView, ShellStage {
         addressHead.arrange(layout, with: layout.split == nil ? spring : nil)
         if (old.split == nil) != (layout.split == nil) {
             navigation.move(to: Self.reach(layout.navigation), with: nil)
-            navigationGround.move(to: layout.navigationGroup, with: nil)
-            navigationGround.isHidden = layout.tabs == .vertical || layout.navigationGroup.isEmpty
         }
         extensions.move(to: Self.reach(layout.extensionButtons), with: spring)
         extensions.isHidden = layout.visibleExtensions == 0
@@ -1095,15 +1092,15 @@ final class StageView: NSView, ShellStage {
         return holder.letGo(drops: drops)
     }
 
-    /// Where a page of a split view is taken out. Its bar is in the row above the tabs, so that one does not count.
+    /// Where a page of a split view is taken out. Its bar is right below the tabs, so that one does not count.
     func isOverTabList(_ point: CGPoint) -> Bool {
-        layout.tabs == .horizontal ? layout.tabBar.insetBy(dx: 0, dy: -2).contains(point) : isOverTabs(point)
+        layout.tabs == .horizontal ? point.y < ShellLayout.tabRow : isOverTabs(point)
     }
 
     func isOverTabs(_ point: CGPoint) -> Bool {
         switch layout.tabs {
         case .vertical: layout.isSidebarShown && layout.sidebar.insetBy(dx: -4, dy: -ShellLayout.margin).contains(point)
-        case .horizontal: point.y < layout.tabArea(contentWidth: 0).maxY + 8
+        case .horizontal: point.y < ShellLayout.tabRow + 16
         }
     }
 
@@ -1131,6 +1128,15 @@ final class StageView: NSView, ShellStage {
         start.fade(to: isShown ? 1 : 0, over: spring == nil ? nil : isShown ? 0.24 : 0.12)
         tabs.isHidden = false
     }
+
+    /// The open tab on top stands on the right corner of the sheet, which is square below it.
+    func tab(_ id: TabID, coversCorner covers: Bool) {
+        guard covers || cornerTab == id else { return }
+        cornerTab = covers ? id : nil
+        for view in [sheet, sheetGround, rim] { view.corners = covers ? .all.subtracting(.layerMaxXMinYCorner) : .all }
+        tint.corners = covers ? .layerMinXMinYCorner : .upper
+    }
+    private var cornerTab: TabID?
 
     private var tabContentWidth: CGFloat {
         guard layout.tabs == .horizontal else { return 0 }
@@ -1167,7 +1173,7 @@ final class StageView: NSView, ShellStage {
 
             let button = HostView(
                 rootView: AssistantButton(shell: shell).stageEnvironment(
-                    motion, shell.space.look, on: { [unowned shell] in shell.barPlace },
+                    motion, shell.space.look,
                     tint: { [unowned shell] in shell.hasPanel || shell.isExtensionOpen ? nil : shell.toolbarTint }))
             button.name = "AssistantButton"
             button.frame = Self.reach(layout.assistantButton)
@@ -1426,6 +1432,17 @@ final class WindowDragView: NSView {
     override func mouseDown(with event: NSEvent) {
         if event.clickCount == 2, folds(convert(event.locationInWindow, from: nil)) { return }
         (window as? BrowserWindow)?.lastEmptyClick = event.timestamp
-        if event.clickCount == 2 { window?.performZoom(nil) } else { window?.performDrag(with: event) }
+        event.clickCount == 2 ? window?.doTitleBarAction() : window?.performDrag(with: event)
+    }
+}
+
+extension NSWindow {
+    /// What two clicks in a title bar do, as it is chosen in System Settings.
+    func doTitleBarAction(_ choice: String? = UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick")) {
+        switch choice {
+        case "Minimize": performMiniaturize(nil)
+        case "None": break
+        default: performZoom(nil)
+        }
     }
 }

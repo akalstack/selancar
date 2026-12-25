@@ -21,6 +21,9 @@ final class HostView<Content: View>: NSHostingView<Content>, CatchesUp, FeelsPoi
     var clickAreas: (() -> [CGRect])?
     /// What it is called where work is counted.
     var name = "Host"
+    /// In the title bar macOS takes a drag for the window, unless a view says no.
+    var movesWindow = true
+    override var mouseDownCanMoveWindow: Bool { movesWindow && super.mouseDownCanMoveWindow }
 
     required init(rootView: Content) {
         super.init(rootView: rootView)
@@ -272,8 +275,9 @@ final class SheetView: SurfaceView {
     init() { super.init(fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius) }
     required init?(coder: NSCoder) { fatalError("Not used") }
 
+    var toolbarBottom: CGFloat = 0
     /// The empty space of the toolbar moves the window.
-    override func hitTest(_ point: NSPoint) -> NSView? { point.y < ShellLayout.toolbarHeight ? nil : super.hitTest(point) }
+    override func hitTest(_ point: NSPoint) -> NSView? { point.y < toolbarBottom ? nil : super.hitTest(point) }
 
     override func updateLayer() {
         super.updateLayer()

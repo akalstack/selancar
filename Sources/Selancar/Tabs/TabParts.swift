@@ -15,6 +15,8 @@ struct GroupHeading: View {
     let reach: EdgeReach
     @Environment(MotionSettings.self) private var motion
     @State private var isHovering = false
+    /// Around the label on top.
+    static let labelEdge: CGFloat = 4
 
     private var group: TabGroup? { shell.store.tabs[group: id] }
     private var mark: AgentMark? { shell.chats?.mark(in: id) }
@@ -23,20 +25,26 @@ struct GroupHeading: View {
         let _ = WorkCount.built("GroupHeading")
         let color = Theme.group(group?.color ?? .blue)
         HStack(spacing: isRow ? 8 : 6) {
-            Circle().fill(color).frame(width: 9, height: 9)
-                .frame(width: isRow ? 20 : 10)
-            if shell.store.renamedGroup == id {
+            if isRow { Circle().fill(color).frame(width: 9, height: 9).frame(width: 20) }
+            if !isRow, shell.store.renamedGroup != id {
+                // On top it is a small label in the color of the group.
+                HStack(spacing: 5) {
+                    Text(name).words(12, .semibold).lineLimit(1)
+                    if isFolded { Text("\(count)").words(11, .medium).monospacedDigit().fixedSize().opacity(0.85) }
+                }
+                .foregroundStyle(Theme.onAccent)
+                .padding(.horizontal, 8).frame(height: 20).background(Rounded(6).fill(color))
+                if isFolded, let mark { AgentMarkView(mark: mark, size: 12).transition(.opacity) }
+            } else if shell.store.renamedGroup == id {
                 NameField(name: group?.name ?? "") { shell.finishRenaming($0) }
             } else {
-                Text(name).words(isRow ? 12.5 : 12, .semibold).foregroundStyle(Theme.ink.opacity(0.86))
+                Text(name).words(12.5, .semibold).foregroundStyle(Theme.ink.opacity(0.86))
                     .lineLimit(1)
-                if isRow {
-                    Sign("chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.symbol)
-                        .rotationEffect(.degrees(isFolded ? 0 : 90))
-                        .animation(motion.move(.toggle), value: isFolded)
-                        .frame(width: 10).padding(.leading, -3)
-                    Spacer(minLength: 0)
-                }
+                Sign("chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.symbol)
+                    .rotationEffect(.degrees(isFolded ? 0 : 90))
+                    .animation(motion.move(.toggle), value: isFolded)
+                    .frame(width: 10).padding(.leading, -3)
+                Spacer(minLength: 0)
                 if isFolded, let mark { AgentMarkView(mark: mark, size: 12).transition(.opacity) }
                 if isFolded {
                     Text("\(count)").words(11, .medium).monospacedDigit().foregroundStyle(Theme.quiet)
@@ -44,7 +52,7 @@ struct GroupHeading: View {
                 }
             }
         }
-        .padding(.leading, isRow ? 9 : 10).padding(.trailing, 10)
+        .padding(.leading, isRow ? 9 : Self.labelEdge).padding(.trailing, isRow ? 10 : Self.labelEdge)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(
             Rounded(corner).fill(isHovering ? color.opacity(0.1) : .clear)
@@ -313,8 +321,6 @@ struct GroupMenu: View {
 }
 
 extension EnvironmentValues {
-    /// Of a tab and of what lies behind it. On top both are fully round.
+    /// Of a tab and of what lies behind it.
     @Entry var tabCorner: CGFloat = Theme.tabRadius
-    /// The tabs lie in the bar on top.
-    @Entry var hasTabBar = false
 }

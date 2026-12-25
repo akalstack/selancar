@@ -138,7 +138,9 @@ private struct ExtensionListRow: View {
     private func choice(_ access: ExtensionAccess, _ title: String) -> some View {
         let isChosen = access == button.access || (access == .reads && button.access == .readsAll)
         // In a menu macOS draws the check mark, and VoiceOver says it.
-        let isOn = Binding { isChosen } set: { _ in
+        let isOn = Binding {
+            isChosen
+        } set: { _ in
             guard !isChosen else { return }
             shell.extensions.set(access, of: button.id)
             didChange()

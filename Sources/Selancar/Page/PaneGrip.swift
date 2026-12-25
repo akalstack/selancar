@@ -13,13 +13,13 @@ final class PaneGripView: SurfaceView, ShapesPointer {
     private var watch: PointerWatch?
 
     init(
-        shell: ShellModel, pane: PaneModel, on place: @escaping () -> PicturePlace?, tint: @escaping () -> Shade?,
+        shell: ShellModel, pane: PaneModel, tint: @escaping () -> Shade?,
         showMenu: @escaping () -> Void
     ) {
         self.shell = shell
         self.pane = pane
         self.showMenu = showMenu
-        face = .of(PaneDots(pane: pane), shell.motion, shell.space.look, isCalm: true, on: place, tint: tint)
+        face = .of(PaneDots(pane: pane), shell.motion, shell.space.look, isCalm: true, tint: tint)
         drag = PaneDrag(shell: shell, pane: pane)
         super.init()
         addSubview(face)

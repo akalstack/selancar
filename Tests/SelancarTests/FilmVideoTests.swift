@@ -120,7 +120,8 @@ extension AppTests {
             for (time, color, other) in [(0.5, Self.red, Self.blue), (length - 0.3, Self.blue, Self.red)] {
                 let image = try await reader.image(at: CMTime(seconds: time, preferredTimescale: 600)).image
                 let (own, foreign) = (try share(of: color, in: image), try share(of: other, in: image))
-                #expect(own > 0.6 && foreign == 0, "\(own) and \(foreign) at \(time) of \(length), \(image.width)×\(image.height)")
+                #expect(
+                    own > 0.6 && foreign == 0, "\(own) and \(foreign) at \(time) of \(length), \(image.width)×\(image.height)")
             }
         }
 

@@ -6,6 +6,8 @@ Updated 2026-12-22. **Stage 0A is done, approved by the owner on 2026-12-22. Sta
 
 **In one line,** for the website and everywhere else (the owner, 2026-12-25): "The calm browser that works with your own AI. Free, open source."
 
+**The name stays Selancar** (the owner, 2026-12-25). People abroad do not know the word, so the website and the README say it once, near the top: "Selancar (se-lan-char), Indonesian for surfing."
+
 Selancar is an open source Mac browser from akalstack. It is simple like Dia, moves beautifully, and can use the AI already on your Mac.
 
 | Topic | Decision | Status |
@@ -359,7 +361,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - A dot on a letter shows that a task there needs an answer.
   - Six fit in the narrowest sidebar. With more, the last place is **…** with the rest. The one in view is always in the row.
   - The media player and the Continue card stand above the row. The tab list scrolls behind neither.
-  - **With tabs on top or a hidden sidebar** the letters stand at the left of the first row, with tabs on top before the first tab, up to three, and with more only the one in view with its list. While the sidebar shows the row, the toolbar has no letter, so there is never one thing twice.
+  - **With a hidden sidebar** the letters stand at the left of the first row, up to three, and with more only the one in view with its list. **With tabs on top** it is always one letter before the first tab, with the list of the others. While the sidebar shows the row, the toolbar has no letter, so there is never one thing twice.
   - The tabs change in place with a short fade. Nothing slides, because no finger moves it.
 - **Ways to switch:** a letter in the row, the command bar, the menu, a sideways swipe with two fingers on the sidebar, **Shift and the wheel of a mouse** there, or **Control-1** to **Control-9**. The shortcuts can be changed, because macOS can use the same ones for its desktops. With tabs on top there is no swipe.
   - **With a mouse** (the owner, 2026-12-25): Shift and one step of the wheel over the sidebar goes to the profile before or after, in the same direction as the swipe. The tabs slide over in about 0.2 seconds. One turn of the wheel is one profile: more steps count only after a short rest, so nobody lands two too far. A wheel that tilts sideways does the same without Shift, and a mouse with a touch surface follows the finger like a trackpad. Without Shift the wheel scrolls the list as always.
@@ -2197,6 +2199,9 @@ After Stage 4AK and before the one build at the end. See **At a glance** under P
 Belongs to the redesign, after its small fixes of 2026-12-25. See **Tabs on top**.
 
 - The two rows in their new order, the open tab joined to the toolbar and the page, and everything tabs can do today
+- **Above the AI panel** there is no toolbar to join. A tab that stands partly over the panel is joined as far as the sheet goes and hangs over beyond it. With hardly any of it over the sheet it is a round tab of its own
+
+All parts are built.
 
 **Pass when:** all of Stage 4U still works, except that the toolbar is now one row lower than with the sidebar; no line or gap shows between tab, toolbar and page, on normal and sharp screens, at every window width, while a page loads and changes its color; the open tab is told apart at once on black, white and colored pages, with every ready theme and in Increase Contrast; opening the AI panel moves no tab; the buttons of the window stand in the middle of the row, also in full screen and after leaving it; and a restart brings back tabs, groups and pins of the old layout.
 

@@ -10,10 +10,10 @@ struct FirstActTests {
         var first = FirstAct(isKnown: false)
         first.begins(in: one, after: 3)
         first.begins(in: one, after: 9)
-        #expect(first.row(in: one, rows: [1, 3, 4, 9], takesLost: false) == 3)
-        #expect(first.row(in: one, rows: [10, 11], takesLost: false) == nil, "not again with the next question")
-        #expect(first.row(in: one, rows: [10, 11], takesLost: true) == 10, "its row was removed")
-        #expect(first.row(in: two, rows: [1, 3], takesLost: true) == nil)
+        #expect(first.row(in: one, rows: [1, 3, 4, 9], isNewest: true) == 3)
+        #expect(first.row(in: one, rows: [10, 11], isNewest: true) == nil, "not again with the next question")
+        #expect(first.row(in: two, rows: [1, 3], isNewest: true) == nil)
+        #expect(first.row(in: one, rows: [1, 2, 4], isNewest: false) == 2, "its row became a part of another one")
     }
 
     @Test func `it is said in one chat, and never again once somebody read it`() {

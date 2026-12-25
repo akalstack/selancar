@@ -192,7 +192,9 @@ extension AppTests {
             let shell = try await start(), (_, model) = try await replay(in: shell)
             model.togglePlay()
             shell.store.select(try #require(pages("page/1", in: shell).first).id, from: .keyboard)
-            try await until("the film to stop", sees: { "\(shell.view) \(shell.store.activePage?.url?.path() ?? "")" }) { !model.isPlaying }
+            try await until("the film to stop", sees: { "\(shell.view) \(shell.store.activePage?.url?.path() ?? "")" }) {
+                !model.isPlaying
+            }
             await end()
         }
 

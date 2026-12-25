@@ -24,15 +24,14 @@ final class PaneBarView: SurfaceView {
     init(shell: ShellModel, pane: PaneModel) {
         self.shell = shell
         self.pane = pane
-        let place: () -> PicturePlace? = { [unowned shell] in pane.isOnTop ? shell.barPlace : nil }
         let tinted: () -> Shade? = { [unowned shell] in shell.tint(of: pane) }
         address = AddressBarView(shell: shell, pane: pane)
         navigation = .of(
-            PaneButtons(shell: shell, pane: pane), shell.motion, shell.space.look, isCalm: true, on: place, tint: tinted)
+            PaneButtons(shell: shell, pane: pane), shell.motion, shell.space.look, isCalm: true, tint: tinted)
         var showMenu: () -> Void = {}, showMenuAtGrip: () -> Void = {}
-        grip = PaneGripView(shell: shell, pane: pane, on: place, tint: tinted) { showMenuAtGrip() }
+        grip = PaneGripView(shell: shell, pane: pane, tint: tinted) { showMenuAtGrip() }
         end = .of(
-            PaneEnd(shell: shell, pane: pane) { showMenu() }, shell.motion, shell.space.look, isCalm: true, on: place,
+            PaneEnd(shell: shell, pane: pane) { showMenu() }, shell.motion, shell.space.look, isCalm: true,
             tint: tinted)
         drag = PaneDrag(shell: shell, pane: pane)
         super.init()
@@ -160,8 +159,8 @@ extension NSEvent {
 }
 
 extension ShellModel {
-    /// The color of the bar above one of several pages. With tabs on top the upper bars do not touch their pages.
-    func tint(of pane: PaneModel) -> Shade? { look.tabs == .horizontal && pane.isOnTop ? nil : barColor(pane.tint) }
+    /// The color of the bar above one of several pages.
+    func tint(of pane: PaneModel) -> Shade? { barColor(pane.tint) }
 
     /// As its address bar says it.
     func name(ofPage tab: TabID) -> String? { store.models[tab]?.page.map { AddressSite.name(of: $0, in: self) } }
@@ -225,7 +224,7 @@ private struct PaneButtons: View {
                 }
             }
         }
-        .modifier(PaneInk(shell: shell, pane: pane))
+        .modifier(PaneInk(pane: pane))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 
@@ -260,19 +259,16 @@ private struct PaneEnd: View {
                 }
             }
         }
-        .modifier(PaneInk(shell: shell, pane: pane))
+        .modifier(PaneInk(pane: pane))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
     }
 }
 
-/// Quieter beside the active page, and with tabs on top on the ground that all buttons have there.
+/// Quieter beside the active page.
 private struct PaneInk: ViewModifier {
-    let shell: ShellModel
     let pane: PaneModel
 
     func body(content: Content) -> some View {
-        content.opacity(pane.isActive ? 1 : Theme.presence(0.7)).background {
-            if pane.isOnTop, shell.barPlace != nil { BarGround() }
-        }
+        content.opacity(pane.isActive ? 1 : Theme.presence(0.7))
     }
 }

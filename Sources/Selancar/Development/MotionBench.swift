@@ -350,7 +350,7 @@ final class MotionBench {
         }
         await scene("Double click on empty toolbar space") { _ in
             let size = window.frame.size
-            let empty = CGPoint(x: layout.navigation.maxX + 20, y: 26)
+            let empty = CGPoint(x: layout.navigation.maxX + 20, y: layout.navigation.midY)
             for _ in 0..<2 {
                 for _ in 0..<2 { click(empty); await pause(0.06) }
                 await pause(0.9)

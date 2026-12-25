@@ -138,7 +138,7 @@ struct AnswerCardView: View {
     private static let column: CGFloat = 170
 
     private var comparison: some View {
-        ScrollView(.horizontal) {
+        FadingRow {
             Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 8) {
                 GridRow {
                     Text("")
@@ -171,7 +171,6 @@ struct AnswerCardView: View {
                 }
             }
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 
     private struct Cell: ViewModifier {

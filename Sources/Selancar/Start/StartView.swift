@@ -17,7 +17,7 @@ struct StartView: View {
             let layout = ShellLayout(
                 window: CGSize(width: card.size.width + ShellLayout.margin * 2, height: card.size.height + 60),
                 isSidebarOpen: false, isAssistantOpen: false, view: .start, hasPage: false)
-            let input = layout.input(height: shell.inputHeight).offsetBy(dx: -ShellLayout.margin, dy: -ShellLayout.toolbarHeight)
+            let input = layout.input(height: shell.inputHeight).offsetBy(dx: -ShellLayout.margin, dy: -layout.toolbarBottom)
             let tab = shell.space.look.look.newTab
             let isOnPicture = shell.space.look.picture(at: .newTab, side) != nil
             let isTyping = !(shell.tab?.input.isEmpty ?? true)
