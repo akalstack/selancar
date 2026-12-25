@@ -128,7 +128,7 @@ private struct TaskTabRow: View {
                     }
                     .frame(maxHeight: .infinity).contentShape(Rectangle())
                 }
-                .buttonStyle(PressStyle(scale: 0.985))
+                .buttonStyle(PressStyle(scale: 1))
                 .accessibilityLabel(tab.displayTitle)
                 .accessibilityHint(say("Shows the page"))
                 .accessibilityActions { menu }

@@ -5,6 +5,7 @@ import SwiftUI
 struct PressStyle: ButtonStyle {
     /// Missing where macOS draws a part of a form by itself.
     @Environment(MotionSettings.self) private var motion: MotionSettings?
+    /// 1 for a row with a name, which looks the same whatever happens to it.
     var scale: CGFloat = 0.9
     /// The corners of the ring that shows where the keyboard is.
     var radius: CGFloat = 8
@@ -15,7 +16,7 @@ struct PressStyle: ButtonStyle {
         let isPressed = configuration.isPressed
         configuration.label
             .scaleEffect(isPressed && motion?.effects != .reduced ? scale : 1)
-            .opacity(isPressed && motion?.effects == .reduced ? 0.6 : 1)
+            .opacity(isPressed && motion?.effects == .reduced && scale < 1 ? 0.6 : 1)
             .animation(motion?.move(isPressed ? .pressDown : .pressUp), value: isPressed)
             .contentShape(.focusEffect, Rounded(radius).inset(by: reach))
     }

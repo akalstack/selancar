@@ -116,7 +116,7 @@ Asked for by the owner on 2026-12-24. After opening `example.atlassian.net/brows
 ### New tab
 - The logo, one large centered input with **Add tabs** and the choice of AI, and a few features in a word each. No news, ads or lists of recent items; recent chats are in the chat history and the command bar.
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
-- **No greeting.** "Good evening. Where to?" was removed by the owner on 2026-12-23. The page starts with the logo, a little larger than before and close above the input, and the two sit as one group slightly above the middle. The text inside the input says what can be typed.
+- **No greeting.** "Good evening. Where to?" was removed by the owner on 2026-12-23. The page starts with the logo, a little larger than before and close above the input, and the two sit as one group above the middle, with about a third of the free room over them (measured against Dia on 2026-12-25, when the owner asked for it). The text inside the input says what can be typed.
 - **Below the input:** **Skills**, **Routines**, **Tasks** and **Gallery** as small buttons, asked for by the owner on 2026-12-25 instead of the icons of pinned sites, because the sidebar has those already. **Skills** opens the same list as "/", in the input of this tab. The others open where they always do. Only what works now is there, so without AI most of them are gone, and a narrow window shows only the symbols.
 - **Font:** titles in setup use the logo's font (Plus Jakarta Sans, medium). Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license.
 - **The logo stands still** (the owner, 2026-12-25: "remove the slow movement of the selancar icon on new tab i dont like it"). It is there with the page and does not tilt, float or arrive. It moves only in setup, once.
@@ -322,7 +322,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 
 - **In the same window:** the tabs, the page and the AI panel change to the other profile, just as they were left, also typed text and the reading position. A window shows one profile at a time, so sign-ins never mix.
 - **One click with the mouse** (the owner, 2026-12-24): all profiles stand as small colored letters in a row at the bottom of the sidebar, in the middle. A click switches at once, without a menu.
-  - The one in view has its color filled in, the others are quiet. They keep their place and size, and only the colors change.
+  - The one in view has its color filled in, the others are quiet. They keep their place and size, and only the colors change. The letters are 24 points large (the owner, 2026-12-25), between the icons of sites and the buttons of the toolbar.
   - Resting the pointer on one shows its name and shortcut. A right-click has **Open in New Window**, **Edit…** and **New Profile…**. Dragging changes the order.
   - A dot on a letter shows that a task there needs an answer.
   - Six fit in the narrowest sidebar. With more, the last place is **…** with the rest. The one in view is always in the row.

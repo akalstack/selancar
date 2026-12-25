@@ -121,7 +121,7 @@ struct EarlierHeading: View {
                         .rotationEffect(.degrees(isOpen ? 90 : 0)).animation(motion.move(.toggle), value: isOpen).frame(width: 14)
                 }
             }
-            .foregroundStyle(isHovering ? Theme.ink : Theme.quiet)
+            .foregroundStyle(Theme.ink)
             .padding(.leading, isRow ? 9 : 8).padding(.trailing, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background(
@@ -130,7 +130,7 @@ struct EarlierHeading: View {
             )
             .contentShape(Reaching(reach))
         }
-        .buttonStyle(PressStyle(scale: 0.98))
+        .buttonStyle(PressStyle(scale: 1))
         .onHover { isHovering = $0 }
         .accessibilityLabel(say("Earlier"))
         .accessibilityValue(

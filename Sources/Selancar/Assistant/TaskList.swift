@@ -316,8 +316,7 @@ private struct TaskRow: View {
             HStack(spacing: 10) {
                 mark.frame(width: 20)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(item.title).words(13, item.state == .past ? .regular : .medium)
-                        .foregroundStyle(Theme.ink).lineLimit(1)
+                    Text(item.title).words(13).foregroundStyle(Theme.ink).lineLimit(1)
                     if item.state.isRunning {
                         Text(step).words(12).foregroundStyle(Theme.quiet).lineLimit(1)
                     }
@@ -335,7 +334,7 @@ private struct TaskRow: View {
             .overlay { if isAimedAt { shape.strokeBorder(Theme.accent.opacity(0.5)) } }
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.985))
+        .buttonStyle(PressStyle(scale: 1))
         .onHover { isHovering = $0 }
         .accessibilityLabel(item.title)
         .accessibilityValue(item.state.isRunning ? "\(item.state.words). \(step)" : "\(item.state.words), \(age)")

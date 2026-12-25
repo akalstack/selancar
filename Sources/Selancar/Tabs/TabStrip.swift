@@ -87,7 +87,7 @@ struct TabStrip: View {
                     let frame = frames.tabs[tab.id]
                 {
                     cell(
-                        tab, model: model, row: row, frame: frame, unit: unit, frames: frames, isEarlier: earlier.contains(tab.id)
+                        tab, model: model, row: row, frame: frame, unit: unit, frames: frames
                     )
                 }
             }
@@ -184,9 +184,10 @@ struct TabStrip: View {
 
     private func isLifted(_ id: TabID) -> Bool { held?.isInList == true && held?.group == nil && held?.tabs.contains(id) == true }
 
+    /// Of the field behind a tab. What stands on it keeps its size and its place.
     private func scale(of id: TabID) -> CGFloat {
         guard motion.effects != .reduced, let held, held.group == nil, held.unit.contains(id) else { return 1 }
-        return target != nil ? 0.9 : held.isInList ? 1.03 : held.isDragging ? 1 : 0.97
+        return target != nil ? 0.95 : held.isInList ? 1.03 : held.isDragging ? 1 : 0.97
     }
 
     // MARK: Fields
@@ -208,7 +209,7 @@ struct TabStrip: View {
         let isSelected = store.selection.ids.count > 1 && store.selection.ids.contains(unit.id)
         return ZStack {
             if hasGround(unit.tabs) {
-                TabGround(isChosen: store.activeID.map(unit.tabs.contains) == true, isSoft: store.highlightGlides)
+                TabGround(isChosen: unit.tabs.count == 1 && unit.tabs.first == store.activeID, isSoft: store.highlightGlides)
             }
             TabCard(isLifted: isLifted(unit.id)).opacity(hasCard ? 1 : 0)
             // On the glow of a profile it would be too dark for its text, so it has the plain ground below it.
@@ -254,7 +255,7 @@ struct TabStrip: View {
     // MARK: Items
 
     private func cell(
-        _ tab: BrowserTab, model: TabModel, row: TabOutline.RowID, frame: CGRect, unit: CGRect, frames: TabFrames, isEarlier: Bool
+        _ tab: BrowserTab, model: TabModel, row: TabOutline.RowID, frame: CGRect, unit: CGRect, frames: TabFrames
     ) -> some View {
         let spot = spot(of: [tab.id], frame: frame, unit: unit)
         let isAway = held?.isAway == true && held?.tabs.contains(tab.id) == true
@@ -269,9 +270,7 @@ struct TabStrip: View {
         .background {
             if store.litID == tab.id { Rounded(corner).fill(Theme.accent.opacity(0.24)).transition(.opacity) }
         }
-        .scaleEffect(scale(of: tab.id))
-        .animation(motion.move(held == nil ? .pressUp : .pressDown), value: scale(of: tab.id))
-        .opacity(isAway ? 0.35 : spot.depth > 0 ? 0 : isEarlier ? 0.72 : 1)
+        .opacity(isAway ? 0.35 : spot.depth > 0 ? 0 : 1)
         // Two offsets: the first is the pointer and never animates during a drag, the second is the
         // grip and animates when the tab changes shape. Settling, both run on one spring.
         .modifier(
@@ -773,7 +772,7 @@ private struct TabHighlight: View {
     }
 }
 
-/// The background of a pinned tab, or of pages side by side.
+/// The background of a pinned tab, or the field of pages side by side.
 private struct TabGround: View {
     let isChosen: Bool
     /// Not by keyboard, where the switch is there at once.
@@ -901,8 +900,7 @@ private struct TabCell: View {
             // Pages side by side show their icons, and their names where there is room for them.
             let showsTitle = !isPinned && size.width > 72
             HStack(spacing: isPart ? 6 : 8) {
-                // Of the pages side by side, the active one stands out.
-                icon.opacity(hidesIcon(size) ? 0 : isPart && !isActive ? Theme.presence(0.6) : 1).overlay(
+                icon.opacity(hidesIcon(size) ? 0 : isFaded || tab.isEarlier ? Theme.presence(0.6) : 1).overlay(
                     alignment: .bottomTrailing
                 ) {
                     if let mark, showsPage || mark != .working {
@@ -920,22 +918,16 @@ private struct TabCell: View {
                     }
                 }
                 Text(title)
-                    .words(13, isActive ? .medium : .regular)
-                    .foregroundStyle(
-                        isActive ? Theme.ink : Theme.ink.opacity(Theme.presence(isFaded && !isHovering ? 0.66 : 0.78))
-                    )
-                    .lineLimit(1)
+                    // The same for every tab, whatever the pointer does. Only the background says which one is open.
+                    .words(13).foregroundStyle(Theme.ink).lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                    // A long one fades out at the end. The cross takes no room from it: then the words fade out before it.
-                    .mask {
-                        TitleFade(
-                            isOn: showsClose && isInSidebar && !showsSound, room: Self.edge(isPart: isPart) + closeSize - 8)
-                    }
+                    // A long one fades out at the end, in the sidebar before the place of the cross.
+                    .mask { TitleFade(room: isInSidebar && !showsSound ? closeRoom - 8 : 0) }
                     .opacity(showsTitle ? 1 : 0)
                 if showsTitle, showsSound {
                     // The mark itself lies above the row, because it takes clicks. The cross stands beside it.
-                    Color.clear.frame(width: RowButton.size + (showsClose && isInSidebar ? closeSize : 0), height: 1)
+                    Color.clear.frame(width: RowButton.size + (isInSidebar ? closeSize : 0), height: 1)
                 }
             }
             .padding(.leading, showsTitle ? Self.edge(isPart: isPart) : max(0, (size.width - 20) / 2))
@@ -944,8 +936,15 @@ private struct TabCell: View {
             .clipped()
         }
         .background {
+            // Of the pages side by side, the active one is raised in their field.
+            let isRaised = isPart && isActive
             Rounded(corner)
-                .fill(isHovering && !isActive && !isDragging ? Theme.hover(of: shell.profileColor) : .clear)
+                .fill(
+                    isRaised
+                        ? Theme.highlight(of: shell.profileColor)
+                        : isHovering && !isActive && !isDragging ? Theme.hover(of: shell.profileColor) : .clear
+                )
+                .strokeBorder(isRaised && DisplayNeeds.shared.increasesContrast ? Theme.accent : .clear, lineWidth: 1.5)
         }
         .overlay {
             GeometryReader { tab in
@@ -977,7 +976,8 @@ private struct TabCell: View {
                 .animation(.easeOut(duration: 0.1), value: showsClose)
                 if showsSound, !isPinned, tab.size.width > 72 {
                     SoundMark(isMuted: isMuted, isPlaying: page?.hasSound == true) { shell.store.setMuted(!isMuted, model.id) }
-                        .padding(.trailing, 6 + (showsClose && isInSidebar ? closeSize : 0))
+                        // Beside the place of the cross, also while there is none, so it never moves.
+                        .padding(.trailing, 6 + (isInSidebar ? closeSize : 0))
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                 }
             }
@@ -1033,6 +1033,8 @@ private struct TabCell: View {
 
     /// From the edge of the tab to its icon, and from the cross to the other edge.
     private static func edge(isPart: Bool) -> CGFloat { isPart ? 7 : 9 }
+    /// Always free at the end of a row in the sidebar.
+    private var closeRoom: CGFloat { Self.edge(isPart: isPart) + closeSize }
     private var closeSize: CGFloat { shell.look.tabSize == .compact ? RowButton.compact : RowButton.size }
 
     private var isSelected: Bool { shell.store.selection.ids.contains(model.id) }
@@ -1069,9 +1071,8 @@ private struct TabCell: View {
     private var label: HoverLabels.Label? {
         guard !isDragging else { return nil }
         let size = place().size, around = Self.edge(isPart: isPart)
-        let room = size.width - around - 20 - (isPart ? 6 : 8) - 8
-        let isCut =
-            isPinned || size.width <= 72 || TabTitle.width(title, isActive: isActive, in: shell.space.look.style.font) > room
+        let room = size.width - around - 20 - (isPart ? 6 : 8) - (isInSidebar ? closeRoom : 8)
+        let isCut = isPinned || size.width <= 72 || TabTitle.width(title, in: shell.space.look.style.font) > room
         guard isCut || isFaded else { return nil }
         let site = showsPage ? page?.url?.siteName : nil
         return HoverLabels.Label(text: title, detail: isFaded ? sleeping : site == title ? nil : site)
@@ -1131,23 +1132,13 @@ private struct TabCell: View {
     }
 }
 
-/// A title that is too long fades out at the end of its row, or before the cross while that is there. The title itself
-/// keeps its place and its length.
+/// A title that is too long fades out at the end of its row, always at the same point.
 private struct TitleFade: View {
-    let isOn: Bool
-    /// For the cross.
+    /// For the cross, also while it is not there.
     let room: CGFloat
     private static let length: CGFloat = 16
 
     var body: some View {
-        ZStack {
-            fade(before: 0).opacity(isOn ? 0 : 1)
-            fade(before: room).opacity(isOn ? 1 : 0)
-        }
-        .animation(.easeOut(duration: 0.1), value: isOn)
-    }
-
-    private func fade(before room: CGFloat) -> some View {
         HStack(spacing: 0) {
             Rectangle()
             LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: Self.length)
@@ -1172,8 +1163,7 @@ private struct NewTabButton: View {
                 Sign("plus").font(.system(size: 12, weight: .medium)).frame(width: 20)
                 Text(say("New Tab")).words(13).lineLimit(1).fixedSize()
             }
-            // The hover may lie on the glow of a profile.
-            .foregroundStyle(isHovering ? Theme.ink : Theme.quiet)
+            .foregroundStyle(Theme.ink)
             .padding(.horizontal, 7)
             // On top there is only room for the symbol.
             .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -1184,7 +1174,7 @@ private struct NewTabButton: View {
             )
             .contentShape(Reaching(reach))
         }
-        .buttonStyle(PressStyle(scale: 0.97))
+        .buttonStyle(PressStyle(scale: 1))
         .accessibilityLabel(say("New Tab"))
         .onHover { isHovering = $0 }
     }
@@ -1331,8 +1321,7 @@ private final class LivePositions {
 
 /// How long a title is when nothing cuts it off.
 private enum TabTitle {
-    static func width(_ title: String, isActive: Bool, in face: ThemeFont) -> CGFloat {
-        (title as NSString).size(withAttributes: [.font: Typeface.font(13, isActive ? .medium : .regular, in: face)])
-            .width
+    static func width(_ title: String, in face: ThemeFont) -> CGFloat {
+        (title as NSString).size(withAttributes: [.font: Typeface.font(13, .regular, in: face)]).width
     }
 }

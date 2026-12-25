@@ -21,16 +21,17 @@ extension ShellModel {
 
 /// The letter of a profile. The one in view has its color filled in, the others are quiet. Only colors change.
 struct ProfileFace: View {
+    static let size: CGFloat = 24
     let profile: Profile
     let isHere: Bool
     let isHovering: Bool
     let waits: Bool
 
     var body: some View {
-        let color = Theme.group(profile.color), shape = Rounded(6.5)
-        Text(profile.letter).words(12, .semibold)
+        let color = Theme.group(profile.color), shape = Rounded(7)
+        Text(profile.letter).words(13, .semibold)
             .foregroundStyle(isHere ? Theme.onAccent : isHovering ? color : Theme.quiet)
-            .frame(width: 22, height: 22)
+            .frame(width: Self.size, height: Self.size)
             .background(shape.fill(isHere ? color : isHovering ? color.opacity(0.18) : Theme.field))
             .overlay(alignment: .topTrailing) {
                 Circle().fill(Theme.accent).strokeBorder(Theme.panel, lineWidth: 1.5).frame(width: 10, height: 10)
@@ -135,8 +136,8 @@ struct ProfileRowView: View {
     }
 
     private var ring: some View {
-        Rounded(9).strokeBorder(Theme.accent, lineWidth: 2)
-            .frame(width: 28, height: 28)
+        Rounded(10).strokeBorder(Theme.accent, lineWidth: 2)
+            .frame(width: ProfileFace.size + 6, height: ProfileFace.size + 6)
     }
 
     private func more(_ rest: [Profile.ID], _ all: [Profile]) -> some View {

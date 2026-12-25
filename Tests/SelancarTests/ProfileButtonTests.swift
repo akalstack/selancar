@@ -87,6 +87,16 @@ extension AppTests {
             await end()
         }
 
+        @Test func `six letters have a gap between them in the narrowest sidebar, and fit beside the buttons`() throws {
+            let narrow = ShellLayout(
+                window: CGSize(width: 900, height: 600), isSidebarOpen: true, sidebarWidth: ShellLayout.sidebarWidths.lowerBound,
+                isAssistantOpen: false, hasProfileRow: true)
+            let ids = (0..<6).map { _ in Profile.ID() }
+            let row = ProfileRow(ids, current: ids[0], width: narrow.profileRow.width)
+            #expect(row.shown.count == 6 && row.slot - ProfileFace.size >= 3, "\(row.slot)")
+            #expect(ProfileFace.size + 6 <= narrow.profileRow.height && ProfileFace.size < ShellLayout.button)
+        }
+
         @Test func `a profile that is open in another window comes forward there`() async throws {
             let window = try await start(2), all = center.profiles.all.map(\.id)
             center.openApart(all[1])
