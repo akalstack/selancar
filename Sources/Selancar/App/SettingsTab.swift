@@ -46,6 +46,8 @@ final class SettingsTab: OwnTab {
         SettingsPage.last = model.page
     }
 
+    override var section: String? { model.page.title }
+
     override func search() { model.searches += 1 }
 
     override func goBack() {

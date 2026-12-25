@@ -98,6 +98,7 @@ struct PaneBarTests {
             for bar in layout.paneBars.values {
                 #expect(bar.address.width >= 76, "\(bar.address.width) in a window \(layout.window.width) wide")
                 #expect(bar.navigation.maxX <= bar.address.minX && bar.address.maxX <= bar.frame.width)
+                if !bar.buttons.isEmpty { #expect(bar.address.minX - bar.navigation.maxX == 8, "right after the buttons") }
                 if bar.hasMenu || bar.hasClose { #expect(bar.address.maxX <= bar.end.minX) }
             }
         }
@@ -105,9 +106,7 @@ struct PaneBarTests {
 
     @Test func `a narrow bar loses forward and reload first, then back, then the cross, and the menu last`() {
         func bar(_ width: CGFloat) -> PaneBar {
-            let page = CGRect(x: 0, y: 38, width: width, height: 300)
-            return PaneBar(
-                frame: CGRect(x: 0, y: 0, width: width, height: 38), isOnTop: false, buttons: PaneBar.ofPage, page: page)
+            PaneBar(frame: CGRect(x: 0, y: 0, width: width, height: 38), isOnTop: false, buttons: PaneBar.ofPage)
         }
         var seen: [String] = []
         for width in stride(from: CGFloat(600), through: 80, by: -1) {

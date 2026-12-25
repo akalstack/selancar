@@ -24,6 +24,12 @@ final class PageModel {
     @ObservationIgnored private var silence: Task<Void, Never>?
     private(set) var url: URL?
     private(set) var title = ""
+    /// The title, as long as it belongs to the site in `url`. Empty on the way to another page, so the title of one site
+    /// never stands beside the address of the next.
+    private(set) var heading = ""
+    @ObservationIgnored private var titled: URL?
+    /// The title of the page before. A page that has not said its own yet still has it.
+    @ObservationIgnored private var lateTitle: String?
     private(set) var isLoading = false
     private(set) var progress = 0.0
     private(set) var canGoBack = false
@@ -92,12 +98,14 @@ final class PageModel {
     func refresh() {
         // The reader is no other place. It has the name, the icon and the address of its page.
         if let origin {
-            (url, title, favicon) = (origin.url, origin.title, origin.favicon)
+            (url, title, heading, favicon) = (origin.url, origin.title, origin.heading, origin.favicon)
             (canGoBack, progress) = (true, 1)
             return
         }
         let state = engine.state
         if url != state.url { url = state.url }
+        let heading = heading(of: state)
+        if self.heading != heading { self.heading = heading }
         if title != state.title { title = state.title }
         if isLoading != state.isLoading { isLoading = state.isLoading }
         if progress != state.progress { progress = state.progress }
@@ -120,6 +128,19 @@ final class PageModel {
         let use = PageUse(state)
         if self.use != use { self.use = use }
         if isHanging != state.isHanging { isHanging = state.isHanging }
+    }
+
+    /// A link to another part of the same page keeps its title.
+    private static func document(_ url: URL) -> Substring { url.absoluteString.prefix { $0 != "#" } }
+
+    private func heading(of state: PageState) -> String {
+        // The document that is there. An address that is still asked for has none yet.
+        let there = (engine as? any PageActions)?.documentURL ?? (state.isLoading ? nil : state.url)
+        if there.map(Self.document) != titled.map(Self.document), state.isLoading, state.title == title { lateTitle = title }
+        titled = there
+        if lateTitle != state.title || !state.isLoading { lateTitle = nil }
+        guard lateTitle == nil, state.failure == nil, let there, there.siteName == state.url?.siteName else { return "" }
+        return state.title
     }
 
     /// For pictures of a page that failed, without waiting for one to do so.

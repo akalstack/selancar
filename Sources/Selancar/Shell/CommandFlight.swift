@@ -47,11 +47,8 @@ final class CommandFlight {
 
     init(on stage: NSView, motion: MotionSettings) { (self.stage, self.motion) = (stage, motion) }
 
-    /// - Parameter middle: Where the address begins in its bar.
     /// - Returns: False when nothing moves, so the box itself has to go.
-    func leave(_ text: String, from start: CGRect, to goal: CGRect, middle: CGFloat, origin: ActionOrigin, below top: NSView)
-        -> Bool
-    {
+    func leave(_ text: String, from start: CGRect, to goal: CGRect, origin: ActionOrigin, below top: NSView) -> Bool {
         end()
         guard let spring = motion.layerSpring(origin == .keyboard ? .messageFromKeyboard : .message),
             start.width > 0, goal.width > 0, stage.bounds.contains(goal)
@@ -59,7 +56,7 @@ final class CommandFlight {
         let box = FlyingBox(text, frame: start, stage.liveColors)
         self.box = box
         stage.addSubview(box, positioned: .below, relativeTo: top)
-        box.fly(to: goal, middle: middle, with: spring)
+        box.fly(to: goal, with: spring)
         // It looks as if it had arrived long before the spring is at rest.
         let time = spring.duration * 0.55
         Task { [weak self, weak box] in
@@ -115,11 +112,11 @@ private final class FlyingBox: NSView {
         layer?.borderColor = Theme.hairline.cg(in: self)
     }
 
-    func fly(to goal: CGRect, middle: CGFloat, with spring: LayerSpring) {
+    func fly(to goal: CGRect, with spring: LayerSpring) {
         layoutSubtreeIfNeeded()
         move(to: goal, with: spring)
         setCornerRadius(liveColors.style.radius(10), with: spring)
-        words.move(to: CGRect(origin: CGPoint(x: middle, y: (goal.height - 24) / 2), size: words.frame.size), with: spring)
+        words.move(to: CGRect(origin: CGPoint(x: 0, y: (goal.height - 24) / 2), size: words.frame.size), with: spring)
         // The address is written below it. There is never a moment with both.
         words.fade(to: 0, over: spring.duration * 0.5)
     }

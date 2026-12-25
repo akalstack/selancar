@@ -15,20 +15,19 @@ final class AddressBarView: SurfaceView {
     private let site: HostView<AnyView>?
     private let reader: HostView<AnyView>
     private let drag: PaneDrag?
-    /// Wider than any bar.
-    private static let siteWidth: CGFloat = 700
     private var isHovering = false {
         didSet {
             guard isHovering != oldValue else { return }
-            if isField { shell.bar.isPointedAt = isHovering }
+            if isActive { shell.bar.isPointedAt = isHovering }
             look(over: MotionToken.fade)
         }
     }
     private var isPressed = false
+    private var pressed = CGPoint.zero
     private var watch: PointerWatch?
     private var tab: TabID? { pane?.tab }
-    /// Beside the active page the others have only quiet words.
-    private var isField: Bool { pane?.isActive ?? true }
+    /// Beside the active page the others have quieter words.
+    private var isActive: Bool { pane?.isActive ?? true }
 
     init(shell: ShellModel, pane: PaneModel? = nil) {
         self.shell = shell
@@ -42,7 +41,7 @@ final class AddressBarView: SurfaceView {
         }
         reader = .of(ReaderButtons(shell: shell, pane: pane).keepingPeopleSafe(), shell.motion, shell.space.look, isCalm: true)
         super.init(
-            fill: pane == nil ? Theme.bar : .clear, border: pane == nil ? Theme.hairline : nil, radius: Self.radius, clips: true)
+            fill: .clear, border: pane == nil ? Theme.hairline : nil, radius: Self.radius, clips: true)
         showsBorder = .withContrast
         if let site {
             site.setAccessibilityHidden(true)
@@ -61,10 +60,10 @@ final class AddressBarView: SurfaceView {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    /// The icon goes where the name of the site puts it.
+    /// The words are cut anew, and the marks are a part of the button of the site.
     private func followName() {
         withObservationTracking {
-            _ = (shell.addressStart(in: bounds.width, of: tab), ReaderButtons.width(shell, tab))
+            _ = (shell.addressContent(in: bounds.width, of: tab), shell.addressEnd(in: bounds.width, of: tab))
         } onChange: { [weak self] in
             Task { @MainActor in self?.nameChanged() }
         }
@@ -84,9 +83,7 @@ final class AddressBarView: SurfaceView {
         let content = shell.addressContent(in: width, of: tab), room = max(0, width - end)
         let limit = content > room ? (room / 8).rounded(.down) * 8 : .infinity
         if pane.limit != limit { pane.limit = limit }
-        // The words are in the middle of it.
-        let middle = shell.addressStart(in: width, of: tab) + min(content, room) / 2
-        site.move(to: CGRect(x: middle - Self.siteWidth / 2, y: 0, width: Self.siteWidth, height: Self.height), with: spring)
+        site.fill(CGRect(x: 0, y: 0, width: AddressSite.widest, height: Self.height))
     }
 
     private func nameChanged() {
@@ -125,11 +122,18 @@ final class AddressBarView: SurfaceView {
         isHovering = isInside && window.isVisible && NSApp.isActive
     }
     override func mouseDown(with event: NSEvent) {
-        isPressed = true
+        (isPressed, pressed) = (true, event.locationInWindow)
         drag?.began(event)
     }
-    /// The address of a page beside others is what a hand takes it by, at once.
-    override func mouseDragged(with event: NSEvent) { drag?.moved(event) }
+    /// The address of a page beside others is what a hand takes it by, at once. The only one has most of the row, so there
+    /// it moves the window.
+    override func mouseDragged(with event: NSEvent) {
+        if let drag { return drag.moved(event) }
+        let place = event.locationInWindow
+        guard isPressed, hypot(place.x - pressed.x, place.y - pressed.y) > 4 else { return }
+        isPressed = false
+        window?.performDrag(with: event)
+    }
     override func mouseUp(with event: NSEvent) {
         defer { isPressed = false }
         if drag?.ended(event) == true { return }
@@ -145,7 +149,9 @@ final class AddressBarView: SurfaceView {
 
     override func accessibilityPerformPress() -> Bool { open(); return true }
     override func accessibilityValue() -> Any? {
-        shell.view == .page ? shell.barPage(tab)?.url?.absoluteString ?? "" : shell.addressChat ?? ""
+        let words = shell.addressWords(tab)
+        return [words.site, shell.showsNotSecure(tab) ? say("Not secure") : nil, words.title].compactMap { $0 }
+            .joined(separator: ", ")
     }
     override func isAccessibilityElement() -> Bool { alphaValue > 0 }
 
@@ -155,13 +161,13 @@ final class AddressBarView: SurfaceView {
         guard pane?.isOnTop != false, let place = shell.barPlace, shell.space.look.isPictured(place) else { return }
         let side = effectiveAppearance.side, palette = shell.space.look.palette, ground = palette[.chrome][side]
         layer?.backgroundColor =
-            (isHovering || isField ? palette[isHovering ? .barHover : .bar][side].over(ground) : ground).cgColor
+            (isHovering ? palette[.barHover][side].over(ground) : ground).cgColor
     }
 
     /// The pointer came or left, or another page is the active one.
     func look(over duration: Double?) {
-        fill = isField || isHovering ? Theme.bar(isPointedAt: isHovering, onSheet: shell.barPlace == nil) : .clear
-        border = isField ? Theme.hairline : nil
+        fill = isHovering ? Theme.barHover(onSheet: shell.barPlace == nil) : .clear
+        border = isActive ? Theme.hairline : nil
         guard let duration, let layer else { return }
         if pane != nil, duration == MotionToken.ink { for view in [site, reader] { view?.dissolve(over: duration) } }
         let change = CABasicAnimation(keyPath: "backgroundColor")
@@ -172,15 +178,12 @@ final class AddressBarView: SurfaceView {
     }
 }
 
-/// The icon of the site and its name, on the address bar at rest and on the open one. At rest they stand in the middle.
-/// When the address opens, both glide to the left with the text of the field, which begins with the same letters.
+/// The icon of the site, its domain and the title, on the address bar at rest and on the open one. When the address opens,
+/// the text field takes the place of the words and begins with the same letters, so nothing moves.
 final class AddressHead: NSView {
-    private let shell: ShellModel
     private let content: HostView<AnyView>
-    /// The text field that glides along.
-    private weak var field: NSView?
+    private let shell: ShellModel
     private var isOpen = false
-    private static let key = "glide"
 
     init(shell: ShellModel) {
         self.shell = shell
@@ -200,10 +203,8 @@ final class AddressHead: NSView {
 
     func arrange(_ layout: ShellLayout, with spring: LayerSpring?) {
         let target = place(in: layout)
-        // The bar grows from its middle, and what stands there stays there.
-        let shift = isOpen ? 0 : shell.addressStart(in: frame.width) - shell.addressStart(in: target.width)
         content.fill(CGRect(origin: .zero, size: target.size))
-        move(to: target, with: spring, shift: CGPoint(x: shift, y: 0))
+        move(to: target, with: spring)
         fade(to: layout.view == .start ? 0 : 1, over: spring == nil ? nil : MotionToken.fade)
     }
 
@@ -213,53 +214,15 @@ final class AddressHead: NSView {
     }
 
     /// The bar opened or closed.
-    /// - Parameter bar: Where the text field is.
-    func handOver(in layout: ShellLayout, bar: NSView) {
-        let model = shell.bar, opens = model.isOpen && model.mode == .address
+    func handOver(in layout: ShellLayout) {
+        let model = shell.bar
         // The list of commands grows over it.
         layer?.zPosition = !model.isAtRest && model.mode == .address ? 1 : 0
-        content.needsLayout = true
-        content.layoutSubtreeIfNeeded()
-        guard opens != isOpen else { return }
-        isOpen = opens
-        let middle = shell.addressStart(in: layout.addressBar.width)
-        let old = frame.minX
+        isOpen = model.isOpen && model.mode == .address
         frame = place(in: layout)
         content.fill(bounds)
+        content.needsLayout = true
         content.layoutSubtreeIfNeeded()
-        let way = (opens ? middle : -middle) + old - frame.minX
-        // From where it is, also when it turns around halfway.
-        let now = isGliding ? self.way.head : 0
-        settle()
-        guard way + now != 0, model.mode == .address, layout.view != .start, shell.motion.effects != .reduced else { return }
-        field = opens ? bar.first(NSTextField.self) : nil
-        let glide = CABasicAnimation(keyPath: "transform.translation.x")
-        glide.fillMode = .backwards
-        glide.fromValue = way + now
-        glide.toValue = 0
-        glide.duration = MotionToken.glide
-        glide.timingFunction = CAMediaTimingFunction(name: .easeOut)
-        for view in [content, field] { view?.layer?.add(glide, forKey: Self.key) }
-    }
-
-    /// Typing does not wait for it.
-    func settle() { for view in [content, field] { view?.layer?.removeAnimation(forKey: Self.key) } }
-
-    var isGliding: Bool { content.layer?.animation(forKey: Self.key) != nil }
-
-    /// How far what is written there is from its place now, for the tests.
-    var way: (head: CGFloat, field: CGFloat) {
-        func now(_ view: NSView?) -> CGFloat {
-            view?.layer?.presentation()?.value(forKeyPath: "transform.translation.x") as? CGFloat ?? 0
-        }
-        return (now(content), now(field))
-    }
-}
-
-extension NSView {
-    fileprivate func first<Kind: NSView>(_ kind: Kind.Type) -> Kind? {
-        for view in subviews { if let found = view as? Kind ?? view.first(kind) { return found } }
-        return nil
     }
 }
 
@@ -270,8 +233,23 @@ extension ShellModel {
         guard let tab else { return store.activePage }
         return store.models[tab]?.page
     }
-    fileprivate func addressTitle(_ tab: TabID?) -> String {
-        barPage(tab).map { AddressSite.name(of: $0, in: self) } ?? addressChat ?? AddressSite.placeholder
+    /// The domain of a page and its title. Those of Selancar itself, and chats, say in the same way what they are and which
+    /// one is open.
+    func addressWords(_ tab: TabID?) -> (site: String, title: String?) {
+        guard let page = barPage(tab) else {
+            return addressChat.map { (say("Chat"), AddressTitle.shown($0, beside: say("Chat"))) } ?? (
+                AddressSite.placeholder, nil
+            )
+        }
+        let site = AddressSite.name(of: page, in: self)
+        if let own = page.engine as? OwnTab { return (site, own.section) }
+        return (site, AddressTitle.shown(page.heading, beside: site))
+    }
+    /// The title goes first where there is little room, whole and not by letters.
+    /// - Parameter room: From the edge of the bar to the buttons at its end.
+    fileprivate func addressTitle(in room: CGFloat, bar: CGFloat, of tab: TabID?) -> String? {
+        let words = addressWords(tab), used = addressTextStart(in: bar, of: tab) + AddressSite.width(of: words.site)
+        return room - used - AddressSite.slash - 10 >= AddressSite.leastTitle ? words.title : nil
     }
     /// Another address is typed there. What stands before the name belongs to the old one.
     private func isReplaced(_ tab: TabID?) -> Bool {
@@ -306,29 +284,26 @@ extension ShellModel {
     func shownUse(_ tab: TabID?) -> PageUse? { isReplaced(tab) ? nil : barPage(tab)?.use }
     private func useMark(_ tab: TabID?) -> CGFloat { shownUse(tab) == nil ? 0 : UseMark.width + 8 }
 
-    /// Icon, marks and name, with the space around them.
+    /// Icon, marks, domain and title, with the space around them.
     func addressContent(in width: CGFloat, of tab: TabID? = nil) -> CGFloat {
-        addressTextStart(in: width, of: tab) + 10 + AddressSite.width(of: addressTitle(tab))
+        let words = addressWords(tab), title = words.title.map { AddressSite.slash + AddressSite.width(of: $0) } ?? 0
+        return addressTextStart(in: width, of: tab) + 10 + AddressSite.width(of: words.site) + title
     }
 
     /// What the buttons at the end take. A very small bar has only room for the name.
     func addressEnd(in width: CGFloat, of tab: TabID? = nil) -> CGFloat {
         let end = ReaderButtons.width(self, tab)
         guard end > 0 else { return 0 }
-        let name = min(AddressSite.width(of: addressTitle(tab)), 48)
+        let name = min(AddressSite.width(of: addressWords(tab).site), 48)
         return width - end - 2 >= addressTextStart(in: width, of: tab) + name + 4 ? end + 2 : 0
     }
 
-    /// How far icon and name stand from the left edge while nobody uses the bar, so that they are in its middle. They make
-    /// room for the buttons at the end.
-    func addressStart(in width: CGFloat, of tab: TabID? = nil) -> CGFloat {
-        let free = width - addressContent(in: width, of: tab)
-        return max(0, min(free.rounded(.down) / 2, free - addressEnd(in: width, of: tab)))
-    }
+    /// How wide the bar is while nobody uses it. The open one can be wider, and shows the same marks, so nothing moves.
+    var addressWidth: CGFloat { layout(in: CGSize(width: windowWidth, height: 0)).addressBar.width }
 
     /// In the coordinates of the bar. The marks for protected playback and for a camera in use are a part of it.
     func siteButton(in width: CGFloat, of tab: TabID? = nil) -> CGRect {
-        var button = ShellLayout.siteButton.offsetBy(dx: addressStart(in: width, of: tab), dy: 0)
+        var button = ShellLayout.siteButton
         button.size.width += playbackMark(in: width, of: tab) + useMark(tab)
         return button
     }
@@ -351,8 +326,15 @@ private struct UseMark: View {
     }
 }
 
-/// The icon of the site and its name.
+/// The icon of the site, its domain in the full ink, a quiet slash and the title of the page. The domain says where the
+/// person is, so it is never cut for the title. A page writes its title itself: it is always quieter, and never alone.
 struct AddressSite: View {
+    /// With the space around it.
+    static let slash: CGFloat = 17
+    /// A title shorter than this says nothing.
+    static let leastTitle: CGFloat = 48
+    /// Wider than any bar beside another one.
+    static let widest: CGFloat = 2000
     static let placeholder = say("Search or enter address")
     let shell: ShellModel
     /// One of several pages side by side. Nil for the page in view.
@@ -362,11 +344,11 @@ struct AddressSite: View {
         let _ = WorkCount.built("AddressSite")
         let tab = pane?.tab, page = shell.barPage(tab)
         if let pane {
-            // As wide as the largest bar, whatever the size of this one, so nothing is laid out while a line is dragged.
-            words(tab, page, bar: pane.width, isEmpty: page == nil, isQuiet: !pane.isActive)
+            // Wider than any bar, whatever the size of this one, so nothing is laid out while a line is dragged.
+            words(tab, page, room: min(pane.limit, Self.widest), bar: pane.width, isEmpty: page == nil, isQuiet: !pane.isActive)
                 .padding(.horizontal, 10)
-                .frame(width: min(shell.addressContent(in: pane.width, of: tab), pane.limit), alignment: .leading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: min(pane.limit, Self.widest), alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         } else {
             alone(page)
         }
@@ -378,17 +360,20 @@ struct AddressSite: View {
         let chat = isOpen ? nil : shell.addressChat
         let isEmpty = isOpen ? !shell.bar.hasText : page == nil && chat == nil
         GeometryReader { area in
-            let width = area.size.width
-            words(nil, page, bar: width, isEmpty: isEmpty, isOpen: isOpen, hasChat: chat != nil)
-                .padding(.horizontal, 10)
-                .padding(.leading, isOpen ? 0 : shell.addressStart(in: width))
-                .padding(.trailing, isOpen ? 0 : shell.addressEnd(in: width))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            let width = area.size.width, end = isOpen ? 0 : shell.addressEnd(in: width)
+            words(
+                nil, page, room: width - end, bar: isOpen ? shell.addressWidth : width, isEmpty: isEmpty, isOpen: isOpen,
+                hasChat: chat != nil
+            )
+            .padding(.leading, 10)
+            .padding(.trailing, 10 + end)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
     }
 
     private func words(
-        _ tab: TabID?, _ page: PageModel?, bar: CGFloat, isEmpty: Bool, isOpen: Bool = false, hasChat: Bool = false,
+        _ tab: TabID?, _ page: PageModel?, room: CGFloat, bar: CGFloat, isEmpty: Bool, isOpen: Bool = false,
+        hasChat: Bool = false,
         isQuiet: Bool = false
     ) -> some View {
         HStack(spacing: 8) {
@@ -402,13 +387,28 @@ struct AddressSite: View {
             if shell.showsNotSecure(tab) { NotSecure(bar: bar) }
             if shell.showsPlaybackMark(tab) { PlaybackMark(bar: bar) }
             if let use = shell.shownUse(tab) { UseMark(use: use) }
-            Text(isEmpty ? Self.placeholder : shell.addressTitle(tab))
-                .words(13, .medium).foregroundStyle(isEmpty || isQuiet ? Theme.quiet : Theme.ink).lineLimit(1)
-                .opacity(isOpen && !isEmpty ? 0 : 1)
+            HStack(spacing: 0) {
+                Text(isEmpty ? Self.placeholder : shell.addressWords(tab).site)
+                    .words(13, .medium).foregroundStyle(isEmpty || isQuiet ? Theme.quiet : Theme.ink).lineLimit(1)
+                    // The end of a domain says whose it is.
+                    .truncationMode(page?.url?.host() == nil ? .tail : .head)
+                    .layoutPriority(1)
+                if !isEmpty, let title = shell.addressTitle(in: room, bar: bar, of: tab) {
+                    Group {
+                        Text(verbatim: "/").words(13).frame(width: Self.slash).opacity(Theme.presence(0.6))
+                        Text(title).words(13).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+                            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                            .mask { TitleFade() }
+                            .opacity(isQuiet ? Theme.presence(0.75) : 1)
+                    }
+                    .foregroundStyle(Theme.quiet)
+                }
+            }
+            .opacity(isOpen && !isEmpty ? 0 : 1)
         }
     }
 
-    /// The site. The address of an extension is only a long row of letters, so its name stands there.
+    /// The domain. The address of an extension is only a long row of letters, so its name stands there.
     static func name(of page: PageModel, in shell: ShellModel) -> String {
         if page.url?.isOwnPage == true { return page.displayTitle }
         guard let url = page.url, url.scheme == "chrome-extension" else { return page.url?.siteName ?? say("Untitled") }

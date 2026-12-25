@@ -1052,9 +1052,9 @@ private struct TabCell: View {
 }
 
 /// A title that is too long fades out at the end of its row, always at the same point.
-private struct TitleFade: View {
+struct TitleFade: View {
     /// For the cross, also while it is not there.
-    let room: CGFloat
+    var room: CGFloat = 0
     private static let length: CGFloat = 16
 
     var body: some View {

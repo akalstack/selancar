@@ -44,7 +44,7 @@ enum Theme {
     /// The address bar while nobody uses it, on the frame of the window.
     static let bar = ThemeColor(.bar)
     static let barHover = ThemeColor(.barHover)
-    static func bar(isPointedAt: Bool, onSheet: Bool) -> ThemeColor { !isPointedAt ? bar : onSheet ? hover : barHover }
+    static func barHover(onSheet: Bool) -> ThemeColor { onSheet ? hover : barHover }
     static let hairline = ThemeColor(.hairline)
     /// Around every surface with Increase Contrast.
     static let strongEdge = ThemeColor(.strongEdge)

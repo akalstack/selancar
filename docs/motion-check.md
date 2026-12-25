@@ -31,7 +31,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | A page beside another one closes | `PagesView` | measured | It left a hole | 18fa15d |
 | The line between pages, the edge of the sidebar and of the panel follow the hand | `SurfaceEdge`, `PageDivider` | measured | None. Nothing glides behind the hand and no picture covers the page | |
 | These lines light up below the pointer | `SidebarViews`, `PagesView` | measured | One lit through what covered it, and one that was lit when it went away came back lit | 71a67d5 |
-| Another page beside others becomes the active one | `PaneBarView`, `StageView.arrangeAddress` | looked at in pictures, not measured | None. Only the ink of the bars changes, within 0.12 s. The field of the address does not travel | |
+| Another page beside others becomes the active one | `PaneBarView`, `StageView.arrangeAddress` | looked at in pictures, not measured | None. Only the ink of the bars changes, within 0.12 s. No bar has a field at rest since 2026-12-25 | |
 | A tab is dragged beside a page | `HeldPage`, `GhostView` | measured | None | |
 | The full chat becomes the panel, and back | `ChatSurface` | measured | None | |
 | A task opens over its page, and back | `TaskList`, `TaskTabs` | measured | None | |
@@ -58,7 +58,8 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | Movement | Where | How | Fault | Fixed in |
 |---|---|---|---|---|
 | The address opens where it stands, and closes | `AddressBarView`, `CommandBarView` | measured | None | |
-| Icon and name glide to the left | `AddressBarView` | measured | None | |
+| A click on the domain and the title | `AddressHead`, `CommandBarView` | test written, not measured yet | None by design. The glide from the middle is gone (the owner, 2026-12-25): the domain stays, and the address takes the place of the title in one step | |
+| The title of the next page comes | `PageModel.heading` | test written, not measured yet | There at once, without a fade, and never beside the domain of another site | |
 | The command window opens and closes | `CommandBarView` | measured | The box crossed the page on its way, which showed once the veil got lighter. It appears where it belongs now. Closed at once, the veil jumped to its darkest | 2026-12-25 |
 | The command window becomes the address or the first message | `MessageFlight` | measured | None | |
 | The address lights up below the pointer | `AddressBarView` | measured | It lit together with a button that lay over it | 71a67d5 |

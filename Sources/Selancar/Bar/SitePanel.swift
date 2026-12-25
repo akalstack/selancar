@@ -264,7 +264,7 @@ struct SitePanelView: View {
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
         guard shell.sitePanel.isOpen else { return .zero }
         return layout.sitePanel(
-            size: CGSize(width: width, height: shell.sitePanel.height), below: shell.addressStart(in: layout.addressBar.width))
+            size: CGSize(width: width, height: shell.sitePanel.height))
     }
 
     var body: some View {
@@ -272,7 +272,7 @@ struct SitePanelView: View {
         GeometryReader { window in
             let layout = shell.layout(in: window.size)
             let place = layout.sitePanel(
-                size: CGSize(width: Self.width, height: panel.height), below: shell.addressStart(in: layout.addressBar.width))
+                size: CGSize(width: Self.width, height: panel.height))
             if let site = panel.site {
                 content(site)
                     .frame(width: place.width)

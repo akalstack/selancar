@@ -57,8 +57,6 @@ struct MotionToken {
     static let fade = 0.16
     /// Which of several pages is active changes only the ink of two bars.
     static let ink = 0.12
-    /// The name of a site between the middle of the address bar and its edge.
-    static let glide = 0.18
     /// Buttons and names that change while a large surface moves.
     static let dissolve = 0.18
     /// Hides the one moment where the web page changes its layout.

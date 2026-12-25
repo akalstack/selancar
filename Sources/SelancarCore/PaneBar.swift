@@ -15,21 +15,18 @@ public struct PaneBar: Sendable {
     /// The icon of a site and most names.
     static let easyAddress: CGFloat = 136
     static let smallestAddress: CGFloat = 92
-    static let widestAddress: CGFloat = 640
     private static let step = ShellLayout.button + Corner.gap
     private static let beside: CGFloat = 8
     /// Where two bars meet, the cross of one is farther from the arrows of the next than from its own menu.
     private static let seam: CGFloat = 6
     private let inset: (left: CGFloat, right: CGFloat)
-    /// The middle of the page below, from the left edge of the bar.
-    private let middle: CGFloat
 
     /// - Parameter meets: Whether another bar is beside it, at its left and right.
     init(
-        frame: CGRect, isOnTop: Bool, buttons wanted: [ToolbarButton], page: CGRect,
+        frame: CGRect, isOnTop: Bool, buttons wanted: [ToolbarButton],
         meets: (left: Bool, right: Bool) = (false, false)
     ) {
-        (self.frame, self.isOnTop, buttons, middle) = (frame, isOnTop, wanted, page.midX - frame.minX)
+        (self.frame, self.isOnTop, buttons) = (frame, isOnTop, wanted)
         // A narrow one needs the room for its address.
         let seam = frame.width < 300 ? 0 : Self.seam
         inset = (meets.left ? seam : 0, meets.right ? seam : 0)
@@ -65,11 +62,9 @@ public struct PaneBar: Sendable {
         return (left, max(0, right - left))
     }
 
-    /// Over the middle of its page as far as there is room.
+    /// All the room between them.
     public var address: CGRect {
-        let room = room, width = min(room.width, Self.widestAddress)
-        let x = min(max((middle - width / 2).rounded(), room.left), room.left + room.width - width)
-        return CGRect(x: x, y: rowMiddle - ShellLayout.addressHeight / 2, width: width, height: ShellLayout.addressHeight)
+        CGRect(x: room.left, y: rowMiddle - ShellLayout.addressHeight / 2, width: room.width, height: ShellLayout.addressHeight)
     }
 
     /// In the window.
@@ -91,7 +86,7 @@ extension ShellLayout {
                 return (
                     id,
                     PaneBar(
-                        frame: top[id] ?? below, isOnTop: top[id] != nil, buttons: paneButtons, page: page,
+                        frame: top[id] ?? below, isOnTop: top[id] != nil, buttons: paneButtons,
                         meets: (pages.values.contains { $0.maxX <= page.minX }, pages.values.contains { $0.minX >= page.maxX }))
                 )
             })

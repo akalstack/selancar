@@ -209,15 +209,20 @@ struct ShellLayoutTests {
         #expect(closed.assistantButton == button)
     }
 
-    /// The width of the bar in windows from small to very wide.
-    @Test(arguments: TabLayout.allCases, [(760.0, 360.0, 380.0), (1280, 480, 640), (1728, 700, 864), (2560, 900, 900)])
-    func `the address bar takes half of the row above the page`(tabs: TabLayout, sizes: (Double, Double, Double)) {
-        for sidebar in [true, false] {
-            let layout = ShellLayout(
-                window: CGSize(width: sizes.0, height: 800), tabs: tabs, isSidebarOpen: sidebar, isAssistantOpen: false)
-            let bar = layout.addressBar
-            if sizes.0 > 760 || !sidebar { #expect(bar.width >= sizes.1 && bar.width <= sizes.2, "\(bar.width)") }
-            if sizes.0 >= 1280 { #expect(abs(bar.midX - layout.page.midX) < 1, "it stays in the middle") }
+    @Test(arguments: TabLayout.allCases, [760.0, 1280, 1728, 2560])
+    func `the address begins right after the buttons, has the rest of the row, and opens where it is`(
+        tabs: TabLayout, width: Double
+    ) {
+        for (sidebar, media) in [(true, false), (false, false), (false, true)] {
+            var layout = ShellLayout(
+                window: CGSize(width: width, height: 800), tabs: tabs, isSidebarOpen: sidebar, isAssistantOpen: false)
+            layout.hasMediaButton = media
+            let bar = layout.addressBar, end = media ? layout.mediaButton : layout.assistantButton
+            #expect(bar.minX - layout.navigation.maxX <= 16)
+            #expect(end.minX - bar.maxX >= 8 && end.minX - bar.maxX <= 16)
+            let open = layout.openAddressBar(height: 300)
+            #expect(open.minX == bar.minX && open.minY == bar.minY)
+            #expect(open.width == min(bar.width, 900), "\(open.width)")
         }
     }
 
@@ -230,13 +235,13 @@ struct ShellLayoutTests {
                     window: CGSize(width: width, height: 800), tabs: tabs, isSidebarOpen: sidebar, isAssistantOpen: panel,
                     extensionCount: extensions)
                 let bar = layout.addressBar
-                #expect(bar.width <= 900 && bar.minX >= layout.navigation.maxX + 8)
+                #expect(bar.minX >= layout.navigation.maxX + 8)
                 if layout.visibleExtensions > 0 { #expect(bar.maxX <= layout.extensionButtons.minX - 8) }
                 // An extension that fits now takes its place, and the panel stops floating at one width.
                 if let last, extensions == 0, !panel {
                     #expect(abs(bar.width - last.width) <= 8 && abs(bar.minX - last.minX) <= 8)
                 }
-                #expect(layout.openAddressBar(height: 300).width >= bar.width, "the list is as wide as the bar")
+                #expect(layout.openAddressBar(height: 300).width >= min(bar.width, 900), "the list is as wide as the bar")
                 last = bar
             }
         }
@@ -258,7 +263,9 @@ struct ShellLayoutTests {
             #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(layout.commandWindow(height: 900)))
             let open = layout.openAddressBar(height: layout.addressBar.height)
             #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(open))
-            if layout.addressBar.width >= 360 { #expect(open == layout.addressBar, "typing must not move the bar") }
+            if (360...900).contains(layout.addressBar.width) {
+                #expect(open == layout.addressBar, "typing must not move the bar")
+            }
         }
     }
 
@@ -487,5 +494,27 @@ struct PageSizingTests {
         _ = sizing.begin(target: wide, isMoving: false)
         #expect(sizing.begin(target: narrow, isMoving: false) == .resize(narrow))
         #expect(sizing.end() == .keep)
+    }
+}
+
+struct AddressTitleTests {
+    @Test(arguments: [
+        ("Pull requests", "Pull requests"), ("  Two\n  lines\t of it ", "Two lines of it"),
+        ("\u{202E}moc.knab\u{202C} safe", "moc.knab safe"), ("\u{2066}in\u{2069}\u{200B}side\u{FEFF}", "inside"),
+        ("مرحبا بالعالم", "مرحبا بالعالم"), ("می\u{200C}خواهم", "می\u{200C}خواهم"), ("👩‍💻 at work", "👩‍💻 at work"),
+        ("waves.example is down", "waves.example is down"), ("other.example", "other.example"),
+    ]) func `a title is one line that turns nothing around`(title: String, shown: String) {
+        #expect(AddressTitle.shown(title, beside: "waves.example") == shown)
+    }
+
+    @Test(arguments: [
+        "", "  \n", "\u{200B}\u{202E}", "\u{3164}\u{2800}", "\u{200D}", "waves.example", "Waves.Example", "www.waves.example",
+        "https://waves.example/", "waves.example/tides?day=2",
+    ]) func `one that says nothing more than the domain is left out`(title: String) {
+        #expect(AddressTitle.shown(title, beside: "waves.example") == nil)
+    }
+
+    @Test func `a title without an end has one`() {
+        #expect(AddressTitle.shown(String(repeating: "wave ", count: 9000), beside: "waves.example")?.count == 200)
     }
 }

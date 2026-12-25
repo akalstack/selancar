@@ -193,15 +193,11 @@ extension AppTests {
             for width in [2560.0, 1280, 760] {
                 window.setContentSize(CGSize(width: width, height: 800))
                 await window.rest()
-                let bar = window.stage.layout.addressBar.width, start = shell.addressStart(in: bar)
                 #expect(shell.showsPlaybackMark)
-                let content = shell.addressTextStart(in: bar) - 10 + AddressSite.width(of: host)
-                #expect(start == 0 || abs(start + 10 + content / 2 - bar / 2) <= 0.75, "in the middle at \(width)")
+                let place = window.stage.addressHead.frame
                 shell.openBar(.address, from: .pointer)
                 #expect(shell.showsPlaybackMark, "opening alone does not take it away")
-                CATransaction.flush()
-                let way = window.stage.addressHead.way
-                #expect(abs(way.head - way.field) < 0.1, "one piece at \(width): \(way)")
+                #expect(window.stage.addressHead.frame.origin == place.origin, "it stays where it is at \(width)")
                 await window.rest()
                 shell.bar.text = "tides"
                 #expect(!shell.showsPlaybackMark, "it belongs to the page, not to what is typed")
@@ -212,71 +208,112 @@ extension AppTests {
 
         private var stage: StageView { window.stage }
 
-        /// The text of the field begins exactly where the name stood.
-        private func checkPlaces(_ what: Comment, at place: SourceLocation = #_sourceLocation) async throws {
+        private func open(_ address: String, titled title: String) async throws {
+            _ = shell.store.open(try #require(URL(string: address)), from: .keyboard)
+            try #require(shell.store.activePage?.engine as? BlankPage).rename(title)
             await window.rest()
-            let bar = stage.layout.addressBar, start = shell.addressStart(in: bar.width)
-            let content = shell.addressTextStart(in: bar.width) - 10 + AddressSite.width(of: "waves.example")
-            #expect(abs(start + 10 + content / 2 - bar.width / 2) <= 0.75, "in the middle: \(what)", sourceLocation: place)
-            #expect(shell.siteButton(in: bar.width).midX == start + 20, "the icon is a button: \(what)", sourceLocation: place)
-            #expect(stage.addressHead.frame == bar, what, sourceLocation: place)
         }
 
-        @Test func `icon and name stand in the middle at every size, in both layouts and in split view`() async throws {
-            _ = shell.store.open(URL(string: "https://waves.example/tides")!, from: .keyboard)
+        /// Where the ink of the address is, in points from its left edge.
+        private func ink() async throws -> [CGFloat] {
+            await window.rest()
+            let picture = try #require(Camera.picture(of: window.windowNumber)), bar = stage.layout.addressBar
+            let scale = CGFloat(picture.width) / window.frame.width, width = Int(140 * scale), height = Int(16 * scale)
+            // The domain, without the icon before it.
+            let part = try #require(
+                picture.cropping(
+                    to: CGRect(
+                        x: (bar.minX + shell.addressTextStart(in: bar.width)) * scale, y: (bar.midY - 8) * scale,
+                        width: CGFloat(width), height: CGFloat(height))))
+            var bytes = [UInt8](repeating: 0, count: width * height)
+            let paper = try #require(
+                CGContext(
+                    data: &bytes, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+            paper.draw(part, in: CGRect(x: 0, y: 0, width: width, height: height))
+            let ground = Int(bytes[0])
+            return (0..<width).filter { x in (0..<height).contains { abs(Int(bytes[$0 * width + x]) - ground) > 60 } }
+                .map { CGFloat($0) / scale }
+        }
+
+        @Test func `the domain stands right after the buttons, then the title, at every size and in both layouts`() async throws {
+            try await open("https://waves.example/tides", titled: "Tides of today")
+            func check(_ what: Comment) async {
+                await window.rest()
+                let bar = stage.layout.addressBar
+                #expect(shell.addressWords(nil) == ("waves.example", "Tides of today"), what)
+                #expect(bar.minX - stage.layout.navigation.maxX <= 16 && stage.addressHead.frame == bar, what)
+                #expect(shell.siteButton(in: bar.width).midX == 20, "the icon is a button: \(what)")
+            }
             for width in [760.0, 1280, 2560] {
                 window.setContentSize(CGSize(width: width, height: 800))
-                try await checkPlaces("\(width)")
+                await check("\(width)")
             }
             window.setContentSize(CGSize(width: 1280, height: 800))
             shell.toggleAssistant(from: .keyboard)
-            try await checkPlaces("with the AI panel")
+            await check("with the AI panel")
             shell.toggleAssistant(from: .keyboard)
             shell.perform(.toggleTabLayout, from: .keyboard)
-            try await checkPlaces("tabs on top")
-            _ = shell.store.open(URL(string: "http://waves.example/tides")!, from: .keyboard)
-            #expect(shell.showsNotSecure)
-            try await checkPlaces("not secure")
+            await check("tabs on top")
         }
 
-        @Test func `a very long name begins at the edge and nothing moves`() async throws {
-            let name = String(repeating: "waves", count: 12) + "." + String(repeating: "tides", count: 12)
+        @Test func `a click moves nothing: the domain stays, and the address takes the place of the title`() async throws {
+            for width in [760.0, 1280, 2560] {
+                window.setContentSize(CGSize(width: width, height: 800))
+                try await open("http://waves.example/tides", titled: "Tides of today")
+                shell.bar.isPointedAt = false
+                let before = try await ink().prefix { $0 < AddressSite.width(of: "waves.example") }
+                #expect(before.count > 60, "it is there")
+                shell.openBar(.address, from: .pointer)
+                let after = try await ink().prefix { $0 < AddressSite.width(of: "waves.example") }
+                #expect(abs(before.count - after.count) < 8 && abs((before.first ?? 0) - (after.first ?? 9)) <= 0.5, "\(width)")
+                shell.closeBar(from: .keyboard)
+                await window.rest()
+            }
+        }
+
+        @Test func `VoiceOver hears the domain, whether it is secure, then the title`() async throws {
+            try await open("http://waves.example/tides", titled: "Tides of today")
+            let bar = try #require(stage.subviews.compactMap { $0 as? AddressBarView }.first)
+            #expect(bar.accessibilityValue() as? String == "waves.example, Not secure, Tides of today")
+        }
+
+        /// Each step is what the engine says, and the bar may not show it for a single picture.
+        @Test func `the title of one site never stands beside the domain of the next`() async throws {
+            let page = BlankPage(), model = PageModel(engine: page)
+            func now() -> String {
+                model.refresh()
+                return "\(model.url?.siteName ?? "") / \(model.heading)"
+            }
+            page.state.url = URL(string: "https://waves.example/")
+            page.state.title = "Waves"
+            #expect(now() == "waves.example / Waves")
+            // Asked for, then there, both still with the old title.
+            page.state.isLoading = true
+            page.state.url = URL(string: "https://bank.example/")
+            #expect(now() == "bank.example / ")
+            page.state.progress = 0.5
+            #expect(now() == "bank.example / ")
+            page.state.title = "Your bank"
+            page.state.isLoading = false
+            #expect(now() == "bank.example / Your bank")
+            // The next page has none.
+            page.state.isLoading = true
+            page.state.url = URL(string: "https://quiet.example/")
+            _ = now()
+            page.state.title = ""
+            page.state.isLoading = false
+            #expect(now() == "quiet.example / ")
+        }
+
+        @Test func `a very long domain keeps its end, and the title gives way`() async throws {
             window.setContentSize(CGSize(width: 760, height: 600))
-            _ = shell.store.open(URL(string: "https://\(name).example/")!, from: .keyboard)
-            await window.rest()
-            #expect(shell.addressStart(in: stage.layout.addressBar.width) == 0)
-            shell.openBar(.address, from: .pointer)
-            #expect(!stage.addressHead.isGliding)
-        }
-
-        @Test func `it turns around where it is, and typing ends it`() async throws {
-            _ = shell.store.open(URL(string: "https://waves.example/tides")!, from: .keyboard)
-            await window.rest()
-            let head = stage.addressHead, middle = shell.addressStart(in: stage.layout.addressBar.width)
-            shell.openBar(.address, from: .pointer)
-            #expect(head.isGliding)
-            try await until("it to be on its way", sees: { head.way }) { head.way.head > 0 && head.way.head < middle * 0.9 }
-            let way = head.way
-            #expect(abs(way.head - way.field) < 0.1, "icon and address are one piece: \(way)")
-            shell.closeBar(from: .keyboard)
-            // It stands in the middle now, and starts where it was.
-            CATransaction.flush()
-            #expect(head.way.head < 0 && head.way.head >= -middle, "\(head.way)")
-            await window.rest()
-            #expect(!head.isGliding)
-
-            shell.openBar(.address, from: .keyboard)
-            #expect(head.isGliding)
-            shell.bar.text = "t"
-            #expect(!head.isGliding, "the first letter ends it")
-        }
-
-        @Test func `with Reduce Motion the address is on the left at once`() async throws {
-            _ = shell.store.open(URL(string: "https://waves.example/tides")!, from: .keyboard)
-            await window.rest()
-            shell.motion.override(.reduced)
-            shell.openBar(.address, from: .pointer)
-            #expect(!stage.addressHead.isGliding)
+            let name = String(repeating: "waves", count: 12) + "." + String(repeating: "tides", count: 12)
+            try await open("https://\(name).example/", titled: "Tides of today")
+            let bar = stage.layout.addressBar
+            #expect(shell.addressContent(in: bar.width) > bar.width)
+            #expect(try await ink().count > 60)
+            #expect(stage.addressHead.frame == bar)
         }
 
         @Test func `copied from the open bar, an address is whole again`() async throws {

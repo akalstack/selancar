@@ -178,7 +178,6 @@ final class StageView: NSView, ShellStage {
             (pages.activeAddress ?? address).button.isChosen = self.shell.sitePanel.isOpen
         }
         shell.bar.handOver = { [weak self] in self?.handOverAddress() }
-        shell.bar.settle = { [weak self] in self?.addressHead.settle() }
         registerForDraggedTypes(Self.chatTypes)
         input.energyChanged = { [glow] in glow.energy = $0 }
         panelShadow.isHidden = true
@@ -499,7 +498,7 @@ final class StageView: NSView, ShellStage {
         veil.cover(shell.bar.isOpen && shell.bar.mode == .commands)
         // The command window lies above it and leaves it as it is.
         showAddress()
-        addressHead.handOver(in: layout, bar: bar)
+        addressHead.handOver(in: layout)
         pages.handOverAddress()
         lookForPointer()
         if !address.isHidden { address.layoutSubtreeIfNeeded() }
@@ -1049,7 +1048,7 @@ final class StageView: NSView, ShellStage {
     func sendToAddress(_ text: String, from box: CGRect, origin: ActionOrigin) -> Bool {
         let goal = layout.addressBar
         return flight.leave(
-            text, from: box, to: goal, middle: shell.addressStart(in: goal.width), origin: origin, below: labelArea)
+            text, from: box, to: goal, origin: origin, below: labelArea)
     }
 
     func sendCommand(_ text: String, from words: CGPoint) {

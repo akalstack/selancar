@@ -18,9 +18,15 @@ The window buttons stand 26 points below the top of the window. Everything in th
 
 Each page has its own bar above it, 38 high in a lower row and as high as the toolbar in the top one: back, forward, reload and its address, and at its end ··· and a cross. Nothing lies on a page. What belongs to the window, such as the button of the sidebar and the one of AI, stands once, at the ends of the toolbar. One page alone has the toolbar as always.
 
-The active page has the field of the address and the full ink. The bars of the others have no field and quiet ink, and their pages are never dimmed. With Increase Contrast a line in the accent color stands below the active bar.
+The active page has the full ink: its buttons and its domain. In the bars of the others both are quiet, and their pages are never dimmed. No bar has a field at rest. With Increase Contrast a line in the accent color stands below the active bar, and its address has an outline.
 
-A bar in a narrow page keeps the icon and the name of the site to the last. Forward and reload go into ··· first, then back. The numbers are in `PaneBar`.
+A bar in a narrow page keeps the icon and the domain to the last. The title goes first, then forward and reload go into ···, then back. The numbers are in `PaneBar`.
+
+## The address
+
+Icon, domain, a quiet slash and the title of the page, right after back, forward and reload (`AddressSite`). The domain has the full ink and medium letters, the title quiet ink and regular ones. There is no box around them, only a faint field below the pointer. A click moves nothing: the rest of the address takes the place of the title.
+
+The domain is never cut for the title. One that is longer than the bar loses its beginning, because its end says whose site it is. The title is written by the page, so it is one line without signs that turn text around (`AddressTitle`), fades out at its end, and is gone where less than 48 points are left for it. "Not secure" stands before the domain. On the way to another page there is only the domain.
 
 ## Corners
 

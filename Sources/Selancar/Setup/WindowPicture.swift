@@ -55,10 +55,11 @@ struct WindowPicture: View {
             .offset(x: layout.navigation.minX, y: layout.navigation.minY)
             HStack(spacing: 8) {
                 Rounded(5).fill(Theme.group(.orange)).frame(width: 16, height: 16)
-                line(96)
+                Rounded(4).fill(Theme.ink.opacity(0.7)).frame(width: 84, height: 8)
+                line(140)
             }
-            .frame(width: layout.addressBar.width, height: layout.addressBar.height)
-            .background(Rounded(Theme.buttonRadius).fill(Theme.field))
+            .padding(.leading, 10)
+            .frame(width: layout.addressBar.width, height: layout.addressBar.height, alignment: .leading).clipped()
             .offset(x: layout.addressBar.minX, y: layout.addressBar.minY)
             .opacity(showsPage ? 1 : 0)
             if ai.isOn(.chat), !layout.hasPanel {

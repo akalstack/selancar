@@ -61,7 +61,8 @@ public struct ShellLayout: Equatable, Sendable {
     private static let smallestLastBar: CGFloat = 204
     /// Where a name and the start of a path can still be read.
     private static let easyAddressBar: CGFloat = 360
-    private static let widestAddressBar: CGFloat = 900
+    /// While it is open. What is typed there is easier to read in a shorter line.
+    static let widestOpenBar: CGFloat = 900
     /// From one extension to the next.
     private static let extensionStep = button + Corner.gap
 
@@ -433,28 +434,24 @@ public struct ShellLayout: Equatable, Sendable {
         return (start, visibleExtensions > 0 ? extensionButtons.minX - 8 : toolbarEnd)
     }
 
-    /// The closed address bar, centered over the page and an extension's panel when there is room. With pages side by side
-    /// it is the one of the active page.
+    /// The closed address bar: from the buttons before it to those at the end of the row. With pages side by side it is the
+    /// one of the active page.
     public var addressBar: CGRect {
         if let activePane, let bar = paneBars[activePane] { return bar.addressInWindow }
         let left = navigation.maxX + beside
         let right = visibleExtensions > 0 ? extensionButtons.minX - 8 : toolbarEnd
-        let row = isPanelBeside && view == .page ? pageArea : card, center = row.midX
-        // About half of the row, and easy to read in a small window. It gives up some of that to stay in the middle.
-        let wanted = min(max(row.width / 2, Self.easyAddressBar), Self.widestAddressBar)
-        let inTheMiddle = 2 * min(center - left, right - center)
-        let width = max(Self.smallestAddressBar, min(wanted, right - left, max(Self.easyAddressBar, inTheMiddle)))
-        let x = min(max(center - width / 2, left), max(left, right - width))
-        return CGRect(x: x, y: Self.rowMiddle - Self.addressHeight / 2, width: width, height: Self.addressHeight)
+        return CGRect(
+            x: left, y: Self.rowMiddle - Self.addressHeight / 2, width: max(Self.smallestAddressBar, right - left),
+            height: Self.addressHeight)
     }
 
-    /// The bar while an address is typed: in the same place, so nothing moves. Only where it is too narrow
+    /// The bar while an address is typed: it begins in the same place, so nothing moves. Only where it is too narrow
     /// to type in, it reaches further.
     public func openAddressBar(height: CGFloat) -> CGRect {
         let bar = addressBar
         let side = Self.margin + Self.openBarEdge.width
-        let width = max(bar.width, min(Self.easyAddressBar, window.width - side * 2))
-        let x = min(max(bar.midX - width / 2, side), window.width - side - width)
+        let width = min(max(bar.width, Self.easyAddressBar), Self.widestOpenBar, window.width - side * 2)
+        let x = min(max(bar.minX, side), window.width - side - width)
         return CGRect(x: x, y: bar.minY, width: width, height: height)
     }
 
@@ -469,13 +466,12 @@ public struct ShellLayout: Equatable, Sendable {
     public static let openBarEdge = CGSize(width: 6, height: 4)
 
     /// What is known about a site opens below its icon, and above it where a page low in the window leaves too little room.
-    /// - Parameter start: How far the icon stands from its place at the edge.
-    public func sitePanel(size: CGSize, below start: CGFloat = 0) -> CGRect {
+    public func sitePanel(size: CGSize) -> CGRect {
         let bar = addressBar, width = min(size.width, window.width - Self.margin * 2)
         let above = bar.minY - 6 - size.height
         let y = bar.maxY + 6 + size.height > window.height - Self.margin && above >= Self.margin ? above : bar.maxY + 6
         return CGRect(
-            x: min(max(bar.minX + start, Self.margin), window.width - Self.margin - width), y: y, width: width,
+            x: min(max(bar.minX, Self.margin), window.width - Self.margin - width), y: y, width: width,
             height: min(size.height, max(0, window.height - Self.margin - y)))
     }
 

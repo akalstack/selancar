@@ -67,7 +67,7 @@ struct CommandBarView: View {
         let open = Self.openFrame(in: layout, mode: bar.mode, items: items)
         return MorphSurface(
             // The command window is about no address, so it does not grow out of one.
-            progress: bar.progress, closed: isAddress ? layout.addressBar : open, open: open,
+            progress: bar.progress, closed: isAddress ? layout.openAddressBar(height: AddressBarView.height) : open, open: open,
             closedRadius: isAddress ? AddressBarView.radius : radius, openRadius: radius,
             effects: motion.effects, isOpen: bar.isOpen, travels: isAddress
         ) { progress in
@@ -167,7 +167,7 @@ struct CommandBarView: View {
             }
             .padding(.leading, isAddress ? addressTextStart(in: size.width) : Self.textStart)
             .padding(.trailing, buttonGap)
-            // There or not, never in between: the name of the site changes places with it.
+            // There or not, never in between: the domain and the title change places with it.
             .opacity((isAddress && !bar.isOpen) || bar.hasSent ? 0 : 1)
             .frame(height: inputHeight)
             rows(items, height: size.height - inputHeight) { index, item in
@@ -189,7 +189,7 @@ struct CommandBarView: View {
 
     private func addressTextStart(in width: CGFloat) -> CGFloat {
         let edge = ShellLayout.openBarEdge.width
-        return edge + shell.addressTextStart(in: width - edge * 2)
+        return edge + shell.addressTextStart(in: min(width - edge * 2, shell.addressWidth))
     }
 
     @ViewBuilder

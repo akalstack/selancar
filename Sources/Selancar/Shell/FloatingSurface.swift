@@ -108,8 +108,8 @@ struct FloatingPanel: View {
     }
 }
 
-/// The surface of the bar at the top. While nobody uses it, it is only a faint place to click. Its color goes from
-/// there to the one of a panel, and what lies below never shines through more than before.
+/// The surface of the bar at the top. While nobody uses it there is none, only a faint one below the pointer. Its color
+/// goes from there to the one of a panel, and what lies below never shines through more than before.
 struct BarSurface: View {
     let shape: Rounded
     /// 0 at rest, 1 in use.
@@ -128,7 +128,7 @@ struct BarSurface: View {
                 // On a picture the name of the site keeps solid ground. The page below the toolbar never shines through the part that grows over it.
                 (isOnSheet ? Theme.surface : Theme.chrome).padding(.top, palette.isOnPicture ? 0 : AddressBarView.height)
                     .clipShape(shape).transition(.identity)
-                shape.fill(Theme.bar(isPointedAt: isHovering, onSheet: isOnSheet)).animation(motion.fade, value: isHovering)
+                shape.fill(isHovering ? Theme.barHover(onSheet: isOnSheet) : .clear).animation(motion.fade, value: isHovering)
                     .transition(.identity)
             }
             if progress > 0 {

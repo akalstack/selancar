@@ -58,6 +58,8 @@ final class GalleryTab: OwnTab {
         model.showsText = false
     }
 
+    override var section: String? { if case .part(let part) = model.address { part.title } else { nil } }
+
     override func search() { model.searches += 1 }
 
     /// A key is typed there.

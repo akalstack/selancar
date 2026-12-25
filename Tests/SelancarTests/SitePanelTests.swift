@@ -26,7 +26,7 @@ extension AppTests {
         /// The view that gets a click there, from where the icon and the name of the site begin.
         private func press(_ x: CGFloat) throws {
             let stage = window.stage, bar = stage.layout.addressBar
-            let point = CGPoint(x: bar.minX + shell.addressStart(in: bar.width) + x, y: bar.midY)
+            let point = CGPoint(x: bar.minX + x, y: bar.midY)
             let view = try #require(stage.hitTest(stage.convert(point, to: stage.superview)))
             for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                 let event = try #require(
@@ -47,7 +47,6 @@ extension AppTests {
             let icon = try #require(window.stage.subviews.compactMap { $0 as? AddressBarView }.first).button
             let bar = window.stage.layout.addressBar, place = SitePanelView.frame(in: window.stage.layout, shell: shell)
             #expect(abs(place.minX - bar.minX - icon.frame.minX) < 10 && place.minY > bar.maxY, "right below the icon")
-            #expect(!window.stage.addressHead.isGliding, "nothing moves")
             #expect(icon.isChosen && !icon.isHidden, "the icon shows what it belongs to")
             try press(20)
             #expect(!panel.isOpen, "the same click closes it")

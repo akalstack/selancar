@@ -1360,8 +1360,6 @@ final class CommandBarModel {
     fileprivate(set) var isAtRest = true
     /// While it rests, the stage shows the address itself. Called when one of them takes over from the other.
     @ObservationIgnored var handOver: () -> Void = {}
-    /// Nothing moves below what the person types.
-    @ObservationIgnored var settle: () -> Void = {}
     /// The pointer is over the address bar, whichever of the two shows it.
     var isPointedAt = false
     /// What the text was when it opened.
@@ -1394,7 +1392,7 @@ final class CommandBarModel {
         didSet {
             if text.isEmpty == hasText { hasText.toggle() }
             guard text != oldValue, !isPreparing else { return }
-            if !isEdited { isEdited = true; settle() }
+            if !isEdited { isEdited = true }
             if !isReplaced, !address.isKept(in: text) { isReplaced = true }
             let first = mode == .commands ? 0 : nil
             if selection != first { selection = first }

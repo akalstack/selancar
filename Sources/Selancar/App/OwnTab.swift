@@ -24,6 +24,8 @@ class OwnTab: PageEngine {
     /// The address that is kept for this one. Nil when it belongs to somebody else.
     func address(of url: URL) -> URL? { nil }
     func arrive(at url: URL) {}
+    /// The page of it that is open, for the address bar.
+    var section: String? { nil }
     /// The keyboard goes to its own search.
     func search() {}
     /// False for what belongs into no picture.
