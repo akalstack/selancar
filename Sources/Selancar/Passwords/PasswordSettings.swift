@@ -15,6 +15,7 @@ struct PasswordSettings: View {
             if passwords.isPossible {
                 PlaceSection(passwords: passwords, title: title)
                 SavedSection(passwords: passwords)
+                if shell.ai.isOn(.browsing) { SignInForAISection(passwords: passwords) }
                 ImportSection(passwords: passwords)
                 if let forms = shell.space.engine.forms { FormSettings(engine: forms) }
             } else {
@@ -123,6 +124,70 @@ private struct AppleConnection: View {
                     say("Connect Apple Passwords"))
             }
         }
+    }
+}
+
+// MARK: - For AI
+
+/// Where Selancar may sign in for AI without asking, and each time it did.
+private struct SignInForAISection: View {
+    let passwords: Passwords
+    @State private var showsUses = false
+
+    var body: some View {
+        Section {
+            ForEach(passwords.forAI.always) { permission in
+                SettingRow(URL(string: permission.site)?.siteName ?? permission.site) {
+                    HStack(spacing: 10) {
+                        if !permission.username.isEmpty {
+                            Text(permission.username).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
+                        }
+                        Button(say("Remove")) { passwords.forAI.remove(permission) }
+                            .accessibilityLabel(say("Ask again on \(URL(string: permission.site)?.siteName ?? permission.site)"))
+                    }
+                }
+            }
+            if passwords.forAI.always.isEmpty {
+                SettingRow(say("Always allowed")) { Text(say("Nowhere")).foregroundStyle(Theme.quiet) }
+            }
+            let uses = passwords.choices.uses ?? []
+            if !uses.isEmpty {
+                SettingRow(say(uses.count, "Used once", "Used \(uses.count) times")) {
+                    HStack(spacing: 10) {
+                        Button(showsUses ? say("Hide") : say("Show")) { showsUses.toggle() }
+                        Button(say("Clear")) { passwords.forgetUses() }.accessibilityLabel(say("Clear this list"))
+                    }
+                }
+                if showsUses {
+                    ForEach(uses) { use in
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text(URL(string: use.site)?.siteName ?? use.site).words(13, .medium).foregroundStyle(Theme.ink)
+                                Spacer(minLength: 8)
+                                Text(use.at.formatted(date: .abbreviated, time: .shortened)).words(12).foregroundStyle(
+                                    Theme.quiet)
+                            }
+                            Text(detail(use)).words(12).foregroundStyle(use.worked ? Theme.quiet : Theme.warning).lineLimit(1)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            }
+        } header: {
+            Text(say("Sign in for AI"))
+        } footer: {
+            Text(
+                say(
+                    "When a task meets a sign-in page, Selancar can fill in a saved login after you confirm it with Touch ID. AI never sees the name or the password. Codes and passkeys stay with you."
+                )
+            ).modifier(SettingsFooter())
+        }
+        .task { passwords.forAI.read() }
+    }
+
+    private func detail(_ use: SignInUse) -> String {
+        let result = use.worked ? say("Signed in") : say("The site did not take it")
+        return use.chat.isEmpty ? result : "\(result) · \(use.chat)"
     }
 }
 

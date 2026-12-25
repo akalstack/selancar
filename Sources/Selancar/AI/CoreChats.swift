@@ -1,6 +1,7 @@
 import AppKit
 import SelancarAI
 import SelancarCore
+import SelancarEngine
 import SwiftUI
 
 /// What AI does with a tab right now, for its mark.
@@ -388,7 +389,7 @@ final class CoreChats {
     private func refuse(_ id: ChatID) {
         switch transcripts[id]?.question?.kind {
         case .approval, .skill, .words: answer(.dontAllow, for: id)
-        case .ask, .yourTurn, .personCheck, .private, .connector: turnDone(false, for: id)
+        case .ask, .yourTurn, .personCheck, .private, .signIn, .connector: turnDone(false, for: id)
         case nil: break
         }
     }
@@ -418,6 +419,28 @@ final class CoreChats {
         } catch BrowserError.NotPossible(let reason) {
             return reason
         } catch { return say("The page changed. Press Cancel and ask again.") }
+    }
+
+    /// The saved names for the card that is open. They go to the card and nowhere else.
+    func logins(for id: ChatID) async -> [SavedLogin] {
+        guard let question = transcripts[id]?.question, case .signIn(let host, _) = question.kind,
+            let tab = question.tab.flatMap(TabID.init(text:))
+        else { return [] }
+        return await hands.logins(for: tab, host: host)
+    }
+
+    /// The person chose one and how often. It ends the card, unless nothing was tried.
+    /// - Returns: Why nothing was tried. The card stays open then.
+    func signIn(_ login: SavedLogin, _ scope: SignInForAI.Scope, for id: ChatID) async -> String? {
+        guard let core = coreIDs[id], let question = transcripts[id]?.question, case .signIn(let host, _) = question.kind,
+            let tab = question.tab.flatMap(TabID.init(text:))
+        else { return SignInProblem.changed.words }
+        let problem = await hands.signIn(login, scope, in: tab, host: host, core) {
+            transcripts[id]?.question?.id == question.id
+        }
+        if let problem, problem == .notThere || problem == .changed { return problem.words }
+        if transcripts[id]?.question?.id == question.id { turnDone(problem == nil, for: id, note: problem?.words) }
+        return nil
     }
 
     /// Adds it, signs in and tests it. What does not work is not kept.

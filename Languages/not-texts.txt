@@ -156,6 +156,7 @@ Selancar (https://selancar.akalstack.com/)
 Selancar API key
 Selancar Chromium 1\n
 Selancar proxy
+Selancar sign-in for AI
 Selancar warns of this site and did not open it. Only the person can go past the warning. Tell them, and do not try another way.
 Selancar {0}
 SelancarGalleryAddress

@@ -56,7 +56,10 @@ final class Space {
         self.packages = packages ?? Packages(file: folder?.appending(path: "packages.json"))
         self.downloads = downloads ?? DownloadCenter(file: folder?.appending(path: "downloads.json"))
         icons = IconShelf(folder: folder?.appending(path: "Icons", directoryHint: .isDirectory))
-        self.passwords = passwords ?? Passwords(engine: engine.passwords, file: folder?.appending(path: "passwords.json"))
+        self.passwords =
+            passwords
+            ?? Passwords(
+                engine: engine.passwords, file: folder?.appending(path: "passwords.json"), forAI: .of(profile, folder: folder))
         self.extensions = extensions ?? Extensions(engine: engine.extensions, file: folder?.appending(path: "extensions.json"))
         self.playback = (engine as? EnginePair).map {
             Playback(engines: $0, file: folder?.appending(path: "playback.json"), choices: playback)

@@ -376,6 +376,8 @@ pub enum QuestionKind {
     PersonCheck { maker: String, site: String, times: u32 },
     /// A field of the page in `tab`. What the person types goes from the app to the page and never comes here.
     Private { element: u64, field: String, site: String, is_known: bool },
+    /// The app has the saved names, asks who is there, fills in and sends. Answered with `turn_done`.
+    SignIn { host: String, is_known: bool },
     /// The app adds it, asks for the key, signs in and tests it.
     Connector { name: String, address: String, about: String, sign_in: ConnectorSignIn, reviewed: bool },
 }

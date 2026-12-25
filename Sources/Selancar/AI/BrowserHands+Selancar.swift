@@ -11,7 +11,10 @@ extension BrowserHands {
         case .findHistory(let query):
             return Outcome(
                 found: Self.match(
-                    query, shell.space.library.recent.map { Found(title: $0.title, key: $0.url.absoluteString, detail: "") }))
+                    query,
+                    shell.space.library.recent.map {
+                        hidden(Found(title: $0.title, key: $0.url.absoluteString, detail: ""))
+                    }))
         case .findSettings(let query):
             return Outcome(
                 found: SettingsCatalog(shell: shell).find(query).map { item in
@@ -67,7 +70,7 @@ extension BrowserHands {
                 found: Self.match(
                     query,
                     shell.space.downloads.list.all.map {
-                        Found(title: $0.name, key: $0.source?.absoluteString ?? $0.name, detail: $0.detail)
+                        hidden(Found(title: $0.name, key: $0.source?.absoluteString ?? $0.name, detail: $0.detail))
                     }))
         case .installExtension: throw BrowserError.NotPossible(reason: "Only the person can add extensions.")
         case .remove: throw BrowserError.NotPossible(reason: "Selancar cannot remove this yet.")
@@ -108,16 +111,19 @@ extension BrowserHands {
     private func findTabs(_ query: String) -> [TabFacts] {
         let tabs = host.visible.flatMap { $0.store.tabs.all }.filter { $0.url != nil && Self.isForAI($0.url) }
         let words = query.lowercased().split(separator: " ")
-        let fitting = tabs.filter { tab in
-            let text = "\(tab.title) \(tab.url?.absoluteString ?? "")".lowercased()
+        // What is hidden is not found either. It could be guessed letter by letter.
+        let shown = tabs.map {
+            let isBusy = turns[$0.id]?.isOpen == true
+            return hidden(
+                TabFacts(
+                    id: $0.id.text, url: isBusy ? Self.site(of: $0.url) : self.shown($0.url, in: $0.id),
+                    title: isBusy ? "" : self.shown($0.displayTitle, in: $0.id), signedIn: true, private: false))
+        }
+        let fitting = shown.filter { tab in
+            let text = "\(tab.title) \(tab.url)".lowercased()
             return words.isEmpty || words.contains { text.contains($0) }
         }
-        return fitting.prefix(300).map {
-            let isBusy = turns[$0.id]?.isOpen == true
-            return TabFacts(
-                id: $0.id.text, url: isBusy ? Self.site(of: $0.url) : shown($0.url, in: $0.id),
-                title: isBusy ? "" : shown($0.displayTitle, in: $0.id), signedIn: true, private: false)
-        }
+        return Array(fitting.prefix(300))
     }
 
     private static func match(_ query: String, _ all: [Found]) -> [Found] {

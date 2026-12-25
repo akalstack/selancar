@@ -506,12 +506,28 @@ pub trait Browser: Send + Sync {
     /// chat that this belongs to, so a picture of it can be kept.
     async fn perform(&self, chat: String, step: Option<String>, action: BrowserAction, expected: Facts) -> Result<Outcome, BrowserError>;
     async fn undo(&self, token: String) -> Result<(), BrowserError>;
+    /// Signs in with a saved password, when the person allowed it for this site. The core hears no name and no password.
+    /// `known`: the person brought this site into the chat. `alone`: nobody is there to answer a card.
+    async fn sign_in(&self, chat: String, tab: String, known: bool, alone: bool) -> Result<SignInAnswer, BrowserError>;
     /// Loads a page for a routine and gives its text, without AI and without anything that shows. `routine`
     /// says for which one.
     async fn check_page(&self, routine: String, url: String) -> Result<PageLook, BrowserError>;
     /// Does a macro of the person for a routine, without AI, and gives back what it found. It asks the person itself and
     /// says so with `Engine::macro_asks`. It only goes to `sites`. When nobody waits for the answer any more, it stops.
     async fn run_macro(&self, run: String, plan: RoutineMacro, sites: Vec<String>) -> Result<String, BrowserError>;
+}
+
+#[derive(Debug, Clone, PartialEq, uniffi::Enum)]
+pub enum SignInAnswer {
+    /// A card has to open. `host` is what the app saw itself.
+    Ask {
+        host: String,
+    },
+    Done,
+    /// In plain words, and nothing that was typed.
+    No {
+        reason: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

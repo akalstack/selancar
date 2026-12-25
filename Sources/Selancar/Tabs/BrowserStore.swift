@@ -1153,6 +1153,8 @@ final class BrowserStore {
 
     private func remember(_ page: PageModel, isNew: Bool) {
         guard let url = page.url, url.host() != nil, page.failure == nil else { return }
+        // A site can put a password into its own address or title.
+        guard SignInMemory.shared.isClean(page.title, url) else { return }
         space.library.visit(url, title: page.title, isNew: isNew)
     }
 
@@ -1206,7 +1208,8 @@ final class BrowserStore {
 
     /// Past a warning. Only for a press of the person.
     func openAnyway(_ id: TabID) {
-        guard case .stopped(_, let warning)? = models[id]?.page?.failure, warning.canOpen else { return }
+        guard case .stopped(let url, let warning)? = models[id]?.page?.failure, warning.canOpen else { return }
+        if warning.kind != .networkSignIn { space.passwords.opened(inSpiteOfWarning: url ?? models[id]?.page?.url) }
         // The network's own page opens beside this one.
         if warning.kind == .networkSignIn { models[id]?.page?.engine.openAnyway() } else { again(id) { $0.openAnyway() } }
     }

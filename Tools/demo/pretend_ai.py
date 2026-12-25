@@ -21,6 +21,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 # How long it thinks before each step of a scene. PACE=1 leaves time to look.
 PACE = float(os.environ.get("PACE", "0"))
+# The same pages with encryption, see locked.py.
+CLUB = os.environ.get("CLUB", "https://shop.example:8138")
 PAGES = os.environ.get("PAGES", "http://127.0.0.1:8124")
 
 SUMMARY = """**In short:** the page is about waves that wind makes over open water.
@@ -100,6 +102,11 @@ SCENES = [
     ("sign me in", [
         {"call": "read_page", "args": {}}, {"call": "your_turn", "args": {"task": "Sign in to your account and stop before you pay"}},
         {"call": "read_page", "args": {}}, {"text": "You are signed in. Your plan is ready.", "slow": 0.04}]),
+    # With a login the person saved. The page behind it says the password again.
+    ("into the surf club", [
+        {"call": "open_page", "args": {"url": CLUB + "/signin/plain"}}, {"call": "read_page", "args": {}},
+        {"call": "use_tool", "args": {"tool": "sign_in", "arguments": {}}}, {"call": "read_page", "args": {}},
+        {"text": "You are in.", "slow": 0.02}]),
     ("card number", [
         {"call": "read_page", "args": {}},
         {"call": "use_tool", "args": {"tool": "private_entry", "arguments": {"element": "Password"}}},

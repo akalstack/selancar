@@ -17,6 +17,11 @@ fn asked(chat: &Chat) -> Vec<String> {
     chat.messages.iter().filter(|m| m.author == Author::Person).map(|m| m.text()).collect()
 }
 
+/// Whether the list went out up to this message. One that goes out has left the list a moment before it is in the chat.
+fn went_out(chat: &Chat, last: &str) -> bool {
+    chat.waiting.is_empty() && asked(chat).last().is_some_and(|l| l == last)
+}
+
 async fn wait_with(world: &World, chat: &str, messages: &[&str]) {
     for text in messages {
         world.engine.send(chat.into(), (*text).into(), vec![], None, vec![], Delivery::WhenDone).await.unwrap();
@@ -46,7 +51,7 @@ async fn waiting_messages_go_out_once_each_in_their_order() {
     assert_eq!(texts(&read), ["One", "Two", "Three"]);
     assert!(read.question.is_some());
     world.engine.answer(chat.clone(), question.id, Choice::DontAllow);
-    let read = world.until(&chat, |c| !c.working && c.waiting.is_empty()).await;
+    let read = world.until(&chat, |c| !c.working && went_out(c, "Three")).await;
     assert_eq!(asked(&read), ["Buy it", "One", "Two", "Three"]);
     assert_eq!(world.service.seen().len(), 6);
 }
@@ -91,7 +96,7 @@ async fn a_message_that_is_being_changed_does_not_go_out() {
     assert!(!world.read(&chat).await.working);
     world.service.will([Say::Text("1"), Say::Text("2")]);
     assert!(world.engine.edit_waiting(chat.clone(), id.clone(), "Other".into()).await.unwrap());
-    let read = world.until(&chat, |c| !c.working && c.waiting.is_empty()).await;
+    let read = world.until(&chat, |c| !c.working && went_out(c, "Two")).await;
     assert_eq!(asked(&read), ["Buy it", "Other", "Two"]);
     assert!(!world.engine.edit_waiting(chat, id, "Too late".into()).await.unwrap());
 }
@@ -109,7 +114,7 @@ async fn after_stop_the_list_goes_on_only_when_the_person_says_so() {
     let read = world.until(&chat, |c| !c.working && c.messages.last().is_some_and(|m| m.text() == "Hello.")).await;
     assert!(read.waiting_paused && read.waiting.len() == 3);
     world.engine.send_waiting(chat.clone()).await.unwrap();
-    let read = world.until(&chat, |c| !c.working && c.waiting.is_empty()).await;
+    let read = world.until(&chat, |c| !c.working && went_out(c, "Three")).await;
     assert_eq!(asked(&read), ["Buy it", "Hi", "One", "Two", "Three"]);
     assert!(!read.waiting_paused);
 }
@@ -186,7 +191,7 @@ async fn tabs_of_a_waiting_message_are_shared_when_it_goes_out() {
     assert!(!world.read(&chat).await.shared_tabs.contains(&"other".to_owned()));
     world.service.will([Say::Text("Seen.")]);
     world.engine.answer(chat.clone(), question.id, Choice::DontAllow);
-    let read = world.until(&chat, |c| !c.working && c.waiting.is_empty()).await;
+    let read = world.until(&chat, |c| !c.working && went_out(c, "And this one")).await;
     assert!(read.shared_tabs.contains(&"other".to_owned()));
 }
 
@@ -203,7 +208,7 @@ async fn click_of_a_waiting_message(written: Mode, chosen_later: Option<Mode>, f
     world.service.will([Say::Call("read_page", json!({})), Say::Call("click", json!({"element": 1})), Say::Text("Done.")]);
     let before = world.browser.log().len();
     world.engine.answer(chat.clone(), question.id, Choice::DontAllow);
-    world.until(&chat, |c| c.waiting.is_empty() && (!c.working || c.question.is_some())).await;
+    world.until(&chat, |c| went_out(c, "Add it") && (!c.working || c.question.is_some())).await;
     world.browser.log()[before..].iter().any(|l| l.to_lowercase().contains("click"))
 }
 
@@ -225,7 +230,7 @@ async fn a_waiting_message_keeps_the_ai_it_was_written_for() {
     wait_with(&world, &chat, &["Two"]).await;
     world.service.will([Say::Text("1"), Say::Text("2")]);
     world.engine.answer(chat.clone(), question.id, Choice::DontAllow);
-    let read = world.until(&chat, |c| !c.working && c.waiting.is_empty()).await;
+    let read = world.until(&chat, |c| !c.working && went_out(c, "Two")).await;
     let models: Vec<_> = read.messages.iter().filter(|m| m.author == Author::Ai).map(|m| m.ai.clone().unwrap().model).collect();
     assert_eq!(models[models.len() - 2..], [first.model, other.model.clone()]);
     assert_eq!(read.ai, other, "the choice for the chat stays");

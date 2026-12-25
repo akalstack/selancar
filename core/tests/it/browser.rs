@@ -55,6 +55,8 @@ pub fn link(id: u64, label: &str, href: &str) -> ElementFacts {
 
 #[derive(Default)]
 pub struct State {
+    /// What the app says to an AI that wants to sign in.
+    pub sign_in: Option<SignInAnswer>,
     pub macro_does: MacroDoes,
     pub macro_is_allowed: bool,
     pub pages: BTreeMap<String, Page>,
@@ -409,6 +411,11 @@ impl Browser for Pretend {
         }
     }
 
+    async fn sign_in(&self, _chat: String, tab: String, known: bool, alone: bool) -> Result<SignInAnswer, BrowserError> {
+        let mut state = self.state();
+        state.log.push(format!("sign in {tab}{}{}", if known { ", known" } else { "" }, if alone { ", alone" } else { "" }));
+        Ok(state.sign_in.clone().unwrap_or(SignInAnswer::No { reason: "Nothing is saved for shop.test.".into() }))
+    }
     async fn undo(&self, token: String) -> Result<(), BrowserError> {
         let (key, value) = token.split_once('=').ok_or(BrowserError::NotPossible { reason: "unknown".into() })?;
         self.state().settings.insert(key.into(), value.into());

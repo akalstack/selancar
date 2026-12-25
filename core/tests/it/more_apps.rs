@@ -25,7 +25,9 @@ async fn with(kind: AiKind, mode: &str) -> World {
     world.engine.core().use_program(kind, program);
     if kind == AiKind::GrokBuild {
         // Its key stands for the sign-in. A bad program refuses it, which is what some tests want to see.
-        let _ = world.engine.core().set_app_key(kind, SIGN_IN.into()).await;
+        if let Err(why) = world.engine.core().set_app_key(kind, SIGN_IN.into()).await {
+            println!("{mode}: the sign-in was refused: {why:?}");
+        }
     }
     world.browser.add("https://shop.test/red", page("Red shoes", vec![text("Red shoes cost 45 euros.")]));
     world

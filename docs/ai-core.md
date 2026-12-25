@@ -277,7 +277,7 @@ So they reach nothing. `antigravity_proof.rs` looks at that again for each versi
 - Antigravity speaks the [Agent Client Protocol](https://agentclientprotocol.com). We offer it no files and no terminal. A request for one ends the task.
 - Muse Code speaks its [session protocol](https://github.com/meta-models/muse-code-sdk). Its approvals are answered with yes only for our tools.
 - Not the documents but the check decides. If one does not know an option we start it with, it ends, and the row says "Not available yet".
-- **Signing in** (`sign_in`) starts the app's own sign-in after a click, and only for Codex, Grok Build and Antigravity, whose makers describe this for other products. Claude Code and Muse Code are not started for it, because of the terms below. There Selancar names the command: `claude` or `muse`. The login stays in the app, and Selancar never reads it.
+- **Signing in to the app** (`sign_in` of the engine) starts the app's own sign-in after a click, and only for Codex, Grok Build and Antigravity, whose makers describe this for other products. Claude Code and Muse Code are not started for it, because of the terms below. There Selancar names the command: `claude` or `muse`. The login stays in the app, and Selancar never reads it.
 - `XAI_API_KEY`, `GEMINI_API_KEY` and `META_API_KEY` of the environment stay out. With a key from Settings and no program, OpenCode does the work. Antigravity takes no key.
 
 Models that run another AI app inside OpenCode (Claude Agent) are left out, since their tools were not checked.
@@ -361,6 +361,9 @@ Claude Code in a terminal and other apps can work here, once the person connecte
 
 ### Replay
 `Browser.perform` gets the id of the step, and the app keeps a small picture under it (`Sources/Selancar/Replay`, `ReplayFiles` in `SelancarCore`). The core knows nothing of the pictures, so no AI can get one.
+
+### Sign in for AI
+The tool `sign_in` takes only a tab. The core asks the app with `Browser.sign_in`, and the app looks at the page, the saved logins and the permissions of the person. `Ask` opens a card (`QuestionKind::SignIn`), which only the app closes with `turn_done`. The names on the card come from the app and never go through the core. [stage-4j-findings.md](stage-4j-findings.md) has what each hostile case meets.
 
 ## APIs and the own agent loop
 

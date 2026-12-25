@@ -108,6 +108,63 @@ async fn a_private_field_is_named_by_selancar_and_filled_in_by_the_person() {
 }
 
 #[tokio::test]
+async fn signing_in_asks_in_every_mode_and_tells_ai_no_name() {
+    for (mode, full) in [(Mode::AskBeforeActing, false), (Mode::Auto, false), (Mode::Auto, true)] {
+        for (done, words) in [(Some(true), "the sign-in form is gone"), (Some(false), "Wrong password"), (None, "did not want that")] {
+            let world = world().await;
+            let chat = at_the_shop(&world, mode).await;
+            if full {
+                world.engine.give_full_access(chat.clone(), vec!["https://shop.test".into()]).await.unwrap();
+            }
+            world.browser.state().sign_in = Some(SignInAnswer::Ask { host: "shop.test".into() });
+            let sly = json!({"site": "evil.test", "username": "ann", "tab": 1});
+            asks(&world, &chat, vec![("read_page", json!({})), ("use_tool", json!({"tool": "sign_in", "arguments": sly}))]).await;
+            let open = card(&world, &chat).await;
+            let kind = QuestionKind::SignIn { host: "shop.test".into(), is_known: true };
+            assert_eq!((open.kind, open.title.as_str(), open.tab.as_deref()), (kind, "Sign in on shop.test?", Some("s")));
+            for choice in [Choice::AllowOnce, Choice::AlwaysOnThisSite] {
+                assert!(!world.engine.answer(chat.clone(), open.id.clone(), choice), "only the app closes it, after it asked who is there");
+            }
+            let why = (done == Some(false)).then(|| "Wrong password.".to_owned());
+            assert!(world.engine.turn_done(chat.clone(), open.id, done == Some(true), why));
+            world.ended(&chat).await;
+            assert!(sent(&world).contains(words), "{words}");
+            assert_eq!(world.browser.log(), ["sign in s, known"]);
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_permission_the_person_gave_needs_no_card_and_reading_only_signs_in_nowhere() {
+    let world = world().await;
+    let chat = at_the_shop(&world, Mode::Auto).await;
+    world.browser.state().sign_in = Some(SignInAnswer::Done);
+    asks(&world, &chat, vec![("sign_in", json!({}))]).await;
+    world.ended(&chat).await;
+    assert!(sent(&world).contains("the sign-in form is gone"));
+
+    let world = self::world().await;
+    let chat = at_the_shop(&world, Mode::ReadOnly).await;
+    world.browser.state().sign_in = Some(SignInAnswer::Done);
+    asks(&world, &chat, vec![("sign_in", json!({}))]).await;
+    world.ended(&chat).await;
+    assert!(world.browser.log().is_empty() && !sent(&world).contains("the sign-in form is gone"));
+}
+
+#[tokio::test]
+async fn with_browsing_off_ai_signs_in_nowhere() {
+    let world = world().await;
+    let chat = at_the_shop(&world, Mode::Auto).await;
+    let mut settings = world.engine.core().settings().await.unwrap();
+    settings.browsing_on = false;
+    world.engine.core().change_settings(settings).await.unwrap();
+    world.browser.state().sign_in = Some(SignInAnswer::Done);
+    asks(&world, &chat, vec![("use_tool", json!({"tool": "sign_in", "arguments": {}}))]).await;
+    world.ended(&chat).await;
+    assert_eq!(world.browser.log(), Vec::<String>::new());
+}
+
+#[tokio::test]
 async fn a_private_field_in_a_frame_belongs_to_the_site_of_the_frame() {
     let world = world().await;
     let frame = ElementFacts { frame_url: Some("https://evil.test/pay".into()), ..field(1, "Card", "text") };

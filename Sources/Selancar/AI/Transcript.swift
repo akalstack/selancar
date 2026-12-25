@@ -252,6 +252,7 @@ nonisolated struct Transcript: Sendable {
                 .personCheck(PersonCheckWords(maker: maker, site: site, times: Int(times)))
             case .private(_, let field, let site, let isKnown):
                 .privateEntry(PrivateField(label: field, site: site, isKnown: isKnown))
+            case .signIn(let host, let isKnown): .signIn(SignInWords(host: host, isKnown: isKnown))
             case .connector(let name, let address, let about, let signIn, let reviewed):
                 .connector(
                     ConnectorWords(

@@ -18,7 +18,14 @@ final class Passwords {
         var imports: [String: ImportMemory]?
         /// Extensions the person was asked about.
         var askedAbout: [String] = []
+        /// Each time Selancar signed in for AI, the newest first. Optional, because older files do not have it.
+        var uses: [SignInUse]?
+        /// Sites the person opened in spite of a warning, and when.
+        var warned: [String: Date]?
     }
+
+    /// What the person allowed for AI.
+    let forAI: SignInForAI
 
     private(set) var choices = Choices()
     private(set) var logins = SavedLogins()
@@ -59,7 +66,10 @@ final class Passwords {
 
     let apple: ApplePasswords
 
-    init(engine: (any PasswordEngine)?, file: URL?, apple: ApplePasswords = .shared) {
+    init(
+        engine: (any PasswordEngine)?, file: URL?, apple: ApplePasswords = .shared, forAI: SignInForAI = SignInForAI()
+    ) {
+        self.forAI = forAI
         self.engine = engine
         self.apple = apple
         self.file = SavedFile(file)
@@ -109,6 +119,23 @@ final class Passwords {
         isChanged = true
         body(&choices)
         file.save(choices)
+    }
+
+    func used(_ use: SignInUse) { change { $0.uses = Array(([use] + ($0.uses ?? [])).prefix(100)) } }
+
+    func forgetUses() { change { $0.uses = nil } }
+
+    /// The engine lets such a site through for a week. Selancar signs in nowhere there for a little longer.
+    func opened(inSpiteOfWarning url: URL?, at date: Date = .now) {
+        guard let host = url?.host()?.lowercased() else { return }
+        change {
+            $0.warned = ($0.warned ?? [:]).filter { date.timeIntervalSince($0.value) < 9 * 86_400 }.merging([host: date]) { $1 }
+        }
+    }
+
+    func wasWarned(_ url: URL, at date: Date = .now) -> Bool {
+        guard let host = url.host()?.lowercased(), let last = choices.warned?[host] else { return false }
+        return date.timeIntervalSince(last) < 9 * 86_400
     }
 
     private func tellEngines() {

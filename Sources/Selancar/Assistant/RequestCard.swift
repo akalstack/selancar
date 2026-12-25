@@ -1,4 +1,5 @@
 import SelancarCore
+import SelancarEngine
 import SwiftUI
 
 /// What the buttons of a card do. The cards know nothing of the chat behind them.
@@ -11,6 +12,10 @@ struct CardActions {
     var turnDone: (Bool) -> Void = { _ in }
     /// - Returns: Why it did not work.
     var fill: (String) async -> String? = { _ in nil }
+    /// The saved names for this site.
+    var logins: () async -> [SavedLogin] = { [] }
+    /// - Returns: Why nothing was tried.
+    var signIn: (SavedLogin, SignInForAI.Scope) async -> String? = { _, _ in nil }
     var setUp: (_ key: String) async -> String? = { _ in nil }
     /// Opens a site's test for people over the page in view.
     var solve: () -> Void = {}
@@ -185,6 +190,7 @@ struct RequestCard: View {
         case .yourTurn: YourTurnContent(actions: actions)
         case .personCheck(let words): PersonCheckContent(words: words, actions: actions)
         case .privateEntry(let field): PrivateContent(field: field, actions: actions)
+        case .signIn(let words): SignInContent(words: words, actions: actions)
         case .connector(let words):
             ConnectorContent(
                 words: words, mark: connectors?.mark(name: words.name, address: words.address) ?? .letter(words.name),
@@ -451,6 +457,66 @@ private struct PrivateContent: View {
             problem = await actions.fill(value)
             // It is nowhere else, so it goes away here as well.
             if problem == nil { text = "" }
+            isBusy = false
+        }
+    }
+}
+
+/// Selancar signs in for AI. It names the site as the app sees it, and macOS asks who is there after any of the buttons.
+private struct SignInContent: View {
+    let words: SignInWords
+    let actions: CardActions
+    @State private var logins: [SavedLogin]?
+    @State private var chosen: SavedLogin.ID?
+    @State private var problem: String?
+    @State private var isBusy = false
+
+    var body: some View {
+        if !words.isKnown {
+            CardNote(text: say("You did not bring this site into the chat. Check that it is the right one."), isWarning: true)
+        }
+        if let logins {
+            if logins.isEmpty {
+                CardNote(text: say("The page went to another site."), isWarning: true)
+            } else if logins.count == 1 {
+                HStack(spacing: 8) {
+                    Sign("key").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol).accessibilityHidden(true)
+                    Text(name(logins[0])).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
+                }
+                .accessibilityElement(children: .combine)
+            } else {
+                Picker(say("Login"), selection: $chosen) {
+                    ForEach(logins) { Text(name($0)).tag(Optional($0.id)) }
+                }
+                .pickerStyle(.menu).labelsHidden().fixedSize().accessibilityLabel(say("Login"))
+            }
+        }
+        CardNote(
+            text: problem ?? say("AI sees neither the name nor the password. It only hears whether it worked."),
+            isWarning: problem != nil)
+        CardButtons {
+            Group {
+                ChoiceButton(title: say("Sign In Once"), isMain: true) { use(.once) }
+                ChoiceButton(title: say("For This Task"), isMain: false) { use(.task) }
+                ChoiceButton(title: say("Always Here"), isMain: false) { use(.always) }
+            }
+            .disabled(isBusy || login == nil).opacity(isBusy || login == nil ? 0.5 : 1)
+            ChoiceButton(title: say("Don’t Sign In"), isMain: false) { actions.turnDone(false) }.disabled(isBusy)
+        }
+        .task {
+            let found = await actions.logins()
+            (logins, chosen) = (found, found.first?.id)
+        }
+    }
+
+    private var login: SavedLogin? { logins?.first { $0.id == chosen } }
+    private func name(_ login: SavedLogin) -> String { login.username.isEmpty ? say("No username") : login.username }
+
+    private func use(_ scope: SignInForAI.Scope) {
+        guard let login, !isBusy else { return }
+        isBusy = true
+        Task {
+            problem = await actions.signIn(login, scope)
             isBusy = false
         }
     }

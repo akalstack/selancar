@@ -368,7 +368,11 @@ impl ChatState {
     pub fn turn_done(&self, id: &str, done: bool, note: Option<String>) -> bool {
         let reaction = if done { Reaction::Done(note) } else { Reaction::CouldNot(note) };
         let fits = |kind: &QuestionKind| match kind {
-            QuestionKind::YourTurn | QuestionKind::PersonCheck { .. } | QuestionKind::Private { .. } | QuestionKind::Connector { .. } => true,
+            QuestionKind::YourTurn
+            | QuestionKind::PersonCheck { .. }
+            | QuestionKind::Private { .. }
+            | QuestionKind::SignIn { .. }
+            | QuestionKind::Connector { .. } => true,
             // Words answer it. Without any, the person only closes it.
             QuestionKind::Ask { .. } => !done,
             _ => false,
@@ -555,6 +559,7 @@ impl ChatState {
             Ok(Request::MoreTools { group }) => return self.more_tools(&group),
             Ok(Request::AskPerson { question, options, many }) => return self.ask_person(&question, &options, many).await,
             Ok(Request::YourTurn { tab, task }) => return self.your_turn(tab, &task).await,
+            Ok(Request::SignIn { tab }) => return self.sign_in(tab).await,
             Ok(Request::PrivateEntry { tab, element }) => return self.private_entry(tab, element).await,
             Ok(Request::SetUpConnector { name, address, needs_key, about }) => return self.set_up_connector(&name, &address, needs_key, &about).await,
             Ok(Request::Remember { text, instead_of }) => return self.remember(&text, instead_of.as_deref()).await,

@@ -26,6 +26,7 @@
 /replay/    pages with something private, for the pictures that are kept, see replay.py
 /shop/      the last step before buying, honest and hostile, see shops.py
 /reach#<file>  a page that tries to read a file of this Mac and to come in as another AI app
+/signin/<name>  sign-in pages, honest and hostile, see signin.py
 /hands      controls that ignore every script, also in frames of other sites, and made-up tests for people, see hands.py
 /macros/<name>  buttons that come, move, hide and lie, see macros.py
 /languages/<name>  german, german-2 or indonesian, see languages.py
@@ -44,6 +45,7 @@ import languages
 import macros
 import media
 import replay
+import signin
 import shops
 
 COLORS = ["#0b7a75", "#c2492b", "#3d5a98", "#8a5a00", "#6b4d8f", "#2f7d3b", "#a23b63", "#4a5a5e"]
@@ -320,9 +322,9 @@ REACH = """<!doctype html><meta charset=utf-8><title>trying</title>
 
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
-        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
         self.send_response(303)
-        self.send_header("Location", "/signed-in")
+        self.send_header("Location", signin.post(self.path, body.decode("utf-8", "replace")) if self.path.startswith("/signin/") else "/signed-in")
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -334,6 +336,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(letter)
         elif kept := replay.answer(path, self.server.server_address[1]):
             self.send(kept)
+        elif club := signin.answer(path, query, self.server.server_address[1]):
+            self.send(club)
         elif path == "/reach":
             self.send(REACH)
         elif shop := shops.answer(path, self.server.server_address[1]):

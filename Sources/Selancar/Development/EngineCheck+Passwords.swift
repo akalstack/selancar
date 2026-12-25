@@ -151,7 +151,7 @@ extension EngineCheck {
         let near = (try? await engine.run(PageScript.find, ["text": "your password", "isCalm": true])) ?? ""
         check("AI reads the page without what was filled in", isThere && read.contains("Welcome") && !read.contains(Self.first))
         check("also when it searches there", near.contains("Welcome") && !near.contains(Self.first))
-        _ = try? await engine.run(PageScript.cover, [:])
+        _ = try? await engine.run(PageScript.cover, ["words": "[]"])
         let color = await say("return getComputedStyle(document.getElementById('pass')).webkitTextFillColor", page)
         _ = try? await engine.run(PageScript.uncover, [:])
         check("and its pictures cover the field", color == "rgba(0, 0, 0, 0)", color)

@@ -10,6 +10,8 @@ final class PersonsTurn {
     let chat: String
     /// Nobody but the person looks into the tab now.
     var isOpen = true
+    /// Selancar writes a password here. The end of a task does not open the tab before that is over.
+    var isOfSignIn = false
     /// From pages before the one that is there.
     fileprivate var before: Set<String> = []
     fileprivate var now: (page: String, words: Set<String>) = ("", [])
@@ -34,6 +36,10 @@ final class PersonsTurn {
             if word.count > 3 { before.insert(word) }
         }
     }
+
+    func add(_ words: [String]) { before.formUnion(words.filter { $0.count > 3 }) }
+
+    func takeWords(of other: PersonsTurn?) { before.formUnion(other?.words ?? []) }
 
     fileprivate struct Told: Decodable {
         var page: String
@@ -105,7 +111,7 @@ extension BrowserHands {
 
     /// A task ended in the middle of it, so nobody else takes the tab back.
     func endTurns(of chat: String) {
-        for (tab, turn) in turns where turn.isOpen && turn.chat == chat { Task { try? await takeBack(tab) } }
+        for (tab, turn) in turns where turn.isOpen && turn.chat == chat && !turn.isOfSignIn { Task { try? await takeBack(tab) } }
     }
 
     private func hide(_ turn: PersonsTurn, in page: any PageActions, as script: String) async -> Bool {
@@ -117,6 +123,7 @@ extension BrowserHands {
 
     /// Every page after it hears what to hide before anybody looks.
     func know(_ tab: TabID, _ page: any PageActions) async {
+        knowSignIns(tab, page)
         guard let turn = turns[tab], !turn.isOpen else { return }
         turn.before.formUnion(turn.now.words)
         let isSoon = turn.endedAt.map { Date.now.timeIntervalSince($0) < 30 } ?? false
@@ -157,7 +164,11 @@ extension BrowserHands {
     func covered(_ tab: TabID, _ page: any PageActions & PageEngine) async throws -> CGImage? {
         try mayLook(tab)
         await know(tab, page)
-        guard (try? await page.run(PageScript.cover, [:])) != nil else { throw BrowserError.PageChanged }
+        // In the same breath, because another page may be there since a moment ago.
+        let words = turns[tab]?.words.union(SignInMemory.shared.words(on: page.documentURL)) ?? []
+        guard (try? await page.run(PageScript.cover, ["words": PageReader.list(Array(words))])) != nil else {
+            throw BrowserError.PageChanged
+        }
         await page.didRenderCurrentSize()
         let image = await page.snapshot()
         _ = try? await page.run(PageScript.uncover, [:])

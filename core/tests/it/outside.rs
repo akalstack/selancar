@@ -290,9 +290,20 @@ async fn it_gets_the_tools_for_pages_and_nothing_else_of_selancar() {
     // Every word of it is in each message to the model.
     assert!(list.to_string().len() < 5_500, "{}", list.to_string().len());
 
-    for tool in
-        ["change_setting", "find", "find_chats", "remember", "find_notes", "remove", "more_tools", "use_tool", "ask_person", "private_entry", "connector_tools"]
-    {
+    for tool in [
+        "change_setting",
+        "find",
+        "find_chats",
+        "remember",
+        "find_notes",
+        "remove",
+        "more_tools",
+        "use_tool",
+        "ask_person",
+        "private_entry",
+        "sign_in",
+        "connector_tools",
+    ] {
         let (said, failed) =
             app.use_tool(tool, json!({"where": "history", "query": "", "tool": "find", "group": "browser", "setting": "x", "value": "y"})).await;
         assert!(failed && said.contains("no tool"), "{tool}: {said}");

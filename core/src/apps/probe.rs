@@ -272,6 +272,9 @@ pub(super) fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
         async fn undo(&self, _: String) -> Result<(), crate::actions::BrowserError> {
             Err(crate::actions::BrowserError::TabIsClosed)
         }
+        async fn sign_in(&self, _: String, _: String, _: bool, _: bool) -> Result<crate::actions::SignInAnswer, crate::actions::BrowserError> {
+            Err(crate::actions::BrowserError::TabIsClosed)
+        }
         async fn check_page(&self, _: String, _: String) -> Result<crate::actions::PageLook, crate::actions::BrowserError> {
             Err(crate::actions::BrowserError::TabIsClosed)
         }

@@ -70,7 +70,7 @@ pub const GROUPS: [(&str, &str); 5] = [
     ("memory", "remember things about the person, past chats, the person's notes"),
     (
         "page",
-        "run a macro of the person, actions that a page itself offers, a field that only the person fills in, such as a password, and what is wrong with a page",
+        "run a macro of the person, actions that a page itself offers, sign in with a login the person saved, a field that only the person fills in, such as a password, and what is wrong with a page",
     ),
 ];
 
@@ -80,7 +80,7 @@ fn group_of(tool: &str) -> Option<&'static str> {
         "make_routine" | "remind" | "save_skill" | "change_skill" | "set_up_connector" => "make",
         "show_card" | "make_card" | "collect" | "save_result" | "read_download" | "tell_when_done" => "results",
         "remember" | "find_chats" | "find_notes" | "read_note" | "save_note" => "memory",
-        "private_entry" | "page_problems" | "page_actions" | "use_page_action" | "run_macro" => "page",
+        "private_entry" | "sign_in" | "page_problems" | "page_actions" | "use_page_action" | "run_macro" => "page",
         _ => return None,
     })
 }
@@ -329,6 +329,12 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
             "private_entry",
             "Asks the person for something private that a field of the page needs, such as a password. It goes into the field and never to you.",
             object(json!({"element": element, "tab": tab}), &["element"]),
+        ),
+        (
+            (false, false, false),
+            "sign_in",
+            "On a sign-in page: Selancar signs in with a login the person saved. You hear only whether it worked. If not, use your_turn.",
+            object(json!({"tab": tab}), &[]),
         ),
         (
             (false, false, false),
@@ -617,6 +623,9 @@ pub enum Request {
         tab: String,
         task: String,
     },
+    SignIn {
+        tab: String,
+    },
     PrivateEntry {
         tab: String,
         element: u64,
@@ -785,6 +794,7 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
             return Ok(Request::AskPerson { question: string(args, "question")?, options: names("options").unwrap_or_default(), many: flag(args, "many") });
         }
         "your_turn" => return Ok(Request::YourTurn { tab: numbers.tab(args)?, task: string(args, "task")? }),
+        "sign_in" => return Ok(Request::SignIn { tab: numbers.tab(args)? }),
         "private_entry" => {
             let tab = numbers.tab(args)?;
             return Ok(Request::PrivateEntry { element: numbers.element(&tab, args)?, tab });
@@ -1168,6 +1178,7 @@ mod tests {
             "ask_person",
             "your_turn",
             "private_entry",
+            "sign_in",
             "page_problems",
             "set_up_connector",
             "remind",

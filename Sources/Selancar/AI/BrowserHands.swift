@@ -10,7 +10,7 @@ nonisolated final class CoreBrowser: Browser {
     init(_ hands: BrowserHands) { self.hands = hands }
 
     func facts(chat: String, action: BrowserAction) async throws -> Facts {
-        try await hands.whileOpen { try await $0.facts(chat, action) }
+        try await hands.whileOpen { $0.hidden(try await $0.facts(chat, action)) }
     }
     func perform(chat: String, step: String?, action: BrowserAction, expected: Facts) async throws -> Outcome {
         try await hands.whileOpen { hands in
@@ -23,15 +23,21 @@ nonisolated final class CoreBrowser: Browser {
             hands.endShot(shot, outcome)
             hands.keep(did, of: action, chat)
             if let tab = outcome.tab.flatMap({ TabID(text: $0.id) }) { outcome.macros = hands.macros(in: tab) }
-            return outcome
+            return hands.hidden(outcome)
         }
+    }
+    func signIn(chat: String, tab: String, known: Bool, alone: Bool) async throws -> SignInAnswer {
+        try await hands.whileOpen { try await $0.signIn($0.id(tab), chat, isKnown: known, isAlone: alone) }
     }
     func undo(token: String) async throws { try await hands.whileOpen { try $0.undo(token) } }
     func checkPage(routine: String, url: String) async throws -> PageLook {
-        try await hands.whileOpen { try await $0.look(at: url) }
+        try await hands.whileOpen { hands in
+            let look = try await hands.look(at: url)
+            return PageLook(url: hands.hidden(look.url), text: hands.hidden(look.text))
+        }
     }
     func runMacro(run: String, plan: RoutineMacro, sites: [String]) async throws -> String {
-        try await hands.whileOpen { try await $0.center.routines.macros.run(run, plan, sites) }
+        try await hands.whileOpen { $0.hidden(try await $0.center.routines.macros.run(run, plan, sites)) }
     }
 }
 
@@ -108,7 +114,7 @@ final class BrowserHands {
     func whileOpen<Result>(_ body: @MainActor (BrowserHands) async throws -> Result) async throws -> Result {
         guard let openHost, let openCenter else { throw BrowserError.NotPossible(reason: say("The window was closed.")) }
         defer { withExtendedLifetime((openHost, openCenter)) {} }
-        return try await body(self)
+        do { return try await body(self) } catch { throw hidden(error) }
     }
 
     // MARK: Which window
@@ -255,6 +261,7 @@ final class BrowserHands {
     /// The task is over. Its pages stay guarded for ten more seconds, then they are ordinary pages again.
     func didEnd(_ chat: String) {
         endTurns(of: chat)
+        for shell in host.shells { shell.space.passwords.forAI.taskEnded(chat) }
         guard let work = works[chat] else { return }
         for tab in work.watches.keys { rest(tab) }
         Task {
@@ -318,11 +325,12 @@ final class BrowserHands {
         let event: PageEvent =
             switch wish {
             case .goesTo(let url):
-                .goesTo(url: url.absoluteString, signedIn: await signIns.isSignedIn(url, in: host.model(tab)?.page?.engine))
-            case .downloads(let url, let name): .downloads(url: url.absoluteString, name: name)
-            case .asks(let question): .asks(question: question)
+                .goesTo(
+                    url: hidden(url.absoluteString), signedIn: await signIns.isSignedIn(url, in: host.model(tab)?.page?.engine))
+            case .downloads(let url, let name): .downloads(url: hidden(url.absoluteString), name: hidden(name, on: facts.url))
+            case .asks(let question): .asks(question: hidden(question, on: facts.url))
             }
-        return await engine.pageMay(chat: chat, tab: facts, event: event)
+        return await engine.pageMay(chat: chat, tab: hidden(facts), event: event)
     }
 
     // MARK: A page nobody looks at
@@ -651,6 +659,7 @@ final class BrowserHands {
     /// The person can stop or take over at any moment, also between two halves of a step.
     /// - Parameter tab: One of several pages can be the person's while AI goes on with the others.
     func check(_ chat: String, _ tab: TabID? = nil) throws {
+        if let tab { try mayLook(tab) }
         try Task.checkCancellation()
         guard let chats, chats.isWorking(chat), host.ai.isOn(.browsing) else { throw CancellationError() }
         if chats.isPaused(chat) || tab.map({ works[chat]?.paused.contains($0) == true }) == true {

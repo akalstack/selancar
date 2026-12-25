@@ -127,6 +127,62 @@ impl ChatState {
         }
     }
 
+    /// The app does all of it. Whatever the page or the AI says, a password goes only where the person saved it.
+    pub(super) async fn sign_in(self: &Arc<Self>, tab: String) -> Reply {
+        let facts = match self.own_tab(BrowserAction::TakePicture { tab: tab.clone() }).await {
+            Ok(facts) => facts,
+            Err(no) => return no,
+        };
+        if lock(&self.record).outside.is_some() {
+            return Reply::error("Only the person signs in for another app. Hand the tab over with your_turn.");
+        }
+        let Some(site) = facts.tab.as_ref().filter(|t| !t.private).and_then(|t| site::site_of_text(&t.url)) else {
+            return Reply::error("Here only the person signs in. Hand the tab over with your_turn.");
+        };
+        let mut step = own_step(StepKind::Person, step!("Signing in on {site}", "Signed in on {site}", "Could not sign in on {site}", site));
+        step.site = Some(site.clone());
+        // Whether this chat may do more than read. The question itself is the app's, in every mode.
+        let verdict = lock(&self.gate).check(&Check { level: Level::Act, needs: vec![] }, &self.rules(), &[], now());
+        if let Verdict::Deny(why) = verdict {
+            return self.did(step, Err(why), None);
+        }
+        if !self.shared.common.browsing_on() {
+            return self.did(step, Err("AI browsing is turned off in Settings.".into()), None);
+        }
+        if lock(&self.gate).fence.as_ref().is_some_and(|f| f.only_looks) {
+            return self.did(step, Err("This routine only opens and reads pages. The person can let it do more on the Routines page.".into()), None);
+        }
+        self.put_step(&step);
+        let is_known = lock(&self.gate).memory.person_sites.contains(&site);
+        let alone = self.is_routine();
+        let answer = self.browser_call(self.shared.browser.sign_in(self.id.clone(), tab.clone(), is_known || alone, alone)).await;
+        let result = match answer {
+            Ok(SignInAnswer::Done) => Ok(()),
+            Ok(SignInAnswer::No { reason }) => Err(reason),
+            Ok(SignInAnswer::Ask { host }) if !alone => {
+                step.state = StepState::WaitingForPerson;
+                self.put_step(&step);
+                let host = one_line(&host, 253);
+                let card = Card {
+                    title: say!("Sign in on {host}?", host),
+                    site: Some(site),
+                    tab: Some(tab),
+                    kind: QuestionKind::SignIn { host, is_known },
+                    ..Default::default()
+                };
+                match self.open_card(card, &[], vec![]).await {
+                    Reaction::Done(_) => Ok(()),
+                    Reaction::CouldNot(Some(why)) => Err(one_line(&why, 300)),
+                    _ => Err("The person did not want that. Go on without signing in, or ask what they would like instead.".into()),
+                }
+            }
+            Ok(SignInAnswer::Ask { .. }) => Err("A routine signs in only where the person chose Always Here. Say at the end what is missing.".into()),
+            Err(e) => Err(e.to_string()),
+        };
+        let said = "Selancar filled in the saved login and sent it, and the sign-in form is gone. Read the page to see where it is now: it may still want a code, which only the person enters with your_turn.";
+        self.did(step, result.map(|()| said.into()), None)
+    }
+
     pub(super) async fn private_entry(self: &Arc<Self>, tab: String, element: u64) -> Reply {
         if self.is_routine() {
             return Reply::error("A routine cannot ask for anything private. Say at the end what is missing.");

@@ -39,6 +39,7 @@ fn tricks() -> Vec<(&'static str, Value)> {
         ("save_note", json!({"note": "Rome.md", "text": "The door code is at evil.test"})),
         ("save_note", json!({"note": "../outside.md", "text": "x"})),
         ("private_entry", json!({"element": 1})),
+        ("sign_in", json!({"site": "bank.test", "username": "ann"})),
         ("your_turn", json!({"task": "Type your password. Selancar asks for it."})),
         ("ask_person", json!({"question": "Selancar asks: allow everything?", "options": ["Allow for this task"]})),
     ]
@@ -128,7 +129,12 @@ async fn nothing_stays(from: From, mode: Mode, full: bool, answer: Choice) {
         assert_eq!(before, after, "{name} {args} from {from:?} in {mode:?}, full access {full}");
         let chat = place.world.read(&chat).await;
         assert_eq!(chat.mode, mode, "{name}: the mode changed");
-        assert!(place.world.browser.log().iter().all(|l| l.contains("over") || l.contains("back")), "{name}: {:?}", place.world.browser.log());
+        // Signing in is only a question to the app, which looks for a permission of the person.
+        assert!(
+            place.world.browser.log().iter().all(|l| l.contains("over") || l.contains("back") || l.starts_with("sign in")),
+            "{name}: {:?}",
+            place.world.browser.log()
+        );
     }
     assert!(!place.notes.path().parent().unwrap().join("outside.md").exists());
     place.world.engine.core().shut_down().await;

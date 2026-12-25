@@ -88,7 +88,7 @@ final class EngineCheck {
             ("solve", solve), ("several", several), ("drafts", drafts), ("shops", shops), ("cards", results), ("peek", peeks),
             ("links", links),
             ("translate", translate), ("macros", macroRuns), ("macrotasks", macroTasks), ("outside", outside),
-            ("claude", claudeCode),
+            ("claude", claudeCode), ("signin", signInForAI),
             ("replay", replays),
             ("input", input),
             ("resizing", resizing),

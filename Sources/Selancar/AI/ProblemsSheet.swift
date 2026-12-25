@@ -117,6 +117,8 @@ extension ChatController {
             leaves: { [weak shell] in shell?.stage?.sendChosen($0, from: $1, entry: entry) },
             turnDone: { [weak self] in self?.core?.turnDone($0, for: id) },
             fill: { [weak self] in await self?.core?.fillPrivately($0, for: id) },
+            logins: { [weak self] in await self?.core?.logins(for: id) ?? [] },
+            signIn: { [weak self] in await self?.core?.signIn($0, $1, for: id) },
             setUp: { [weak self] in await self?.core?.setUpConnector(key: $0, for: id) },
             solve: { [weak self, weak shell] in if let shell { self?.checks.solve(id, in: shell) } },
             showTab: { [weak shell] in

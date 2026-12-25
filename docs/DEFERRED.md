@@ -226,6 +226,11 @@ How they work is in [testing.md](testing.md).
 - [ ] Let AI do something on two or three of your own sites and look at its **Replay**: is anything readable that should be covered? The checks used made-up pages
 - [ ] For Ramu and other apps, choose Another AI app and paste the text into their MCP settings
 
+## Stage 4J
+- [ ] **Let AI sign in once on a site of your own** where you saved the login in Selancar: ask for something behind the sign-in, choose Sign In Once and confirm with Touch ID. The checks used made-up pages and no real Touch ID, because a script has no finger. If a site does not take it, note which one: some want presses that only a person makes
+- [ ] A Keychain that only Selancar can write into needs a provisioning profile of your developer account (an access group). Until then, a harmful program that already runs as you could add an **Always Here** of its own. It still could not read a password
+- [ ] Codes and passkeys stay with you, as the plan says. Whether Selancar should fill in codes for AI as well is a later choice of yours
+
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
 - [ ] Make Selancar the default browser of this Mac and click a link in another app, such as a chat: it should open in a small window. The checks hand Selancar the same event of macOS without changing your default browser

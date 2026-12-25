@@ -113,6 +113,8 @@ public struct ChatRequest: Equatable, Sendable {
         case personCheck(PersonCheckWords)
         /// The person fills in one field of the page, and AI sees nothing of it.
         case privateEntry(PrivateField)
+        /// Selancar signs in with a saved login. The names on it are only for the person.
+        case signIn(SignInWords)
         case connector(ConnectorWords)
 
         /// The words on it are the AI's. Everything else on a card comes from Selancar.
@@ -147,6 +149,15 @@ public struct ChatRequest: Equatable, Sendable {
         self.answer = answer
         self.tab = tab
     }
+}
+
+public struct SignInWords: Equatable, Sendable {
+    /// As the app sees it, with a port that is not the usual one.
+    public var host: String
+    /// The person brought this site into the chat.
+    public var isKnown: Bool
+
+    public init(host: String, isKnown: Bool) { (self.host, self.isKnown) = (host, isKnown) }
 }
 
 public struct PrivateField: Equatable, Sendable {

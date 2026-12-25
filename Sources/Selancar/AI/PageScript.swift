@@ -25,7 +25,7 @@ enum PageScript {
     static let find = call("return JSON.stringify(await $.find(text, isCalm));")
     static let scroll = call("return JSON.stringify(await $.scroll(to, isCalm));")
     /// Covers what must not be in a picture, and takes the covers away again.
-    static let cover = call("$.cover(); return '';")
+    static let cover = call("$.know(JSON.parse(words)); $.cover(); return '';")
     static let uncover = call("$.uncover(); return '';")
     /// The person's turn. What fields hold now is remembered, so what the person types can be told from it later. It
     /// answers with the words they typed as soon as there are new ones, because the page may go on to another one. Those
@@ -480,6 +480,8 @@ enum PageScript {
           \#(purchaseTools)
           \#(replayTools)
 
+          \#(signInTools)
+
           \#(inputTools)
 
           \#(macroTools)
@@ -536,6 +538,15 @@ enum PageScript {
             return { percent: Math.round(100 * e.scrollTop / room), wheel };
           };
 
+          const isSaying = (node, at, length) => {
+            const around = node.parentElement?.closest('p, li, td, h1, h2, h3, h4, div') || node.parentElement;
+            if (!around || !words().length) return false;
+            const low = node.data.toLowerCase();
+            if (words().some(w => { for (let i = low.indexOf(w.toLowerCase()); i >= 0; i = low.indexOf(w.toLowerCase(), i + 1)) if (at < i + w.length && at + length > i) return true; return false; })) return true;
+            // In pieces, such as one letter in each part.
+            const text = tight(around.textContent);
+            return text.length < 5000 && !words().some(w => tight(node.data).includes(tight(w))) && words().some(w => tight(w).length > 5 && text.includes(tight(w)));
+          };
           const find = async (text, isCalm) => {
             const wanted = text.trim().toLowerCase(), found = [];
             if (!wanted || !document.body) return { count: 0, near: [], box: null };
@@ -545,6 +556,8 @@ enum PageScript {
             while (walker.nextNode() && found.length < 200) {
               const node = walker.currentNode, parent = node.parentElement;
               const at = node.data.toLowerCase().indexOf(wanted);
+              // How often a hidden word fits would tell it letter by letter.
+              if (at >= 0 && isSaying(node, at, wanted.length)) continue;
               if (at < 0 || !parent || skipped.has(parent.tagName) || !isShown(parent) || !hasBox(parent)) continue;
               found.push((parent.closest('p, li, td, h1, h2, h3, h4, div') || parent).innerText);
               if (!first) { first = document.createRange(); first.setStart(node, at); first.setEnd(node, at + wanted.length); }
@@ -762,7 +775,7 @@ enum PageScript {
             ready, aim, pressed, begin, landed, beforeReturn, returnByScript, entry, chosen, isSwitched, path, around,
             checks,
             read, factsOf: report, act, press, type, pressReturn, choose, upload, element, reveal, find, scroll, settle, cover, uncover, privateParts,
-            turn, takeBack, know, told, typePrivately, problems,
+            turn, takeBack, know, told, typePrivately, problems, signInPart, signIn, clearSignIn,
             selection, replaceSelection, revealText, clickText
           };
         })();
