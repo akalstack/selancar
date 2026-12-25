@@ -1211,6 +1211,8 @@ final class StageView: NSView, ShellStage {
     func focusInput(selectingAll: Bool) {
         guard !isAway else { return }
         input.isHidden = false
+        // What is typed next goes behind the words that are to be changed, and not before they are there.
+        input.takeOver()
         window?.makeFirstResponder(input.text)
         if selectingAll { input.text.selectAll(nil) } else { input.text.moveToEndOfDocument(nil) }
     }

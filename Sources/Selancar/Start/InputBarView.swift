@@ -128,7 +128,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
 
     /// The text of the tab in view. Observation tells about another tab a moment later, and a letter typed in that
     /// moment would go to the old one. So every arrangement asks for this too.
-    private func takeOver() {
+    func takeOver() {
         let model = shell.input
         if self.model !== model {
             self.model = model

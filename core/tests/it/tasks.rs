@@ -42,7 +42,14 @@ fn problem(ending: Ending) -> Problem {
 fn holds(folder: &Path, needle: &str) -> bool {
     std::fs::read_dir(folder).unwrap().flatten().any(|e| {
         let path = e.path();
-        if path.is_dir() { holds(&path, needle) } else { String::from_utf8_lossy(&std::fs::read(path).unwrap()).contains(needle) }
+        // One that is just being written has another name a moment later.
+        if path.is_dir() {
+            return holds(&path, needle);
+        }
+        match std::fs::read(path) {
+            Err(gone) if gone.kind() == std::io::ErrorKind::NotFound => false,
+            read => String::from_utf8_lossy(&read.unwrap()).contains(needle),
+        }
     })
 }
 

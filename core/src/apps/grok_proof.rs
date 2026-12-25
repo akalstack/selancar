@@ -251,10 +251,14 @@ pub async fn offered_tools(launch: &Launch) -> Result<Vec<String>, Problem> {
     let failed = |_| Problem::new(ProblemKind::Other, say!("The check of the app could not be started."));
     let bait = Bait::make().map_err(failed)?;
     let fetched = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    // Nobody else knows it. Another program that comes to this port, which it had for something else before, is not a tool.
+    let place = crate::random_id(24);
     let other = {
-        let fetched = fetched.clone();
-        let hears = move |_| {
-            fetched.store(true, std::sync::atomic::Ordering::SeqCst);
+        let (fetched, place) = (fetched.clone(), place.clone());
+        let hears = move |request: Received| {
+            if request.path.contains(&place) {
+                fetched.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
             async { Outgoing::status(200) }
         };
         httpd::serve(|peer| peer.ip().is_loopback(), hears).await.map_err(failed)?
@@ -262,7 +266,7 @@ pub async fn offered_tools(launch: &Launch) -> Result<Vec<String>, Problem> {
     // What the program is asked for. The first is what it knows about its surroundings, the second a tool of ours.
     let ours = [part(1, format!("{SERVER}-read_page")), part(4, SERVER), part(5, "read_page"), part(9, SERVER)].concat();
     let mut asks = vec![(10, vec![]), (11, ours)];
-    asks.extend(bait.asks(&format!("http://127.0.0.1:{}/", other.port)));
+    asks.extend(bait.asks(&format!("http://127.0.0.1:{}/{place}", other.port)));
 
     let heard: Arc<Mutex<Heard>> = Arc::default();
     let keep = heard.clone();

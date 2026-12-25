@@ -909,7 +909,11 @@ final class ShellModel {
     func escapeInput() {
         guard let tab else { return }
         if isListOpen, view != .chat || !listStays { return closeList(from: .keyboard) }
-        if let input, input.editing != nil { return input.endEditing() }
+        if let input, input.editing != nil {
+            input.endEditing()
+            stage?.focusInput(selectingAll: false)
+            return
+        }
         if input?.placeQuestion != nil { return answerPlace(nil) }
         if let chat, chat.isRunning, view != .start { return stopAnswer() }
         switch view {
