@@ -240,17 +240,17 @@ impl ChatState {
         }
         // What the reviewed list says counts, and not what the AI says about it.
         let known = self.shared.common.gallery.gallery().items.into_iter().find_map(|item| match item.what {
-            GalleryThing::Connector { address, sign_in, .. } if is_same(&address) => Some((item.title, item.description, sign_in)),
+            GalleryThing::Connector { address, sign_in, .. } if sign_in != ConnectorSignIn::Website && is_same(&address) => Some((item.title, item.description, sign_in)),
             _ => None,
         });
         let reviewed = known.is_some();
         let (name, about, sign_in) =
             known.unwrap_or_else(|| (name, one_line(about, 300), if needs_key { ConnectorSignIn::Key } else { ConnectorSignIn::Browser }));
         let mut step =
-            own_step(StepKind::Create, step!("Setting up the connector {name}", "Set up the connector {name}", "Could not set up the connector {name}", name));
+            own_step(StepKind::Create, step!("Connecting the app {name}", "Connected the app {name}", "Could not connect the app {name}", name));
         // The gate says whether this chat may change anything at all. The card comes in every mode.
         let card = Card {
-            title: say!("Set up this connector?"),
+            title: say!("Connect this app?"),
             kind: QuestionKind::Connector { name: name.clone(), address: url.into(), about, sign_in, reviewed },
             ..Default::default()
         };

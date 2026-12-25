@@ -239,7 +239,7 @@ impl Client {
         match answer {
             (_, Some(m)) if m["result"].is_object() => self.agree(&m["result"])?,
             (_, Some(m)) if m["error"].is_object() => return Err(refused(&m["error"])),
-            (status, _) => return Err(said(say!("No connector answers at this address (error {status}).", status))),
+            (status, _) => return Err(said(say!("No app answers at this address (error {status}).", status))),
         }
         let version = self.version.clone();
         self.web_link().post(&json!({"jsonrpc": "2.0", "method": "notifications/initialized"}), None, &version, &[]).await?;

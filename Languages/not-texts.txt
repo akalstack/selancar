@@ -320,3 +320,9 @@ xxxxx  x
 {0} {1} {2} engine
 {0}/{1}/Chromium Framework
 {\n  "mcpServers": {\n    "{0}": {1}\n  }\n}
+App: {0}
+ClickUp
+GitLab
+Google Chat
+Google Drive
+HubSpot

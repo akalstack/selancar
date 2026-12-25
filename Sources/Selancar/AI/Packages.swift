@@ -81,7 +81,7 @@ extension ShellModel {
     }
 
     func connector(ofGallery id: String) -> Connector? {
-        guard case .connector(let address, _, _)? = skills?.gallery.first(where: { $0.id == id })?.what else {
+        guard case .connector(let address, _, _, _, _)? = skills?.gallery.first(where: { $0.id == id })?.what else {
             return center?.connectors[id]
         }
         return center?.connectors.at(address)
@@ -169,7 +169,7 @@ extension ShellModel {
     /// The next one begins when the last is done and the person is back at the page. A key is typed in its row.
     func signInOneByOne(_ package: Package) async {
         for connector in missingConnectors(of: package) where !needsKey(connector) {
-            guard galleryTab?.model.address == .app(package.id), missingConnectors(of: package).contains(connector) else {
+            guard gallery?.address == .app(package.id), missingConnectors(of: package).contains(connector) else {
                 continue
             }
             await signIn(connector, in: package)
@@ -186,7 +186,7 @@ extension ShellModel {
     }
 
     func needsKey(_ connector: String) -> Bool {
-        guard case .connector(_, let signIn, _)? = skills?.gallery.first(where: { $0.id == connector })?.what else {
+        guard case .connector(_, let signIn, _, _, _)? = skills?.gallery.first(where: { $0.id == connector })?.what else {
             return false
         }
         return signIn == .key
@@ -195,7 +195,7 @@ extension ShellModel {
     func signIn(_ connector: String, key: String = "", in package: Package) async {
         guard ai.isOn(.connectors), let connectors = center?.connectors,
             let item = skills?.gallery.first(where: { $0.id == connector }),
-            case .connector(let address, _, _) = item.what
+            case .connector(let address, _, _, _, _) = item.what
         else { return }
         space.packages.change { $0.unskip(.connector(connector), in: package.id) }
         if let known = connectors.at(address), key.isEmpty { return await connectors.goOn(known.id) }
@@ -230,7 +230,7 @@ extension ShellModel {
     func wordsForRemoving(_ package: Package) -> String {
         let gone = space.packages.shelf.goes(with: package.id).count
         return gone == 0
-            ? say("Its skills and connectors stay, because you had them before or use them elsewhere.")
+            ? say("Its skills and apps stay, because you had them before or use them elsewhere.")
             : say(
                 gone, "1 part goes with it. What you had before stays, and so does what another package uses.",
                 "\(gone) parts go with it. What you had before stays, and so does what another package uses.")

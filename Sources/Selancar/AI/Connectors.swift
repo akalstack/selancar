@@ -53,7 +53,7 @@ final class Connectors {
     private var known: [String: String] {
         Dictionary(
             center.shared.skills.gallery.compactMap { item in
-                if case .connector(let address, _, _) = item.what { (address, item.id) } else { nil }
+                if case .connector(let address, _, _, _, _) = item.what { (address, item.id) } else { nil }
             }, uniquingKeysWith: { first, _ in first })
     }
 
@@ -93,8 +93,8 @@ final class Connectors {
         all.first { if case .web(let known, _) = $0.place { known == address } else { false } }
     }
 
-    /// From the Gallery: adds it, and the person signs in right away when it needs that. What is still missing is said
-    /// beside it, and it stays, so nobody begins again.
+    /// From the Gallery: adds it, and the person signs in right away when it needs that. When the service refuses, or the
+    /// person closes its page, nothing of it stays.
     /// - Returns: Why it could not be added.
     func connect(name: String, address: String, key: String = "") async -> String? {
         do {
@@ -105,12 +105,16 @@ final class Connectors {
             ).id
             await read(engine)
             await lookNow(id)
-            if needSignIn.contains(id) {
-                guard await signInNow(id, returnsToGallery: true) else { return nil }
-                await lookNow(id)
+            if needSignIn.contains(id), await signInNow(id, returnsToGallery: true) { await lookNow(id) }
+            if isReady(id) {
+                host.notify(Notice(text: say("\(self[id]?.name ?? name) is connected")))
+                return nil
             }
-            if isReady(id) { host.notify(Notice(text: say("\(self[id]?.name ?? name) is connected"))) }
-            return nil
+            // It waits for what the person got from the service.
+            if needApp.contains(id) { return nil }
+            let words = problems[id] ?? say("The sign-in did not work.")
+            remove(id)
+            return words
         } catch { return AICenter.words(error) }
     }
 
@@ -194,7 +198,7 @@ final class Connectors {
             defer { keep(host, center) }
             guard await signInNow(id, returnsToGallery: true) else { return }
             look(at: id)
-            host.notify(Notice(text: say("Signed in to \(self[id]?.name ?? say("the connector"))")))
+            host.notify(Notice(text: say("Signed in to \(self[id]?.name ?? say("the app"))")))
         }
     }
 
@@ -210,11 +214,19 @@ final class Connectors {
             if let url = URL(string: address), ["https", "http"].contains(url.scheme), let shell = host.window() {
                 tab = shell.store.open(url, from: .pointer)
             }
+            let watch = tab.map { tab in
+                Task { [host, center] in
+                    // Whoever closes the page of the sign-in does not want it any more.
+                    while !Task.isCancelled, host.shell(of: tab) != nil { try? await Task.sleep(for: .milliseconds(400)) }
+                    if !Task.isCancelled { center.engine?.cancelConnectorSignIn(id: id) }
+                }
+            }
+            defer { watch?.cancel() }
             try await engine.finishConnectorSignIn(id: id)
             needSignIn.remove(id)
             needApp.remove(id)
             if returnsToGallery, let tab, let shell = host.shell(of: tab), shell.store.activeID == tab,
-                shell.store.galleryTab != nil
+                shell.store.tabs.tabs.contains(where: { $0.url?.isGallery == true })
             {
                 shell.openGallery()
             }

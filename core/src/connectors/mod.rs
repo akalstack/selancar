@@ -78,6 +78,9 @@ pub struct Connector {
     /// A new chat may use it without being asked to. The person turns this on.
     #[serde(default)]
     pub in_new_chats: bool,
+    /// Whose sign-in it is, in the words of the service. Empty when it does not say.
+    #[serde(default)]
+    pub account: String,
 }
 
 /// A connector the person is about to add, with its secrets still in it.
@@ -165,7 +168,7 @@ pub fn split(new: NewConnector, id: String, taken: &[String]) -> Result<(Connect
             ConnectorPlace::Web { address: url.into(), has_key: secrets.query.is_some() || !secrets.headers.is_empty() }
         }
     };
-    Ok((Connector { id, name, place, tools: vec![], looked_at: None, signed_in: false, in_new_chats: false }, secrets))
+    Ok((Connector { id, name, place, tools: vec![], looked_at: None, signed_in: false, in_new_chats: false, account: String::new() }, secrets))
 }
 
 fn at_home(path: &str) -> String {
@@ -250,7 +253,7 @@ fn from_snippet(value: &Value) -> Result<Vec<NewConnector>, String> {
     let named: Vec<(Option<&String>, &Value)> =
         if is_one(list) { vec![(None, list)] } else { list.as_object().into_iter().flatten().map(|(k, v)| (Some(k), v)).filter(|(_, v)| is_one(v)).collect() };
     if named.is_empty() {
-        return Err(say!("There is no connector in this text."));
+        return Err(say!("There is no app to connect in this text."));
     }
     named
         .into_iter()
@@ -525,7 +528,7 @@ impl Hub {
             // It must still be the tool the person's yes was for.
             if !slot.tools.contains(tool) {
                 slot.live = Some(client);
-                return Err(Trouble { text: say!("The connector has changed this tool. Look at its tools again."), needs_sign_in: false });
+                return Err(Trouble { text: say!("The app has changed this tool. Look at its tools again."), needs_sign_in: false });
             }
             let result = tokio::time::timeout(CALL_TIME, client.call(&tool.name, arguments, &schema)).await;
             match result {
@@ -572,7 +575,7 @@ impl Hub {
     /// Prepares a sign-in. The app opens its address in a tab.
     pub async fn begin_sign_in(&self, connector: &Connector) -> Result<oauth::Waiting, String> {
         let ConnectorPlace::Web { address, .. } = &connector.place else {
-            return Err(say!("Only connectors on the web have a sign-in."));
+            return Err(say!("Only apps on the web have a sign-in."));
         };
         let challenge = lock(&self.challenges).get(&connector.id).cloned().unwrap_or_default();
         let secrets = self.secrets(&connector.id).await;
@@ -580,8 +583,9 @@ impl Hub {
         oauth::begin(address, &challenge, secrets.app.clone(), before).await
     }
 
-    pub async fn finish_sign_in(&self, connector: &Connector, waiting: oauth::Waiting) -> Result<(), String> {
+    pub async fn finish_sign_in(&self, connector: &Connector, waiting: oauth::Waiting) -> Result<String, String> {
         let token = waiting.finish().await?;
+        let account = token.account().unwrap_or_default().to_owned();
         let mut secrets = self.secrets(&connector.id).await;
         secrets.token = Some(token);
         if !self.keep(&connector.id, &secrets).await {
@@ -589,7 +593,7 @@ impl Hub {
         }
         lock(&self.challenges).remove(&connector.id);
         self.close(Some(&connector.id)).await;
-        Ok(())
+        Ok(account)
     }
 }
 

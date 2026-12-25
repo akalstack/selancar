@@ -732,7 +732,9 @@ impl Engine {
         self.on_core(async move {
             let connector = inner.connector(&id)?;
             inner.shared.connectors.sign_out(&connector.id).await;
-            inner.shared.change_settings(|s| s.connectors.iter_mut().filter(|c| c.id == id).for_each(|c| (c.signed_in, c.looked_at) = (false, None)));
+            inner.shared.change_settings(|s| {
+                s.connectors.iter_mut().filter(|c| c.id == id).for_each(|c| (c.signed_in, c.looked_at, c.account) = (false, None, String::new()));
+            });
             Ok(())
         })
         .await
@@ -814,8 +816,10 @@ impl Engine {
                 done = inner.shared.connectors.finish_sign_in(&connector, waiting) => done,
             };
             lock(&inner.sign_ins).remove(&id);
-            done.map_err(sign_in_problem)?;
-            inner.shared.change_settings(|s| s.connectors.iter_mut().filter(|c| c.id == id).for_each(|c| c.signed_in = true));
+            let account = done.map_err(sign_in_problem)?;
+            inner.shared.change_settings(|s| {
+                s.connectors.iter_mut().filter(|c| c.id == id).for_each(|c| (c.signed_in, c.account) = (true, account.clone()));
+            });
             Ok(())
         })
         .await
@@ -886,7 +890,7 @@ fn other(text: impl Into<String>) -> EngineError {
 }
 
 fn gone() -> EngineError {
-    other(say!("This connector was removed."))
+    other(say!("This app was removed."))
 }
 
 fn steps(state: &ChatState) -> Vec<Step> {
@@ -973,7 +977,7 @@ impl Inner {
 
     fn connectors_must_be_on(&self) -> Result<()> {
         self.must_be_on()?;
-        if self.shared.common.settings().connectors_on { Ok(()) } else { Err(other(say!("Connectors are turned off in Settings."))) }
+        if self.shared.common.settings().connectors_on { Ok(()) } else { Err(other(say!("Apps are turned off in Settings."))) }
     }
 
     fn connector(&self, id: &str) -> Result<Connector> {

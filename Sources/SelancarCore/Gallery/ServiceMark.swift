@@ -10,8 +10,9 @@ public enum ServiceMark: Hashable, Sendable {
 
     /// Files in Resources/Services. A test checks that each is there.
     public static let services: Set<String> = [
-        "atlassian", "cloudflare", "context7", "github", "gmail", "google-calendar", "linear", "notion", "outlook", "sentry",
-        "slack", "stripe", "todoist",
+        "asana", "atlassian", "clickup", "cloudflare", "context7", "dropbox", "figma", "github", "gitlab", "gmail",
+        "google-calendar", "google-chat", "google-drive", "hubspot", "linear", "loom", "miro", "notion", "outlook", "sentry",
+        "slack", "stripe", "todoist", "trello", "zoom",
     ]
 
     private static let sites = [
@@ -20,7 +21,9 @@ public enum ServiceMark: Hashable, Sendable {
         "app.slack.com": "slack", "slack.com": "slack", "outlook.live.com": "outlook", "outlook.office.com": "outlook",
         "linear.app": "linear", "stripe.com": "stripe", "sentry.io": "sentry", "todoist.com": "todoist",
         "atlassian.net": "atlassian", "home.atlassian.com": "atlassian", "app.todoist.com": "todoist",
-        "cloudflare.com": "cloudflare",
+        "cloudflare.com": "cloudflare", "asana.com": "asana", "clickup.com": "clickup", "dropbox.com": "dropbox",
+        "figma.com": "figma", "gitlab.com": "gitlab", "chat.google.com": "google-chat", "drive.google.com": "google-drive",
+        "hubspot.com": "hubspot", "loom.com": "loom", "miro.com": "miro", "trello.com": "trello", "zoom.us": "zoom",
     ]
 
     /// Only for the address of the service itself. Two companies at the same service are two sites.
@@ -30,6 +33,8 @@ public enum ServiceMark: Hashable, Sendable {
     static func name(_ service: String) -> String {
         let written = [
             "github": "GitHub", "gmail": "Gmail", "google-calendar": "Google Calendar", "atlassian": "Jira and Confluence",
+            "clickup": "ClickUp", "gitlab": "GitLab", "google-chat": "Google Chat", "google-drive": "Google Drive",
+            "hubspot": "HubSpot",
         ]
         return written[service] ?? service.capitalized
     }

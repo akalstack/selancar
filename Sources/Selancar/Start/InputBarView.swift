@@ -468,7 +468,7 @@ private struct InputPills: View {
                         Sign("plus").font(.system(size: 14))
                     }
                 }
-                .hoverLabel(say("Add"), detail: say("Files, tabs, skills or connectors"))
+                .hoverLabel(say("Add"), detail: say("Files, tabs, skills or apps"))
                 .accessibilityLabel(say("Add to the question"))
             }
             if shell.pageIsForAI, shell.center != nil, let input = shell.input, !shell.worksElsewhere {
@@ -492,7 +492,7 @@ private struct InputPills: View {
             let connectors = shell.chosenConnectors
             if !connectors.isEmpty {
                 AIItem(.connectors, "connectors", shell.ai) {
-                    let title = connectors.count == 1 ? connectors[0].name : say("\(connectors.count) connectors")
+                    let title = connectors.count == 1 ? connectors[0].name : say("\(connectors.count) apps")
                     Button {
                         shell.togglePicker(.connectors)
                     } label: {
@@ -505,7 +505,7 @@ private struct InputPills: View {
                         }
                     }
                     .help(say("This chat may use \(say(all: connectors.map(\.name)))"))
-                    .accessibilityLabel(say("Connectors of this chat: \(say(all: connectors.map(\.name)))"))
+                    .accessibilityLabel(say("Apps of this chat: \(say(all: connectors.map(\.name)))"))
                 }
             }
             AIItem(.chat, "choice", shell.ai) {
@@ -780,7 +780,7 @@ private struct SkillPlaceMenu: View {
     }
 
     private func way(_ service: SkillService, _ route: SkillRoute?) -> String {
-        if let id = service.connector, shell.readyConnectors[id] != nil { return say("\(service.name), with its connector") }
+        if let id = service.connector, shell.readyConnectors[id] != nil { return say("\(service.name), connected") }
         return say("\(service.name), on its page")
     }
 

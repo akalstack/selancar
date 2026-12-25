@@ -257,7 +257,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
         case .showSkills: (say("Show Skills"), "text.book.closed", nil, say(search: "ai prompts instructions saved actions"))
         case .newSkill: (say("New Skill…"), "text.badge.plus", nil, say(search: "ai prompt instructions add"))
         case .skillFromChat: (say("Make a Skill of This Chat…"), "text.append", nil, say(search: "ai prompt instructions save"))
-        case .showGallery: (say("Show Gallery"), "square.grid.2x2", nil, say(search: "skills macros connectors add find store"))
+        case .showGallery:
+            (say("Show Gallery"), "square.grid.2x2", nil, say(search: "skills macros apps connectors themes add find store"))
         case .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9:
             (
                 say("Switch to Profile \(profileNumber! + 1)"), "\(profileNumber! + 1).circle",

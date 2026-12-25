@@ -158,7 +158,7 @@ impl ChatState {
                 Reply::error(tools::untrusted(&place, &trouble.text))
             }
             Ok(said) => {
-                step.state = if said.is_error { StepState::Failed { reason: say!("The connector reported an error.") } } else { StepState::Done };
+                step.state = if said.is_error { StepState::Failed { reason: say!("The app reported an error.") } } else { StepState::Done };
                 let room = (self.part_chars.load(Ordering::Relaxed) as usize).max(1_500) * 2;
                 let maker = Maker {
                     name: Some(connector.name.clone()),

@@ -9,6 +9,6 @@
   "Keep": "A file that was downloaded, or a theme: do not throw it away",
   "Discard": "The button that takes back a change that was not kept",
   "Plan": "A subscription, such as Claude Max. Not something that is planned",
-  "Connectors": "Other services that AI can use, such as GitHub or Notion",
-  "Protected playback": "Films with copy protection (DRM)"
+  "Protected playback": "Films with copy protection (DRM)",
+  "Apps": "Other services that AI can use, such as GitHub or Notion"
 }

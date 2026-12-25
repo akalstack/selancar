@@ -272,7 +272,7 @@ private struct RoutineDetails: View {
             fact(say("May"), plan.mayAct ? say("Read, press and type there") : say("Only read there"))
             if !plan.connectors.isEmpty {
                 fact(
-                    say("Connectors"),
+                    say("Apps"),
                     plan.connectors.map { routines.name(ofConnector: $0) ?? say("One that was removed") }.joined(separator: ", "))
             }
             if plan.notes { fact(say("Notes"), say("May read them")) }

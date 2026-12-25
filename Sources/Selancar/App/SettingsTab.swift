@@ -22,27 +22,37 @@ final class SettingsModel {
     }
 }
 
-/// Settings as the page of a tab.
+/// Settings as the page of a tab. The Gallery is one of its pages, with addresses of its own.
 final class SettingsTab: OwnTab {
     let model = SettingsModel()
+    let gallery = GalleryModel()
 
     init(in shell: ShellModel) {
         super.init(title: say("Settings"))
-        model.show = { [unowned self] in go(to: $0.address) }
+        model.show = { [unowned self] in
+            if $0 == .gallery { gallery.open(.part(.discover)) } else { go(to: $0.address) }
+        }
+        gallery.show = { [unowned self] in
+            model.query = ""
+            go(to: $0.url)
+        }
         move(to: shell)
     }
 
     override func host(in shell: ShellModel) -> HostView<AnyView> {
         .of(
-            SettingsView(shell: shell, center: shell.windows ?? WindowCenter(), model: model)
+            SettingsView(shell: shell, center: shell.windows ?? WindowCenter(), model: model, gallery: gallery)
                 // Its fields and lists use the labels of macOS, as other windows do.
                 .environment(\.hasHoverLabels, false), shell.motion, shell.space.look)
     }
 
-    override func address(of url: URL) -> URL? { url.isSettings ? (SettingsPage(url) ?? .general).address : nil }
+    override func address(of url: URL) -> URL? {
+        GalleryAddress(url)?.url ?? (url.isSettings ? (SettingsPage(url) ?? .general).address : nil)
+    }
 
     override func arrive(at url: URL) {
         model.page = SettingsPage(url) ?? .general
+        if let address = GalleryAddress(url) { gallery.arrive(at: address) }
         SettingsPage.last = model.page
     }
 
@@ -60,8 +70,11 @@ final class SettingsTab: OwnTab {
         super.goForward()
     }
 
-    /// Passwords are in no picture.
-    override var mayBePictured: Bool { model.page != .passwords }
+    /// Passwords are in no picture, and neither is the page of an app, where a key is typed.
+    override var mayBePictured: Bool {
+        if model.page == .gallery, case .item = gallery.address { return false }
+        return model.page != .passwords
+    }
 }
 
 extension ShellModel {

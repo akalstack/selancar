@@ -43,6 +43,9 @@ pub struct Token {
     app: App,
     resource: String,
     scope: Option<String>,
+    /// Whose sign-in it is, when the service says so. Only for the person to read.
+    #[serde(default)]
+    account: Option<String>,
 }
 
 impl Token {
@@ -51,6 +54,9 @@ impl Token {
     }
     pub fn is_old(&self) -> bool {
         self.until.is_some_and(|u| u < now() + 60)
+    }
+    pub fn account(&self) -> Option<&str> {
+        self.account.as_deref()
     }
     pub fn scope(&self) -> Option<&str> {
         self.scope.as_deref()
@@ -346,6 +352,7 @@ impl Waiting {
             app: self.app,
             resource: self.resource,
             scope: self.scope,
+            account: None,
         };
         trade(&self.http, &base, &form).await
     }
@@ -378,8 +385,16 @@ async fn trade(http: &reqwest::Client, base: &Token, form: &[(&str, &str)]) -> R
         refresh: text(&answer, "refresh_token").or(base.refresh.clone()),
         until: answer["expires_in"].as_u64().map(|s| now() + s),
         scope: text(&answer, "scope").or(base.scope.clone()),
+        account: account(&answer).or(base.account.clone()),
         ..base.clone()
     })
+}
+
+/// There is no standard for it, so these are the names services use. Nothing is asked for it.
+fn account(answer: &Value) -> Option<String> {
+    let found = ["workspace_name", "team_name", "account_name", "email"].iter().find_map(|key| text(answer, key));
+    let name = found.or_else(|| text(&answer["team"], "name")).or_else(|| text(&answer["workspace"], "name"))?;
+    Some(crate::tools::clip(&crate::tools::visible(&name), 60)).filter(|n| !n.is_empty())
 }
 
 /// A fresh token for an old one, without the person. Nil when they have to sign in again.

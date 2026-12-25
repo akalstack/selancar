@@ -6,7 +6,7 @@ import Testing
 
 @testable import Selancar
 
-/// The Gallery in its tab, as a person uses it.
+/// The Gallery in Settings, as a person uses it.
 extension AppTests {
     @Suite struct GalleryTabTests {
         private let shell: ShellModel
@@ -26,7 +26,7 @@ extension AppTests {
             _ = try await shell.center?.open()
             try await until("the Gallery") { skills.hasRead && !skills.packages.isEmpty }
             shell.openGallery()
-            return try #require(shell.galleryTab?.model)
+            return try #require(shell.gallery)
         }
 
         private func page(_ model: GalleryModel, width: CGFloat = 1000) async -> AccessibilityTree {
@@ -45,7 +45,7 @@ extension AppTests {
             let site = store.open(URL(string: "https://a.example/")!, from: .keyboard)
             let model = try await begin()
             let tab = try #require(store.activeID), count = store.tabs.tabs.count
-            #expect(tab != site && store.tabs[tab]?.displayTitle == "Gallery")
+            #expect(tab != site && store.tabs[tab]?.displayTitle == "Settings")
             store.select(site, from: .keyboard)
             shell.perform(.showSkills, from: .keyboard)
             #expect(store.activeID == tab && store.tabs.tabs.count == count && model.address == .part(.added))
@@ -58,15 +58,103 @@ extension AppTests {
             await shell.profile.end()
         }
 
-        @Test func `Settings and the Gallery are two tabs, and a site takes neither place`() async throws {
+        @Test func `Settings and the Gallery are one tab, also after a restart`() async throws {
             _ = try await begin()
+            let tab = try #require(store.activeID), count = store.tabs.tabs.count
             shell.openSettings(.ai)
-            #expect(shell.settingsTab != nil && store.galleryTab != nil && store.galleryTab != store.settingsTab)
+            #expect(store.activeID == tab && shell.settingsTab?.model.page == .ai && shell.gallery == nil)
             shell.openGallery(.part(.connectors))
-            #expect(shell.galleryTab?.model.address == .part(.connectors))
-            let tab = try #require(store.activeID)
-            store.load(SettingsPage.ai.address, in: tab)
-            #expect(shell.settingsTab != nil && shell.galleryTab == nil, "another page of Selancar in the same tab")
+            #expect(store.activeID == tab && store.tabs.tabs.count == count && shell.gallery?.address == .part(.connectors))
+            shell.perform(.showGallery, from: .keyboard)
+            #expect(store.tabs.tabs.count == count && shell.gallery?.address == .part(.connectors), "it stays where it is")
+            store.close(tab, from: .keyboard)
+            // As it was kept when the Gallery still had a tab of its own.
+            store.open(try #require(URL(string: "selancar:gallery/skills")), from: .keyboard)
+            #expect(shell.gallery?.address == .part(.skills) && shell.settingsTab?.model.page == .gallery)
+            shell.openSettings(.privacy)
+            #expect(store.tabs.tabs.count == count && shell.settingsTab?.model.page == .privacy)
+            await shell.profile.end()
+        }
+
+        @Test func `the search of Settings finds apps, skills, packages and themes`() async throws {
+            _ = try await begin()
+            let theme = try #require(ThemeScene.allCases.first).theme()
+            for (words, found) in [("notion", "Notion"), ("office", "Office"), (theme.name, theme.name)] {
+                let settings = SettingsModel()
+                settings.query = words
+                let tree = await AccessibilityTree.checkWindow(
+                    "Settings, \(words)",
+                    SettingsView(shell: shell, center: WindowCenter(), model: settings).frame(width: 900, height: 1600)
+                        .environment(shell.motion))
+                #expect(tree.description.contains(found) && !tree.description.contains("Nothing found"), "\(tree.description)")
+            }
+            await shell.profile.end()
+        }
+
+        // MARK: Apps
+
+        private func app(_ id: String, sites: [String] = [], _ signIn: ConnectorSignIn = .browser) -> GalleryEntry {
+            GalleryEntry(
+                item: GalleryItem(
+                    id: id, version: 1, title: id.capitalized, description: "Made up.", maker: "Nobody", category: "Work",
+                    sites: sites, starter: false, example: "",
+                    what: .connector(
+                        address: "https://\(id).example/", signIn: signIn, about: "https://\(id).example/help", note: "",
+                        isBeta: true)))
+        }
+
+        @Test func `apps stand in the order of what they need, then of what is used here`() {
+            var broken = app("willow"), ready = app("alder", sites: ["alder.example"])
+            let connector = Connector(
+                id: "1", name: "Willow", place: .web(address: "https://willow.example/", hasKey: false), tools: [],
+                lookedAt: nil, signedIn: false, inNewChats: false, account: "")
+            (broken.connector, ready.connector) = (connector, connector)
+            let used = app("birch", sites: ["birch.example"]), other = app("cedar", sites: ["cedar.example"])
+            let parts = AppParts(
+                [(other, .new), (used, .website), (broken, .needsSignIn), (ready, .ready)],
+                open: ["app.birch.example", "notcedar.example", "alder.example"])
+            #expect(parts.needPerson == [broken.id] && parts.connected == [ready.id])
+            #expect(parts.used == [used.id] && parts.others == [other.id], "a longer name is another site")
+        }
+
+        @Test func `an app that lets nobody in is opened, never connected`() async throws {
+            let model = try await begin(), closed = app("birch", sites: ["birch.example"], .website)
+            #expect(shell.state(of: closed) == .website && GalleryButton.title(closed, .website) == "Open")
+            #expect(!closed.isBeta && closed.closedLine != nil)
+            shell.press(closed, .website, in: model)
+            #expect(store.activePage?.url?.host() == "birch.example" && shell.center?.connectors.all.isEmpty == true)
+            await shell.profile.end()
+        }
+
+        @Test func `looking at the apps connects nothing and asks nobody`() async throws {
+            let model = try await begin()
+            model.open(.part(.connectors))
+            let tree = await page(model)
+            #expect(tree.has("Button", "Add by Address…") && tree.has("Button", "Request an App…"), "\(tree.description)")
+            #expect(shell.center?.connectors.all.isEmpty == true && shell.center?.connectors.work.isEmpty == true)
+            for entry in try shelf().entries where entry.isWebsite {
+                #expect(!tree.has("Button", "Connect \(entry.title)") && tree.has("Button", "Open \(entry.title)"))
+            }
+            await shell.profile.end()
+        }
+
+        @Test func `asking for an app says its name and nothing else`() async throws {
+            _ = try await begin()
+            shell.requestApp("Willow notes")
+            #expect(
+                store.activePage?.url?.absoluteString
+                    == "https://github.com/akalstack/selancar/issues/new?title=App:%20Willow%20notes")
+            await shell.profile.end()
+        }
+
+        @Test func `a service that refuses leaves nothing behind`() async throws {
+            _ = try await begin()
+            let connectors = try #require(shell.center?.connectors)
+            // Nobody listens there.
+            let problem = await connectors.connect(name: "Willow", address: "http://127.0.0.1:9/mcp")
+            #expect(problem?.isEmpty == false)
+            try await until("it is gone") { connectors.all.isEmpty }
+            #expect(connectors.problems.isEmpty && connectors.work.isEmpty)
             await shell.profile.end()
         }
 
@@ -79,7 +167,7 @@ extension AppTests {
                 model.open(address)
                 for width in [1000.0, 620] {
                     let tree = await page(model, width: width)
-                    #expect(tree.has("Button", "Discover") && tree.has("Button", "Skills"), "\(address)\n\(tree.description)")
+                    #expect(tree.has("Button", "Discover") && tree.has("Button", "Added"), "\(address)\n\(tree.description)")
                 }
             }
             await shell.profile.end()

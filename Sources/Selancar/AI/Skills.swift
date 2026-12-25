@@ -418,7 +418,7 @@ extension SkillText {
     nonisolated var words: SkillWords {
         SkillWords(
             title: title, about: description, text: text, sites: sites,
-            begins: connectors.map { say("Connector: \($0)") } + roles.map { say("Works with your \($0)") } + starts
+            begins: connectors.map { say("App: \($0)") } + roles.map { say("Works with your \($0)") } + starts
                 + (opensAll ? [say("Opens all of its sites")] : []) + (atOnce ? [say("Starts as soon as it is chosen")] : []),
             maker: maker, files: files.map(\.path))
     }
@@ -520,7 +520,7 @@ extension ShellModel {
         guard ai.isOn(.connectors), let connectors = center?.connectors, let skills else { return [:] }
         var ready: [String: String] = [:]
         for item in skills.gallery {
-            guard case .connector(let address, let signIn, _) = item.what, let connector = connectors.at(address) else {
+            guard case .connector(let address, let signIn, _, _, _) = item.what, let connector = connectors.at(address) else {
                 continue
             }
             if connectors.isReady(connector.id), signIn != .browser || connector.signedIn { ready[item.id] = connector.id }

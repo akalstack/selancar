@@ -259,7 +259,7 @@ enum Addition: CaseIterable {
         case .picture: say("Picture of this page")
         case .tabs: say("Tabs…")
         case .skills: say("Skills…")
-        case .connectors: say("Connectors…")
+        case .connectors: say("Apps…")
         case .notes: say("Notes folder…")
         }
     }

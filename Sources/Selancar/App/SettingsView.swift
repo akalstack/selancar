@@ -2,12 +2,12 @@ import SelancarCore
 import SwiftUI
 
 enum SettingsPage: String, CaseIterable, Identifiable {
-    case general, appearance, tabs, privacy, passwords, extensions, ai, macros, profiles, shortcuts
+    case general, appearance, tabs, privacy, passwords, extensions, ai, gallery, macros, profiles, shortcuts
     var id: Self { self }
 
     /// They stand together without a heading.
     static let groups: [[Self]] = [
-        [.general, .appearance, .tabs], [.privacy, .passwords, .extensions], [.ai, .macros], [.profiles, .shortcuts],
+        [.general, .appearance, .tabs], [.privacy, .passwords, .extensions], [.ai, .gallery, .macros], [.profiles, .shortcuts],
     ]
 
     /// What the command bar found is on one of these.
@@ -29,11 +29,15 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     }
 
     init?(_ url: URL) {
+        if url.isGallery {
+            self = .gallery
+            return
+        }
         guard let name = SettingsAddress.page(in: url), let page = Self(rawValue: name) else { return nil }
         self = page
     }
 
-    var address: URL { SettingsAddress.of(rawValue) }
+    var address: URL { self == .gallery ? GalleryAddress.part(.discover).url : SettingsAddress.of(rawValue) }
 
     /// Settings opens where it was used last.
     static var last: Self {
@@ -50,6 +54,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .passwords: say("Passwords")
         case .extensions: say("Extensions")
         case .ai: say("AI")
+        case .gallery: say("Gallery")
         case .macros: say("Macros")
         case .profiles: say("Profiles")
         case .shortcuts: say("Shortcuts")
@@ -65,6 +70,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .passwords: "key"
         case .extensions: "puzzlepiece.extension"
         case .ai: Destination.Kind.ask.symbol
+        case .gallery: BrowserCommand.showGallery.symbol
         case .profiles: "person.crop.circle"
         case .shortcuts: "keyboard"
         case .macros: BrowserCommand.showMacros.symbol
@@ -86,6 +92,7 @@ struct SettingsView: View {
     let shell: ShellModel
     let center: WindowCenter
     let model: SettingsModel
+    var gallery = GalleryModel()
     @State private var found = 1
 
     /// Narrower than this, the list of pages becomes a menu.
@@ -105,38 +112,51 @@ struct SettingsView: View {
             let lead = max(0, (area.size.width - Self.list - Self.gap * 2 - Self.column) / 2)
             layout {
                 SettingsList(model: model, isNarrow: isNarrow).padding(.leading, isNarrow ? 0 : lead)
-                ScrollViewReader { scroll in
-                    FadingScroll {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(query.isEmpty ? model.page.title : say("Search")).words(20, .semibold)
-                                .foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
-                                .padding(.leading, 14).padding(.top, isNarrow ? 16 : 22)
-                            if query.isEmpty {
-                                SettingsForm(page: model.page, query: nil) { content(of: model.page) }.id(model.page)
-                            } else {
-                                ForEach(SettingsPage.allCases) { page in
-                                    SettingsForm(page: page, query: query) { content(of: page, isSearch: true) }
-                                }
-                                if found == 0 {
-                                    Text(say("Nothing found for “\(query)”. Try another word.")).words(13)
-                                        .foregroundStyle(Theme.quiet).padding(.leading, 14).padding(.top, 18)
+                if model.page == .gallery, query.isEmpty {
+                    // It is wider than the other pages, and the list stays where it is.
+                    GalleryView(shell: shell, model: gallery)
+                } else {
+                    ScrollViewReader { scroll in
+                        FadingScroll {
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(query.isEmpty ? model.page.title : say("Search")).words(20, .semibold)
+                                    .foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                                    .padding(.leading, 14).padding(.top, isNarrow ? 16 : 22)
+                                if query.isEmpty {
+                                    SettingsForm(page: model.page, query: nil) { content(of: model.page) }.id(model.page)
+                                } else {
+                                    ForEach(SettingsPage.allCases) { page in
+                                        if page == .gallery {
+                                            GalleryFound(shell: shell, model: gallery, query: query)
+                                        } else {
+                                            SettingsForm(page: page, query: query) { content(of: page, isSearch: true) }
+                                        }
+                                    }
+                                    if found == 0 {
+                                        Text(say("Nothing found for “\(query)”. Try another word.")).words(13)
+                                            .foregroundStyle(Theme.quiet).padding(.leading, 14).padding(.top, 18)
+                                    }
                                 }
                             }
+                            .onPreferenceChange(FoundSettings.self) { count in MainActor.assumeIsolated { found = count } }
+                            .frame(maxWidth: Self.column, alignment: .leading)
+                            .padding(.horizontal, isNarrow ? 16 : Self.gap).padding(.bottom, 40)
+                            .frame(maxWidth: .infinity, alignment: isNarrow ? .center : .leading)
+                            .id("top")
                         }
-                        .onPreferenceChange(FoundSettings.self) { count in MainActor.assumeIsolated { found = count } }
-                        .frame(maxWidth: Self.column, alignment: .leading)
-                        .padding(.horizontal, isNarrow ? 16 : Self.gap).padding(.bottom, 40)
-                        .frame(maxWidth: .infinity, alignment: isNarrow ? .center : .leading)
-                        .id("top")
-                    }
-                    .onChange(of: model.page) { scroll.scrollTo("top", anchor: .top) }
-                    .task(id: model.place) {
-                        guard let place = model.place else { return }
-                        // The page has to be laid out first.
-                        try? await Task.sleep(for: .milliseconds(50))
-                        // The first part of a page is the page itself, with its title.
-                        if place.isFirst { scroll.scrollTo("top", anchor: .top) } else { scroll.scrollTo(place, anchor: .top) }
-                        model.place = nil
+                        .onChange(of: model.page) { scroll.scrollTo("top", anchor: .top) }
+                        .task(id: model.place) {
+                            guard let place = model.place else { return }
+                            // The page has to be laid out first.
+                            try? await Task.sleep(for: .milliseconds(50))
+                            // The first part of a page is the page itself, with its title.
+                            if place.isFirst {
+                                scroll.scrollTo("top", anchor: .top)
+                            } else {
+                                scroll.scrollTo(place, anchor: .top)
+                            }
+                            model.place = nil
+                        }
                     }
                 }
             }
@@ -150,6 +170,7 @@ struct SettingsView: View {
 
     @ViewBuilder private func content(of page: SettingsPage, isSearch: Bool = false) -> some View {
         switch page {
+        case .gallery: EmptyView()
         case .general: GeneralSettings(shell: shell, center: center)
         case .appearance: AppearanceSettings(shell: shell)
         case .tabs:

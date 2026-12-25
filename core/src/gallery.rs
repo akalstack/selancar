@@ -119,8 +119,12 @@ pub enum GalleryThing {
     Connector {
         address: String,
         sign_in: ConnectorSignIn,
-        /// The maker's own page about it.
+        /// The maker's own page about it, where its rules stand.
         about: String,
+        /// Something to know before, such as an administrator who has to allow it.
+        note: String,
+        /// Nobody has signed in and done something real with it yet.
+        is_beta: bool,
     },
     /// The steps as they are in the list. The part that runs macros reads them.
     Macro {
@@ -138,6 +142,9 @@ pub enum ConnectorSignIn {
     /// The person makes a name for Selancar at the service first.
     App,
     Key,
+    /// Not at all: the service lets in no app like this one yet. The address is its website, which works with AI as any
+    /// page does.
+    Website,
 }
 
 #[derive(Deserialize)]
@@ -187,6 +194,10 @@ struct Entry {
     sign_in: Option<ConnectorSignIn>,
     #[serde(default)]
     about: String,
+    #[serde(default)]
+    note: String,
+    #[serde(default)]
+    beta: bool,
     #[serde(default, rename = "macro")]
     steps: Option<serde_json::Value>,
     #[serde(default)]
@@ -215,9 +226,13 @@ fn known(mut discover: Discover, items: &[GalleryItem]) -> Discover {
     let shown = shown.chain(discover.packages.iter_mut().flat_map(|p| [&mut p.title, &mut p.line]));
     shown.chain(discover.lists.iter_mut().flat_map(|l| [&mut l.title, &mut l.note])).for_each(|text| *text = said(text));
     let is_there = |id: &String| items.iter().any(|i| i.id == *id);
+    // The website of a service is not a way to connect to it.
+    let connects = |id: &String| {
+        items.iter().any(|i| i.id == *id && !matches!(i.what, GalleryThing::Connector { sign_in: ConnectorSignIn::Website, .. }))
+    };
     discover.start.retain(is_there);
     for service in &mut discover.services {
-        if !is_there(&service.connector) {
+        if !connects(&service.connector) {
             service.connector.clear();
         }
         service.sites.retain(|s| crate::routines::site_name(s).as_deref() == Some(s));
@@ -270,7 +285,7 @@ fn item(entry: Entry) -> Option<GalleryItem> {
         "skill" => GalleryThing::Skill { skill },
         "connector" => {
             let url = url::Url::parse(&entry.address).ok().filter(|u| u.scheme() == "https" && u.host_str().is_some())?;
-            GalleryThing::Connector { address: url.into(), sign_in: entry.sign_in?, about: entry.about }
+            GalleryThing::Connector { address: url.into(), sign_in: entry.sign_in?, about: entry.about, note: clip(&visible(&said(&entry.note)), 300), is_beta: entry.beta }
         }
         "macro" => GalleryThing::Macro { json: entry.steps?.to_string(), needs_ai: entry.needs_ai },
         _ => return None,
@@ -410,6 +425,21 @@ pub mod tests {
             assert_eq!(entry(bad.clone()), 1, "{bad}");
         }
         assert!(read(b"{").is_err());
+    }
+
+    /// It is there to be opened, and nobody takes its website for a way in.
+    #[test]
+    fn a_website_is_no_connector_of_a_service() {
+        let mut value: serde_json::Value = serde_json::from_slice(&list(
+            1,
+            json!({"id": "x", "kind": "connector", "version": 1, "title": "X", "description": "d", "maker": "m", "category": "Work", "sites": ["x.example"],
+                "address": "https://x.example/", "sign_in": "website", "note": "Only\u{202e} apps it knows.", "beta": true}),
+        ))
+        .unwrap();
+        value["discover"] = json!({"services": [{"id": "x", "title": "X", "sites": ["x.example"], "connector": "x"}]});
+        let gallery = read(&serde_json::to_vec(&value).unwrap()).unwrap();
+        assert!(matches!(&gallery.items[1].what, GalleryThing::Connector { sign_in: ConnectorSignIn::Website, note, .. } if note == "Only apps it knows."));
+        assert_eq!(gallery.discover.services[0].connector, "");
     }
 
     #[test]

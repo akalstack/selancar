@@ -19,7 +19,7 @@ import urllib.parse
 from pathlib import Path
 
 CATEGORIES = ["Reading", "Writing", "Shopping", "Daily life", "Learning", "Work", "Mail"]
-SIGN_IN = ["none", "browser", "app", "key"]
+SIGN_IN = ["none", "browser", "app", "key", "website"]
 TEXTS = {".md", ".txt", ".csv", ".json", ".yaml", ".yml"}
 ID = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 SITE = re.compile(r"([a-z0-9-]+\.)+[a-z]{2,}")
@@ -120,6 +120,11 @@ def check(entry):
         need(entry["sign_in"] in SIGN_IN, f"sign_in is one of: {', '.join(SIGN_IN)}")
         for key in ("address", "about"):
             need(re.match(r"https://([a-z0-9-]+\.)+[a-z]{2,}(/|$)", entry[key]), f"the {key} has to be a public https address")
+        need(set(entry) <= {"id", "kind", "version", "title", "maker", "category", "description", "address", "sign_in", "about", "sites", "note", "beta"}, "it holds something unknown")
+        need(isinstance(entry.get("beta", False), bool) and len(entry.get("note", "")) <= 200, "beta is true or false, and a note has at most 200 characters")
+        clean(entry.get("note", ""), "The note")
+        host = urllib.parse.urlsplit(entry["address"]).hostname
+        need(entry["sign_in"] != "website" or any(host == s or host.endswith("." + s) for s in entry.get("sites", [])), "a website begins on one of its sites")
     else:
         need(isinstance(entry.get("macro"), dict) and isinstance(entry.get("needs_ai"), bool), "a macro needs its steps and needs_ai")
 
@@ -152,6 +157,7 @@ def collect(root):
 def discover(root, entries):
     """The first page. Everything it names has to be there, and no numbers or ratings."""
     kinds = {e["id"]: e["kind"] for e in entries}
+    only_sites = {e["id"] for e in entries if e.get("sign_in") == "website"}
     page = json.loads((root / "discover.json").read_text()) if (root / "discover.json").exists() else {}
     need(set(page) <= {"start", "services", "roles", "packages", "lists", "themes"}, "it holds something unknown")
     names = page.get("themes", [])
@@ -161,7 +167,7 @@ def discover(root, entries):
     for one in page.get("services", []):
         need(set(one) <= {"id", "title", "sites", "start", "connector"} and ID.fullmatch(one["id"]) and one["id"] not in services, f"{one.get('id')} is no service, or is there twice")
         named(one["title"], 40)
-        need("connector" not in one or kinds.get(one["connector"]) == "connector", f"{one.get('connector')} is no connector")
+        need("connector" not in one or (kinds.get(one["connector"]) == "connector" and one["connector"] not in only_sites), f"{one.get('connector')} is no connector")
         need(one.get("sites") or "connector" in one, f"there is no way to {one['title']}")
         need(all(SITE.fullmatch(s) for s in one.get("sites", [])), f"{one['title']} has something that is no site")
         need("start" not in one or any(one["start"].startswith(f"https://{s}/") for s in one["sites"]), f"{one['title']} begins somewhere else")

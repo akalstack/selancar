@@ -11,7 +11,7 @@ public enum AIFeature: String, CaseIterable, Codable, Sendable, Identifiable {
         case .writing: say("Writing help")
         case .tidy: say("Tidy tabs")
         case .memory: say("Memory")
-        case .connectors: say("Connectors")
+        case .connectors: say("Apps")
         case .routines: say("Routines")
         }
     }

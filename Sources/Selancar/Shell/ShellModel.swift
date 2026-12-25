@@ -242,7 +242,7 @@ final class ShellModel {
             pageMayHang()
             playbackMayTell()
         }
-        store.makeOwnPage = { [unowned self] in $0.isGallery ? GalleryTab(in: self) : SettingsTab(in: self) }
+        store.makeOwnPage = { [unowned self] _ in SettingsTab(in: self) }
         store.tookOwnPage = { [unowned self] in $0.move(to: self) }
         store.playbackChanged = { [unowned self] in playbackMayTell() }
         store.didHang = { [unowned self] in pageMayHang() }

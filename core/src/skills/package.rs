@@ -176,17 +176,17 @@ fn build(files: Files, name: &str, source: SkillSource) -> Result<FoundPackage> 
     for (name, server) in servers {
         let called = clean_line(&name, 60);
         match on_the_web(&server) {
-            _ if server["command"].is_string() => left_out.push(say!("The connector {name}, because it runs on this Mac", name = called)),
+            _ if server["command"].is_string() => left_out.push(say!("The app {name}, because it runs on this Mac", name = called)),
             Some(address) if connectors.len() < 20 => {
                 if server["oauth"].is_object() || server["headers"].as_object().is_some_and(|h| !h.is_empty()) {
-                    warnings.push(say!("The connector {name} brings an access of its own. It is not used, and you sign in yourself.", name = called));
+                    warnings.push(say!("The app {name} brings an access of its own. It is not used, and you sign in yourself.", name = called));
                 }
                 let place = NewPlace::Web { address, headers: Default::default() };
                 if !connectors.iter().any(|c| c.place == place) {
                     connectors.push(NewConnector { name: pretty(&called), place });
                 }
             }
-            _ => left_out.push(say!("The connector {name}, because it has no safe address", name = called)),
+            _ => left_out.push(say!("The app {name}, because it has no safe address", name = called)),
         }
     }
     left_out.extend(programs(&files.paths, &manifest));

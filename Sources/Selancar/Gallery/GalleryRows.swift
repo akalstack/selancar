@@ -112,6 +112,7 @@ struct GalleryButton: View {
     static func title(_ entry: GalleryEntry, _ state: GalleryEntry.State) -> String {
         switch state {
         case .new: entry.isConnector ? say("Connect") : say("Add")
+        case .website: say("Open")
         case .connecting: say("Connecting…")
         case .signingIn: say("Signing in…")
         case .needsSignIn: say("Sign In")
@@ -134,6 +135,8 @@ struct GalleryRow<Trailing: View>: View {
     /// Where it stands, because one entry may stand in two lists of a page.
     let place: String
     var iconSize: CGFloat = 40
+    /// Where all kinds stand in one list.
+    var saysKind = false
     @ViewBuilder let trailing: Trailing
     @State private var isHovering = false
 
@@ -145,7 +148,11 @@ struct GalleryRow<Trailing: View>: View {
                 HStack(spacing: 12) {
                     GalleryIcon(entry: entry, connectors: shell.center?.connectors, size: iconSize)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(entry.title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
+                            if entry.isBeta { GalleryTag(text: say("Beta")) }
+                            if saysKind { GalleryTag(text: entry.kind) }
+                        }
                         Text(line ?? entry.line).words(12)
                             .foregroundStyle(isWarning ? Theme.warning : Theme.quiet).lineLimit(1)
                     }
@@ -155,7 +162,8 @@ struct GalleryRow<Trailing: View>: View {
             }
             .buttonStyle(PressStyle(scale: 0.99, radius: 10))
             .help(line ?? entry.line)
-            .accessibilityLabel("\(entry.title). \(line ?? entry.line)").accessibilityHint(say("Opens its page"))
+            .accessibilityLabel("\(entry.title)\(entry.isBeta ? ", \(say("Beta"))" : ""). \(line ?? entry.line)")
+            .accessibilityHint(say("Opens its page"))
             trailing
         }
         .padding(.vertical, 8).padding(.horizontal, 10)
@@ -166,19 +174,26 @@ struct GalleryRow<Trailing: View>: View {
     }
 }
 
+/// A word in small letters behind a name.
+struct GalleryTag: View {
+    let text: String
+    var body: some View { Text(text).words(11).foregroundStyle(Theme.quiet).fixedSize().accessibilityHidden(true) }
+}
+
 struct GalleryRows: View {
     let shell: ShellModel
     let model: GalleryModel
     let entries: [GalleryEntry]
     let layout: GalleryLayout
     var name = ""
+    var saysKind = false
 
     var body: some View {
         let column = GridItem(.flexible(), spacing: 16, alignment: .top)
         LazyVGrid(columns: Array(repeating: column, count: layout.hasOneColumn ? 1 : 2), alignment: .leading, spacing: 2) {
             ForEach(entries) { entry in
                 let place = name + entry.id
-                GalleryRow(shell: shell, model: model, entry: entry, place: place) {
+                GalleryRow(shell: shell, model: model, entry: entry, line: entry.closedLine, place: place, saysKind: saysKind) {
                     GalleryButton(shell: shell, model: model, entry: entry, row: place, isQuiet: true)
                 }
             }
@@ -209,6 +224,8 @@ struct GalleryDiscover: View {
                     }
                 }
             }
+            // Below the large cards: everything, or one kind.
+            GalleryKinds(shell: shell, model: model, shelf: shelf, part: .discover)
             if !work.isEmpty {
                 GallerySection(title: say("For your work"), note: say("Skills and tools for a kind of work, set up in one go")) {
                     WorkCards(shell: shell, model: model, packages: work, layout: layout)
@@ -227,7 +244,7 @@ struct GalleryDiscover: View {
             }
             // A list that chose nothing still shows what it has.
             if start.isEmpty, packages.isEmpty, shelf.discover.lists.isEmpty {
-                GalleryRows(shell: shell, model: model, entries: shelf.entries, layout: layout)
+                GalleryRows(shell: shell, model: model, entries: shelf.entries, layout: layout, saysKind: true)
             }
             ForEach(shelf.discover.lists, id: \.title) { list in
                 let entries = shelf.items(list.items)
@@ -235,7 +252,10 @@ struct GalleryDiscover: View {
                     GallerySection(
                         title: list.title, note: list.note,
                         all: { model.open(.part(first.isConnector ? .connectors : .skills)) }
-                    ) { GalleryRows(shell: shell, model: model, entries: entries, layout: layout, name: list.title) }
+                    ) {
+                        GalleryRows(
+                            shell: shell, model: model, entries: entries, layout: layout, name: list.title, saysKind: true)
+                    }
                 }
             }
         }
@@ -336,7 +356,11 @@ struct GalleryBack: View {
 
     var body: some View {
         Button {
-            if let tab = shell.galleryTab, tab.model === model, tab.state.canGoBack { tab.goBack() } else { model.open(`else`) }
+            if let tab = shell.settingsTab, tab.gallery === model, tab.state.canGoBack {
+                tab.goBack()
+            } else {
+                model.open(`else`)
+            }
         } label: {
             HStack(spacing: 4) {
                 Sign("chevron.left").font(.system(size: 11, weight: .semibold))
@@ -368,7 +392,7 @@ struct GalleryAdded: View {
                 let own = Set(shell.parts(of: package))
                 part(package.title, rest.filter { $0.0.part.map(own.contains) == true }) { model.open(.app(package.id)) }
             }
-            part(say("Connectors"), rest.filter { $0.0.isConnector && isLoose($0.0) })
+            part(say("Apps"), rest.filter { $0.0.isConnector && isLoose($0.0) })
             part(say("Skills"), rest.filter { !$0.0.isConnector && isLoose($0.0) })
         }
     }
@@ -377,7 +401,7 @@ struct GalleryAdded: View {
         EmptyState(
             symbol: "square.grid.2x2", title: say("Nothing added yet"),
             text: say(
-                "A skill tells AI how you want a kind of task done. A connector lets it look things up in a service you use.")
+                "A skill tells AI how you want a kind of task done. An app lets it look things up in a service you use.")
         ) { Button(say("Discover")) { model.open(.part(.discover)) } }
         .padding(.top, 40)
     }

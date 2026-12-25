@@ -66,7 +66,7 @@ struct PickerView: View {
         case .providers: say("Who answers")
         case .permission: say("What AI may do")
         case .add: say("Add to the question")
-        case .connectors: say("Connectors this chat may use")
+        case .connectors: say("Apps this chat may use")
         case .skills: say("Skills")
         case .tabs, .mention, nil: say("Tabs to add")
         }

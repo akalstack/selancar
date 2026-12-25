@@ -346,7 +346,7 @@ extension AppTests {
             #expect(entry.has("Button", "Fill In") && entry.has("Button", "Cancel"), "\(entry.description)")
             let words = ConnectorWords(
                 name: "Maps", address: "https://maps.test/mcp", about: "", needsKey: true, isReviewed: false)
-            let connector = await look("connector", ChatRequest(.connector(words), "Set up this connector?", options: []))
+            let connector = await look("connector", ChatRequest(.connector(words), "Connect this app?", options: []))
             #expect(connector.has("Button", "Set Up") && connector.has("Button", "Not Now"), "\(connector.description)")
             let ask = await look("ask", ChatRequest(.question, "Which day?", options: ["Monday", "Friday"]))
             #expect(ask.has("Button", "Monday") && ask.has("Button", "Friday"), "\(ask.description)")

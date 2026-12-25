@@ -101,7 +101,7 @@ class OwnTab: PageEngine {
 extension URL {
     /// Instead of a site's icon.
     var ownSymbol: String? {
-        isSettings ? SettingsPage.general.symbol : isGallery ? BrowserCommand.showGallery.symbol : nil
+        isOwnPage ? SettingsPage.general.symbol : nil
     }
 }
 

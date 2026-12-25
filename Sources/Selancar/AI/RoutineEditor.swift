@@ -437,7 +437,7 @@ struct RoutineEditor: View {
                 }
             }
         } header: {
-            Text(say("Connectors it may use"))
+            Text(say("Apps it may use"))
         } footer: {
             Text(say("It may look things up. Everything else waits for you.")).modifier(SettingsFooter())
         }

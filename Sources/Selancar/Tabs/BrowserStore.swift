@@ -338,11 +338,10 @@ final class BrowserStore {
     @ObservationIgnored var makeOwnPage: (URL) -> (any PageEngine)? = { _ in nil }
     /// One of them came along from another window.
     @ObservationIgnored var tookOwnPage: (OwnTab) -> Void = { _ in }
-    /// The tab of the person that shows Settings.
-    var settingsTab: TabID? { tabs.tabs.first { $0.url?.isSettings == true }?.id }
+    /// The tab of the person that shows Settings, also when the Gallery is open in it.
+    var settingsTab: TabID? { tabs.tabs.first { $0.url?.isOwnPage == true }?.id }
     /// Chromium's page for the rare settings. There is only one in a window.
     var engineSettingsTab: TabID? { tabs.tabs.first { $0.url?.isEngineSettings == true && $0.task == nil }?.id }
-    var galleryTab: TabID? { tabs.tabs.first { $0.url?.isGallery == true }?.id }
     /// Anything that the next start should know.
     @ObservationIgnored var didChange: () -> Void = {}
     /// A site wants something. The window asks the person.

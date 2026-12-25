@@ -642,7 +642,7 @@ pub fn checked(mut text: SkillText) -> Result<(SkillText, bool)> {
         for name in std::mem::take(list) {
             let name = name.trim().to_ascii_lowercase();
             if !is_name(&name) {
-                return Err(say!("This skill names a connector or a kind of tool that cannot be one."));
+                return Err(say!("This skill names an app or a kind of tool that cannot be one."));
             }
             if !names.contains(&name) {
                 names.push(name);

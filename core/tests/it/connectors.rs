@@ -191,6 +191,8 @@ async fn signs_in_the_standard_way() {
     done.unwrap();
     let report = world.engine.look_at_connector(added.id.clone()).await.unwrap();
     assert!(report.problem.is_none() && report.connector.signed_in && report.connector.tools.len() == 13, "{report:?}");
+    // As the service calls it, without what nobody can see.
+    assert_eq!(report.connector.account, "Harbour team");
 
     tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
     let chat = chat_with(&world, Mode::Auto, &report.connector).await;

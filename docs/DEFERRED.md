@@ -244,6 +244,23 @@ How they work is in [testing.md](testing.md).
 - [ ] **Open the developer tools on a second screen with another scale** and press something in the page and in the tools: it should land where the pointer is. This Mac had only one screen for the checks
 - [ ] Drag the edge between a page and its tools with a real trackpad. The handle should come after a short rest, and the page follows the edge
 
+## Stage 4AJ
+Services that let Selancar in only after you registered it or asked them. Until then their button is **Open**, and AI works on the website. Nothing was registered, asked or accepted for you. Read on 2026-12-25; where no price is named, none was found.
+
+- [ ] **Decide about secrets first.** Asana, HubSpot, Canva and the web sign-in of GitHub give the app a secret, and a secret inside a Mac app can be read by everybody. Either a small service of yours keeps it, or these stay on their websites. GitHub also has a sign-in without one, with a code to type in
+- [ ] **GitHub:** a form with name, homepage and return address. No review, no fee. Until then it takes a key the person makes
+- [ ] **Asana:** a form with name, kind "MCP app", return address and who may use it. For every workspace a review with icon, pictures, descriptions, company details, a support page and a privacy policy. Free
+- [ ] **HubSpot:** a free developer account, then name, description, return address and icon. No review is mentioned
+- [ ] **Canva:** its Developer Portal, with Canva MCP turned on. It takes no product that competes with Canva
+- [ ] **Google** (Gmail, Calendar, Drive, Chat): a project in Google Cloud, a homepage on a domain of yours, a privacy policy, a reason for each right and a video. Mail, files and messages can need a yearly security check by an outside company, which names the price itself. About six weeks. Up to 100 people can use it before that, with a warning
+- [ ] **Zoom:** an app for everybody is reviewed: results of security tests, documents and a privacy policy. Three to four working days
+- [ ] **Slack:** only through its marketplace: at least ten active workspaces, a website, privacy policy, support, a video and test accounts. Ten working days, then up to ten weeks. Ask Slack first whether an app that only reads for the person counts
+- [ ] **Dropbox:** ask its support to be trusted, or register an app, which needs its approval after 50 people. It may say no without a reason
+- [ ] **Figma:** a waiting list with a form. It wants apps that can also write back
+- [ ] **Salesforce, Outlook, Teams and SharePoint:** nothing for you to do. An administrator of each company sets it up, and pays by use
+- [ ] Connect one or two real services with an account of yours, such as Notion or Linear, sign out and in again
+- [ ] Read the full terms of Sentry and Todoist before the public beta
+
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
 - [ ] Make Selancar the default browser of this Mac and click a link in another app, such as a chat: it should open in a small window. The checks hand Selancar the same event of macOS without changing your default browser

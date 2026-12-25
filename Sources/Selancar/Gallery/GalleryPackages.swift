@@ -217,7 +217,7 @@ struct PackagePage: View {
             }
             let connectors = package.connectors.compactMap { shelf[.connector($0)] }
             if !connectors.isEmpty {
-                GallerySection(title: say("Connectors"), note: say("Each asks you to sign in when it needs that.")) {
+                GallerySection(title: say("Apps"), note: say("Each asks you to sign in when it needs that.")) {
                     VStack(spacing: 0) {
                         ForEach(connectors) { entry in
                             let words = entry.connector.flatMap { shell.center?.connectors.words(for: $0) }
@@ -595,7 +595,7 @@ private struct PackageTool<Mark: View>: View {
 
     private var about: URL? {
         guard let id = service?.connector,
-            case .connector(_, _, let about)? = shell.skills?.gallery.first(where: { $0.id == id })?.what,
+            case .connector(_, _, let about, _, _)? = shell.skills?.gallery.first(where: { $0.id == id })?.what,
             let url = URL(string: about), url.scheme == "https"
         else { return nil }
         return url
@@ -667,7 +667,7 @@ struct PackageReview: View {
 
     private func address(_ connector: NewConnector) -> String {
         guard case .web(let address, _) = connector.place else { return "" }
-        return say("Connector. What AI asks it goes to \(address)")
+        return say("App. What AI asks it goes to \(address)")
     }
 
     private func skill(_ index: Int, _ draft: SkillDraft) -> some View {

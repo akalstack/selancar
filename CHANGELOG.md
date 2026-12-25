@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **One Gallery, inside Settings:** apps, skills, packages, themes and macros on one page, with a search and a menu of kinds. Connectors are called apps now, and there are more of them. **Connect** is only there when a service lets Selancar in; for the others **Open** goes to the website, where AI works with the page. Add an app by its address, or request one
 - **Developer tools beside the page:** on the right, at the bottom, on the left or in a window of their own, chosen in their **···** menu, the menu bar or the command window. They stay with their page and remember their place and size. In a narrow window they go to the bottom by themselves. Option-Command-J opens the console, Option-Command-C chooses an element
 - **Suggestions while you type,** from DuckDuckGo, Brave Search or Ecosia when you search there, below what your Mac finds by itself. They are on from the start and one switch below the search engine turns them off. No cookie goes along, and addresses, questions for AI, pasted text, long numbers and private windows send nothing
 - **Before AI works on a page for the first time,** five short lines say what to know: it acts as you, and Stop does not undo. They come once, ask nothing, and stay in Settings beside **AI browsing**

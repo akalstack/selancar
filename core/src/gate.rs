@@ -964,7 +964,7 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
             }
             Need::Connector(c) => say!("Look something up with {connector}?", connector = c),
             Need::Leave(s) if let Some(name) = s.strip_prefix(crate::connectors::PLACE) => {
-                say!("Send this to the connector {name}? This task has read private things from elsewhere.", name)
+                say!("Send this to the app {name}? This task has read private things from elsewhere.", name)
             }
             Need::Notes(s) => say!("Go on with {site}? This task has read your notes, and that site would get what AI types or opens there.", site = s),
             Need::Save => say!("Save a file to Downloads?"),

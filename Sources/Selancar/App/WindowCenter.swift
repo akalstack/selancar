@@ -638,7 +638,7 @@ final class WindowCenter {
     func whatGoes(with id: Profile.ID) -> String {
         let ai = profileAIs[id]?.center, routines = profileAIs[id]?.routines?.all ?? []
         let own = [
-            ai.map { _ in say("chats") }, ai?.connectors.all.isEmpty == false ? say("connectors") : nil,
+            ai.map { _ in say("chats") }, ai?.connectors.all.isEmpty == false ? say("connected apps") : nil,
             !routines.isEmpty ? say("routines") : nil,
         ].compactMap { $0 }
         let parts = say(all: [say("tabs"), say("history"), say("bookmarks"), say("sign-ins")] + own)

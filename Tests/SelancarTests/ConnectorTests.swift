@@ -75,7 +75,7 @@ extension AppTests {
                     .environment(shell.motion))
             #expect(settings.has("Button", "Open…"), "\(settings.description)")
             shell.openGallery(.connector(connector.id))
-            let model = try #require(shell.galleryTab?.model)
+            let model = try #require(shell.gallery)
             let page = await AccessibilityTree.checkWindow(
                 "connector", GalleryView(shell: shell, model: model).frame(width: 900, height: 2000).environment(shell.motion))
             #expect(page.has("Button", "Use \(connector.name)") && page.has("Button", "Back"), "\(page.description)")

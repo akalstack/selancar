@@ -26,7 +26,7 @@ struct AddConnector: View {
     }
 
     var body: some View {
-        SheetForm(title: say("Add a connector"), width: 480, height: 460) {
+        SheetForm(title: say("Add an app by address"), width: 480, height: 460) {
             Section {
                 PromptField(
                     say("Command or web address"), text: $text, prompt: say("A command or an https:// address"),
@@ -34,15 +34,20 @@ struct AddConnector: View {
                 )
                 .quietArea(2...6).autocorrectionDisabled().accessibilityIdentifier("connector.text")
             } footer: {
-                Text(problem ?? say("You can also paste the text that a connector's guide gives for other AI apps."))
-                    .modifier(SettingsFooter())
-                    .foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
+                Text(
+                    problem
+                        ?? say(
+                            "Any app with an MCP server works. You can also paste the text that its guide gives for other AI apps."
+                        )
+                )
+                .modifier(SettingsFooter())
+                .foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
             }
             ForEach($found) { $draft in fields($draft) }
         } buttons: {
             Spacer()
             Button(say("Cancel")) { close(nil) }.keyboardShortcut(.cancelAction)
-            Button(found.count > 1 ? say("Add \(found.count) Connectors") : say("Add"), action: add)
+            Button(found.count > 1 ? say("Add \(found.count) Apps") : say("Add"), action: add)
                 .buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(found.isEmpty || isBusy)
         }
         .task(id: text) { await understand() }
@@ -78,7 +83,7 @@ struct AddConnector: View {
     private func warning(_ draft: Draft) -> String {
         switch draft.place {
         case .program: say("This program runs on your Mac and can do what you can do. Only add one you trust.")
-        case .web(let address, _): say("What a chat asks this connector goes to: \(AICore.place(of: address)).")
+        case .web(let address, _): say("What a chat asks this app goes to: \(AICore.place(of: address)).")
         }
     }
 
@@ -177,7 +182,7 @@ struct ConnectorRows: View {
                         Sign("plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.symbol)
                         Text(
                             picker.connectors.isEmpty
-                                ? say("Add a connector in the Gallery…") : say("Add or change in the Gallery…")
+                                ? say("Add an app in the Gallery…") : say("Add or change in the Gallery…")
                         )
                         .words(13).foregroundStyle(Theme.ink)
                     } trailing: {

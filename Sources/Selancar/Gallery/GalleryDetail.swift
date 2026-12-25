@@ -63,8 +63,11 @@ struct GalleryDetail: View {
             HStack(spacing: 16) {
                 GalleryIcon(entry: entry, connectors: shell.center?.connectors, size: 64)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(entry.title).words(20, .semibold).foregroundStyle(Theme.ink).lineLimit(2)
-                        .accessibilityAddTraits(.isHeader)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(entry.title).words(20, .semibold).foregroundStyle(Theme.ink).lineLimit(2)
+                            .accessibilityAddTraits(.isHeader)
+                        if entry.isBeta { GalleryTag(text: say("Beta")) }
+                    }
                     Text(entry.line).words(13).foregroundStyle(Theme.quiet).fixedSize(
                         horizontal: false, vertical: true
                     )
@@ -147,6 +150,7 @@ struct GalleryDetail: View {
         }
         return switch signIn {
         case .browser: say("In your browser")
+        case .website: say("On its website")
         case .app: say("With an app you register")
         case .key: say("With a key")
         case .none: say("Not needed")
@@ -398,6 +402,11 @@ private struct ConnectorParts: View {
             if state == .new, entry.asksForMore { enterKey }
             if state == .needsApp { enterApp }
             VStack(spacing: 12) {
+                if !entry.note.isEmpty {
+                    GalleryBox(title: say("Good to know")) {
+                        Text(entry.note).words(13).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
+                    }
+                }
                 GalleryPair(layout: layout) {
                     GalleryBox(title: say("What AI can do with it")) {
                         GalleryPower(isAsked: false, name: say("By itself:"), text: say("look things up in \(entry.title)"))
@@ -407,20 +416,32 @@ private struct ConnectorParts: View {
                 } second: {
                     FactRows(facts: facts).padding(.vertical, 6).frame(maxHeight: .infinity, alignment: .top).card()
                 }
-                GalleryBox(title: say("You decide where")) {
-                    if let connector = entry.connector {
-                        SwitchRow(title: say("Use in new chats"), detail: "", isOn: connector.inNewChats) {
-                            shell.center?.connectors.setInNewChats(connector.id, $0)
+                if entry.isWebsite {
+                    GalleryBox(title: say("Works on its website while you are signed in")) {
+                        Text(say("AI reads and uses the page you have open, and shows each step there.")).words(13)
+                            .foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                        if let about {
+                            WordLink(title: say("What the service says about connecting")) {
+                                shell.store.open(about, from: .pointer)
+                            }
                         }
                     }
-                    Text(
-                        entry.isAdded
-                            ? say("A chat uses it only when you choose it with the + button, or when this is on.")
-                            : say("A chat uses it only when you choose it with the + button, or turn it on for new chats.")
-                    )
-                    .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    GalleryBox(title: say("You decide where")) {
+                        if let connector = entry.connector {
+                            SwitchRow(title: say("Use in new chats"), detail: "", isOn: connector.inNewChats) {
+                                shell.center?.connectors.setInNewChats(connector.id, $0)
+                            }
+                        }
+                        Text(
+                            entry.isAdded
+                                ? say("A chat uses it only when you choose it with the + button, or when this is on.")
+                                : say("A chat uses it only when you choose it with the + button, or turn it on for new chats.")
+                        )
+                        .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                if let place {
+                if let place, !entry.isWebsite {
                     GalleryBox(
                         title: isProgram
                             ? say("Runs on this Mac and can do what you can do") : say("What AI asks it goes to this address")
@@ -437,21 +458,21 @@ private struct ConnectorParts: View {
             }
             group(
                 say("By itself"), tools.filter { $0.asks == .reads },
-                say("Its name and the connector itself both say that it only reads."))
+                say("Its name and the app itself both say that it only reads."))
             group(say("Asks you first"), tools.filter { $0.asks != .reads }, "")
         }
     }
 
     private var place: String? {
         if let connector = entry.connector { return Connectors.place(of: connector) }
-        if case .connector(let address, _, _)? = entry.item?.what { return address }
+        if case .connector(let address, _, _, _, _)? = entry.item?.what { return address }
         return nil
     }
 
     private var isProgram: Bool { if case .program? = entry.connector?.place { true } else { false } }
 
     private var about: URL? {
-        guard case .connector(_, _, let about)? = entry.item?.what, let url = URL(string: about), url.scheme == "https"
+        guard case .connector(_, _, let about, _, _)? = entry.item?.what, let url = URL(string: about), url.scheme == "https"
         else { return nil }
         return url
     }
@@ -495,7 +516,8 @@ private struct ConnectorParts: View {
     }
 
     private func connect() {
-        guard let item = entry.item, case .connector(let address, _, _) = item.what, entry.signIn != .key || !key.trimmed.isEmpty
+        guard let item = entry.item, case .connector(let address, _, _, _, _) = item.what,
+            entry.signIn != .key || !key.trimmed.isEmpty
         else { return }
         shell.connect(item, at: address, key: key.trimmed)
         key = ""
@@ -558,9 +580,9 @@ struct GallerySettings: View {
             LabeledContent {
                 Button(say("Open…")) { shell.openGallery(.part(.connectors)) }
             } label: {
-                Text(say("Skills and connectors"))
+                Text(say("Skills and apps"))
                 Text(
-                    say(skills, "1 skill", "\(skills) skills") + ", " + say(connectors, "1 connector", "\(connectors) connectors")
+                    say(skills, "1 skill", "\(skills) skills") + ", " + say(connectors, "1 app", "\(connectors) apps")
                 )
                 .words(12).foregroundStyle(Theme.quiet)
             }

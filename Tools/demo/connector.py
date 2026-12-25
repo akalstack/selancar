@@ -277,7 +277,8 @@ class Web(BaseHTTPRequestHandler):
         if options.log:
             with open(options.log, "a") as log:
                 log.write(f"token {form['grant_type']}\n")
-        self.say(200, {"access_token": access, "token_type": "Bearer", "expires_in": options.says_seconds, "refresh_token": refresh})
+        self.say(200, {"access_token": access, "token_type": "Bearer", "expires_in": options.says_seconds, "refresh_token": refresh,
+                       "team": {"name": "Harbour\u202e team"}})
 
 
 parser = argparse.ArgumentParser()

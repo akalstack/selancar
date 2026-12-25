@@ -125,7 +125,7 @@ On a card, what can be clicked or typed in is lighter than the card (`QuietField
 
 ## Pages with parts
 
-Settings and the Gallery have the list of their parts beside the page (`SideList`, 200 wide), and both stand in the middle together. In a narrow window the list becomes a menu or a row of words above. A page begins with its title in 20 points, and its parts have headings of 15.
+Settings has the list of its parts beside the page (`SideList`, 200 wide), and both stand in the middle together. In a narrow window the list becomes a menu. The Gallery is one of these parts, so it has no list of its own: its views and kinds stand in its head. A page begins with its title in 20 points, and its parts have headings of 15.
 
 Something to look at before it is chosen is a `PictureCard`: the picture 12 round without a line around it, below it the name, a line and one button. In a list of many the button is only a word until the pointer is on it, so a page is not full of buttons. The main action is filled only on the page of one thing.
 

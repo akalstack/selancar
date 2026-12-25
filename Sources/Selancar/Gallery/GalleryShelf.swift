@@ -17,6 +17,10 @@ struct GalleryEntry: Identifiable {
     var id: String { address.url.absoluteString }
 
     var isConnector: Bool { if case .connector? = item?.what { true } else { connector != nil } }
+    /// In small letters behind its name, where all kinds stand together.
+    var kind: String { isMacro ? say("Macro") : isConnector ? say("App") : say("Skill") }
+    /// In a list, of one that cannot be connected.
+    var closedLine: String? { isWebsite ? say("Works on its website while you are signed in") : nil }
     var isMacro: Bool { if case .macro? = item?.what { true } else { false } }
     var isAdded: Bool { skill != nil || connector != nil }
 
@@ -40,11 +44,19 @@ struct GalleryEntry: Identifiable {
     /// As a package names it.
     var part: PackagePart? { item.map { isConnector ? .connector($0.id) : .skill($0.id) } }
     /// A key or an app of the person comes first, so its page opens instead.
-    var signIn: ConnectorSignIn? { if case .connector(_, let signIn, _)? = item?.what { signIn } else { nil } }
+    var signIn: ConnectorSignIn? { if case .connector(_, let signIn, _, _, _)? = item?.what { signIn } else { nil } }
     var asksForMore: Bool { signIn == .key || signIn == .app }
+    /// It cannot be connected, and works on its website.
+    var isWebsite: Bool { signIn == .website && connector == nil }
+    var website: URL? {
+        guard isWebsite, case .connector(let address, _, _, _, _)? = item?.what else { return nil }
+        return URL(string: address)
+    }
+    var note: String { if case .connector(_, _, _, let note, _)? = item?.what { note } else { "" } }
+    var isBeta: Bool { if case .connector(_, _, _, _, let isBeta)? = item?.what { isBeta && !isWebsite } else { false } }
 
     enum State: Equatable {
-        case new, connecting, signingIn, needsSignIn, needsApp, failed(String), update, off, ready
+        case new, website, connecting, signingIn, needsSignIn, needsApp, failed(String), update, off, ready
 
         /// It cannot be used before the person did something.
         var needsPerson: Bool {
@@ -72,7 +84,8 @@ struct GalleryShelf {
             var entry = GalleryEntry(item: item)
             switch item.what {
             case .skill: entry.skill = skillOf[item.id]
-            case .connector(let address, _, _): entry.connector = connectorAt[address]
+            case .connector(_, .website, _, _, _): break
+            case .connector(let address, _, _, _, _): entry.connector = connectorAt[address]
             case .macro: break
             }
             used.formUnion([entry.skill?.id, entry.connector?.id].compactMap { $0 })
@@ -148,7 +161,7 @@ extension ShellModel {
             if let item = entry.item, skills?.hasUpdate(item) == true { return .update }
             return skill.offIn.contains(profile.id) ? .off : .ready
         }
-        guard let id = entry.connector?.id, let connectors = center?.connectors else { return .new }
+        guard let id = entry.connector?.id, let connectors = center?.connectors else { return entry.isWebsite ? .website : .new }
         switch connectors.work[id] {
         case .looking: return .connecting
         case .signingIn: return .signingIn
@@ -167,13 +180,14 @@ extension ShellModel {
         switch state {
         case .new:
             guard let item = entry.item else { return }
-            if case .connector(let address, _, _) = item.what {
+            if case .connector(let address, _, _, _, _) = item.what {
                 // Its key or its app is entered on its page.
                 if entry.asksForMore, model.address != entry.address { return page() }
                 connect(item, at: address)
             } else {
                 Task { await skills?.addFromGallery(item, in: self) }
             }
+        case .website: if let site = entry.website { store.open(site, from: .pointer) }
         case .needsApp: page()
         case .needsSignIn: if let id = entry.connector?.id { center?.connectors.signIn(id) }
         case .failed: if let id = entry.connector?.id { center?.connectors.look(at: id) }
