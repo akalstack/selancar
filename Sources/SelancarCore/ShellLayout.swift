@@ -47,9 +47,9 @@ public struct ShellLayout: Equatable, Sendable {
     public static let inputHeight: CGFloat = 96
     /// The logo of a new tab, and the space between it and the input.
     public static let startLogo: CGFloat = 84
-    public static let startGap: CGFloat = 40
-    /// Where the middle of the two is in the page.
-    static let startMiddle: CGFloat = 0.4
+    public static let startGap: CGFloat = 32
+    /// How much of the room that is left lies above the two.
+    static let startRise: CGFloat = 0.31
     /// Without AI there is only one button, beside the text.
     public static let plainInputHeight: CGFloat = 56
     /// A chat's title and buttons, as high as a button with its gaps.
@@ -586,7 +586,7 @@ public struct ShellLayout: Equatable, Sendable {
             let width = min(680, max(0, card.width - 40))
             // The logo and the input are one group, a little above the middle. More lines make it grow down, so the logo stays.
             let group = Self.startLogo + Self.startGap + Self.inputHeight
-            let top = max(card.height * Self.startMiddle - group / 2, 24).rounded()
+            let top = max((card.height - group) * Self.startRise, 24).rounded()
             return CGRect(
                 x: card.midX - width / 2, y: card.minY + top + Self.startLogo + Self.startGap, width: width, height: height)
         case .chat:
