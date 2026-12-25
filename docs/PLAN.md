@@ -879,7 +879,7 @@ Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right,
 
 **Marks on tabs**
 
-The website's icon always stays, so tabs are easy to recognise. A small mark sits at its corner only when it means something now.
+The website's icon always stays, so tabs are easy to recognise. It is 16 points in tabs and in the address bar, and 20 on pinned tiles, which have more room (the owner, 2026-12-25, about 20 everywhere: "is not the logo is too big?"). A small mark sits at its corner only when it means something now.
 
 | Tab | Mark |
 |---|---|
