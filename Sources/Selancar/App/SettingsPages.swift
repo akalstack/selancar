@@ -11,27 +11,27 @@ struct EverydaySettings: View {
 
     var body: some View {
         Section {
-            SettingPicker("When Selancar starts", selection: $start) {
-                Text("Open my last tabs").tag(StartChoice.lastTabs)
-                Text("Open a new tab").tag(StartChoice.newTab)
+            SettingPicker(say("When Selancar starts"), selection: $start) {
+                Text(say("Open my last tabs")).tag(StartChoice.lastTabs)
+                Text(say("Open a new tab")).tag(StartChoice.newTab)
             }
             .onChange(of: start) { Preferences.startChoice = start }
         } footer: {
-            Text("Pinned tabs always come back, and after a crash everything does.").modifier(SettingsFooter())
+            Text(say("Pinned tabs always come back, and after a crash everything does.")).modifier(SettingsFooter())
         }
         .settings(.start)
-        Section("Downloads") {
-            SettingRow("Save to") {
+        Section(say("Downloads")) {
+            SettingRow(say("Save to")) {
                 Button(FileManager.default.displayName(atPath: folder.path)) { chooseFolder() }.help(folder.path)
             }
-            SwitchRow(title: "Ask where to save", detail: "Before each download", isOn: asks) {
+            SwitchRow(title: say("Ask where to save"), detail: say("Before each download"), isOn: asks) {
                 asks = $0
                 DownloadCenter.asksWhere = $0
             }
         }
         .settings(.downloads)
-        Section("Other browsers") {
-            SettingRow("Bookmarks, history and open tabs") { Button("Import…") { shell.openImport() } }
+        Section(say("Other browsers")) {
+            SettingRow(say("Bookmarks, history and open tabs")) { Button(say("Import…")) { shell.openImport() } }
             FollowRow(shell: shell, follower: center.follower)
         }
         .settings(.importing)
@@ -43,7 +43,7 @@ struct EverydaySettings: View {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.directoryURL = folder
-        panel.prompt = "Choose"
+        panel.prompt = say("Choose")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         DownloadCenter.folder = url
         folder = url
@@ -59,7 +59,7 @@ private struct FollowRow: View {
         let following = follower.following
         Group {
             SwitchRow(
-                title: "Keep up to date from Chrome", detail: detail, isOn: following != nil,
+                title: say("Keep up to date from Chrome"), detail: detail, isOn: following != nil,
                 isAvailable: following != nil || (!sources.isEmpty && !shell.space.isPrivate)
             ) { isOn in
                 if isOn, let source = sources.first {
@@ -70,7 +70,7 @@ private struct FollowRow: View {
             }
             if let following, sources.count > 1 {
                 SettingPicker(
-                    "Chrome profile",
+                    say("Chrome profile"),
                     selection: Binding(
                         get: { following.source.id },
                         set: { id in
@@ -86,12 +86,14 @@ private struct FollowRow: View {
 
     private var detail: String {
         guard let following = follower.following else {
-            return sources.isEmpty ? "Chrome was not found on this Mac" : "New bookmarks and history, once an hour"
+            return sources.isEmpty ? say("Chrome was not found on this Mac") : say("New bookmarks and history, once an hour")
         }
-        if follower.isUpdating { return "Updating…" }
-        guard let last = following.last else { return "Once an hour" }
+        if follower.isUpdating { return say("Updating…") }
+        guard let last = following.last else { return say("Once an hour") }
         return
-            "Last updated \(last.formatted(date: Calendar.current.isDateInToday(last) ? .omitted : .abbreviated, time: .shortened))"
+            say(
+                "Last updated \(last.formatted(date: Calendar.current.isDateInToday(last) ? .omitted : .abbreviated, time: .shortened))"
+            )
     }
 }
 
@@ -106,31 +108,34 @@ struct SleepSettings: View {
 
     var body: some View {
         Section {
-            SettingPicker("Memory saving", selection: Binding(get: { look.memorySaving }, set: { look.set($0) })) {
+            SettingPicker(say("Memory saving"), selection: Binding(get: { look.memorySaving }, set: { look.set($0) })) {
                 ForEach(MemorySaving.allCases) { Text($0.title).tag($0) }
             }
         } footer: {
             Text(
                 look.memorySaving == .off
-                    ? "Tabs never sleep. That needs more memory."
-                    : "\(look.memorySaving.summary(byChromium: hasClock)) without use, sooner when memory runs short. They come back where you left them. "
-                        + "Pages that play, record, or hold text you typed stay awake."
+                    ? say("Tabs never sleep. That needs more memory.")
+                    : say(
+                        "\(look.memorySaving.summary(byChromium: hasClock)) without use, sooner when memory runs short. They come back where you left them. Pages that play, record, or hold text you typed stay awake."
+                    )
             )
             .modifier(SettingsFooter())
         }
         .settings(.sleep)
         if look.memorySaving != .off {
-            Section("Always awake") {
+            Section(say("Always awake")) {
                 ForEach(sites.rules.awake, id: \.self) { site in
                     SettingRow(site) {
-                        Button("Remove") { sites.change { $0.allowSleep(site) } }.accessibilityLabel("Remove \(site)")
+                        Button(say("Remove")) { sites.change { $0.allowSleep(site) } }.accessibilityLabel(say("Remove \(site)"))
                     }
                 }
                 LabeledContent {
-                    Button("Add") { add() }.disabled(site.isEmpty)
+                    Button(say("Add")) { add() }.disabled(site.isEmpty)
                 } label: {
-                    PromptField("Site", text: $site, prompt: "mail.example.com").accessibilityLabel("Site").onSubmit(add)
-                        .foregroundStyle(isWrong ? Theme.warning : Theme.ink).quietField()
+                    PromptField(say("Site"), text: $site, prompt: "mail.example.com").accessibilityLabel(say("Site")).onSubmit(
+                        add
+                    )
+                    .foregroundStyle(isWrong ? Theme.warning : Theme.ink).quietField()
                 }
             }
             .settings(.sleep)
@@ -155,25 +160,26 @@ struct PrivacySettings: View {
     var body: some View {
         let space = shell.space
         Section {
-            SettingPicker("Time", selection: $range) { ForEach(HistoryRange.allCases) { Text($0.title).tag($0) } }
+            SettingPicker(say("Time"), selection: $range) { ForEach(HistoryRange.allCases) { Text($0.title).tag($0) } }
             ForEach(Space.Clearing.allCases) { kind in
-                SwitchRow(title: kind.rawValue, detail: "", isOn: kinds.contains(kind)) {
+                SwitchRow(title: kind.title, detail: "", isOn: kinds.contains(kind)) {
                     if $0 { kinds.insert(kind) } else { kinds.remove(kind) }
                 }
             }
-            SettingRow(isDone ? "Cleared" : isBusy ? "Clearing…" : "Bookmarks and downloaded files stay") {
-                Button("Clear…") { isAsking = true }.disabled(kinds.isEmpty || isBusy)
+            SettingRow(isDone ? say("Cleared") : isBusy ? say("Clearing…") : say("Bookmarks and downloaded files stay")) {
+                Button(say("Clear…")) { isAsking = true }.disabled(kinds.isEmpty || isBusy)
             }
-            .confirmationDialog("Clear \(range.title.lowercased())?", isPresented: $isAsking) {
-                Button("Clear", role: .destructive) { clear() }
+            .confirmationDialog(range.question, isPresented: $isAsking) {
+                Button(say("Clear"), role: .destructive) { clear() }
             } message: {
-                Text(kinds.contains(.siteData) ? "Sites will ask you to sign in again." : "This cannot be undone.")
+                Text(kinds.contains(.siteData) ? say("Sites will ask you to sign in again.") : say("This cannot be undone."))
             }
         } header: {
             Text(
                 space.isPrivate
-                    ? "Clear browsing data of this private window"
-                    : center.hasSeveralProfiles ? "Clear browsing data of \(space.profile.displayName)" : "Clear browsing data")
+                    ? say("Clear browsing data of this private window")
+                    : center.hasSeveralProfiles
+                        ? say("Clear browsing data of \(space.profile.displayName)") : say("Clear browsing data"))
         }
         .settings(.privacy)
         .onChange(of: range) { isDone = false }
@@ -186,8 +192,8 @@ struct PrivacySettings: View {
         // Chromium's own page has what people seldom need. Every value is there only once, so the two never disagree.
         if space.engine.choices != nil {
             Section {
-                SettingRow("More engine settings", "Certificates, languages, fonts and other rare things") {
-                    Button("Open") { shell.openEngineSettings() }.accessibilityLabel("Open more engine settings")
+                SettingRow(say("More engine settings"), say("Certificates, languages, fonts and other rare things")) {
+                    Button(say("Open")) { shell.openEngineSettings() }.accessibilityLabel(say("Open more engine settings"))
                 }
             }
         }
@@ -218,7 +224,7 @@ private struct SitePermissionRows: View {
         }
         Section {
             if rows.isEmpty {
-                Text("No site has asked yet.").foregroundStyle(Theme.quiet)
+                Text(say("No site has asked yet.")).foregroundStyle(Theme.quiet)
             }
             ForEach(rows) { row in
                 LabeledContent {
@@ -228,10 +234,10 @@ private struct SitePermissionRows: View {
                             get: { Bool?.some(row.isAllowed) },
                             set: { answer in sites.setPermission(answer, [row.kind], for: row.site) })
                     ) {
-                        Text("Allow").tag(Bool?.some(true))
-                        Text("Don’t allow").tag(Bool?.some(false))
+                        Text(say("Allow")).tag(Bool?.some(true))
+                        Text(say("Don’t allow")).tag(Bool?.some(false))
                         Divider()
-                        Text("Ask again").tag(Bool?.none)
+                        Text(say("Ask again")).tag(Bool?.none)
                     }
                 } label: {
                     Label {
@@ -244,10 +250,12 @@ private struct SitePermissionRows: View {
                 .setting("\(row.name) \(row.kind.title)")
             }
         } header: {
-            Text("What sites may use")
+            Text(say("What sites may use"))
         } footer: {
             Text(
-                "A site asks before it uses your camera, microphone or location, sends notifications, or needs something else of your Mac."
+                say(
+                    "A site asks before it uses your camera, microphone or location, sends notifications, or needs something else of your Mac."
+                )
             )
             .modifier(SettingsFooter())
         }
@@ -267,24 +275,24 @@ struct ProfileSettings: View {
                 HStack(spacing: 10) {
                     Menu {
                         ForEach(TabGroup.Color.allCases, id: \.self) { color in
-                            Button(color.rawValue.capitalized) { change(profile) { $0.color = color } }
+                            Button(color.title) { change(profile) { $0.color = color } }
                         }
                     } label: {
                         ProfileMark(profile: profile, size: 24)
                     }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                    .accessibilityLabel("Color of \(profile.displayName)")
+                    .accessibilityLabel(say("Color of \(profile.displayName)"))
                     ProfileName(name: profile.name) { name in change(profile) { $0.name = name } }
-                    Button("Proxy…") { proxied = profile }.accessibilityLabel("Proxy of \(profile.displayName)")
-                    Button("Open") { center.show(profile.id) }.accessibilityLabel("Open \(profile.displayName)")
+                    Button(say("Proxy…")) { proxied = profile }.accessibilityLabel(say("Proxy of \(profile.displayName)"))
+                    Button(say("Open")) { center.show(profile.id) }.accessibilityLabel(say("Open \(profile.displayName)"))
                     if center.hasSeveralProfiles {
-                        Button("Delete…") { removed = profile }.accessibilityLabel("Delete \(profile.displayName)")
+                        Button(say("Delete…")) { removed = profile }.accessibilityLabel(say("Delete \(profile.displayName)"))
                     }
                 }
             }
             if center.hasSeveralProfiles {
                 SwitchRow(
-                    title: "Glow in the profile's color", detail: "At the top of the sidebar",
+                    title: say("Glow in the profile's color"), detail: say("At the top of the sidebar"),
                     isOn: center.look.glowsInProfileColor
                 ) {
                     center.look.setGlowsInProfileColor($0)
@@ -292,24 +300,27 @@ struct ProfileSettings: View {
                 // Sites are added in the menu of a tab. Here they can be looked through and changed.
                 ForEach(center.profiles.sites.keys.sorted(), id: \.self) { site in
                     SettingPicker(
-                        "Always open \(site) in",
+                        say("Always open \(site) in"),
                         selection: Binding(get: { center.profiles.sites[site] }, set: { center.setHome(of: site, $0) })
                     ) {
                         ForEach(center.profiles.all) { profile in Text(profile.displayName).tag(Profile.ID?.some(profile.id)) }
                         Divider()
-                        Text("The profile in view").tag(Profile.ID?.none)
+                        Text(say("The profile in view")).tag(Profile.ID?.none)
                     }
                 }
             }
-            SettingRow("Keep something apart") {
-                Button("Add Profile") { center.addProfile(center.hasSeveralProfiles ? "" : "Work") }
+            SettingRow(say("Keep something apart")) {
+                Button(say("Add Profile")) { center.addProfile(center.hasSeveralProfiles ? "" : say("Work")) }
             }
         } footer: {
             Text(
-                (center.ai.isOn(.chat)
-                    ? "Each profile has its own tabs, history, bookmarks, sign-ins and chats, so work and personal stay apart. "
-                    : "Each profile has its own tabs, history, bookmarks and sign-ins, so work and personal stay apart. ")
-                    + "Open a private window when nothing should be kept."
+                center.ai.isOn(.chat)
+                    ? say(
+                        "Each profile has its own tabs, history, bookmarks, sign-ins and chats, so work and personal stay apart. Open a private window when nothing should be kept."
+                    )
+                    : say(
+                        "Each profile has its own tabs, history, bookmarks and sign-ins, so work and personal stay apart. Open a private window when nothing should be kept."
+                    )
             )
             .modifier(SettingsFooter())
         }
@@ -318,11 +329,11 @@ struct ProfileSettings: View {
             ProxyEditor(profile: profile, proxy: center.proxy(of: profile)) { center.proxyChanged(of: profile.id) }
         }
         .confirmationDialog(
-            "Delete \(removed?.displayName ?? "")?",
+            say("Delete \(removed?.displayName ?? "")?"),
             isPresented: Binding(get: { removed != nil }, set: { if !$0 { removed = nil } }),
             presenting: removed
         ) { profile in
-            Button("Delete", role: .destructive) { Task { await center.remove(profile.id) } }
+            Button(say("Delete"), role: .destructive) { Task { await center.remove(profile.id) } }
         } message: { profile in
             Text(center.whatGoes(with: profile.id))
         }
@@ -342,8 +353,8 @@ private struct ProfileName: View {
     @State private var text = ""
 
     var body: some View {
-        TextField("Name", text: $text)
-            .multilineTextAlignment(.leading).accessibilityLabel("Name of the profile").quietField()
+        TextField(say("Name"), text: $text)
+            .multilineTextAlignment(.leading).accessibilityLabel(say("Name of the profile")).quietField()
             .onChange(of: name, initial: true) { _, name in if text != name { text = name } }
             .task(id: text) {
                 try? await Task.sleep(for: .milliseconds(300))

@@ -43,7 +43,7 @@ struct NavigationButtons: View {
             }
             if shell.isAvailable(.showGallery) {
                 Divider()
-                Button("Gallery…") { shell.openGallery() }
+                Button(say("Gallery…")) { shell.openGallery() }
             }
         }
     }
@@ -52,7 +52,7 @@ struct NavigationButtons: View {
         let page = shell.view == .page ? shell.store.activePage : nil
         let isLoading = page?.isLoading ?? false
         return IconButton(
-            symbol: isLoading ? "xmark" : "arrow.clockwise", label: isLoading ? "Stop" : ToolbarButton.reload.title,
+            symbol: isLoading ? "xmark" : "arrow.clockwise", label: isLoading ? say("Stop") : ToolbarButton.reload.title,
             keys: isLoading ? nil : shell.keys(.reload)
         ) {
             if let page, isLoading { page.engine.stopLoading() } else { shell.perform(.reload, from: .pointer) }
@@ -368,7 +368,7 @@ struct BarEnd: View {
         let store = shell.store, shape = Rounded(min(Theme.buttonRadius, height * 0.36))
         HStack(spacing: 0) {
             IconButton(
-                symbol: "plus", label: "New Tab", keys: shell.keys(.newTab), size: height, iconSize: 12, reach: 0
+                symbol: "plus", label: say("New Tab"), keys: shell.keys(.newTab), size: height, iconSize: 12, reach: 0
             ) { shell.perform(.newTab, from: .pointer) }
             .background(shape.fill(store.isLinkOverList ? Theme.selected : .clear))
             .overlay {

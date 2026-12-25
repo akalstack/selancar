@@ -63,6 +63,9 @@ enum LaunchOptions {
 
     static var skipsSetup: Bool { isMeasuring && !has("--setup") }
 
+    /// Another folder with language files, for trying one that is not part of the app.
+    static let languages = value(after: "--languages").map { URL(filePath: $0, directoryHint: .isDirectory) }
+
     /// Where the local test pages are. The pretend AI then works on them and needs no internet.
     static var localPages: URL? { value(after: "--pages").flatMap(URL.init) }
 

@@ -17,7 +17,7 @@ extension ShellModel {
         } else {
             Task { [weak self] in
                 guard let self, await !store.openReader(id) else { return }
-                notify(Notice(text: "The article on this page could not be found", kind: "reader"))
+                notify(Notice(text: say("The article on this page could not be found"), kind: "reader"))
             }
         }
     }
@@ -58,14 +58,15 @@ struct ReaderButtons: View {
             MacroMark(shell: shell)
             TranslateButtons(shell: shell)
             if shell.isReading {
-                IconButton(symbol: "textformat.size", label: "How Articles Look", size: 28, iconSize: 12) {
+                IconButton(symbol: "textformat.size", label: say("How Articles Look"), size: 28, iconSize: 12) {
                     shell.toggleReaderPanel()
                 }
             }
             if shell.canRead {
                 IconButton(
                     symbol: shell.isReading ? "text.page.fill" : "text.page",
-                    label: shell.isReading ? "Show the Whole Page" : "Show Only the Article", keys: shell.keys(.readerView),
+                    label: shell.isReading ? say("Show the Whole Page") : say("Show Only the Article"),
+                    keys: shell.keys(.readerView),
                     size: 28, iconSize: 12
                 ) { shell.toggleReader() }
                 .accessibilityAddTraits(shell.isReading ? .isSelected : [])
@@ -89,44 +90,44 @@ struct ReaderCard: View {
         }
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("How articles look").words(13, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                Text(say("How articles look")).words(13, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                IconButton(symbol: "xmark", label: "Close", iconSize: 11) { shell.toggleReaderPanel() }
+                IconButton(symbol: "xmark", label: say("Close"), iconSize: 11) { shell.toggleReaderPanel() }
             }
             .frame(height: Self.row)
-            row("Text size") {
-                IconButton(symbol: "minus", label: "Smaller Text", iconSize: 11) { look.wrappedValue.change(by: -1) }
+            row(say("Text size")) {
+                IconButton(symbol: "minus", label: say("Smaller Text"), iconSize: 11) { look.wrappedValue.change(by: -1) }
                     .disabled(!look.wrappedValue.canShrink)
                 Text("\(ReaderLook.sizes[look.wrappedValue.size])").words(12).monospacedDigit().foregroundStyle(Theme.quiet)
                     .frame(width: 22)
-                IconButton(symbol: "plus", label: "Larger Text", iconSize: 11) { look.wrappedValue.change(by: 1) }
+                IconButton(symbol: "plus", label: say("Larger Text"), iconSize: 11) { look.wrappedValue.change(by: 1) }
                     .disabled(!look.wrappedValue.canGrow)
             }
-            row("Lines") {
-                ChoiceBar("Width of the lines", selection: look.width) {
-                    ForEach(ReaderLook.Width.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+            row(say("Lines")) {
+                ChoiceBar(say("Width of the lines"), selection: look.width) {
+                    ForEach(ReaderLook.Width.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
             }
-            row("Letters") {
-                ChoiceBar("Letters", selection: look.font) {
-                    Text("Sans").tag(ReaderLook.Font.sans)
-                    Text("Serif").tag(ReaderLook.Font.serif)
+            row(say("Letters")) {
+                ChoiceBar(say("Letters"), selection: look.font) {
+                    Text(say("Sans")).tag(ReaderLook.Font.sans)
+                    Text(say("Serif")).tag(ReaderLook.Font.serif)
                 }
             }
-            row("Colors") {
-                ChoiceBar("Colors", selection: look.colors) {
-                    Text("Theme").tag(ReaderLook.Colors.theme)
-                    Text("Warm paper").tag(ReaderLook.Colors.paper)
+            row(say("Colors")) {
+                ChoiceBar(say("Colors"), selection: look.colors) {
+                    Text(say("Theme")).tag(ReaderLook.Colors.theme)
+                    Text(say("Warm paper")).tag(ReaderLook.Colors.paper)
                 }
             }
-            SwitchRow(title: "Always use it here", detail: "", isOn: shell.alwaysReadsHere) { shell.setAlwaysReadsHere($0) }
+            SwitchRow(title: say("Always use it here"), detail: "", isOn: shell.alwaysReadsHere) { shell.setAlwaysReadsHere($0) }
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
         .onExitCommand { shell.toggleReaderPanel() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("How articles look")
+        .accessibilityLabel(say("How articles look"))
     }
 
     private func row(_ title: String, @ViewBuilder _ control: () -> some View) -> some View {

@@ -21,7 +21,8 @@ public struct Shortcut: Hashable, Sendable {
     public var modifiers: Modifiers
 
     public static let named: [String: String] = [
-        "tab": "⇥", "return": "↩", "space": "Space", "delete": "⌫", "left": "←", "right": "→", "up": "↑", "down": "↓",
+        "tab": "⇥", "return": "↩", "space": say("Space", meaning: "the key"), "delete": "⌫", "left": "←", "right": "→", "up": "↑",
+        "down": "↓",
         "home": "↖", "end": "↘", "pageup": "⇞", "pagedown": "⇟",
     ]
 
@@ -59,8 +60,8 @@ public struct Shortcut: Hashable, Sendable {
 
         public var text: String {
             switch self {
-            case .needsModifier: "Use Command or Control with another key."
-            case .reserved: "This one belongs to macOS or to editing text."
+            case .needsModifier: say("Use Command or Control with another key.")
+            case .reserved: say("This one belongs to macOS or to editing text.")
             }
         }
     }

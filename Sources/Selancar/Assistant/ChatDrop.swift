@@ -33,10 +33,10 @@ enum ChatDrop {
     /// What letting go does, on the input.
     var title: String {
         switch self {
-        case .tabs(let ids): ids.count == 1 ? "Let AI read this tab" : "Let AI read \(ids.count) tabs"
-        case .link: "Add link"
-        case .text: "Add text"
-        case .files(let count): count == 1 ? "Add file" : "Add \(count) files"
+        case .tabs(let ids): say(ids.count, "Let AI read this tab", "Let AI read \(ids.count) tabs")
+        case .link: say("Add link")
+        case .text: say("Add text")
+        case .files(let count): say(count, "Add file", "Add \(count) files")
         }
     }
 

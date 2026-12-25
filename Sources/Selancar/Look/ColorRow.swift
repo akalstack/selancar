@@ -16,34 +16,36 @@ struct ColorRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: Self.gap) {
-                Text("Your colors").words(13).foregroundStyle(Theme.ink)
+                Text(say("Your colors")).words(13).foregroundStyle(Theme.ink)
                 Spacer(minLength: 8)
                 if let blend {
                     dots(blend)
                     if blend.colors.count > 1 {
-                        RowButton(symbol: "minus", label: "Remove this color") { remove(min(chosen, blend.colors.count - 1)) }
+                        RowButton(symbol: "minus", label: say("Remove this color")) {
+                            remove(min(chosen, blend.colors.count - 1))
+                        }
                     }
                 }
                 if blend?.canAdd != false {
-                    RowButton(symbol: "plus", label: blend == nil ? "Choose a color" : "Add a color") { add() }
+                    RowButton(symbol: "plus", label: blend == nil ? say("Choose a color") : say("Add a color")) { add() }
                 }
             }
             if let blend {
                 if blend.colors.count > 1 {
                     HStack {
-                        Text("Direction").words(13).foregroundStyle(Theme.ink).accessibilityHidden(true)
+                        Text(say("Direction")).words(13).foregroundStyle(Theme.ink).accessibilityHidden(true)
                         Spacer(minLength: 8)
-                        ChoiceMenu("Direction", selection: Binding(get: { blend.direction }, set: { turn(to: $0) })) {
+                        ChoiceMenu(say("Direction"), selection: Binding(get: { blend.direction }, set: { turn(to: $0) })) {
                             ForEach(directions(blend), id: \.self) { Text(Self.name($0)).tag($0) }
                         }
                     }
                 }
                 HStack(spacing: 10) {
-                    Text("Color").words(13).foregroundStyle(Theme.ink).accessibilityHidden(true)
+                    Text(say("Color")).words(13).foregroundStyle(Theme.ink).accessibilityHidden(true)
                     Slider(
                         value: Binding(get: { look.look.amount }, set: { value in look.change("amount") { $0.amount = value } })
                     ) {
-                        Text("How much color")
+                        Text(say("How much color"))
                     }
                     .labelsHidden().controlSize(.small)
                 }
@@ -77,12 +79,12 @@ struct ColorRow: View {
                             }
                     )
                     .contextMenu {
-                        Button("Change…") { open(index, color) }
-                        Button("Move Left") { move(index, by: -1) }.disabled(index == 0)
-                        Button("Move Right") { move(index, by: 1) }.disabled(index == blend.colors.count - 1)
-                        Button("Remove") { remove(index) }.disabled(blend.colors.count == 1)
+                        Button(say("Change…")) { open(index, color) }
+                        Button(say("Move Left")) { move(index, by: -1) }.disabled(index == 0)
+                        Button(say("Move Right")) { move(index, by: 1) }.disabled(index == blend.colors.count - 1)
+                        Button(say("Remove")) { remove(index) }.disabled(blend.colors.count == 1)
                     }
-                    .accessibilityElement().accessibilityLabel("Color \(index + 1) of \(blend.colors.count)")
+                    .accessibilityElement().accessibilityLabel(say("Color \(index + 1) of \(blend.colors.count)"))
                     .accessibilityValue("#" + String(format: "%06X", color.hex)).accessibilityAddTraits(.isButton)
                     .accessibilityAction { open(index, color) }
                     .accessibilityAction(named: "Move Left") { move(index, by: -1) }
@@ -137,14 +139,14 @@ struct ColorRow: View {
 
     private static func name(_ direction: Double) -> String {
         switch direction {
-        case 0: "Up"
-        case 45: "Up and right"
-        case 90: "To the right"
-        case 135: "Down and right"
-        case 180: "Down"
-        case 225: "Down and left"
-        case 270: "To the left"
-        case 315: "Up and left"
+        case 0: say("Up")
+        case 45: say("Up and right")
+        case 90: say("To the right")
+        case 135: say("Down and right")
+        case 180: say("Down")
+        case 225: say("Down and left")
+        case 270: say("To the left")
+        case 315: say("Up and left")
         default: "\(Int(direction.rounded()))°"
         }
     }
@@ -152,9 +154,9 @@ struct ColorRow: View {
     /// Every color has to move on at least one side: none can be read on near white and on near black.
     private var words: String? {
         switch (look.made.isMovedInLight, look.made.isMovedInDark) {
-        case (true, true): "Moved to the nearest color that can be read, in light and in dark."
-        case (true, false): "A little darker in light, so that it can be read."
-        case (false, true): "A little lighter in dark, so that it can be read."
+        case (true, true): say("Moved to the nearest color that can be read, in light and in dark.")
+        case (true, false): say("A little darker in light, so that it can be read.")
+        case (false, true): say("A little lighter in dark, so that it can be read.")
         case (false, false): nil
         }
     }

@@ -34,7 +34,7 @@ final class PersonChecks {
     /// "1 of 3", while there are several.
     var count: String? {
         let all = passed + items.count
-        return openID == nil || all < 2 ? nil : "\(passed + 1) of \(all)"
+        return openID == nil || all < 2 ? nil : say("\(passed + 1) of \(all)")
     }
 
     private var core: CoreChats? { host.chats?.core }

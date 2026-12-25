@@ -27,7 +27,7 @@ final class SettingsTab: OwnTab {
     let model = SettingsModel()
 
     init(in shell: ShellModel) {
-        super.init(title: "Settings")
+        super.init(title: say("Settings"))
         model.show = { [unowned self] in go(to: $0.address) }
         move(to: shell)
     }

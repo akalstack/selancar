@@ -90,7 +90,7 @@ final class Routines {
         let isBusy = all.contains { $0.isRunning }
         if isBusy, activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(
-                options: .userInitiatedAllowingIdleSystemSleep, reason: "A routine is running")
+                options: .userInitiatedAllowingIdleSystemSleep, reason: say("A routine is running"))
         } else if !isBusy, let activity {
             ProcessInfo.processInfo.endActivity(activity)
             self.activity = nil
@@ -113,17 +113,18 @@ final class Routines {
         for one in news {
             switch one {
             case .changed: break
-            case .needsYou(_, let chat, let title, _): tell(title, "It waits for your answer", chat, "Answer")
+            case .needsYou(_, let chat, let title, _): tell(title, say("It waits for your answer"), chat, say("Answer"))
             case .ended(let id, let chat, let title, let state, let result):
                 switch state {
                 // A reminder has no chat, and its words are the person's own.
-                case .done where self[id]?.routine.plan.justRemind == true: tell("Reminder", result, nil, "Show")
-                case .done: tell(title, "It is done", chat, "Show")
-                case .failed: tell(title, "It could not finish", chat, "Show")
-                case .interrupted: tell(title, "It was cut off", chat, "Show")
+                case .done where self[id]?.routine.plan.justRemind == true: tell(say("Reminder"), result, nil, say("Show"))
+                case .done: tell(title, say("It is done"), chat, say("Show"))
+                case .failed: tell(title, say("It could not finish"), chat, say("Show"))
+                case .interrupted: tell(title, say("It was cut off"), chat, say("Show"))
                 case .stopped, .waiting, .running: break
                 }
-            case .paused(_, let title, _): tell(title, "It was turned off because it failed again and again", nil, "Show")
+            case .paused(_, let title, _):
+                tell(title, say("It was turned off because it failed again and again"), nil, say("Show"))
             }
         }
     }
@@ -228,7 +229,7 @@ final class Routines {
     }
 
     func name(ofConnector id: String) -> String? { center.connectors[id]?.name }
-    func name(of ai: AiChoice?) -> String { (ai ?? center.choice(for: .routines)).map(center.name(of:)) ?? "Your AI" }
+    func name(of ai: AiChoice?) -> String { (ai ?? center.choice(for: .routines)).map(center.name(of:)) ?? say("Your AI") }
     /// The name of the AI whose plan the runs use up. A model by the person's own key or on this Mac has none.
     func countsForPlan(_ plan: RoutinePlan) -> String? {
         guard let ai = plan.ai ?? center.choice(for: .routines), ai.kind != .api else { return nil }
@@ -255,44 +256,45 @@ extension RoutineInfo {
 
     /// One short line that says how it is, and changes in place.
     func status(needsAnswer: Bool, isPaused: Bool = false) -> String {
-        if isRunning { return needsAnswer ? "Waits for your answer" : "Running…" }
-        if isWaiting { return "Waits for another run to end" }
-        if let reason = routine.pausedBecause { return "Turned off: \(reason)" }
-        if !routine.on { return "Off" }
-        if isPaused, runsByItself { return "Paused" }
+        if isRunning { return needsAnswer ? say("Waits for your answer") : say("Running…") }
+        if isWaiting { return say("Waits for another run to end") }
+        if let reason = routine.pausedBecause { return say("Turned off: \(reason)") }
+        if !routine.on { return say("Off") }
+        if isPaused, runsByItself { return say("Paused") }
         if let note { return note }
-        guard let nextAt else { return "Runs when you start it" }
+        guard let nextAt else { return say("Runs when you start it") }
         let next = Date(timeIntervalSince1970: TimeInterval(nextAt))
-        if case .pageChange = routine.plan.when { return "Next look \(Self.words(next))" }
-        return "Next \(Self.words(next))"
+        if case .pageChange = routine.plan.when { return say("Next look \(Self.words(next))") }
+        return say("Next \(Self.words(next))")
     }
 
     static func words(_ date: Date, now: Date = .now) -> String {
         let calendar = Calendar.current, time = date.formatted(date: .omitted, time: .shortened)
-        if date <= now.addingTimeInterval(30), date > now.addingTimeInterval(-60) { return "now" }
-        if calendar.isDate(date, inSameDayAs: now) { return "today at \(time)" }
+        if date <= now.addingTimeInterval(30), date > now.addingTimeInterval(-60) { return say("now") }
+        if calendar.isDate(date, inSameDayAs: now) { return say("today at \(time)") }
         if let day = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(date, inSameDayAs: day) {
-            return "tomorrow at \(time)"
+            return say("tomorrow at \(time)")
         }
         if let day = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: day) {
-            return "yesterday at \(time)"
+            return say("yesterday at \(time)")
         }
         if date > now, date < now.addingTimeInterval(6 * 86400) {
-            return "\(date.formatted(.dateTime.weekday(.wide))) at \(time)"
+            return say("\(date.formatted(.dateTime.weekday(.wide))) at \(time)")
         }
-        return "\(date.formatted(date: .abbreviated, time: .omitted)) at \(time)"
+        return say("\(date.formatted(date: .abbreviated, time: .omitted)) at \(time)")
     }
 }
 
 extension Run {
     var words: String {
         switch state {
-        case .waiting: "Waits for another run to end"
-        case .running: "Running…"
-        case .done: result.isEmpty ? "Done" : Self.plain(result)
-        case .stopped: "Stopped by you"
+        case .waiting: say("Waits for another run to end")
+        case .running: say("Running…")
+        case .done: result.isEmpty ? say("Done") : Self.plain(result)
+        case .stopped: say("Stopped by you")
         case .failed(let reason): reason
-        case .interrupted: "Cut off when Selancar closed, after it had already done something. It was not run again by itself."
+        case .interrupted:
+            say("Cut off when Selancar closed, after it had already done something. It was not run again by itself.")
         }
     }
 
@@ -304,10 +306,10 @@ extension Run {
 
     var whyWords: String? {
         switch why {
-        case .click: "Started by you"
+        case .click: say("Started by you")
         case .time: nil
-        case .late: "Caught up"
-        case .pageChanged: "The page changed"
+        case .late: say("Caught up")
+        case .pageChanged: say("The page changed")
         }
     }
 

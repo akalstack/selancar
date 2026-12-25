@@ -102,22 +102,24 @@ final class MacroRun: Identifiable {
             stop.step = index
             throw stop
         } catch is CancellationError {
-            throw MacroStop(kind: .cancelled, text: "It was stopped.")
+            throw MacroStop(kind: .cancelled, text: say("It was stopped."))
         } catch { throw MacroStop(kind: .page, text: Self.words(error)) }
     }
 
     private static func words(_ error: any Error) -> String {
         switch BrowserHands.explain(error) {
         case .CouldNotLoad(let reason), .NotPossible(let reason): reason
-        case .PersonCheck: "The site wants to know that a person is there."
-        case .NotFound(let what): "The page does not have \(what)."
-        case .TabIsClosed: "Its tab was closed."
-        case .PageChanged: "The page changed in that moment."
+        case .PersonCheck: say("The site wants to know that a person is there.")
+        case .NotFound(let what): say("The page does not have \(what).")
+        case .TabIsClosed: say("Its tab was closed.")
+        case .PageChanged: say("The page changed in that moment.")
         }
     }
 
     private func perform(_ macro: Macro, from first: Int, _ values: inout [String: String], _ level: Int) async throws {
-        guard level <= MacroRules.depth else { throw MacroStop(kind: .tooLong, text: "Too many macros run inside each other.") }
+        guard level <= MacroRules.depth else {
+            throw MacroStop(kind: .tooLong, text: say("Too many macros run inside each other."))
+        }
         for (index, step) in macro.steps.enumerated().dropFirst(first) {
             if level == 1 { self.index = index }
             try Task.checkCancellation()
@@ -126,10 +128,10 @@ final class MacroRun: Identifiable {
                 if let target = step.act.target { await mark(target) }
                 guard await before(index) else { throw CancellationError() }
             }
-            guard done <= MacroRules.mostDone else { throw MacroStop(kind: .tooLong, text: "It has too many steps.") }
+            guard done <= MacroRules.mostDone else { throw MacroStop(kind: .tooLong, text: say("It has too many steps.")) }
             if case .run(let id, let given) = step.act {
                 guard let inner = place.macros[id], place.macros.problem(of: inner) == nil else {
-                    throw MacroStop(kind: .missing, text: "The macro it wants to run is gone or not complete.")
+                    throw MacroStop(kind: .missing, text: say("The macro it wants to run is gone or not complete."))
                 }
                 var own = Dictionary(inner.blanks.map { ($0.name, $0.usual) }) { a, _ in a }
                 for (name, text) in given { own[name] = MacroText.fill(text, values) }
@@ -176,7 +178,7 @@ final class MacroRun: Identifiable {
         case .pause(let seconds): try await Task.sleep(for: .seconds(min(max(0, seconds), 60)))
         case .open(let address):
             guard let url = MacroText.address(address, values), macro.covers(url) else {
-                throw MacroStop(kind: .refused, text: "It wants to open an address that is not on its sites.")
+                throw MacroStop(kind: .refused, text: say("It wants to open an address that is not on its sites."))
             }
             try await open(url, of: macro)
         case .close:
@@ -194,7 +196,7 @@ final class MacroRun: Identifiable {
             values[name] = PageReader.decode(Said.self, said)?.text ?? ""
         case .ask(let question, let name):
             guard let think = place.think else {
-                throw MacroStop(kind: .needsAI, text: "This step asks AI, and AI is off.")
+                throw MacroStop(kind: .needsAI, text: say("This step asks AI, and AI is off."))
             }
             values[name] = try await think(MacroRun.question(MacroText.fill(question, values)))
         case .give(let text): given = MacroText.fill(text, values)
@@ -215,9 +217,9 @@ final class MacroRun: Identifiable {
     // MARK: The page
 
     private func page() throws -> any PageActions & PageEngine {
-        guard let model = place.store.models[tab] else { throw MacroStop(kind: .page, text: "Its tab was closed.") }
+        guard let model = place.store.models[tab] else { throw MacroStop(kind: .page, text: say("Its tab was closed.")) }
         guard let page = model.page?.itself.engine as? any PageActions & PageEngine else {
-            throw MacroStop(kind: .page, text: "The page is not loaded.")
+            throw MacroStop(kind: .page, text: say("The page is not loaded."))
         }
         return page
     }
@@ -253,13 +255,13 @@ final class MacroRun: Identifiable {
             let page = try page()
             switch page.state.failure {
             case .couldNotLoad(_, let reason): throw MacroStop(kind: .page, text: reason)
-            case .stopped: throw MacroStop(kind: .page, text: "Selancar stopped a dangerous page.")
-            case .crashed: throw MacroStop(kind: .page, text: "The page stopped working.")
+            case .stopped: throw MacroStop(kind: .page, text: say("Selancar stopped a dangerous page."))
+            case .crashed: throw MacroStop(kind: .page, text: say("The page stopped working."))
             case nil: break
             }
             let time = ContinuousClock.now - start
             if !page.state.isLoading || page.documentURL != nil && time > .seconds(6) || watch?.isAsking == true { return }
-            if time > .seconds(25) { throw MacroStop(kind: .page, text: "The page took too long.") }
+            if time > .seconds(25) { throw MacroStop(kind: .page, text: say("The page took too long.")) }
             try await Task.sleep(for: .milliseconds(40))
         }
     }
@@ -309,7 +311,9 @@ final class MacroRun: Identifiable {
             if isLate {
                 throw MacroStop(
                     kind: .missing,
-                    text: "\(target.role == "other" ? "" : "The button or field ")\(target.said) is not on the page.")
+                    text: target.role == "other"
+                        ? say("\(target.said) is not on the page.")
+                        : say("The button or field \(target.said) is not on the page."))
             }
             try await Task.sleep(for: .milliseconds(180))
         }
@@ -330,7 +334,7 @@ final class MacroRun: Identifiable {
             guard let id = said.flatMap(UInt64.init),
                 let json = try? await page.run(PageScript.facts, ["ids": PageReader.list([id])]),
                 let facts = try? await PageReader.page(json), let field = facts.elements.first
-            else { throw MacroStop(kind: .missing, text: "No field is in use, so Return would do nothing.") }
+            else { throw MacroStop(kind: .missing, text: say("No field is in use, so Return would do nothing.")) }
             let tabFacts = TabFacts(
                 id: tab.text, url: facts.url, title: facts.title, signedIn: facts.signsIn, private: place.macros.isPrivate)
             return try await check(
@@ -360,14 +364,15 @@ final class MacroRun: Identifiable {
             guard thing.isSure else {
                 throw MacroStop(
                     kind: .missing,
-                    text: "The page changed, and Selancar does not press “\(thing.facts.label.prefix(60))” without being sure.")
+                    text: say(
+                        "The page changed, and Selancar does not press “\(thing.facts.label.prefix(60))” without being sure."))
             }
             let no: String? =
                 switch start {
-                case .itself: "Nobody was asked."
+                case .itself: say("Nobody was asked.")
                 case .person:
                     await place.ask(MacroQuestion(macro: macro.name, text: question, details: details))
-                        ? nil : "You did not allow this step."
+                        ? nil : say("You did not allow this step.")
                 case .ai(let may): await may(action, facts)
                 }
             if let no { throw MacroStop(kind: .refused, text: no) }
@@ -376,7 +381,7 @@ final class MacroRun: Identifiable {
         try Task.checkCancellation()
         let page = try page()
         guard page.guardian == nil || page.guardian is MacroGuard || !start.isItself else {
-            throw MacroStop(kind: .page, text: "AI works on this page.")
+            throw MacroStop(kind: .page, text: say("AI works on this page."))
         }
         let old = page.guardian, watch = MacroGuard(macro, start, isAllowed: isAllowed)
         page.guardian = watch
@@ -391,9 +396,9 @@ final class MacroRun: Identifiable {
                 ) { try Task.checkCancellation() }
             } else { try await PageHand.run(script, values, on: page, watch) }
         switch answer {
-        case "changed": throw MacroStop(kind: .missing, text: "The page changed in that moment, so nothing was pressed.")
-        case "disabled": throw MacroStop(kind: .missing, text: "“\(thing.facts.label.prefix(60))” cannot be used right now.")
-        case "no option": throw MacroStop(kind: .missing, text: "The list does not have this choice.")
+        case "changed": throw MacroStop(kind: .missing, text: say("The page changed in that moment, so nothing was pressed."))
+        case "disabled": throw MacroStop(kind: .missing, text: say("“\(thing.facts.label.prefix(60))” cannot be used right now."))
+        case "no option": throw MacroStop(kind: .missing, text: say("The list does not have this choice."))
         default: break
         }
         // What a page does because of it begins a moment later.
@@ -430,21 +435,21 @@ final class MacroGuard: PageGuardian, PageAsking {
 
     func page(_ page: any PageEngine, mayOpen url: URL) async -> Bool {
         if url.scheme == "about" || macro.covers(url) { return true }
-        refused = "The page wanted to go on to \(url.siteName), which is not one of the sites of the macro."
+        refused = say("The page wanted to go on to \(url.siteName), which is not one of the sites of the macro.")
         return false
     }
 
     /// Only a step that the person was asked about brings files along.
     func page(_ page: any PageEngine, mayDownload url: URL, name: String) async -> Bool {
         if isAllowed { return true }
-        refused = "The page wanted to download “\(name.prefix(80))”."
+        refused = say("The page wanted to download “\(name.prefix(80))”.")
         return false
     }
 
     /// Nobody clicked, so nobody says yes. Otherwise the person answers it themselves.
     func page(_ page: any PageEngine, asks question: String) async -> Bool? {
         guard !isItself else {
-            refused = "The page asked “\(question.prefix(120))”."
+            refused = say("The page asked “\(question.prefix(120))”.")
             return false
         }
         isAsking = true
@@ -455,4 +460,6 @@ final class MacroGuard: PageGuardian, PageAsking {
     func page(_ page: any PageEngine, says message: String) -> Bool { isItself }
 }
 
-extension MacroTarget { fileprivate var said: String { title.isEmpty ? "beside “\(near.prefix(40))”" : "“\(title.prefix(80))”" } }
+extension MacroTarget {
+    fileprivate var said: String { title.isEmpty ? say("beside “\(near.prefix(40))”") : "“\(title.prefix(80))”" }
+}

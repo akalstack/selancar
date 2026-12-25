@@ -159,13 +159,13 @@ private struct WaysOn: View {
                 LogoView().frame(width: 16, height: 16).padding(.leading, 5).transition(.opacity).accessibilityHidden(true)
             }
             if isOver, let answer = turn.answer {
-                CopyButton(label: "Copy the answer", size: 24, iconSize: 11, reach: 0) { Clipboard.take(answer) }
+                CopyButton(label: say("Copy the answer"), size: 24, iconSize: 11, reach: 0) { Clipboard.take(answer) }
                     // The newest one shows it. Above, it waits for the pointer.
                     .animation(motion.fade) { $0.opacity(isNewest || isHovering ? 1 : 0) }
                     .transition(.opacity)
             }
             if isNewest, isOver, chats.replaces[chat.id] != nil, turn.entries.last?.isAnswer == true {
-                ChoiceButton(title: "Replace the text", isMain: false) { shell.replaceSelection(in: chat.id) }
+                ChoiceButton(title: say("Replace the text"), isMain: false) { shell.replaceSelection(in: chat.id) }
                     .transition(.opacity)
             }
             Spacer(minLength: 0)
@@ -205,7 +205,7 @@ private struct EntryView: View, Equatable {
                     }
                 }
                 if offers.contains(.useKey) {
-                    Text("A key is billed by use, outside your plan.").words(12).foregroundStyle(Theme.quiet)
+                    Text(say("A key is billed by use, outside your plan.")).words(12).foregroundStyle(Theme.quiet)
                 }
                 if offers.contains(.getOpenCode), let problem = shell.center?.shared.openCode.problem {
                     ProblemRow(text: problem)
@@ -225,7 +225,7 @@ private struct EntryView: View, Equatable {
         let _ = WorkCount.built("EntryView")
         switch entry.content {
         case .question where entry.asksToDrawAgain:
-            Text("The drawing could not be shown, so AI tries once more").words(12).foregroundStyle(Theme.quiet)
+            Text(say("The drawing could not be shown, so AI tries once more")).words(12).foregroundStyle(Theme.quiet)
         case .question(let text):
             QuestionRow(shell: shell, chats: chats, chat: chat, entry: entry, text: text, isLast: isLastQuestion)
         case .work(let steps):
@@ -265,7 +265,7 @@ private struct EntryView: View, Equatable {
         case .problem(let text): ProblemRow(text: text)
         case .stopped:
             VStack(alignment: .leading, spacing: 10) {
-                Text("Stopped").words(13).foregroundStyle(Theme.quiet)
+                Text(say("Stopped")).words(13).foregroundStyle(Theme.quiet)
                 offers
             }
         case .failed(let reason):
@@ -280,10 +280,10 @@ private struct EntryView: View, Equatable {
             Button {
                 chats.core?.openNote(path)
             } label: {
-                Label("Read the note \(path)", sign: "note.text").words(13).foregroundStyle(Theme.quiet)
+                Label(say("Read the note \(path)"), sign: "note.text").words(13).foregroundStyle(Theme.quiet)
                     .lineLimit(2).contentShape(Rectangle())
             }
-            .buttonStyle(PressStyle(scale: 0.985)).help("Open the note")
+            .buttonStyle(PressStyle(scale: 0.985)).help(say("Open the note"))
         case .usedSkill(let text):
             Label {
                 Text(text)
@@ -299,13 +299,13 @@ private struct EntryView: View, Equatable {
 extension ChatEntry.Offer {
     var title: String {
         switch self {
-        case .goOn: "Go on"
-        case .tryAgain: "Try again"
-        case .otherAI: "Use another AI"
-        case .settings: "Open Settings"
-        case .turnOn: "Turn on"
-        case .useKey: "Use my API key"
-        case .getOpenCode: "Get OpenCode"
+        case .goOn: say("Go on")
+        case .tryAgain: say("Try again")
+        case .otherAI: say("Use another AI")
+        case .settings: say("Open Settings")
+        case .turnOn: say("Turn on")
+        case .useKey: say("Use my API key")
+        case .getOpenCode: say("Get OpenCode")
         }
     }
 }
@@ -332,7 +332,7 @@ private struct QuestionRow: View {
                 if !text.isEmpty {
                     BubbleText(text: text).textSelection(.enabled)
                         .landing(FlightKey(chat: chat.id, entry: entry.id), text, shell.flights)
-                        .accessibilityLabel("You asked: \(text)")
+                        .accessibilityLabel(say("You asked: \(text)"))
                         // Beside the bubble, so its lines never wrap anew for them.
                         .overlay(alignment: .leading) { buttons.offset(x: -BubbleText.room) }
                 } else {
@@ -349,7 +349,7 @@ private struct QuestionRow: View {
                 .foregroundStyle(Theme.accent).lineLimit(2)
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(Rounded(12).fill(Theme.bubble))
-                .accessibilityElement(children: .ignore).accessibilityLabel("With the skill \(skill)")
+                .accessibilityElement(children: .ignore).accessibilityLabel(say("With the skill \(skill)"))
             }
             if entry.isUnread {
                 Text(chats.whenRead(chat.id)).words(12).foregroundStyle(Theme.quiet).transition(.opacity)
@@ -357,7 +357,7 @@ private struct QuestionRow: View {
             let with = entry.sharedTabs + entry.files
             if !with.isEmpty {
                 Label(
-                    "With \(with.formatted(.list(type: .and).locale(Locale(identifier: "en"))))",
+                    say("With \(say(all: with))"),
                     sign: entry.sharedTabs.isEmpty ? "paperclip" : "square.on.square"
                 )
                 .words(12).foregroundStyle(Theme.quiet).lineLimit(2).multilineTextAlignment(.trailing)
@@ -374,10 +374,10 @@ private struct QuestionRow: View {
     @ViewBuilder private var buttons: some View {
         if isLast, !chat.isRunning {
             HStack(spacing: 2) {
-                IconButton(symbol: "arrow.clockwise", label: "Ask again", size: 26, iconSize: 11, reach: 0) {
+                IconButton(symbol: "arrow.clockwise", label: say("Ask again"), size: 26, iconSize: 11, reach: 0) {
                     chats.core?.tryAgain(chat.id)
                 }
-                IconButton(symbol: "pencil", label: "Edit the question", size: 26, iconSize: 11, reach: 0) {
+                IconButton(symbol: "pencil", label: say("Edit the question"), size: 26, iconSize: 11, reach: 0) {
                     draft = text
                     isWriting = true
                 }
@@ -388,19 +388,20 @@ private struct QuestionRow: View {
 
     private var editor: some View {
         VStack(alignment: .trailing, spacing: 8) {
-            TextField("Question", text: Binding(get: { draft ?? "" }, set: { draft = $0 }), axis: .vertical).accessibilityLabel(
-                "Your question"
-            )
-            .textFieldStyle(.plain).words(14).foregroundStyle(Theme.ink).lineLimit(1...8)
-            .focused($isWriting)
-            .makesNewLines()
-            .onSubmit(send)
-            .onExitCommand { draft = nil }
-            .padding(.horizontal, 14).padding(.vertical, 9)
-            .background(Rounded(12).fill(Theme.bubble))
+            TextField(say("Question"), text: Binding(get: { draft ?? "" }, set: { draft = $0 }), axis: .vertical)
+                .accessibilityLabel(
+                    say("Your question")
+                )
+                .textFieldStyle(.plain).words(14).foregroundStyle(Theme.ink).lineLimit(1...8)
+                .focused($isWriting)
+                .makesNewLines()
+                .onSubmit(send)
+                .onExitCommand { draft = nil }
+                .padding(.horizontal, 14).padding(.vertical, 9)
+                .background(Rounded(12).fill(Theme.bubble))
             HStack(spacing: 8) {
-                ChoiceButton(title: "Cancel", isMain: false) { draft = nil }
-                ChoiceButton(title: "Send", isMain: true, action: send).keyboardShortcut(.return, modifiers: .command)
+                ChoiceButton(title: say("Cancel"), isMain: false) { draft = nil }
+                ChoiceButton(title: say("Send"), isMain: true, action: send).keyboardShortcut(.return, modifiers: .command)
             }
         }
     }
@@ -451,7 +452,7 @@ struct ChatTitle: View {
 
     var body: some View {
         let _ = WorkCount.built("ChatTitle")
-        let name = shell.shownChat?.title ?? "Ask"
+        let name = shell.shownChat?.title ?? say("Ask")
         if shell.view == .page {
             HStack(spacing: 8) {
                 AllTasksButton(shell: shell, chats: chats).padding(.trailing, -4)
@@ -486,12 +487,12 @@ private struct ChatMark: View {
 /// Always beside the name of a chat until a real AI answers.
 struct DemoTag: View {
     var body: some View {
-        Text("Demo").words(11, .semibold).foregroundStyle(Theme.accent)
+        Text(say("Demo")).words(11, .semibold).foregroundStyle(Theme.accent)
             .padding(.horizontal, 6).frame(height: 18)
             .background(Rounded(5).fill(Theme.accent.opacity(0.13)))
             .fixedSize()
-            .help("Answers are prepared. No AI is connected yet.")
-            .accessibilityLabel("Demo. Answers are prepared, no AI is connected yet.")
+            .help(say("Answers are prepared. No AI is connected yet."))
+            .accessibilityLabel(say("Demo. Answers are prepared, no AI is connected yet."))
     }
 }
 
@@ -511,8 +512,8 @@ struct ChatActions: View {
                 HStack(spacing: Corner.gap) {
                     if chats.core == nil { DemoTag().padding(.trailing, Corner.gap) }
                     if let tab = shell.watchable {
-                        ChoiceButton(title: "Watch", isMain: false) { shell.showPage(ofTask: tab, from: .pointer) }
-                            .help("Go where AI is now").transition(.opacity)
+                        ChoiceButton(title: say("Watch"), isMain: false) { shell.showPage(ofTask: tab, from: .pointer) }
+                            .help(say("Go where AI is now")).transition(.opacity)
                     } else if let page = shell.fullChatPage, !isPictured(page) {
                         ShowPageButton(page: page, isWaiting: shell.tab?.isPageWaiting == true, isNarrow: shell.isChatNarrow) {
                             shell.showPageOfFullChat(from: .pointer)
@@ -526,7 +527,7 @@ struct ChatActions: View {
                 .animation(motion.fade, value: shell.watchable)
             } else if shell.shownChat != nil {
                 IconButton(
-                    symbol: "arrow.up.left.and.arrow.down.right", label: "Open in Full", keys: shell.keys(.toggleFullChat),
+                    symbol: "arrow.up.left.and.arrow.down.right", label: say("Open in Full"), keys: shell.keys(.toggleFullChat),
                     iconSize: 12
                 ) {
                     shell.showFullChat(from: .pointer)
@@ -570,7 +571,7 @@ private struct ShowPageButton: View {
                         .offset(x: 3, y: -3)
                         .opacity(isWaiting ? 1 : 0)
                 }
-                if !isNarrow { Text("Show page").words(13, .medium).fixedSize() }
+                if !isNarrow { Text(say("Show page")).words(13, .medium).fixedSize() }
             }
             .foregroundStyle(isWaiting ? Theme.accent : Theme.ink)
             .padding(.horizontal, isNarrow ? 0 : 10)
@@ -585,8 +586,8 @@ private struct ShowPageButton: View {
         .buttonStyle(PressStyle(scale: 0.96))
         .onHover { isHovering = $0 }
         .animation(motion.fade, value: isWaiting)
-        .hoverLabel("Show page", detail: page.displayTitle)
-        .accessibilityLabel("Show page")
+        .hoverLabel(say("Show page"), detail: page.displayTitle)
+        .accessibilityLabel(say("Show page"))
         .accessibilityValue(page.displayTitle)
     }
 }

@@ -20,6 +20,7 @@ pub mod gallery;
 pub mod gate;
 pub mod httpd;
 pub mod lanes;
+pub mod language;
 pub mod macros;
 pub mod notebook;
 pub mod notes;

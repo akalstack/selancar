@@ -87,26 +87,27 @@ final class ThemeMaker {
                 offers.append(
                     .init(
                         painter: .ai(.codex, connection: source.connection, model: nil), name: source.name,
-                        note: "With your ChatGPT plan"))
+                        note: say("With your ChatGPT plan")))
             case .antigravity where !source.isByKey:
                 offers.append(
                     .init(
                         painter: .ai(.antigravity, connection: source.connection, model: nil), name: source.name,
-                        note: "With your Google plan"))
+                        note: say("With your Google plan")))
             case .other:
                 for model in source.models where makesPictures(model: model.id) {
                     offers.append(
                         .init(
                             painter: .ai(.other, connection: source.connection, model: model.id), name: model.name,
-                            note: source.hasKey == true ? "Costs money with your key" : source.place ?? source.name))
+                            note: source.hasKey == true ? say("Costs money with your key") : source.place ?? source.name))
                 }
             default: break
             }
         }
         if center.mayAnswer {
-            offers.append(.init(painter: .drawing, name: "Drawn with shapes", note: "By the AI you use, calm and simple"))
+            offers.append(
+                .init(painter: .drawing, name: say("Drawn with shapes"), note: say("By the AI you use, calm and simple")))
         }
-        offers.append(.init(painter: .web, name: "Free pictures", note: "Your words are sent to Wikimedia Commons"))
+        offers.append(.init(painter: .web, name: say("Free pictures"), note: say("Your words are sent to Wikimedia Commons")))
         return offers
     }
 
@@ -131,10 +132,10 @@ final class ThemeMaker {
         guard let center else { return "" }
         let speaking = (speaker ?? center.defaultChoice).flatMap(center.source(of:))
         let first = Self.offers(center).first { if case .ai = $0.painter { true } else { false } }
-        guard let first else { return "Who shall make the pictures?" }
+        guard let first else { return say("Who shall make the pictures?") }
         let isSame = speaking.map { $0.name == first.name } ?? false
-        let start = isSame || speaking == nil ? "" : "\(speaking?.name ?? "This AI") can't make pictures. "
-        return "\(start)\(first.name) can\(first.note.hasPrefix("With") ? ", with" + first.note.dropFirst(4) : "")."
+        guard !isSame, let speaking else { return say("\(first.name) can make them. \(first.note).") }
+        return say("\(speaking.name) can't make pictures. \(first.name) can. \(first.note).")
     }
 
     // MARK: A wish
@@ -169,7 +170,7 @@ final class ThemeMaker {
                 guard let self, !Task.isCancelled else { return }
                 isThinking = false
                 guard let wish = ThemeWish(answer: answer) else {
-                    return problem = "The answer was no theme. Say it in other words."
+                    return problem = say("The answer was no theme. Say it in other words.")
                 }
                 take(wish, by: speaker, with: center)
             } catch {
@@ -259,9 +260,9 @@ final class ThemeMaker {
         case let error as FreePictures.Problem: error.words
         case let error as ModelMissing: error.text
         case EngineError.Problem(let problem): problem.text
-        case is ThemeDrawing.Problem: "The drawing could not be read. Try another one."
-        case is CancellationError: "It took too long or was stopped."
-        default: "It did not work. Try again."
+        case is ThemeDrawing.Problem: say("The drawing could not be read. Try another one.")
+        case is CancellationError: say("It took too long or was stopped.")
+        default: say("It did not work. Try again.")
         }
     }
 }

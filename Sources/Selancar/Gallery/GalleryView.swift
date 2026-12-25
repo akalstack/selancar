@@ -29,9 +29,9 @@ struct GalleryView: View {
                 GalleryPages(shell: shell, model: model, shelf: shelf, skills: skills)
             } else {
                 VStack(spacing: 12) {
-                    Text("The Gallery needs AI chat. You can turn it on in Settings, under AI.").words(13)
+                    Text(say("The Gallery needs AI chat. You can turn it on in Settings, under AI.")).words(13)
                         .foregroundStyle(Theme.quiet).multilineTextAlignment(.center)
-                    Button("Open Settings") { shell.openSettings(.ai) }
+                    Button(say("Open Settings")) { shell.openSettings(.ai) }
                 }
                 .padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -155,13 +155,13 @@ private struct GalleryPages: View {
         let entries = shelf.search(query)
         if entries.isEmpty {
             VStack(spacing: 12) {
-                Text("Nothing found for “\(query)”").words(13).foregroundStyle(Theme.quiet).lineLimit(2)
-                if shell.isAvailable(.newSkill) { Button("Create a Skill for It…") { shell.makeSkill(query) } }
+                Text(say("Nothing found for “\(query)”")).words(13).foregroundStyle(Theme.quiet).lineLimit(2)
+                if shell.isAvailable(.newSkill) { Button(say("Create a Skill for It…")) { shell.makeSkill(query) } }
             }
             .padding(.top, 60).frame(maxWidth: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 16) {
-                GalleryTitle(title: "\(entries.count) found")
+                GalleryTitle(title: say("\(entries.count) found"))
                 GalleryRows(shell: shell, model: model, entries: entries, layout: layout)
             }
         }
@@ -171,10 +171,10 @@ private struct GalleryPages: View {
         let all = shelf.of(part)
         return VStack(alignment: .leading, spacing: 18) {
             GalleryTitle(
-                title: model.category ?? part.title,
+                title: model.category.map(GalleryCategory.title) ?? part.title,
                 note: part == .connectors
-                    ? "A connector lets AI look things up in a service you use, without opening its page."
-                    : "A skill tells AI how you want a kind of task done.")
+                    ? say("A connector lets AI look things up in a service you use, without opening its page.")
+                    : say("A skill tells AI how you want a kind of task done."))
             GalleryRows(
                 shell: shell, model: model, entries: all.filter { model.category == nil || $0.category == model.category },
                 layout: layout)
@@ -183,9 +183,10 @@ private struct GalleryPages: View {
 
     private var gone: some View {
         EmptyState(
-            symbol: "square.grid.2x2", title: "This is not here any more", text: "It was removed, or it has another name now."
+            symbol: "square.grid.2x2", title: say("This is not here any more"),
+            text: say("It was removed, or it has another name now.")
         ) {
-            Button("Show Everything") { model.open(.part(.discover)) }
+            Button(say("Show Everything")) { model.open(.part(.discover)) }
         }
         .padding(.top, 60)
     }
@@ -216,7 +217,17 @@ struct GalleryTitle: View {
 }
 
 extension GalleryAddress.Part {
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .discover: say("Discover")
+        case .packages: say("Packages")
+        case .skills: say("Skills")
+        case .connectors: say("Connectors")
+        case .macros: say("Macros")
+        case .themes: say("Themes")
+        case .added: say("Added", meaning: "what I added")
+        }
+    }
 
     fileprivate var symbol: String {
         switch self {
@@ -259,7 +270,7 @@ private struct GalleryList: View {
     private var wide: some View {
         VStack(alignment: .leading, spacing: 12) {
             search
-            SideList(label: "Parts of the Gallery", items: parts, chosen: { model.part }, open: { model.open(.part($0)) }) {
+            SideList(label: say("Parts of the Gallery"), items: parts, chosen: { model.part }, open: { model.open(.part($0)) }) {
                 hasRing in
                 ForEach(parts, id: \.self) { part in
                     let isOpen = model.part == part, names = isOpen ? categories(of: part) : []
@@ -271,7 +282,9 @@ private struct GalleryList: View {
                         model.open(.part(part))
                     }
                     ForEach(names, id: \.self) { name in
-                        SideListButton(title: name, isChosen: model.category == name) { model.category = name }
+                        SideListButton(title: GalleryCategory.title(name), isChosen: model.category == name) {
+                            model.category = name
+                        }
                     }
                 }
                 Color.clear.frame(height: 11).accessibilityHidden(true)
@@ -292,11 +305,11 @@ private struct GalleryList: View {
                     GalleryWord(title: part.title, count: count(of: part), isOn: model.part == part) { model.open(.part(part)) }
                 }
             }
-            .accessibilityElement(children: .contain).accessibilityLabel("Parts of the Gallery")
+            .accessibilityElement(children: .contain).accessibilityLabel(say("Parts of the Gallery"))
             if let part = model.part, !categories(of: part).isEmpty {
-                ChoiceMenu("Kind", selection: $model.category) {
-                    Text("All").tag(String?.none)
-                    ForEach(categories(of: part), id: \.self) { Text($0).tag(String?.some($0)) }
+                ChoiceMenu(say("Kind"), selection: $model.category) {
+                    Text(say("All")).tag(String?.none)
+                    ForEach(categories(of: part), id: \.self) { Text(GalleryCategory.title($0)).tag(String?.some($0)) }
                 }
             }
         }
@@ -312,26 +325,26 @@ private struct GalleryList: View {
         return names.count > 1 ? names : []
     }
 
-    private var search: some View { SearchField(text: $model.query, prompt: "Search").focused($searches) }
+    private var search: some View { SearchField(text: $model.query, prompt: say("Search")).focused($searches) }
 
     private var add: some View {
         Menu {
-            if shell.isAvailable(.newSkill) { Button("New Skill…") { shell.makeSkill() } }
-            if shell.canMakeSkillOfChat { Button("Skill from This Chat…") { shell.makeSkillOfChat() } }
+            if shell.isAvailable(.newSkill) { Button(say("New Skill…")) { shell.makeSkill() } }
+            if shell.canMakeSkillOfChat { Button(say("Skill from This Chat…")) { shell.makeSkillOfChat() } }
             if shell.ai.isOn(.connectors), shell.center != nil {
-                Button("Connector by Address…") { model.isAddingConnector = true }
+                Button(say("Connector by Address…")) { model.isAddingConnector = true }
             }
             if !shell.space.look.isFixed {
-                Button("New Theme…") { shell.customize(from: .pointer) }
-                Button("Theme from a File…") { shell.openThemeFile() }
+                Button(say("New Theme…")) { shell.customize(from: .pointer) }
+                Button(say("Theme from a File…")) { shell.openThemeFile() }
             }
             if shell.skills != nil {
                 Divider()
-                Button("From a File or Folder…") {
+                Button(say("From a File or Folder…")) {
                     shell.claimGallery(model)
                     skills.choose()
                 }
-                Button("From GitHub…") {
+                Button(say("From GitHub…")) {
                     shell.claimGallery(model)
                     model.asksAddress = true
                 }
@@ -340,7 +353,7 @@ private struct GalleryList: View {
             HStack(spacing: 10) {
                 Sign("plus").font(.system(size: 13)).frame(width: 18).foregroundStyle(Theme.symbol)
                 if !layout.isNarrow {
-                    Text("Add your own").words(13).foregroundStyle(Theme.ink)
+                    Text(say("Add your own")).words(13).foregroundStyle(Theme.ink)
                     Spacer(minLength: 0)
                 }
             }
@@ -349,7 +362,7 @@ private struct GalleryList: View {
             .contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize(horizontal: layout.isNarrow, vertical: true)
-        .onHover { isOnAdd = $0 }.accessibilityLabel("Add your own")
+        .onHover { isOnAdd = $0 }.accessibilityLabel(say("Add your own"))
     }
 }
 

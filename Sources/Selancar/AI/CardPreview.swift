@@ -27,7 +27,7 @@ struct DraftPreview: View {
                     Image(nsImage: image).resizable().interpolation(.high).frame(width: size.width, height: size.height)
                 case .text(let text):
                     FadingScroll(upTo: 340) {
-                        Text(text.isEmpty ? "Empty" : text).font(.system(size: 12, design: .monospaced)).foregroundStyle(
+                        Text(text.isEmpty ? say("Empty") : text).font(.system(size: 12, design: .monospaced)).foregroundStyle(
                             Theme.ink
                         )
                         .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(14)
@@ -35,7 +35,7 @@ struct DraftPreview: View {
                     .frame(width: 440)
                 case .pages(let document): PDFPages(document: document).frame(width: 440, height: 420)
                 case .nothing:
-                    Text(draft.problem ?? "There is no preview for this kind of file").words(12)
+                    Text(draft.problem ?? say("There is no preview for this kind of file")).words(12)
                         .foregroundStyle(Theme.quiet).frame(width: 300, height: 80)
                 }
             }
@@ -52,7 +52,7 @@ struct DraftPreview: View {
         .frame(minWidth: 260)
         .fixedSize()
         .presentationBackground(Theme.panel)
-        .accessibilityLabel("Preview of \(draft.name)")
+        .accessibilityLabel(say("Preview of \(draft.name)"))
     }
 
     private static func fit(_ size: CGSize, in room: CGSize) -> CGSize {

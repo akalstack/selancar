@@ -82,7 +82,7 @@ struct MacTranslator: Translator {
 }
 
 struct TranslationMissing: LocalizedError {
-    var errorDescription: String? { "macOS cannot translate this language on this Mac." }
+    var errorDescription: String? { say("macOS cannot translate this language on this Mac.") }
 }
 
 /// Before macOS 26, and for a language that has to be loaded first, macOS only gives a translation to a view.
@@ -131,6 +131,6 @@ struct AITranslator: Translator {
     }
 
     struct Unreadable: LocalizedError {
-        var errorDescription: String? { "AI did not answer with a translation." }
+        var errorDescription: String? { say("AI did not answer with a translation.") }
     }
 }

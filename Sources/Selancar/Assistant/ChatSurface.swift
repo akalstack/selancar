@@ -53,7 +53,7 @@ final class ChatSurface: SurfaceView {
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Chat")
+        setAccessibilityLabel(say("Chat"))
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }

@@ -17,11 +17,11 @@ struct FormSettings: View {
                     delete(item.id)
                 }
             }
-            SettingRow("Addresses", "With phone and email. Offered in forms, and saved only after you say yes") {
-                Button("Add…") { address = SavedAddress() }.accessibilityLabel("Add an address")
+            SettingRow(say("Addresses"), say("With phone and email. Offered in forms, and saved only after you say yes")) {
+                Button(say("Add…")) { address = SavedAddress() }.accessibilityLabel(say("Add an address"))
             }
         } header: {
-            Text("Addresses")
+            Text(say("Addresses"))
         }
         .task { await refresh() }
         .sheet(item: $address) { item in AddressEditor(engine: engine, address: item) { await refresh() } }
@@ -33,11 +33,13 @@ struct FormSettings: View {
                     delete(item.id)
                 }
             }
-            SettingRow("Payment cards", "Touch ID or the password of the Mac each time. The code on the back is never saved") {
-                Button("Add…") { card = Self.newCard() }.accessibilityLabel("Add a payment card")
+            SettingRow(
+                say("Payment cards"), say("Touch ID or the password of the Mac each time. The code on the back is never saved")
+            ) {
+                Button(say("Add…")) { card = Self.newCard() }.accessibilityLabel(say("Add a payment card"))
             }
         } header: {
-            Text("Payment cards")
+            Text(say("Payment cards"))
         }
         .sheet(item: $card) { item in CardEditor(engine: engine, card: item) { await refresh() } }
     }
@@ -78,13 +80,13 @@ private struct SavedFormRow: View {
                 if !detail.isEmpty { Text(detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1) }
             }
             Spacer(minLength: 0)
-            Button("Edit…", action: edit).accessibilityLabel("Edit \(title)")
-            Button("Delete…") { isAsking = true }.accessibilityLabel("Delete \(title)")
+            Button(say("Edit…"), action: edit).accessibilityLabel(say("Edit \(title)"))
+            Button(say("Delete…")) { isAsking = true }.accessibilityLabel(say("Delete \(title)"))
         }
-        .confirmationDialog("Delete \(title)?", isPresented: $isAsking) {
-            Button("Delete", role: .destructive, action: delete)
+        .confirmationDialog(say("Delete \(title)?"), isPresented: $isAsking) {
+            Button(say("Delete"), role: .destructive, action: delete)
         } message: {
-            Text("This cannot be undone.")
+            Text(say("This cannot be undone."))
         }
     }
 }
@@ -103,26 +105,26 @@ private struct AddressEditor: View {
         .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
 
     var body: some View {
-        SheetForm(title: address.id == nil ? "Add an address" : "Change the address", width: 440) {
+        SheetForm(title: address.id == nil ? say("Add an address") : say("Change the address"), width: 440) {
             Section {
-                SettingField("Name", text: $address.name)
-                SettingField("Company", text: $address.company)
-                SettingField("Street and number", text: $address.street)
-                SettingField("Postal code", text: $address.postal).autocorrectionDisabled()
-                SettingField("City", text: $address.city)
-                SettingField("State or province", text: $address.state)
-                SettingPicker("Country", selection: $address.country) {
+                SettingField(say("Name"), text: $address.name)
+                SettingField(say("Company"), text: $address.company)
+                SettingField(say("Street and number"), text: $address.street)
+                SettingField(say("Postal code"), text: $address.postal).autocorrectionDisabled()
+                SettingField(say("City"), text: $address.city)
+                SettingField(say("State or province"), text: $address.state)
+                SettingPicker(say("Country"), selection: $address.country) {
                     ForEach(Self.countries, id: \.code) { Text($0.name).tag($0.code) }
                 }
-                SettingField("Phone", text: $address.phone).autocorrectionDisabled()
-                SettingField("Email", text: $address.email).autocorrectionDisabled()
+                SettingField(say("Phone"), text: $address.phone).autocorrectionDisabled()
+                SettingField(say("Email"), text: $address.email).autocorrectionDisabled()
             } footer: {
                 if let problem { Text(problem).modifier(SettingsFooter()).foregroundStyle(Theme.warning) }
             }
         } buttons: {
             Spacer()
-            Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-            Button("Save") { save() }.buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(isBusy)
+            Button(say("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(say("Save")) { save() }.buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(isBusy)
         }
         .onAppear { if address.country.isEmpty { address.country = Locale.current.region?.identifier ?? "US" } }
     }
@@ -153,24 +155,24 @@ private struct CardEditor: View {
 
     var body: some View {
         let now = Calendar(identifier: .gregorian).component(.year, from: .now)
-        SheetForm(title: isNew ? "Add a payment card" : card.title, width: 440) {
+        SheetForm(title: isNew ? say("Add a payment card") : card.title, width: 440) {
             Section {
-                if isNew { SettingField("Card number", text: $number).autocorrectionDisabled() }
-                SettingField("Name on the card", text: $card.holder).autocorrectionDisabled()
-                SettingPicker("Month", selection: $card.month) {
+                if isNew { SettingField(say("Card number"), text: $number).autocorrectionDisabled() }
+                SettingField(say("Name on the card"), text: $card.holder).autocorrectionDisabled()
+                SettingPicker(say("Month"), selection: $card.month) {
                     ForEach(1...12, id: \.self) { Text(String(format: "%02d", $0)).tag($0) }
                 }
-                SettingPicker("Year", selection: $card.year) {
+                SettingPicker(say("Year"), selection: $card.year) {
                     ForEach(min(card.year, now)...(now + 20), id: \.self) { Text(String($0)).tag($0) }
                 }
             } footer: {
-                Text(problem ?? "Do not write down the code on the back here. Selancar never asks for it.")
+                Text(problem ?? say("Do not write down the code on the back here. Selancar never asks for it."))
                     .modifier(SettingsFooter()).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
             }
         } buttons: {
             Spacer()
-            Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-            Button("Save") { save() }.buttonStyle(.main).keyboardShortcut(.defaultAction)
+            Button(say("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(say("Save")) { save() }.buttonStyle(.main).keyboardShortcut(.defaultAction)
                 .disabled(isBusy || (isNew && number.isEmpty))
         }
         // Neither a recording nor a shared screen shows the number.

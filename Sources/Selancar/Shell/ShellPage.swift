@@ -28,7 +28,7 @@ struct SiteQuestion: Identifiable {
     let answer: (Bool?) -> Void
 
     var name: String { URL(string: site)?.siteName ?? site }
-    var text: String { "\(name) wants to \(SitePermission.phrase(kinds))" }
+    var text: String { say("\(name) wants to \(SitePermission.phrase(kinds))") }
 }
 
 /// What can be done with the page in view.
@@ -83,10 +83,10 @@ extension ShellModel {
 
     static func words(for result: FindResult?) -> String? {
         guard let result else { return nil }
-        guard result.isFound else { return "Not found" }
+        guard result.isFound else { return say("Not found") }
         guard let count = result.count else { return nil }
-        if let current = result.current { return "\(current) of \(count)" }
-        return count >= 1000 ? "1000+" : "\(count) found"
+        if let current = result.current { return say("\(current) of \(count)") }
+        return count >= 1000 ? "1000+" : say("\(count) found")
     }
 
     // MARK: Zoom
@@ -107,8 +107,8 @@ extension ShellModel {
         let percent = "\(Int((zoom * 100).rounded())) %"
         notify(
             Notice(
-                text: "\(url.siteName) at \(percent)", kind: "zoom",
-                action: zoom == 1 ? nil : ("Actual Size", { [weak self] in self?.zoom(0) })))
+                text: say("\(url.siteName) at \(percent)", meaning: "how large it is shown"), kind: "zoom",
+                action: zoom == 1 ? nil : (say("Actual Size"), { [weak self] in self?.zoom(0) })))
     }
 
     // MARK: Bookmarks
@@ -120,12 +120,13 @@ extension ShellModel {
             let parent = space.library.bookmarks.parent(of: known.id)
             notify(
                 Notice(
-                    text: "Bookmark removed",
-                    action: ("Undo", { [space] in space.library.shelf.change { $0.insert([known], in: parent) } })))
+                    text: say("Bookmark removed"),
+                    action: (say("Undo"), { [space] in space.library.shelf.change { $0.insert([known], in: parent) } })))
         } else {
             let new = Bookmark(page.displayTitle, url: url)
             space.library.shelf.change { $0.insert([new]) }
-            notify(Notice(text: "Bookmarked", action: ("Edit", { [weak self] in self?.showLibrary(.bookmark(new.id)) })))
+            notify(
+                Notice(text: say("Bookmarked"), action: (say("Edit"), { [weak self] in self?.showLibrary(.bookmark(new.id)) })))
         }
     }
 
@@ -139,14 +140,14 @@ extension ShellModel {
             }
             return Bookmark(tab.displayTitle, url: url)
         }
-        guard !new.isEmpty else { return notify(Notice(text: "Already in Bookmarks")) }
+        guard !new.isEmpty else { return notify(Notice(text: say("Already in Bookmarks"))) }
         let group = ids.first.flatMap { store.tabs[$0]?.groupID }.flatMap { store.tabs[group: $0]?.name } ?? ""
-        let items = new.count == 1 ? new : [Bookmark(folder: group.isEmpty ? "\(new.count) tabs" : group, new)]
+        let items = new.count == 1 ? new : [Bookmark(folder: group.isEmpty ? say("\(new.count) tabs") : group, new)]
         space.library.shelf.change { $0.insert(items) }
         notify(
             Notice(
-                text: new.count == 1 ? "Bookmarked" : "Bookmarked \(new.count) pages",
-                action: ("Edit", { [weak self] in self?.showLibrary(.bookmark(items[0].id)) })))
+                text: say(new.count, "Bookmarked", "Bookmarked \(new.count) pages"),
+                action: (say("Edit"), { [weak self] in self?.showLibrary(.bookmark(items[0].id)) })))
     }
 
     // MARK: Permissions
@@ -222,10 +223,15 @@ extension ShellModel {
         Task {
             let result = await store.sleep(ids)
             let left = ids.count - result.count
-            guard result.count > 0 else { return notify(Notice(text: "Still in use: it plays, records or holds text you typed")) }
-            var text = result.count == 1 ? "1 tab sleeps" : "\(result.count) tabs sleep"
-            if result.memory > 0 { text += ", \(result.memory.bytes) freed" }
-            if left > 0 { text += ". \(left) still in use" }
+            guard result.count > 0 else {
+                return notify(Notice(text: say("Still in use: it plays, records or holds text you typed")))
+            }
+            let count = result.count
+            var text =
+                result.memory > 0
+                ? say(count, "1 tab sleeps, \(result.memory.bytes) freed", "\(count) tabs sleep, \(result.memory.bytes) freed")
+                : say(count, "1 tab sleeps", "\(count) tabs sleep")
+            if left > 0 { text += ". " + say(left, "1 is still in use", "\(left) are still in use") }
             notify(Notice(text: text))
         }
     }
@@ -237,17 +243,18 @@ extension ShellModel {
         Task {
             let reach = await space.engine.reach(ofSite: host)
             let alert = NSAlert()
-            alert.messageText = "Clear the data of \(reach ?? page.url?.siteName ?? host)?"
+            alert.messageText = say("Clear the data of \(reach ?? page.url?.siteName ?? host)?")
             alert.informativeText =
-                "You will be signed out of \(reach ?? "every part of this site"). History and bookmarks stay."
-            alert.addButton(withTitle: "Clear")
-            alert.addButton(withTitle: "Cancel")
+                reach.map { say("You will be signed out of \($0). History and bookmarks stay.") }
+                ?? say("You will be signed out of every part of this site. History and bookmarks stay.")
+            alert.addButton(withTitle: say("Clear"))
+            alert.addButton(withTitle: say("Cancel"))
             let window = (stage as? NSView)?.window
             let answer = if let window { await alert.beginSheetModal(for: window) } else { alert.runModal() }
             guard answer == .alertFirstButtonReturn else { return }
             await space.engine.clearData(ofSite: host)
             page.engine.reload()
-            notify(Notice(text: "Cleared"))
+            notify(Notice(text: say("Cleared")))
         }
     }
 
@@ -262,8 +269,8 @@ extension ShellModel {
         guard notice?.kind != "hanging" else { return }
         notify(
             Notice(
-                text: "\(page.displayTitle) does not answer", kind: "hanging", lasts: .infinity,
-                action: ("Stop Page", { page.engine.end() }), other: ("Wait", { page.engine.waitLonger() })))
+                text: say("\(page.displayTitle) does not answer"), kind: "hanging", lasts: .infinity,
+                action: (say("Stop Page"), { page.engine.end() }), other: (say("Wait"), { page.engine.waitLonger() })))
     }
 
     // MARK: Downloads
@@ -273,16 +280,18 @@ extension ShellModel {
         guard windows == nil || windows?.front === self, let download = space.downloads.list.held.first else { return }
         notify(
             Notice(
-                text: "\(download.name) was held back", lasts: 12,
-                action: ("Look", { [weak self] in self?.showLibrary(.downloads) })))
+                text: say("\(download.name) was held back"), lasts: 12,
+                action: (say("Look"), { [weak self] in self?.showLibrary(.downloads) })))
     }
 
     func downloadEnded() {
         guard windows == nil || windows?.front === self, let download = space.downloads.last else { return }
         switch download.state {
         case .done:
-            notify(Notice(text: "\(download.name) is here", action: ("Show", { [space] in space.downloads.show(download) })))
-        case .failed: notify(Notice(text: "\(download.name) could not be downloaded"))
+            notify(
+                Notice(
+                    text: say("\(download.name) is here"), action: (say("Show"), { [space] in space.downloads.show(download) })))
+        case .failed: notify(Notice(text: say("\(download.name) could not be downloaded")))
         case .running, .cancelled: break
         }
     }

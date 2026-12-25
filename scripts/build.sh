@@ -51,6 +51,8 @@ cp -R Resources/Providers "$app/Contents/Resources/"
 # The icons of the services in the Gallery, with their note.
 cp -R Resources/Services "$app/Contents/Resources/"
 cp -R Resources/Search "$app/Contents/Resources/"
+# The languages, and what macOS asks in our name in each of them.
+python3 -B scripts/languages.py --bundle "$app/Contents/Resources"
 # What the Gallery begins with.
 cp gallery/gallery.json "$app/Contents/Resources/"
 # Players that need the protected playback of the system. A newer one comes from the repository.

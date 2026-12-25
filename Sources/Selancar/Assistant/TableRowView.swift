@@ -42,19 +42,19 @@ struct ResultTableView: View {
             .background(Rounded(12).fill(Theme.field))
             HStack(spacing: 8) {
                 if table.rows.count > Self.shortest {
-                    ChoiceButton(title: showsAll ? "Show Fewer" : "Show All \(table.rows.count)", isMain: false) {
+                    ChoiceButton(title: showsAll ? say("Show Fewer") : say("Show All \(table.rows.count)"), isMain: false) {
                         showsAll.toggle()
                     }
                 }
                 Copying(copy: copy) { isCopied, press in
-                    ChoiceButton(title: "Copy", isMain: false, isCopied: isCopied, action: press)
+                    ChoiceButton(title: say("Copy"), isMain: false, isCopied: isCopied, action: press)
                 }
-                ChoiceButton(title: "Save as CSV", isMain: false, action: save)
+                ChoiceButton(title: say("Save as CSV"), isMain: false, action: save)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(table.title.isEmpty ? "Table" : "Table: \(table.title)")
+        .accessibilityLabel(table.title.isEmpty ? say("Table") : say("Table: \(table.title)"))
     }
 
     private var rows: ArraySlice<[ResultTable.Cell]> { table.rows.prefix(showsAll ? .max : Self.shortest) }
@@ -68,9 +68,9 @@ struct ResultTableView: View {
                 } label: {
                     text.underline(pattern: .dot).multilineTextAlignment(.leading)
                 }
-                .buttonStyle(.plain).help("From \(source.siteName)").accessibilityHint("Opens \(source.siteName)")
+                .buttonStyle(.plain).help(say("From \(source.siteName)")).accessibilityHint(say("Opens \(source.siteName)"))
             } else {
-                text.textSelection(.enabled).help(cell.text.isEmpty ? "" : "AI did not say where this is from")
+                text.textSelection(.enabled).help(cell.text.isEmpty ? "" : say("AI did not say where this is from"))
             }
         }
         .foregroundStyle(Theme.ink).frame(maxWidth: 220, alignment: .leading).fixedSize(horizontal: false, vertical: true)

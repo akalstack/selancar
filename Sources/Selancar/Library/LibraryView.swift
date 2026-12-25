@@ -9,9 +9,9 @@ enum LibraryPage: Hashable {
     static let tabs: [LibraryPage] = [.history, .bookmarks, .downloads]
     var title: String {
         switch self {
-        case .history: "History"
-        case .bookmarks, .bookmark: "Bookmarks"
-        case .downloads: "Downloads"
+        case .history: say("History")
+        case .bookmarks, .bookmark: say("Bookmarks")
+        case .downloads: say("Downloads")
         }
     }
     fileprivate var symbol: String {
@@ -44,7 +44,8 @@ struct LibraryView: View {
         let _ = WorkCount.built("LibraryView")
         PanelSheet {
             LibraryField(search: search, name: page.title)
-            SideList(label: "Part of the library", items: LibraryPage.tabs, chosen: { page }, open: { page = $0 }) { hasRing in
+            SideList(label: say("Part of the library"), items: LibraryPage.tabs, chosen: { page }, open: { page = $0 }) {
+                hasRing in
                 ForEach(LibraryPage.tabs, id: \.self) { tab in
                     SideListButton(title: tab.title, symbol: tab.symbol, isChosen: page == tab, hasRing: hasRing) { page = tab }
                 }
@@ -73,7 +74,7 @@ private struct LibraryField: View {
     let name: String
 
     var body: some View {
-        SearchField(text: Bindable(search).text, prompt: "Search", label: "Search \(name)")
+        SearchField(text: Bindable(search).text, prompt: say("Search"), label: say("Search \(name)"))
     }
 }
 
@@ -154,19 +155,19 @@ private struct HistoryList: View {
         let _ = WorkCount.built("HistoryList")
         let rows = found.found
         VStack(spacing: 0) {
-            PanelHead(title: "History") {
+            PanelHead(title: say("History")) {
                 if !shell.space.isPrivate {
-                    if !chosen.isEmpty { Button("Delete") { delete(chosen) } }
-                    Button("Clear Browsing Data…") { shell.openSettings(.privacy) }
+                    if !chosen.isEmpty { Button(say("Delete")) { delete(chosen) } }
+                    Button(say("Clear Browsing Data…")) { shell.openSettings(.privacy) }
                 }
             }
             if shell.space.isPrivate {
-                EmptyState(symbol: "eyeglasses", text: "A private window keeps no history.")
+                EmptyState(symbol: "eyeglasses", text: say("A private window keeps no history."))
             } else if rows.days.isEmpty {
                 if rows.isRead {
                     EmptyState(
                         symbol: "clock",
-                        text: rows.query.isEmpty ? "Pages you open appear here." : "No page matches “\(rows.query)”.")
+                        text: rows.query.isEmpty ? say("Pages you open appear here.") : say("No page matches “\(rows.query)”."))
                 } else {
                     Color.clear
                 }
@@ -192,11 +193,11 @@ private struct HistoryList: View {
                 .calmList()
                 .onDeleteCommand { delete(chosen) }
                 .contextMenu(forSelectionType: URL.self) { urls in
-                    Button("Open") { shell.openFromLibrary(Array(urls)) }
+                    Button(say("Open")) { shell.openFromLibrary(Array(urls)) }
                     Divider()
-                    Button("Delete") { delete(urls) }
+                    Button(say("Delete")) { delete(urls) }
                     if urls.count == 1, let url = urls.first {
-                        Button("Delete Everything from \(url.siteName)") {
+                        Button(say("Delete Everything from \(url.siteName)")) {
                             Task { await library.deleteHistory(of: url.siteName) }
                         }
                     }
@@ -227,8 +228,8 @@ private struct HistoryList: View {
 
     private static func name(_ day: Date) -> String {
         let calendar = Calendar.current
-        if calendar.isDateInToday(day) { return "Today" }
-        if calendar.isDateInYesterday(day) { return "Yesterday" }
+        if calendar.isDateInToday(day) { return say("Today") }
+        if calendar.isDateInYesterday(day) { return say("Yesterday") }
         return day.formatted(.dateTime.weekday(.wide).day().month(.wide).year())
     }
 }
@@ -248,11 +249,11 @@ private struct BookmarkList: View {
     var body: some View {
         let _ = WorkCount.built("BookmarkList")
         let bookmarks = shelf.bookmarks
-        PanelHead(title: "Bookmarks") {
-            if chosen.count == 1 { Button("Edit…") { edited = chosen.first.flatMap { bookmarks[$0] } } }
-            if !chosen.isEmpty { Button("Delete") { delete(chosen) } }
-            Button("New Folder") {
-                let folder = Bookmark(folder: "New Folder")
+        PanelHead(title: say("Bookmarks")) {
+            if chosen.count == 1 { Button(say("Edit…")) { edited = chosen.first.flatMap { bookmarks[$0] } } }
+            if !chosen.isEmpty { Button(say("Delete")) { delete(chosen) } }
+            Button(say("New Folder")) {
+                let folder = Bookmark(folder: say("New Folder"))
                 shelf.change { $0.insert([folder]) }
                 edited = folder
             }
@@ -261,7 +262,9 @@ private struct BookmarkList: View {
             EmptyState(
                 symbol: "bookmark",
                 text:
-                    "Pages you bookmark appear here. \(shell.look.shortcuts[.toggleBookmark]?.label ?? "") adds the one in view.")
+                    say(
+                        "Pages you bookmark appear here. \(shell.look.shortcuts[.toggleBookmark]?.label ?? "") adds the one in view."
+                    ))
         } else {
             List(selection: $chosen) {
                 if let found = found.found {
@@ -277,12 +280,12 @@ private struct BookmarkList: View {
             .contextMenu(forSelectionType: Bookmark.ID.self) { ids in
                 let pages = pages(ids)
                 if !pages.isEmpty {
-                    Button(pages.count == 1 ? "Open" : "Open \(pages.count) Pages") { shell.openFromLibrary(pages) }
+                    Button(say(pages.count, "Open", "Open \(pages.count) Pages")) { shell.openFromLibrary(pages) }
                 }
-                if ids.count == 1, let one = ids.first.flatMap({ bookmarks[$0] }) { Button("Edit…") { edited = one } }
+                if ids.count == 1, let one = ids.first.flatMap({ bookmarks[$0] }) { Button(say("Edit…")) { edited = one } }
                 if !bookmarks.folders.isEmpty {
-                    Menu("Move to") {
-                        Button("Bookmarks") { shelf.change { $0.move(ids, to: nil) } }
+                    Menu(say("Move to")) {
+                        Button(say("Bookmarks")) { shelf.change { $0.move(ids, to: nil) } }
                         ForEach(bookmarks.folders, id: \.folder.id) { folder, depth in
                             Button(String(repeating: "   ", count: depth) + folder.displayTitle) {
                                 shelf.change { $0.move(ids, to: folder.id) }
@@ -292,7 +295,7 @@ private struct BookmarkList: View {
                     }
                 }
                 Divider()
-                Button("Delete") { delete(ids) }
+                Button(say("Delete")) { delete(ids) }
             } primaryAction: { ids in
                 shell.openFromLibrary(pages(ids))
             }
@@ -314,7 +317,7 @@ private struct BookmarkList: View {
             SiteRow(shell: shell, title: bookmark.displayTitle, url: url)
         } else {
             HStack(spacing: 10) {
-                Sign("folder").foregroundStyle(Theme.symbol).frame(width: 16).accessibilityLabel("Folder")
+                Sign("folder").foregroundStyle(Theme.symbol).frame(width: 16).accessibilityLabel(say("Folder"))
                 Text(bookmark.displayTitle).foregroundStyle(Theme.ink).lineLimit(1)
                 Text(bookmark.pages.count.formatted()).foregroundStyle(Theme.quiet).monospacedDigit()
             }
@@ -333,9 +336,9 @@ private struct BookmarkList: View {
         shelf.change { $0.remove(ids) }
         shell.notify(
             Notice(
-                text: ids.count == 1 ? "Bookmark removed" : "Bookmarks removed",
+                text: ids.count == 1 ? say("Bookmark removed") : say("Bookmarks removed"),
                 action: (
-                    "Undo",
+                    say("Undo"),
                     { [shelf] in
                         shelf.change { $0 = old }
                     }
@@ -358,25 +361,25 @@ private struct BookmarkForm: View {
     @State private var folder: Bookmark.ID?
 
     var body: some View {
-        SheetForm(title: bookmark.isFolder ? "Folder" : "Bookmark", width: 460) {
+        SheetForm(title: bookmark.isFolder ? say("Folder") : say("Bookmark"), width: 460) {
             Section {
-                SettingField("Name", text: $title, width: 280)
-                if !bookmark.isFolder { SettingField("Address", text: $address, width: 280) }
-                SettingPicker("Folder", selection: $folder) {
-                    Text("Bookmarks").tag(Bookmark.ID?.none)
+                SettingField(say("Name"), text: $title, width: 280)
+                if !bookmark.isFolder { SettingField(say("Address"), text: $address, width: 280) }
+                SettingPicker(say("Folder"), selection: $folder) {
+                    Text(say("Bookmarks")).tag(Bookmark.ID?.none)
                     ForEach(places, id: \.folder.id) { folder, depth in
                         Text(String(repeating: "   ", count: depth) + folder.displayTitle).tag(Bookmark.ID?.some(folder.id))
                     }
                 }
             }
         } buttons: {
-            Button("Delete", role: .destructive) {
+            Button(say("Delete"), role: .destructive) {
                 shelf.change { $0.remove([bookmark.id]) }
                 dismiss()
             }
             Spacer()
-            Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-            Button("Save") { save() }.buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
+            Button(say("Cancel"), role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(say("Save")) { save() }.buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
                 !bookmark.isFolder && url == nil)
         }
         .onAppear {
@@ -420,27 +423,27 @@ private struct DownloadList: View {
     var body: some View {
         let query = search.text
         let list = center.list.all.filter { query.isEmpty || $0.name.localizedCaseInsensitiveContains(query) }
-        PanelHead(title: "Downloads") {
-            Button("Open Folder") { NSWorkspace.shared.open(DownloadCenter.folder) }
+        PanelHead(title: say("Downloads")) {
+            Button(say("Open Folder")) { NSWorkspace.shared.open(DownloadCenter.folder) }
             if !center.list.all.isEmpty {
-                Button("Clear List") { center.clear() }.disabled(center.list.all.allSatisfy(\.isRunning))
+                Button(say("Clear List")) { center.clear() }.disabled(center.list.all.allSatisfy(\.isRunning))
             }
         }
         if list.isEmpty {
             EmptyState(
                 symbol: "arrow.down.circle",
-                text: query.isEmpty ? "Files you download appear here." : "No file matches “\(query)”.")
+                text: query.isEmpty ? say("Files you download appear here.") : say("No file matches “\(query)”."))
         } else {
             List(list, selection: $chosen) { row($0).listRowSeparator(.hidden) }
                 .calmList()
                 .onDeleteCommand { center.remove(chosen) }
                 .contextMenu(forSelectionType: UUID.self) { ids in
                     if ids.count == 1, let one = ids.first.flatMap({ center.list[$0] }), one.state == .done {
-                        Button("Open") { center.open(one) }
-                        Button("Show in Finder") { center.show(one) }
+                        Button(say("Open")) { center.open(one) }
+                        Button(say("Show in Finder")) { center.show(one) }
                         Divider()
                     }
-                    Button("Remove from List") { center.remove(ids) }
+                    Button(say("Remove from List")) { center.remove(ids) }
                 } primaryAction: { ids in
                     if let one = ids.first.flatMap({ center.list[$0] }) { center.open(one) }
                 }
@@ -473,14 +476,14 @@ private struct DownloadList: View {
             .accessibilityElement(children: .combine)
             Spacer(minLength: 8)
             if download.isPaused || download.canResume {
-                RowButton(symbol: "arrow.clockwise", label: "Go On", reach: .around(5)) { center.resume(download.id) }
+                RowButton(symbol: "arrow.clockwise", label: say("Go On"), reach: .around(5)) { center.resume(download.id) }
             } else if download.isRunning, center.canPause(download.id) {
-                RowButton(symbol: "pause.fill", label: "Pause Download", reach: .around(5)) { center.pause(download.id) }
+                RowButton(symbol: "pause.fill", label: say("Pause Download"), reach: .around(5)) { center.pause(download.id) }
             }
             if download.isRunning {
-                RowButton(symbol: "xmark", label: "Stop Download", reach: .around(5)) { center.cancel(download.id) }
+                RowButton(symbol: "xmark", label: say("Stop Download"), reach: .around(5)) { center.cancel(download.id) }
             } else if download.state == .done {
-                RowButton(symbol: "magnifyingglass", label: "Show in Finder", reach: .around(5)) { center.show(download) }
+                RowButton(symbol: "magnifyingglass", label: say("Show in Finder"), reach: .around(5)) { center.show(download) }
             }
         }
         .padding(.vertical, 5)
@@ -506,21 +509,21 @@ private struct HeldDownload: View {
                     Text(danger.warning).words(12).foregroundStyle(Theme.quiet)
                         .fixedSize(horizontal: false, vertical: true)
                     if let site = download.source?.siteName {
-                        Text("From \(site)").words(12).foregroundStyle(Theme.quiet).lineLimit(1)
+                        Text(say("From \(site)")).words(12).foregroundStyle(Theme.quiet).lineLimit(1)
                     }
                 }
                 .accessibilityElement(children: .combine)
             }
             HStack {
                 Spacer()
-                Button(danger == .harmful ? "Keep Anyway" : "Keep") { answer(true) }
-                Button("Delete") { answer(false) }
+                Button(danger == .harmful ? say("Keep Anyway") : say("Keep")) { answer(true) }
+                Button(say("Delete")) { answer(false) }
             }
         }
         .padding(12)
         .background(Rounded(10).fill(Theme.warning.opacity(0.08)))
         .padding(.vertical, 5)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Selancar held back \(download.name)")
+        .accessibilityLabel(say("Selancar held back \(download.name)"))
     }
 }

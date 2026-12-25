@@ -43,6 +43,8 @@ final class EngineCheck {
         report = Report(engine: "\(type(of: shell.store.space.engine))", architecture: MotionBench.architecture)
     }
 
+    func tell(_ what: String, _ words: String) { report.notes[what] = words }
+
     var store: BrowserStore { shell.store }
     var page: PageModel { store.activePage! }
 
@@ -95,7 +97,7 @@ final class EngineCheck {
             ("hidden", hiddenControl),
             ("sleeping", sleeping),
             ("tabs", manyTabs), ("extensions", tabExtension), ("blocker", adBlocker), ("panel", panelExtension),
-            ("bitwarden", bitwarden),
+            ("bitwarden", bitwarden), ("language", language),
         ]
         // `--parts input,crash` runs only these, after the first page has loaded.
         let wanted = LaunchOptions.value(after: "--parts").map { ["loading"] + $0.split(separator: ",").map(String.init) }

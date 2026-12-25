@@ -5,27 +5,27 @@ public enum AIFeature: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .chat: "AI chat"
-        case .suggestions: "Suggestions"
-        case .browsing: "AI browsing"
-        case .writing: "Writing help"
-        case .tidy: "Tidy tabs"
-        case .memory: "Memory"
-        case .connectors: "Connectors"
-        case .routines: "Routines"
+        case .chat: say("AI chat")
+        case .suggestions: say("Suggestions")
+        case .browsing: say("AI browsing")
+        case .writing: say("Writing help")
+        case .tidy: say("Tidy tabs")
+        case .memory: say("Memory")
+        case .connectors: say("Connectors")
+        case .routines: say("Routines")
         }
     }
 
     public var summary: String {
         switch self {
-        case .chat: "Ask in the bar or beside a page"
-        case .suggestions: "Skills and a question for the page, above the input"
-        case .browsing: "Let chat open pages and work on them"
-        case .writing: "Explain or rewrite selected text"
-        case .tidy: "Group loose tabs by topic"
-        case .memory: "Remember what you tell it, for later chats"
-        case .connectors: "Let chats use other apps you add"
-        case .routines: "Tasks AI does by itself at the times you set"
+        case .chat: say("Ask in the bar or beside a page")
+        case .suggestions: say("Skills and a question for the page, above the input")
+        case .browsing: say("Let chat open pages and work on them")
+        case .writing: say("Explain or rewrite selected text")
+        case .tidy: say("Group loose tabs by topic")
+        case .memory: say("Remember what you tell it, for later chats")
+        case .connectors: say("Let chats use other apps you add")
+        case .routines: say("Tasks AI does by itself at the times you set")
         }
     }
 

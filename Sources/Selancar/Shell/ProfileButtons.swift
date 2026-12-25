@@ -60,16 +60,16 @@ struct ProfileButton: View {
         .onHover { isHovering = $0 }
         .hoverLabel(
             profile.displayName, keys: number <= 9 ? shell.keys(BrowserCommand.profiles[number - 1]) : nil,
-            detail: waits && !isHere ? "A task there needs you" : nil
+            detail: waits && !isHere ? say("A task there needs you") : nil
         )
         .contextMenu {
-            Button("Open in New Window") { shell.windows?.openApart(profile.id) }.disabled(isHere)
-            Button("Edit…") { shell.openSettings(.profiles) }
+            Button(say("Open in New Window")) { shell.windows?.openApart(profile.id) }.disabled(isHere)
+            Button(say("Edit…")) { shell.openSettings(.profiles) }
             Divider()
-            Button("New Profile…") { shell.openSettings(.profiles) }
+            Button(say("New Profile…")) { shell.openSettings(.profiles) }
         }
-        .accessibilityLabel("\(profile.displayName), profile, \(number) of \(count)")
-        .accessibilityValue(waits && !isHere ? "A task there needs you" : "")
+        .accessibilityLabel(say("\(profile.displayName), profile, \(number) of \(count)"))
+        .accessibilityValue(waits && !isHere ? say("A task there needs you") : "")
         .accessibilityAddTraits(isHere ? .isSelected : [])
     }
 }
@@ -130,7 +130,7 @@ struct ProfileRowView: View {
                 }
             }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Profiles")
+            .accessibilityLabel(say("Profiles"))
         }
     }
 
@@ -144,7 +144,7 @@ struct ProfileRowView: View {
             ForEach(all.filter { rest.contains($0.id) }) { profile in
                 Button(
                     shell.windows?.needsAnswer(profile.id) == true
-                        ? "\(profile.displayName), a task needs you" : profile.displayName
+                        ? say("\(profile.displayName), a task needs you") : profile.displayName
                 ) {
                     shell.showProfile(profile.id)
                 }
@@ -158,8 +158,8 @@ struct ProfileRowView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
-        .hoverLabel("More profiles")
-        .accessibilityLabel("More profiles")
+        .hoverLabel(say("More profiles"))
+        .accessibilityLabel(say("More profiles"))
     }
 
     private func drag(_ id: Profile.ID, in row: ProfileRow, _ left: CGFloat) -> some Gesture {

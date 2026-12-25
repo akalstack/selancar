@@ -17,7 +17,7 @@ extension ShellModel {
 
     var currentAIName: String {
         guard let center else { return AIProvider.demo.title }
-        return currentAI.map(center.name(of:)) ?? "Choose AI"
+        return currentAI.map(center.name(of:)) ?? say("Choose AI")
     }
 
     var currentProvider: AIProvider {
@@ -86,7 +86,7 @@ extension ShellModel {
         if view != .start, let chat, let core = chats?.core {
             Task {
                 if await core.sendsOnline(choice, for: chat.id) {
-                    let name = center.source(of: choice)?.name ?? "an online AI"
+                    let name = center.source(of: choice)?.name ?? say("an online AI")
                     guard await confirmGoingOnline(name) else { return }
                 }
                 core.setAI(choice, for: chat.id)
@@ -156,10 +156,10 @@ extension ShellModel {
     private func confirmGoingOnline(_ name: String) async -> Bool {
         guard let window = (stage as? NSView)?.window else { return false }
         let alert = NSAlert()
-        alert.messageText = "Send this chat to \(name)?"
-        alert.informativeText = "Its earlier messages stayed on this Mac so far. \(name) needs them to continue."
-        alert.addButton(withTitle: "Continue Online")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = say("Send this chat to \(name)?")
+        alert.informativeText = say("Its earlier messages stayed on this Mac so far. \(name) needs them to continue.")
+        alert.addButton(withTitle: say("Continue Online"))
+        alert.addButton(withTitle: say("Cancel"))
         return await alert.beginSheetModal(for: window) == .alertFirstButtonReturn
     }
 
@@ -271,7 +271,7 @@ extension ShellModel {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.prompt = "Add"
+        panel.prompt = say("Add")
         panel.beginSheetModal(for: window) { [self] answer in
             guard answer == .OK else { return }
             add(files: panel.urls, to: input)
@@ -310,7 +310,7 @@ extension ShellModel {
             return await page.engine.snapshot()
         }
         do { return try await hands.covered(id, actions) } catch {
-            notify(Notice(text: "This page cannot be shown as a picture right now"))
+            notify(Notice(text: say("This page cannot be shown as a picture right now")))
             return nil
         }
     }
@@ -319,6 +319,6 @@ extension ShellModel {
     func problem(of draft: Draft) -> String? {
         if let problem = draft.problem { return problem }
         guard draft.isPicture, let model = currentAI.flatMap({ center?.model(of: $0) }), !model.readsPictures else { return nil }
-        return "\(currentAIName) cannot read pictures"
+        return say("\(currentAIName) cannot read pictures")
     }
 }

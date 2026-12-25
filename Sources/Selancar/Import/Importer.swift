@@ -42,9 +42,9 @@ final class Importer {
             await take(data)
             if await Self.holdsPasswords(file) { leftover = file }
         case .failure(.passwords):
-            state = .problem("This file holds passwords. Settings > Passwords can import it.")
+            state = .problem(say("This file holds passwords. Settings > Passwords can import it."))
         case .failure(.notKnown):
-            state = .problem("There are no bookmarks or history in this file.")
+            state = .problem(say("There are no bookmarks or history in this file."))
         }
     }
 
@@ -58,7 +58,7 @@ final class Importer {
 
     private func take(_ data: ImportedData) async {
         guard !data.isEmpty else {
-            return state = .problem(data.problems.first ?? "Nothing was found there.")
+            return state = .problem(data.problems.first ?? say("Nothing was found there."))
         }
         let result = await space.take(data)
         let tabs = data.tabs.isEmpty ? 0 : store.add(data)
@@ -68,11 +68,11 @@ final class Importer {
                 !$0.isEmpty
             }.prefix(4))
         let text = ImportedData.summary(bookmarks: result.bookmarks, history: result.history, tabs: tabs)
-        let what = result.bookmarks + result.history + tabs == 0 ? "You already had everything" : text
+        let what = result.bookmarks + result.history + tabs == 0 ? say("You already had everything") : text
         // Arc and Zen have other words for the same things.
         let words =
             apps.isEmpty
-            ? [] : [data.groups.isEmpty ? "Favorites are Apps here" : "Favorites are Apps here, and spaces are groups"]
+            ? [] : [data.groups.isEmpty ? say("Favorites are Apps here") : say("Favorites are Apps here, and spaces are groups")]
         // What could not be read is said too, or the person looks for it later.
         state = .done(([what] + (tabs == 0 ? [] : words) + data.problems.map { String($0.dropLast()) }).joined(separator: ". "))
     }
@@ -124,12 +124,14 @@ struct InstalledBrowser: Identifiable, Equatable {
     var guide: String {
         switch id {
         case "com.apple.Safari":
-            "macOS keeps Safari's files closed to other apps. In Safari, choose File > Export Browsing Data to File. "
-                + "Then choose that file here. Its passwords are not opened."
+            say(
+                "macOS keeps Safari's files closed to other apps. In Safari, choose File > Export Browsing Data to File. Then choose that file here. Its passwords are not opened."
+            )
         case "org.mozilla.firefox", "app.zen-browser.zen":
-            "Nothing was found. In \(name), open Manage Bookmarks, then Import and Backup, then Export Bookmarks to HTML. "
-                + "Then choose that file here."
-        default: "Nothing was found. Export your bookmarks there as an HTML file. Then choose that file here."
+            say(
+                "Nothing was found. In \(name), open Manage Bookmarks, then Import and Backup, then Export Bookmarks to HTML. Then choose that file here."
+            )
+        default: say("Nothing was found. Export your bookmarks there as an HTML file. Then choose that file here.")
         }
     }
 

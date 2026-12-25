@@ -98,7 +98,7 @@ public struct MacroMaker: Equatable, Sendable {
 
     public static func blank(_ title: String) -> String {
         let name = title.filter { !"{}\n".contains($0) }.trimmingCharacters(in: .whitespaces.union(.punctuationCharacters))
-        return name.isEmpty ? "Text" : String(name.prefix(40))
+        return name.isEmpty ? say("Text") : String(name.prefix(40))
     }
 
     private static func short(_ url: URL) -> String? { address(url).map { String($0.prefix { $0 != "?" }) } }

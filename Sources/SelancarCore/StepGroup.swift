@@ -42,7 +42,7 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
         }
 
         /// For a chat from before there were three. Nothing that failed is said as done.
-        public init(only title: String) { self.init(doing: title, done: title, couldNot: "This did not work: \(title)") }
+        public init(only title: String) { self.init(doing: title, done: title, couldNot: say("This did not work: \(title)")) }
 
         func words(_ state: State) -> String {
             switch state {
@@ -73,45 +73,57 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
     /// - Parameter namesSite: False below a line that already names it.
     public func words(namesSite: Bool) -> String {
         if let names { return (namesSite ? names : here ?? names).words(state) }
-        let place = namesSite ? site.map { " on \($0)" } ?? "" : ""
+        if namesSite, let site, let words = words(on: site) { return words }
         return switch (action, state) {
-        case (.search, .running): "Searching for “\(subject)”"
-        case (.search, .done): "Searched for “\(subject)”"
-        case (.search, .failed): "Could not search for “\(subject)”"
-        case (.read, .running): "Reading \(subject)"
-        case (.read, .done): "Read \(subject)"
-        case (.read, .failed): "Could not read \(subject)"
-        case (.open, .running): "Opening \(subject)"
-        case (.open, .done): "Opened \(subject)"
-        case (.open, .failed): "Could not open \(subject)"
-        case (.click, .running): "Clicking \(subject)\(place)"
-        case (.click, .done): "Clicked \(subject)\(place)"
-        case (.click, .failed): "Could not click \(subject)\(place)"
-        case (.fill, .running): "Filling in \(subject)\(place)"
-        case (.fill, .done): "Filled in \(subject)\(place)"
-        case (.fill, .failed): "Could not fill in \(subject)\(place)"
-        case (.find, .running): "Looking for “\(subject)”"
-        case (.find, .done): "Found “\(subject)”"
-        case (.find, .failed): "Could not find “\(subject)”"
-        case (.scroll, _): "Scrolled"
-        case (.wait, _): "Waited for the page"
+        case (.search, .running): say("Searching for “\(subject)”")
+        case (.search, .done): say("Searched for “\(subject)”")
+        case (.search, .failed): say("Could not search for “\(subject)”")
+        case (.read, .running): say("Reading \(subject)")
+        case (.read, .done): say("Read \(subject)")
+        case (.read, .failed): say("Could not read \(subject)")
+        case (.open, .running): say("Opening \(subject)")
+        case (.open, .done): say("Opened \(subject)")
+        case (.open, .failed): say("Could not open \(subject)")
+        case (.click, .running): say("Clicking \(subject)")
+        case (.click, .done): say("Clicked \(subject)")
+        case (.click, .failed): say("Could not click \(subject)")
+        case (.fill, .running): say("Filling in \(subject)")
+        case (.fill, .done): say("Filled in \(subject)")
+        case (.fill, .failed): say("Could not fill in \(subject)")
+        case (.find, .running): say("Looking for “\(subject)”")
+        case (.find, .done): say("Found “\(subject)”")
+        case (.find, .failed): say("Could not find “\(subject)”")
+        case (.scroll, _): say("Scrolled")
+        case (.wait, _): say("Waited for the page")
         case (.look, _): subject
+        }
+    }
+
+    /// What happens to one thing on a page, with the site.
+    private func words(on site: String) -> String? {
+        switch (action, state) {
+        case (.click, .running): say("Clicking \(subject) on \(site)")
+        case (.click, .done): say("Clicked \(subject) on \(site)")
+        case (.click, .failed): say("Could not click \(subject) on \(site)")
+        case (.fill, .running): say("Filling in \(subject) on \(site)")
+        case (.fill, .done): say("Filled in \(subject) on \(site)")
+        case (.fill, .failed): say("Could not fill in \(subject) on \(site)")
+        default: nil
         }
     }
 
     /// The same action several times: "Read 12 pages".
     static func words(for action: Action, times count: Int) -> String {
-        let times = count == 1 ? "once" : count == 2 ? "twice" : "\(count) times"
-        return switch action {
-        case .search: "Searched \(times)"
-        case .read: count == 1 ? "Read 1 page" : "Read \(count) pages"
-        case .open: count == 1 ? "Opened 1 page" : "Opened \(count) pages"
-        case .click: "Clicked \(times)"
-        case .fill: count == 1 ? "Filled in 1 field" : "Filled in \(count) fields"
-        case .find: "Looked for something \(times)"
-        case .scroll: "Scrolled \(times)"
-        case .wait: "Waited \(times)"
-        case .look: "Looked through the browser \(times)"
+        switch action {
+        case .search: say(count, "Searched once", "Searched \(count) times")
+        case .read: say(count, "Read 1 page", "Read \(count) pages")
+        case .open: say(count, "Opened 1 page", "Opened \(count) pages")
+        case .click: say(count, "Clicked once", "Clicked \(count) times")
+        case .fill: say(count, "Filled in 1 field", "Filled in \(count) fields")
+        case .find: say(count, "Looked for something once", "Looked for something \(count) times")
+        case .scroll: say(count, "Scrolled once", "Scrolled \(count) times")
+        case .wait: say(count, "Waited once", "Waited \(count) times")
+        case .look: say(count, "Looked through the browser once", "Looked through the browser \(count) times")
         }
     }
 }
@@ -171,14 +183,14 @@ public struct StepGroup: Equatable, Sendable {
         {
             parts = [only.words]
         }
-        if parts.isEmpty { parts = [steps.last { !$0.action.isMinor }?.words ?? "Looked at the page"] }
+        if parts.isEmpty { parts = [steps.last { !$0.action.isMinor }?.words ?? say("Looked at the page")] }
         if seconds > 0 { parts.append(Self.duration(seconds)) }
         return parts.joined(separator: ", ")
     }
 
     public static func duration(_ seconds: Int) -> String {
-        guard seconds >= 60 else { return "\(seconds) s" }
-        return seconds % 60 == 0 ? "\(seconds / 60) min" : "\(seconds / 60) min \(seconds % 60) s"
+        guard seconds >= 60 else { return say("\(seconds) s") }
+        return seconds % 60 == 0 ? say("\(seconds / 60) min") : say("\(seconds / 60) min \(seconds % 60) s")
     }
 
     private static func counts(of steps: [WorkStep], limit: Int) -> [String] {
@@ -201,7 +213,7 @@ public struct StepGroup: Equatable, Sendable {
         guard action == .look else { return WorkStep.words(for: action, times: count) }
         let own = steps.filter { $0.action == .look && $0.state != .failed }
         if count == 1, let only = own.first { return only.words }
-        return own.allSatisfy(\.isLook) ? WorkStep.words(for: action, times: count) : "Did \(count) things in Selancar"
+        return own.allSatisfy(\.isLook) ? WorkStep.words(for: action, times: count) : say("Did \(count) things in Selancar")
     }
 
     /// One line of an opened group. It stands for one step or for several that belong together.
@@ -275,7 +287,7 @@ public struct StepGroup: Equatable, Sendable {
             let main = steps.filter { !$0.action.isMinor }
             let words = Self.counts(of: main, limit: 3).joined(separator: ", ")
             return Line(
-                id: steps[0].id, title: site ?? "Other steps", detail: words.prefix(1).lowercased() + words.dropFirst(),
+                id: steps[0].id, title: site ?? say("Other steps"), detail: words.prefix(1).lowercased() + words.dropFirst(),
                 state: .done, page: steps[0].page, steps: main, isSite: true)
         }
     }

@@ -28,7 +28,7 @@ struct AskRow: View {
         let skills = shell.offeredSkills.prefix(Self.most).map { skill in
             Idea(title: skill.title, help: skill.about) { shell.ask("", following: skill) }
         }
-        let question = "Summarize this page"
+        let question = say("Summarize this page")
         return skills.isEmpty ? [Idea(title: question) { shell.ask(question) }] : skills
     }
 
@@ -52,7 +52,7 @@ struct AskRow: View {
                 Chip(title: idea.title, isSample: idea.isSample, action: idea.use)
                     .fixedSize(horizontal: !isShort, vertical: false)
                     .help(idea.help)
-                    .contextMenu { Button("Hide Suggestions") { shell.hideSuggestions() } }
+                    .contextMenu { Button(say("Hide Suggestions")) { shell.hideSuggestions() } }
             }
         }
     }
@@ -62,7 +62,7 @@ extension ShellModel {
     /// The same switch as in Settings.
     func hideSuggestions() {
         withAnimation(motion.fade) { ai.set(.suggestions, false) }
-        notify(Notice(text: "Suggestions are hidden. Settings > AI brings them back.", kind: "suggestions"))
+        notify(Notice(text: say("Suggestions are hidden. Settings > AI brings them back."), kind: "suggestions"))
     }
 }
 

@@ -30,17 +30,18 @@ public enum MacroRules {
 
         public var text: String {
             switch self {
-            case .name: "Give it a name."
-            case .site: "Say on which site it works, such as example.com."
-            case .steps: "Add a step."
-            case .tooLong: "This is too long for one macro. Make two, and let one run the other."
-            case .target(let step): "Step \(step + 1) does not say what it means on the page."
-            case .leaves(let step, let site): "Step \(step + 1) opens \(site). Add this site, or change the step."
-            case .blank(let step, let name): "Step \(step + 1) uses {\(name)}, which nothing fills in."
-            case .circle: "It runs itself, or too many macros run inside each other."
-            case .waitsForNothing: "It starts when something appears, so its first step has to press, hide or copy something."
-            case .asksByItself: "It asks for something before it runs, so it can only be started by hand."
-            case .thinksByItself: "A macro with an Ask AI step only starts when you, AI or a routine starts it."
+            case .name: say("Give it a name.")
+            case .site: say("Say on which site it works, such as example.com.")
+            case .steps: say("Add a step.")
+            case .tooLong: say("This is too long for one macro. Make two, and let one run the other.")
+            case .target(let step): say("Step \(step + 1) does not say what it means on the page.")
+            case .leaves(let step, let site): say("Step \(step + 1) opens \(site). Add this site, or change the step.")
+            case .blank(let step, let name): say("Step \(step + 1) uses {\(name)}, which nothing fills in.")
+            case .circle: say("It runs itself, or too many macros run inside each other.")
+            case .waitsForNothing:
+                say("It starts when something appears, so its first step has to press, hide or copy something.")
+            case .asksByItself: say("It asks for something before it runs, so it can only be started by hand.")
+            case .thinksByItself: say("A macro with an Ask AI step only starts when you, AI or a routine starts it.")
             }
         }
     }

@@ -117,6 +117,8 @@ nonisolated enum PageReader {
         var frameURL: String?
         var context: String
         var isCheck: Bool?
+        /// Of its words, as the page says it.
+        var language: String?
         var draft: Outgoing?
         var purchase: Outgoing?
 
@@ -197,7 +199,7 @@ nonisolated enum PageReader {
                         fields: form.fields.map {
                             FormField(label: $0.label, inputType: $0.inputType, autocomplete: $0.autocomplete, filled: $0.filled)
                         })
-                }, frameUrl: frameURL, context: context, personCheck: isCheck ?? false,
+                }, frameUrl: frameURL, context: context, personCheck: isCheck ?? false, language: language ?? "",
                 draft: draft?.draft, purchase: purchase?.draft)
         }
 
@@ -220,6 +222,7 @@ nonisolated enum PageReader {
             frameURL = facts.frameUrl
             context = facts.context
             isCheck = facts.personCheck
+            language = facts.language
             draft = facts.draft.map(Outgoing.init)
             purchase = facts.purchase.map(Outgoing.init)
         }

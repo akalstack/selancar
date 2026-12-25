@@ -26,23 +26,23 @@ struct AddConnector: View {
     }
 
     var body: some View {
-        SheetForm(title: "Add a connector", width: 480, height: 460) {
+        SheetForm(title: say("Add a connector"), width: 480, height: 460) {
             Section {
                 PromptField(
-                    "Command or web address", text: $text, prompt: "A command or an https:// address",
+                    say("Command or web address"), text: $text, prompt: say("A command or an https:// address"),
                     axis: .vertical, at: .topLeading
                 )
                 .quietArea(2...6).autocorrectionDisabled().accessibilityIdentifier("connector.text")
             } footer: {
-                Text(problem ?? "You can also paste the text that a connector's guide gives for other AI apps.")
+                Text(problem ?? say("You can also paste the text that a connector's guide gives for other AI apps."))
                     .modifier(SettingsFooter())
                     .foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
             }
             ForEach($found) { $draft in fields($draft) }
         } buttons: {
             Spacer()
-            Button("Cancel") { close(nil) }.keyboardShortcut(.cancelAction)
-            Button(found.count > 1 ? "Add \(found.count) Connectors" : "Add", action: add)
+            Button(say("Cancel")) { close(nil) }.keyboardShortcut(.cancelAction)
+            Button(found.count > 1 ? say("Add \(found.count) Connectors") : say("Add"), action: add)
                 .buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(found.isEmpty || isBusy)
         }
         .task(id: text) { await understand() }
@@ -50,10 +50,10 @@ struct AddConnector: View {
 
     @ViewBuilder private func fields(_ draft: Binding<Draft>) -> some View {
         Section {
-            SettingField("Name", text: draft.name)
+            SettingField(say("Name"), text: draft.name)
             switch draft.wrappedValue.place {
             case .program(let command, let args, _):
-                SettingRow("Starts") {
+                SettingRow(say("Starts")) {
                     Text(([command] + args).joined(separator: " ")).font(.system(size: 12, design: .monospaced))
                         .multilineTextAlignment(.trailing).textSelection(.enabled)
                 }
@@ -61,9 +61,9 @@ struct AddConnector: View {
                     SettingField(name, text: value(name, of: draft), isSecret: true)
                 }
             case .web(let address, let headers):
-                SettingRow("Address") { Text(address).multilineTextAlignment(.trailing).textSelection(.enabled) }
+                SettingRow(say("Address")) { Text(address).multilineTextAlignment(.trailing).textSelection(.enabled) }
                 if headers.isEmpty {
-                    SettingField("Key", text: draft.key, prompt: "Only if it needs one", isSecret: true)
+                    SettingField(say("Key"), text: draft.key, prompt: say("Only if it needs one"), isSecret: true)
                 } else {
                     ForEach(draft.wrappedValue.names, id: \.self) { name in
                         SettingField(name, text: value(name, of: draft), isSecret: true)
@@ -77,8 +77,8 @@ struct AddConnector: View {
 
     private func warning(_ draft: Draft) -> String {
         switch draft.place {
-        case .program: "This program runs on your Mac and can do what you can do. Only add one you trust."
-        case .web(let address, _): "What a chat asks this connector goes to: \(AICore.place(of: address))."
+        case .program: say("This program runs on your Mac and can do what you can do. Only add one you trust.")
+        case .web(let address, _): say("What a chat asks this connector goes to: \(AICore.place(of: address)).")
         }
     }
 
@@ -175,8 +175,11 @@ struct ConnectorRows: View {
                     }
                     PickerRow(shell: shell, index: picker.connectors.count, height: Self.row) {
                         Sign("plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.symbol)
-                        Text(picker.connectors.isEmpty ? "Add a connector in the Gallery…" : "Add or change in the Gallery…")
-                            .words(13).foregroundStyle(Theme.ink)
+                        Text(
+                            picker.connectors.isEmpty
+                                ? say("Add a connector in the Gallery…") : say("Add or change in the Gallery…")
+                        )
+                        .words(13).foregroundStyle(Theme.ink)
                     } trailing: {
                     }
                     .id(picker.connectors.count)

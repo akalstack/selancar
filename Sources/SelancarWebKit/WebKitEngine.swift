@@ -669,14 +669,14 @@ extension WebKitPage: WKUIDelegate {
         async
     {
         if guardian?.page(self, says: message) == true { return }
-        _ = await ask(message, frame: frame, buttons: ["OK"])
+        _ = await ask(message, frame: frame, buttons: [say("OK")])
     }
 
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo)
         async -> Bool
     {
         if let answer = await guardian?.page(self, asks: message) { return answer }
-        return await ask(message, frame: frame, buttons: ["OK", "Cancel"]) == .alertFirstButtonReturn
+        return await ask(message, frame: frame, buttons: [say("OK"), say("Cancel")]) == .alertFirstButtonReturn
     }
 
     func webView(
@@ -685,7 +685,7 @@ extension WebKitPage: WKUIDelegate {
     ) async -> String? {
         let field = NSTextField(string: defaultText ?? "")
         field.frame = CGRect(x: 0, y: 0, width: 260, height: 24)
-        let answer = await ask(prompt, frame: frame, buttons: ["OK", "Cancel"], field: field)
+        let answer = await ask(prompt, frame: frame, buttons: [say("OK"), say("Cancel")], field: field)
         return answer == .alertFirstButtonReturn ? field.stringValue : nil
     }
 
@@ -738,7 +738,7 @@ extension WebKitPage: WKUIDelegate {
     {
         guard let window = webView.window else { return .cancel }
         let alert = NSAlert()
-        alert.messageText = "\(frame.securityOrigin.host) says"
+        alert.messageText = say("\(frame.securityOrigin.host) says")
         alert.informativeText = message
         buttons.forEach { alert.addButton(withTitle: $0) }
         alert.accessoryView = field

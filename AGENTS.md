@@ -23,6 +23,10 @@ A browser for Mac with Apple silicon: Swift, SwiftUI and AppKit, an AI core in R
 - `make test` ends with "Not tested here" when a change also needs a built app: `make test ONLY=engine` or `ONLY=updates`.
 - Words only (`.md`, `docs/`, `website/`) need no tests.
 
+## Texts
+
+Every text a person reads or hears goes through `say("Open \(site)?")`, in the core `say!`, and gets its translation in every file of `Languages/` in the same change. Whole sentences, never glued together. What only an AI, a page or a log reads stays plain English. `make check` fails when something is missing. [docs/languages.md](docs/languages.md) has the words to use in Indonesian and how to add a language.
+
 ## Reading the result
 
 One line for each group. After a failure: the test, its file and line, what was expected and found, how to run only that again, and where the log and a picture of the window are. Look at the picture. Everything else is in `.build/test/`, so there is no reason to pipe the output through `grep` or `tail`, or to run something twice to see more.

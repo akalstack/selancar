@@ -134,14 +134,14 @@ private struct SavedNameRow: View {
         }
     }
     private var title: String {
-        if row.kind == .code { return row.name.isEmpty ? "Fill in the code" : "Code for \(row.name)" }
-        if row.name.isEmpty { return [.password, .passkey].contains(row.kind) ? "No username" : row.detail }
+        if row.kind == .code { return row.name.isEmpty ? say("Fill in the code") : say("Code for \(row.name)") }
+        if row.name.isEmpty { return [.password, .passkey].contains(row.kind) ? say("No username") : row.detail }
         return row.name
     }
     private var spoken: String {
         switch row.kind {
-        case .password: "Password for \(row.name.isEmpty ? "this site" : row.name)"
-        case .passkey: "Passkey for \(row.name)"
+        case .password: row.name.isEmpty ? say("Password for this site") : say("Password for \(row.name)")
+        case .passkey: say("Passkey for \(row.name)")
         case .code, .connect: title
         case .address, .card, .choice: [title, row.detail].filter { !$0.isEmpty }.joined(separator: ", ")
         }
@@ -166,33 +166,33 @@ struct PasswordCard: View {
 
     private static func detail(_ question: PasswordQuestion) -> String {
         let site = URL(string: question.site)?.siteName ?? question.site
-        return question.isUpdate && !question.username.isEmpty ? "\(question.username) on \(site)" : "For \(site)"
+        return question.isUpdate && !question.username.isEmpty ? say("\(question.username) on \(site)") : say("For \(site)")
     }
 
     static func text(_ question: PasswordQuestion) -> String {
         let site = URL(string: question.site)?.siteName ?? question.site
-        guard question.isUpdate else { return "Save your password for \(site)?" }
+        guard question.isUpdate else { return say("Save your password for \(site)?") }
         return question.username.isEmpty
-            ? "Update your password for \(site)?" : "Update the password of \(question.username) for \(site)?"
+            ? say("Update your password for \(site)?") : say("Update the password of \(question.username) for \(site)?")
     }
 
     var body: some View {
         PageCard(
-            title: question.isUpdate ? "Update your password?" : "Save your password?", detail: Self.detail(question),
+            title: question.isUpdate ? say("Update your password?") : say("Save your password?"), detail: Self.detail(question),
             help: question.site
         ) {
             PageCardSign(symbol: "key.fill")
         } content: {
             if !question.isUpdate {
-                PromptField("Username", text: $username, prompt: "Username").accessibilityLabel("Username")
+                PromptField(say("Username"), text: $username, prompt: say("Username")).accessibilityLabel(say("Username"))
                     .autocorrectionDisabled().onSubmit { answer(.save) }
                     .quietField(height: 32).padding(.top, 12)
             }
         } buttons: {
-            if !question.isUpdate { Button("Never Here") { answer(.never) }.buttonStyle(.quiet) }
+            if !question.isUpdate { Button(say("Never Here")) { answer(.never) }.buttonStyle(.quiet) }
             Spacer(minLength: 0)
-            Button("Not Now") { answer(.later) }.buttonStyle(.quiet)
-            Button(question.isUpdate ? "Update" : "Save") { answer(.save) }.buttonStyle(.main)
+            Button(say("Not Now")) { answer(.later) }.buttonStyle(.quiet)
+            Button(question.isUpdate ? say("Update") : say("Save")) { answer(.save) }.buttonStyle(.main)
         }
         .accessibilityLabel(Self.text(question))
     }
@@ -206,10 +206,10 @@ extension PasswordSuggestions {
     /// For VoiceOver.
     fileprivate var name: String {
         switch rows.first?.kind {
-        case .address: "Saved addresses"
-        case .card: "Saved cards"
-        case .choice: "Suggestions of this site"
-        default: "Saved passwords"
+        case .address: say("Saved addresses")
+        case .card: say("Saved cards")
+        case .choice: say("Suggestions of this site")
+        default: say("Saved passwords")
         }
     }
 }

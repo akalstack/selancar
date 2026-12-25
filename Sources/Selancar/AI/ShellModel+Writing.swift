@@ -8,11 +8,11 @@ enum Rewrite: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .clearer: "Clearer"
-        case .shorter: "Shorter"
-        case .friendlier: "Friendlier"
-        case .formal: "More Formal"
-        case .spelling: "Fix Spelling"
+        case .clearer: say("Clearer")
+        case .shorter: say("Shorter")
+        case .friendlier: say("Friendlier")
+        case .formal: say("More Formal")
+        case .spelling: say("Fix Spelling")
         }
     }
 
@@ -38,19 +38,19 @@ extension ShellModel {
     /// For the menu that a right click on selected text opens.
     func selectionMenu() -> [NSMenuItem] {
         guard canUseSelection else { return [] }
-        let rewrite = NSMenuItem(title: "Rewrite", action: nil, keyEquivalent: "")
-        let ways = NSMenu(title: "Rewrite")
+        let rewrite = NSMenuItem(title: say("Rewrite"), action: nil, keyEquivalent: "")
+        let ways = NSMenu(title: say("Rewrite"))
         for way in Rewrite.allCases { ways.addItem(NSMenuItem.doing(way.title) { [weak self] in self?.rewriteSelection(way) }) }
         rewrite.submenu = ways
         return [
-            .doing("Explain") { [weak self] in self?.explainSelection() }, rewrite,
-            .doing("Ask About This…") { [weak self] in self?.askAboutSelection() },
+            .doing(say("Explain")) { [weak self] in self?.explainSelection() }, rewrite,
+            .doing(say("Ask About This…")) { [weak self] in self?.askAboutSelection() },
         ]
     }
 
     func explainSelection() {
         withSelection { shell, draft, _, _ in
-            shell.ask("Explain this in simple words.", with: [draft], includesPage: false)
+            shell.ask(say("Explain this in simple words."), with: [draft], includesPage: false)
         }
     }
 
@@ -80,7 +80,7 @@ extension ShellModel {
                 self.tab === tab, view == .page
             else { return }
             var draft = Attachments.draft(ofText: selection.text)
-            if draft.size > Attachments.limit { draft.problem = "Too long" }
+            if draft.size > Attachments.limit { draft.problem = say("Too long") }
             showPagePanel(from: .pointer)
             body(self, draft, selection, tab.id)
         }

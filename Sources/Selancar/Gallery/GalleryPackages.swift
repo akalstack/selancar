@@ -82,7 +82,7 @@ private struct PackageGround: ViewModifier {
 
 extension Package {
     fileprivate func count(_ isSetUp: Bool) -> String {
-        isSetUp ? "Set up" : skills.count == 1 ? "1 skill" : "\(skills.count) skills"
+        isSetUp ? say("Set up") : say(skills.count, "1 skill", "\(skills.count) skills")
     }
 }
 
@@ -170,16 +170,17 @@ struct PackageList: View {
         let packages = shell.skills?.packages ?? [], columns = layout.hasOneColumn ? 2 : 4
         VStack(alignment: .leading, spacing: 26) {
             GalleryTitle(
-                title: "Packages", note: "Skills and the tools they work with, set up in one go. You choose what you want.")
-            GallerySection(title: "For your work") {
+                title: say("Packages"),
+                note: say("Skills and the tools they work with, set up in one go. You choose what you want."))
+            GallerySection(title: say("For your work")) {
                 WorkCards(shell: shell, model: model, packages: packages.filter(\.isWork), layout: layout)
             }
-            GallerySection(title: "For the apps you use") {
+            GallerySection(title: say("For the apps you use")) {
                 PackageTiles(shell: shell, model: model, packages: packages.filter { !$0.isWork }, columns: columns)
             }
             let own = shell.space.packages.shelf.own
             if !own.isEmpty {
-                GallerySection(title: "From elsewhere", note: "Nobody at Selancar has read these") {
+                GallerySection(title: say("From elsewhere"), note: say("Nobody at Selancar has read these")) {
                     PackageTiles(shell: shell, model: model, packages: own, columns: columns)
                 }
             }
@@ -208,14 +209,15 @@ struct PackagePage: View {
             }
             if state == .ready { tries }
             GallerySection(
-                title: "What you can do",
-                note: "Skills are only words that tell AI how to do something. AI asks you before it sends, changes or deletes."
+                title: say("What you can do"),
+                note: say(
+                    "Skills are only words that tell AI how to do something. AI asks you before it sends, changes or deletes.")
             ) {
                 VStack(spacing: 0) { ForEach(skills) { skill($0, state) } }.padding(4).card()
             }
             let connectors = package.connectors.compactMap { shelf[.connector($0)] }
             if !connectors.isEmpty {
-                GallerySection(title: "Connectors", note: "Each asks you to sign in when it needs that.") {
+                GallerySection(title: say("Connectors"), note: say("Each asks you to sign in when it needs that.")) {
                     VStack(spacing: 0) {
                         ForEach(connectors) { entry in
                             let words = entry.connector.flatMap { shell.center?.connectors.words(for: $0) }
@@ -229,8 +231,9 @@ struct PackagePage: View {
             }
             if !package.services.isEmpty || !package.roles.isEmpty {
                 GallerySection(
-                    title: "Your tools",
-                    note: "What you leave open, a skill asks for. Without a sign-in here, it works on the page of the service."
+                    title: say("Your tools"),
+                    note: say(
+                        "What you leave open, a skill asks for. Without a sign-in here, it works on the page of the service.")
                 ) {
                     VStack(spacing: 0) {
                         ForEach(package.services.compactMap { shell.skills?.book[service: $0] }) { tool($0, role: nil, state) }
@@ -243,8 +246,8 @@ struct PackagePage: View {
             }
         }
         .task { await shell.guessServices(for: package) }
-        .confirmationDialog("Remove \(package.title)?", isPresented: $isRemoving) {
-            Button("Remove", role: .destructive) { shell.remove(package) }
+        .confirmationDialog(say("Remove \(package.title)?"), isPresented: $isRemoving) {
+            Button(say("Remove"), role: .destructive) { shell.remove(package) }
         } message: {
             Text(shell.wordsForRemoving(package))
         }
@@ -263,7 +266,8 @@ struct PackagePage: View {
                     if let source = package.source {
                         HStack(spacing: 8) {
                             NotReviewed()
-                            Text(package.maker.isEmpty ? "From \(source)" : "By \(package.maker), from \(source)").words(12)
+                            Text(package.maker.isEmpty ? say("From \(source)") : say("By \(package.maker), from \(source)"))
+                                .words(12)
                                 .foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
                         }
                     }
@@ -274,12 +278,12 @@ struct PackagePage: View {
             HStack(spacing: 8) {
                 if state != .new {
                     Menu {
-                        Button("Remove…", role: .destructive) { isRemoving = true }
+                        Button(say("Remove…"), role: .destructive) { isRemoving = true }
                     } label: {
-                        Label("More for \(package.title)", sign: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
+                        Label(say("More for \(package.title)"), sign: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
                             .foregroundStyle(Theme.quiet).frame(width: 28, height: 28).contentShape(Rectangle())
                     }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("More")
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(say("More"))
                 }
                 Button(title(state)) { press(state) }.buttonStyle(.main).disabled(isWorking || !canPress(state))
             }
@@ -288,10 +292,10 @@ struct PackagePage: View {
 
     private func title(_ state: PackageShelf.State) -> String {
         switch state {
-        case .new: "Set Up"
-        case .unfinished: "Finish Setup"
-        case .update: "Update"
-        case .ready: "Use"
+        case .new: say("Set Up")
+        case .unfinished: say("Finish Setup")
+        case .update: say("Update")
+        case .ready: say("Use")
         }
     }
 
@@ -329,7 +333,7 @@ struct PackagePage: View {
     @ViewBuilder private var tries: some View {
         let some = usable.prefix(3)
         if !some.isEmpty {
-            GallerySection(title: "Try it") {
+            GallerySection(title: say("Try it")) {
                 let column = GridItem(.flexible(), spacing: 10, alignment: .top)
                 LazyVGrid(columns: Array(repeating: column, count: layout.hasOneColumn ? 1 : 3), spacing: 10) {
                     ForEach(some) { entry in
@@ -384,7 +388,7 @@ struct PackagePage: View {
     private func tool(_ service: SkillService?, role: ServiceBook.Role?, _ state: PackageShelf.State) -> some View {
         PackageTool(shell: shell, package: package, service: service, role: role, isSetUp: state != .new, layout: layout) {
             if let service, let id = service.connector, shell.readyConnectors[id] == nil {
-                mark(.connector(id), "Connect \(service.name)", state)
+                mark(.connector(id), say("Connect \(service.name)"), state)
             }
         }
     }
@@ -409,7 +413,7 @@ private struct TryCard: View {
             .padding(10).modifier(PackageGround(isHovering: isHovering))
         }
         .buttonStyle(PressStyle(scale: 0.98, radius: Theme.cardRadius)).onHover { isHovering = $0 }
-        .accessibilityLabel(entry.title).help("Starts in a new tab. One that needs your words waits in the input.")
+        .accessibilityLabel(entry.title).help(say("Starts in a new tab. One that needs your words waits in the input."))
     }
 }
 
@@ -442,13 +446,13 @@ private struct ToolChoice: View {
             Button {
                 choose(nil)
             } label: {
-                Text("None").words(12, isNone ? .semibold : .regular).foregroundStyle(isNone ? Theme.ink : Theme.quiet)
+                Text(say("None")).words(12, isNone ? .semibold : .regular).foregroundStyle(isNone ? Theme.ink : Theme.quiet)
                     .padding(.horizontal, 8).frame(height: 34)
                     .overlay { if isNone { Rounded(10).strokeBorder(Theme.accent, lineWidth: 2) } }
                     .contentShape(Rectangle())
             }
-            .buttonStyle(PressStyle(radius: 10)).help("The skills go on without it")
-            .modifier(OneOfSeveral(name: "None", isChosen: isNone) { choose(nil) })
+            .buttonStyle(PressStyle(radius: 10)).help(say("The skills go on without it"))
+            .modifier(OneOfSeveral(name: say("None"), isChosen: isNone) { choose(nil) })
         }
         .accessibilityElement(children: .contain).accessibilityLabel(role.title)
     }
@@ -490,12 +494,12 @@ private struct PackageTool<Mark: View>: View {
                 if let role, !layout.hasOneColumn { choice(role) }
                 if let id {
                     if work == .signingIn, let connector {
-                        Button("Cancel") { shell.center?.connectors.cancelSignIn(connector.id) }
+                        Button(say("Cancel")) { shell.center?.connectors.cancelSignIn(connector.id) }
                     } else if waits, work == nil {
-                        Button("Skip") { shell.skip(id, in: package) }
-                            .help("The skills work on its page. You can sign in later")
+                        Button(say("Skip")) { shell.skip(id, in: package) }
+                            .help(say("The skills work on its page. You can sign in later"))
                         if !shell.needsKey(id) {
-                            Button("Sign In") {
+                            Button(say("Sign In")) {
                                 Task {
                                     await shell.signIn(id, in: package)
                                     if shell.readyConnectors[id] != nil { await shell.signInOneByOne(package) }
@@ -506,7 +510,7 @@ private struct PackageTool<Mark: View>: View {
                         shell.space.packages.shelf.isWanted(.connector(id), in: package.id) != nil
                     {
                         // Skipped, or left out at first.
-                        Button("Connect") {
+                        Button(say("Connect")) {
                             shell.want(.connector(id), true, in: package)
                             if !shell.needsKey(id) { Task { await shell.signIn(id, in: package) } }
                         }
@@ -525,20 +529,22 @@ private struct PackageTool<Mark: View>: View {
     private func words(_ id: String?, _ connector: Connector?, _ waits: Bool) -> String {
         guard let service else {
             return isNone
-                ? "The skills go on without it, and say so"
+                ? say("The skills go on without it, and say so")
                 : role?.question ?? ""
         }
-        guard let id else { return "\(service.name) works on its page" }
+        guard let id else { return say("\(service.name) works on its page") }
         if shell.readyConnectors[id] != nil {
-            return "\(service.name) is connected. AI looks things up by itself, and asks before it changes anything"
+            return say("\(service.name) is connected. AI looks things up by itself, and asks before it changes anything")
         }
         if let connector, let connectors = shell.center?.connectors, waits || connectors.work[connector.id] != nil {
             return connectors.words(for: connector)
         }
-        if waits { return shell.needsKey(id) ? "Needs a key you make there" : "Sign in to use it without opening its page" }
+        if waits {
+            return shell.needsKey(id) ? say("Needs a key you make there") : say("Sign in to use it without opening its page")
+        }
         return isSetUp
-            ? "\(service.name) works on its page"
-            : "Connect \(service.name), and AI looks things up there by itself. It asks before it changes anything"
+            ? say("\(service.name) works on its page")
+            : say("Connect \(service.name), and AI looks things up there by itself. It asks before it changes anything")
     }
 
     private func choice(_ role: ServiceBook.Role) -> some View {
@@ -571,15 +577,16 @@ private struct PackageTool<Mark: View>: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 PromptField(
-                    "Key for \(service?.name ?? "")", text: $key, prompt: "The key you made there", isSecret: true, inset: 10
+                    say("Key for \(service?.name ?? "")"), text: $key, prompt: say("The key you made there"), isSecret: true,
+                    inset: 10
                 )
                 .textFieldStyle(.plain).autocorrectionDisabled().onSubmit(connect).quietField(height: 32)
-                Button("Connect", action: connect).disabled(key.trimmed.isEmpty)
+                Button(say("Connect"), action: connect).disabled(key.trimmed.isEmpty)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("It goes to the Mac’s Keychain. AI does not see it.").words(12).foregroundStyle(Theme.quiet)
+                Text(say("It goes to the Mac’s Keychain. AI does not see it.")).words(12).foregroundStyle(Theme.quiet)
                 if let about {
-                    WordLink(title: "Where to make one") { shell.store.open(about, from: .pointer) }
+                    WordLink(title: say("Where to make one")) { shell.store.open(about, from: .pointer) }
                 }
             }
         }
@@ -630,15 +637,15 @@ struct PackageReview: View {
             }
             .frame(height: 300)
             if !package.leftOut.isEmpty {
-                note("Left out: \(package.leftOut.joined(separator: ". "))")
+                note(say("Left out: \(package.leftOut.joined(separator: ". "))"))
             }
             ForEach(package.warnings, id: \.self) { note($0) }
             SkillPowers()
             HStack {
                 if let problem = skills.problem { Text(problem).words(12).foregroundStyle(Theme.warning) }
                 Spacer()
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button("Add") {
+                Button(say("Cancel"), action: close).keyboardShortcut(.cancelAction)
+                Button(say("Add")) {
                     isAdding = true
                     Task {
                         if await shell.add(package, from: source, without: left) { close() }
@@ -653,27 +660,27 @@ struct PackageReview: View {
 
     private var facts: String {
         [
-            "From \(source)", package.maker.isEmpty ? "" : "It says it is by \(package.maker)",
-            package.license.isEmpty ? "" : "License \(package.license)",
+            say("From \(source)"), package.maker.isEmpty ? "" : say("It says it is by \(package.maker)"),
+            package.license.isEmpty ? "" : say("License \(package.license)"),
         ].filter { !$0.isEmpty }.joined(separator: ". ")
     }
 
     private func address(_ connector: NewConnector) -> String {
         guard case .web(let address, _) = connector.place else { return "" }
-        return "Connector. What AI asks it goes to \(address)"
+        return say("Connector. What AI asks it goes to \(address)")
     }
 
     private func skill(_ index: Int, _ draft: SkillDraft) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 tick(index, draft.skill.title, draft.skill.description)
-                WordLink(title: open == index ? "Close" : "Read", label: "Read \(draft.skill.title)") {
+                WordLink(title: open == index ? say("Close") : say("Read"), label: say("Read \(draft.skill.title)")) {
                     open = open == index ? nil : index
                 }
             }
             if open == index {
                 SkillCompare(old: nil, new: draft.skill.words, maxHeight: 220)
-                let out = draft.leftOut.isEmpty ? [] : ["Left out: \(draft.leftOut.joined(separator: ", "))"]
+                let out = draft.leftOut.isEmpty ? [] : [say("Left out: \(draft.leftOut.joined(separator: ", "))")]
                 ForEach(draft.warnings + out, id: \.self) { note($0) }
             }
         }

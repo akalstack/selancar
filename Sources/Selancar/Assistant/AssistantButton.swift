@@ -77,19 +77,19 @@ struct AssistantButton: View {
     private var needsAnswer: some View {
         HStack(spacing: 6) {
             Circle().fill(Theme.accent).frame(width: 7, height: 7)
-            Text("Needs you").words(13, .medium).foregroundStyle(Theme.ink).fixedSize()
+            Text(say("Needs you")).words(13, .medium).foregroundStyle(Theme.ink).fixedSize()
         }
         .frame(maxWidth: .infinity)
     }
 
     private func label(_ isOpen: Bool, _ sign: AssistantSign) -> String {
-        if isOpen { return "Close AI panel" }
-        let what = shell.view == .page ? "Open AI panel" : "Show all tasks"
+        if isOpen { return say("Close AI panel") }
+        let what = shell.view == .page ? say("Open AI panel") : say("Show all tasks")
         return switch sign {
         case .rest: what
-        case .news: "\(what). A task is done"
-        case .working(let count): "\(what). \(count == 1 ? "1 task is" : "\(count) tasks are") working"
-        case .needsAnswer(let count): "\(what). \(count == 1 ? "1 task needs" : "\(count) tasks need") your answer"
+        case .news: say("\(what). A task is done")
+        case .working(let count): say(count, "\(what). 1 task is working", "\(what). \(count) tasks are working")
+        case .needsAnswer(let count): say(count, "\(what). 1 task needs your answer", "\(what). \(count) tasks need your answer")
         }
     }
 }

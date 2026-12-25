@@ -280,10 +280,10 @@ public struct WaitingList: Equatable, Sendable {
     }
 
     public var title: String {
-        let count = messages.count == 1 ? "1 message" : "\(messages.count) messages"
-        if let problem { return "Paused: \(problem)" }
+        let count = say(messages.count, "1 message", "\(messages.count) messages")
+        if let problem { return say("Paused: \(problem)") }
         return isPaused
-            ? "Paused, \(count)" : messages.count == 1 ? "Sends when AI is done" : "\(messages.count) send when AI is done"
+            ? say("Paused, \(count)") : say(messages.count, "Sends when AI is done", "\(messages.count) send when AI is done")
     }
 
     public mutating func move(_ id: String, to place: Int) {
@@ -333,7 +333,7 @@ public struct Chat: Equatable, Sendable, Identifiable {
     public var isRunning: Bool { status != nil }
 
     /// What the status says while the answer itself is being written.
-    public static let writing = "Writing"
+    public static let writing = say("Writing")
 
     /// The question or approval the task waits for.
     public var openRequest: ChatRequest? {
@@ -371,7 +371,7 @@ public struct Chat: Equatable, Sendable, Identifiable {
         stop(at: date)
         append(.question(question))
         entries[entries.count - 1].sharedTabs = tabs
-        status = "Thinking"
+        status = say("Thinking")
         startedAt = date
         updatedAt = date
     }
@@ -416,14 +416,14 @@ public struct Chat: Equatable, Sendable, Identifiable {
     public mutating func request(_ request: ChatRequest, at date: Date) {
         guard isRunning else { return }
         add(.request(request), at: date)
-        status = "Needs you"
+        status = say("Needs you")
     }
 
     public mutating func answerRequest(_ answer: String) {
         guard var request = openRequest else { return }
         request.answer = answer
         entries[entries.count - 1].content = .request(request)
-        status = "Thinking"
+        status = say("Thinking")
     }
 
     public mutating func finish(failure: String? = nil, at date: Date) {

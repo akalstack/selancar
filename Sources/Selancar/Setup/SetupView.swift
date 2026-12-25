@@ -141,15 +141,16 @@ private struct Welcome: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            Theme.title("Welcome to Selancar", size: 33).foregroundStyle(Theme.ink)
+            Theme.title(say("Welcome to Selancar"), size: 33).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text("Set it up in under a minute, or skip and change it later.")
+            Text(say("Set it up in under a minute, or skip and change it later."))
                 .words(14).foregroundStyle(Theme.quiet)
             HStack(spacing: 8) {
-                QuietButton(title: "Skip setup") { model.leave() }
-                MainButton(title: "Get started") { model.next() }
+                QuietButton(title: say("Skip setup")) { model.leave() }
+                MainButton(title: say("Get started")) { model.next() }
             }
             .padding(.top, 18)
+            LanguageLink { model.startAgain() }.padding(.top, 14)
         }
         .padding(.top, 180)
         // The words follow the drops, but the button works from the first moment.
@@ -167,7 +168,7 @@ private struct Buttons: View {
             if !model.isSingle { way }
             Spacer()
             if model.step != .ready, model.step != .search, !(model.step == .bring && model.hasImported) {
-                QuietButton(title: model.isSingle ? "Cancel" : "Skip") { model.skip() }
+                QuietButton(title: model.isSingle ? say("Cancel") : say("Skip")) { model.skip() }
             }
             MainButton(title: title) { model.next() }
                 .disabled(model.importer.state == .working || model.passwords.importing == .working || !model.canGoOn)
@@ -178,7 +179,7 @@ private struct Buttons: View {
     /// Back, and how far it is.
     private var way: some View {
         HStack(spacing: 8) {
-            IconButton(symbol: "chevron.left", label: "Back", iconSize: 12) { model.back() }.padding(.leading, -11)
+            IconButton(symbol: "chevron.left", label: say("Back"), iconSize: 12) { model.back() }.padding(.leading, -11)
             HStack(spacing: 5) {
                 ForEach(model.steps.dropFirst(), id: \.self) { step in
                     Capsule().fill(step == model.step ? Theme.accent : Theme.hairline)
@@ -187,7 +188,7 @@ private struct Buttons: View {
             }
             .accessibilityElement()
             .accessibilityAddTraits(.isStaticText)
-            .accessibilityLabel("Step \(model.steps.firstIndex(of: model.step) ?? 0) of \(model.steps.count - 1)")
+            .accessibilityLabel(say("Step \(model.steps.firstIndex(of: model.step) ?? 0) of \(model.steps.count - 1)"))
         }
     }
 
@@ -195,12 +196,13 @@ private struct Buttons: View {
         switch model.step {
         case .bring:
             model.hasImported
-                ? (model.isSingle ? "Done" : "Continue")
+                ? (model.isSingle ? say("Done") : say("Continue"))
                 : model.importer.state == .working
-                    ? "Importing…" : model.needsFile || model.browser == nil ? "Choose File…" : "Import"
-        case .passwords: model.passwords.importing == .working ? "Importing…" : model.bringsPasswords ? "Import" : "Continue"
-        case .ready: "Start browsing"
-        default: "Continue"
+                    ? say("Importing…") : model.needsFile || model.browser == nil ? say("Choose File…") : say("Import")
+        case .passwords:
+            model.passwords.importing == .working ? say("Importing…") : model.bringsPasswords ? say("Import") : say("Continue")
+        case .ready: say("Start browsing")
+        default: say("Continue")
         }
     }
 }
@@ -324,7 +326,8 @@ private struct PasswordStep: View {
         let passwords = model.passwords
         VStack(alignment: .leading, spacing: 0) {
             StepText(
-                title: "Keep your passwords", detail: "One place saves them and fills them in. You can change it in Settings.")
+                title: say("Keep your passwords"),
+                detail: say("One place saves them and fills them in. You can change it in Settings."))
             FadingScroll {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(PasswordPlace.allCases, id: \.self) { place in
@@ -351,18 +354,19 @@ private struct PasswordStep: View {
         let passwords = model.passwords
         VStack(alignment: .leading, spacing: 8) {
             if model.canBringPasswords {
-                SwitchRow(title: "Import them from Chrome", detail: "", isOn: model.bringsPasswords) {
+                SwitchRow(title: say("Import them from Chrome"), detail: "", isOn: model.bringsPasswords) {
                     model.bringsPasswords = $0
                 }
                 if model.bringsPasswords {
                     note(
-                        "macOS asks for the password of your Mac, because a key called “Chrome Safe Storage” locks them. "
-                            + "Selancar does not see what you type there. Nothing is changed in Chrome.")
+                        say(
+                            "macOS asks for the password of your Mac, because a key called “Chrome Safe Storage” locks them. Selancar does not see what you type there. Nothing is changed in Chrome."
+                        ))
                 }
             }
             switch passwords.importing {
             case .idle: EmptyView()
-            case .working: note("Importing…")
+            case .working: note(say("Importing…"))
             case .done(let text): note(text + ".")
             case .problem(let text): note(text, isProblem: true)
             }
@@ -380,9 +384,9 @@ private struct PasswordStep: View {
 
     private func detail(_ place: PasswordPlace) -> String {
         switch place {
-        case .selancar: "On this Mac, locked with your Keychain"
-        case .apple: model.passwords.canChoose(.apple) ? "The ones on your iPhone and Mac" : "Not available yet"
-        case .off: "For an extension such as Bitwarden, or none"
+        case .selancar: say("On this Mac, with your Keychain")
+        case .apple: model.passwords.canChoose(.apple) ? say("The ones on your iPhone and Mac") : say("Not available yet")
+        case .off: say("For an extension, or none")
         }
     }
 
@@ -403,10 +407,10 @@ private struct BringStep: View {
             StepText(title: title, detail: detail)
             if model.hasImported, model.importer.leftover != nil {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("The file from your browser also holds your passwords, and anyone who opens it can read them.")
+                    Text(say("The file from your browser also holds your passwords, and anyone who opens it can read them."))
                         .words(13).foregroundStyle(Theme.ink).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
-                    QuietButton(title: "Move File to Trash") { model.importer.throwAway() }
+                    QuietButton(title: say("Move File to Trash")) { model.importer.throwAway() }
                 }
             }
             if !model.hasImported {
@@ -435,11 +439,11 @@ private struct BringStep: View {
         }
     }
 
-    private var title: String { model.hasImported ? "Your things are here" : "Bring your things" }
+    private var title: String { model.hasImported ? say("Your things are here") : say("Bring your things") }
 
     private var detail: String {
-        if case .done(let text) = model.importer.state { return text + ". Everything stays on this Mac." }
-        return "From another browser on this Mac. Nothing is changed there, and nothing leaves your Mac."
+        if case .done(let text) = model.importer.state { return say("\(text). Everything stays on this Mac.") }
+        return say("From another browser on this Mac. Nothing is changed there, and nothing leaves your Mac.")
     }
 
     /// What to bring, or how to get a file.
@@ -449,18 +453,18 @@ private struct BringStep: View {
                 Text(browser.guide).words(12).foregroundStyle(Theme.quiet).lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
                 if browser.source == .safari {
-                    Text("For open tabs too, allow Selancar under Full Disk Access and open it again.")
+                    Text(say("For open tabs too, allow Selancar under Full Disk Access and open it again."))
                         .words(12).foregroundStyle(Theme.quiet).lineSpacing(2)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Open System Settings") { model.openPrivacySettings() }
+                    Button(say("Open System Settings")) { model.openPrivacySettings() }
                         .buttonStyle(PressStyle(scale: 0.96))
                         .words(12, .medium).foregroundStyle(Theme.accent)
                 }
             } else {
                 if model.profiles.count > 1 {
                     HStack(spacing: 8) {
-                        Text("Profile").words(12).foregroundStyle(Theme.quiet)
-                        ChoiceMenu("Profile", selection: Bindable(model).profile) {
+                        Text(say("Profile")).words(12).foregroundStyle(Theme.quiet)
+                        ChoiceMenu(say("Profile"), selection: Bindable(model).profile) {
                             ForEach(model.profiles) { Text($0.name).tag(OtherBrowser.Profile?.some($0)) }
                         }
                     }
@@ -482,7 +486,7 @@ private struct BringStep: View {
                         .accessibilityAddTraits(isOn ? .isSelected : [])
                     }
                 }
-                Text("Passwords cannot be brought along yet.").words(12).foregroundStyle(Theme.quiet)
+                Text(say("Passwords cannot be brought along yet.")).words(12).foregroundStyle(Theme.quiet)
             }
         }
         .padding(.horizontal, 13).padding(.bottom, 13)
@@ -496,14 +500,14 @@ private struct AIStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StepText(
-                title: "How much AI do you want?",
-                detail: "On means ready to use, not running. What you turn off disappears from the window.")
+                title: say("How much AI do you want?"),
+                detail: say("On means ready to use, not running. What you turn off disappears from the window."))
             ScrollViewReader { scroll in
                 FadingScroll {
                     VStack(spacing: 6) {
-                        option(.all, "All AI features", "Chat, browsing and small helpers")
+                        option(.all, say("All AI features"), say("Chat, browsing and small helpers"))
                         SetupChoice(
-                            title: "Choose what I want", detail: "Turn single features on or off",
+                            title: say("Choose what I want"), detail: say("Turn single features on or off"),
                             isChosen: model.aiChoice == .some
                         ) {
                             model.choose(.some)
@@ -516,7 +520,7 @@ private struct AIStep: View {
                         .overlay(alignment: .top) {
                             Color.clear.frame(height: 1).alignmentGuide(.top) { _ in 16 }.id(SetupModel.AIChoice.some)
                         }
-                        option(.none, "No AI", "A plain browser, with nothing of AI in it")
+                        option(.none, say("No AI"), say("A plain browser, with nothing of AI in it"))
                     }
                 }
                 // In a low window the switches would open below the edge.
@@ -547,16 +551,19 @@ private struct LookStep: View {
     var body: some View {
         let look = model.shell.look
         VStack(alignment: .leading, spacing: 0) {
-            StepText(title: "Make it yours", detail: "Both keep every tab and pin. You can switch at any time in Settings.")
+            StepText(
+                title: say("Make it yours"), detail: say("Both keep every tab and pin. You can switch at any time in Settings."))
             VStack(spacing: 6) {
                 SetupChoice(
-                    title: "Tabs in the sidebar", detail: "Room for many tabs and long titles", isChosen: look.tabs == .vertical
+                    title: say("Tabs in the sidebar"), detail: say("Room for many tabs and long titles"),
+                    isChosen: look.tabs == .vertical
                 ) {
                     model.choose(.vertical)
                 } icon: {
                     Sign("sidebar.left").font(.system(size: 16)).foregroundStyle(Theme.symbol).frame(width: 24)
                 }
-                SetupChoice(title: "Tabs on top", detail: "More width for the page", isChosen: look.tabs == .horizontal) {
+                SetupChoice(title: say("Tabs on top"), detail: say("More width for the page"), isChosen: look.tabs == .horizontal)
+                {
                     model.choose(.horizontal)
                 } icon: {
                     Sign("menubar.rectangle").font(.system(size: 16)).foregroundStyle(Theme.symbol).frame(width: 24)
@@ -577,7 +584,7 @@ private struct ThemeDots: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Text("Theme").words(13, .medium).foregroundStyle(Theme.ink)
+            Text(say("Theme")).words(13, .medium).foregroundStyle(Theme.ink)
             Spacer(minLength: 8)
             ForEach(ReadyTheme.allCases) { theme in
                 let isChosen = look.look.colors == .ready(theme)
@@ -593,7 +600,7 @@ private struct ThemeDots: View {
             }
         }
         .padding(.leading, 13).padding(.trailing, 8).frame(height: 44)
-        .accessibilityElement(children: .contain).accessibilityLabel("Theme")
+        .accessibilityElement(children: .contain).accessibilityLabel(say("Theme"))
     }
 }
 
@@ -602,15 +609,15 @@ private struct AppearanceRow: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Text("Appearance").words(13, .medium).foregroundStyle(Theme.ink)
+            Text(say("Appearance")).words(13, .medium).foregroundStyle(Theme.ink)
             Spacer(minLength: 8)
-            ChoiceBar("Light or dark", selection: Binding(get: { look.appearance }, set: { look.set($0) })) {
-                ForEach(Appearance.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) }
+            ChoiceBar(say("Light or dark"), selection: Binding(get: { look.appearance }, set: { look.set($0) })) {
+                ForEach(Appearance.allCases, id: \.self) { Text($0.title).tag($0) }
             }
         }
         .padding(.leading, 13).padding(.trailing, 10).frame(height: 44)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Appearance")
+        .accessibilityLabel(say("Appearance"))
     }
 }
 
@@ -619,9 +626,11 @@ private struct ReadyStep: View {
 
     var body: some View {
         StepText(
-            title: "Ready",
-            detail: "Type an address, a few words to search"
-                + (model.shell.ai.isOn(.chat) ? ", or a question for AI" : "")
-                + ". The input shows where Return goes, and Tab changes it.")
+            title: say("Ready"),
+            detail: model.shell.ai.isOn(.chat)
+                ? say(
+                    "Type an address, a few words to search, or a question for AI. The input shows where Return goes, and Tab changes it."
+                )
+                : say("Type an address or a few words to search. The input shows where Return goes, and Tab changes it."))
     }
 }

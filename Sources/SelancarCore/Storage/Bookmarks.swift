@@ -15,7 +15,7 @@ public struct Bookmark: Identifiable, Equatable, Sendable, Codable {
     public var added: Date
 
     public var isFolder: Bool { url == nil }
-    public var displayTitle: String { title.isEmpty ? (url?.shortAddress ?? "Folder") : title }
+    public var displayTitle: String { title.isEmpty ? (url?.shortAddress ?? say("Folder")) : title }
 
     public init(_ title: String, url: URL, added: Date = .now) {
         id = ID()

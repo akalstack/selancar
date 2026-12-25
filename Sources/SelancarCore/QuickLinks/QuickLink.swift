@@ -34,12 +34,12 @@ public struct QuickLink: Hashable, Sendable, Identifiable, Codable {
 
         public var words: String {
             switch self {
-            case .name: "Give it a name."
-            case .word: "The short word is one word of letters, such as order."
-            case .taken: "Another Quick Link has this short word."
-            case .address: "Quick Links work with https addresses only."
-            case .blanks: "Choose one or two parts that change."
-            case .example: "What stands there does not fit its kind."
+            case .name: say("Give it a name.")
+            case .word: say("The short word is one word of letters, such as order.")
+            case .taken: say("Another Quick Link has this short word.")
+            case .address: say("Quick Links work with https addresses only.")
+            case .blanks: say("Choose one or two parts that change.")
+            case .example: say("What stands there does not fit its kind.")
             }
         }
     }

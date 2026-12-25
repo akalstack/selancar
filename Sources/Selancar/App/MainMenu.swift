@@ -31,32 +31,33 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         let main = NSMenu()
         add("Selancar", to: main) { menu in
             menu.addItem(
-                withTitle: "About Selancar", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+                withTitle: say("About Selancar"), action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+                keyEquivalent: "")
             if shell.isAvailable(.checkUpdates) { command(.checkUpdates, in: menu) }
             menu.addItem(.separator())
-            command(.settings, "Settings…", in: menu)
-            command(.setup, "Show Setup Again…", in: menu)
+            command(.settings, say("Settings…"), in: menu)
+            command(.setup, say("Show Setup Again…"), in: menu)
             command(.importData, in: menu)
             command(.clearData, in: menu)
             menu.addItem(.separator())
-            menu.addItem(withTitle: "Hide Selancar", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+            menu.addItem(withTitle: say("Hide Selancar"), action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
             let others = menu.addItem(
-                withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
+                withTitle: say("Hide Others"), action: #selector(NSApplication.hideOtherApplications(_:)), keyEquivalent: "h")
             others.keyEquivalentModifierMask = [.command, .option]
             menu.addItem(.separator())
-            item("Quit Selancar", "q", in: menu) { [weak center] _ in
+            item(say("Quit Selancar"), "q", in: menu) { [weak center] _ in
                 if let center { center.quit() } else { NSApp.terminate(nil) }
             }
             // With the Option key, as in other apps that go on in the menu bar.
             if let center {
-                let completely = item("Quit Completely", "q", [.command, .option], in: menu) { _ in center.background.end() }
+                let completely = item(say("Quit Completely"), "q", [.command, .option], in: menu) { _ in center.background.end() }
                 completely.isAlternate = true
             }
         }
-        add("File", to: main) { menu in
+        add(say("File"), to: main) { menu in
             for name in [BrowserCommand.newTab, .newWindow, .newPrivateWindow] { command(name, in: menu) }
             if let center, center.hasSeveralProfiles {
-                let profiles = NSMenu(title: "Profiles")
+                let profiles = NSMenu(title: say("Profiles"))
                 for (index, profile) in center.profiles.all.enumerated() {
                     let entry =
                         BrowserCommand.profiles.indices.contains(index)
@@ -65,7 +66,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                     entry.title = profile.displayName
                     entry.state = !shell.space.isPrivate && profile.id == shell.space.profile.id ? .on : .off
                 }
-                menu.addItem(withTitle: "Switch Profile", action: nil, keyEquivalent: "").submenu = profiles
+                menu.addItem(withTitle: say("Switch Profile"), action: nil, keyEquivalent: "").submenu = profiles
             }
             menu.addItem(.separator())
             for name in [BrowserCommand.openAddress, .openCommands] { command(name, in: menu) }
@@ -76,14 +77,14 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             command(.takePicture, in: menu)
             command(.printPage, in: menu)
         }
-        add("Edit", to: main) { menu in
-            menu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
-            menu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        add(say("Edit"), to: main) { menu in
+            menu.addItem(withTitle: say("Undo"), action: Selector(("undo:")), keyEquivalent: "z")
+            menu.addItem(withTitle: say("Redo"), action: Selector(("redo:")), keyEquivalent: "Z")
             menu.addItem(.separator())
-            menu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-            menu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-            menu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-            menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+            menu.addItem(withTitle: say("Cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+            menu.addItem(withTitle: say("Copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+            menu.addItem(withTitle: say("Paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+            menu.addItem(withTitle: say("Select All"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
             menu.addItem(.separator())
             command(.copyAddress, in: menu)
             command(.makeQuickLink, in: menu)
@@ -91,7 +92,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             for name in [BrowserCommand.find, .findNext, .findPrevious] { command(name, in: menu) }
         }
-        add("View", to: main) { menu in
+        add(say("View"), to: main) { menu in
             for name in [
                 BrowserCommand.readerView, .translatePage, .toggleSidebar, .switchSidebarSide, .widenSidebar, .narrowSidebar,
                 .toggleTabLayout,
@@ -108,10 +109,10 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             command(.customize, in: menu)
             command(.standardLook, in: menu)
-            item("Slow Motion", "m", [.command, .option], in: menu) { $0.motion.isSlow.toggle() }
+            item(say("Slow Motion"), "m", [.command, .option], in: menu) { $0.motion.isSlow.toggle() }
             command(.toggleFullScreen, in: menu)
         }
-        add("Library", to: main) { menu in
+        add(say("Library"), to: main) { menu in
             command(.toggleBookmark, in: menu)
             menu.addItem(.separator())
             for name in [BrowserCommand.showBookmarks, .showHistory, .showDownloads] { command(name, in: menu) }
@@ -119,10 +120,10 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             if shell.gallerySkills != nil { command(.showGallery, in: menu) }
             menu.addItem(.separator())
             command(.showSite, in: menu)
-            command(.clearSiteData, "Clear Data of This Site…", in: menu)
+            command(.clearSiteData, say("Clear Data of This Site…"), in: menu)
         }
         if shell.ai.isOn(.chat) {
-            add("Chat", to: main) { menu in
+            add(say("Chat"), to: main) { menu in
                 for name in [BrowserCommand.toggleAssistant, .showTasks, .toggleFullChat, .newChat, .stopAnswer] {
                     command(name, in: menu)
                 }
@@ -139,12 +140,12 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
                     for name in [BrowserCommand.showSkills, .newSkill, .skillFromChat] { command(name, in: menu) }
                 }
                 menu.addItem(.separator())
-                let recent = NSMenu(title: "Recent Chats")
+                let recent = NSMenu(title: say("Recent Chats"))
                 recent.delegate = self
-                menu.addItem(withTitle: "Recent Chats", action: nil, keyEquivalent: "").submenu = recent
+                menu.addItem(withTitle: say("Recent Chats"), action: nil, keyEquivalent: "").submenu = recent
             }
         }
-        add("Tabs", to: main) { menu in
+        add(say("Tabs"), to: main) { menu in
             for name in [BrowserCommand.nextTab, .previousTab, .focusTabs] { command(name, in: menu) }
             menu.addItem(.separator())
             for name in [BrowserCommand.togglePin, .toggleApp, .moveTabUp, .moveTabDown] { command(name, in: menu) }
@@ -157,19 +158,21 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             for name in [BrowserCommand.sleepTab, .sleepOtherTabs] { command(name, in: menu) }
             menu.addItem(.separator())
             for number in 1...9 {
-                item(number == 9 ? "Last Tab" : "Tab \(number)", "\(number)", in: menu) { $0.store.select(shortcut: number) }
+                item(number == 9 ? say("Last Tab") : say("Tab \(number)"), "\(number)", in: menu) {
+                    $0.store.select(shortcut: number)
+                }
             }
         }
-        add("Split", to: main) { menu in
+        add(say("Split"), to: main) { menu in
             for name in [BrowserCommand.splitView, .separatePages] { command(name, in: menu) }
             menu.addItem(.separator())
             for name in [BrowserCommand.movePageLeft, .movePageRight, .movePageUp, .movePageDown] { command(name, in: menu) }
             menu.addItem(.separator())
             for name in [BrowserCommand.widenPage, .narrowPage, .equalPages] { command(name, in: menu) }
         }
-        add("Window", to: main) { menu in
-            menu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
-            menu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
+        add(say("Window"), to: main) { menu in
+            menu.addItem(withTitle: say("Minimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent: "m")
+            menu.addItem(withTitle: say("Zoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent: "")
             NSApp.windowsMenu = menu
         }
         return main
@@ -244,7 +247,7 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
         menu.removeAllItems()
         let chats = shell.chats?.recentChats ?? []
         for chat in chats.prefix(20) { item(chat.title, "", in: menu) { $0.openChat(chat.id, from: .pointer) } }
-        if chats.isEmpty { menu.addItem(withTitle: "None Yet", action: nil, keyEquivalent: "") }
+        if chats.isEmpty { menu.addItem(withTitle: say("None Yet"), action: nil, keyEquivalent: "") }
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {

@@ -113,7 +113,9 @@ private struct Words: ViewModifier {
         content.font(
             style.font == .system
                 ? .system(size: size, weight: weight)
-                : Font(Typeface.font(size, weight.forAppKit, in: style.font) as CTFont))
+                : Font(Typeface.font(size, weight.forAppKit, in: style.font) as CTFont)
+        )
+        .modifier(CutOffMeter())
     }
 }
 

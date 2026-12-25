@@ -99,10 +99,10 @@ nonisolated enum AIList {
     ///
     /// Where there is a key too, it begins with who pays.
     static func usage(of source: AISource, now: Date = .now) -> String? {
-        if source.isByKey { return "API key" }
+        if source.isByKey { return say("API key") }
         let used = planUsage(of: source, now: now)
         guard source.hasKey == true else { return used }
-        return ["Plan", used].compactMap { $0 }.joined(separator: " · ")
+        return [say("Plan"), used].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// The one line of an AI app in Settings.
@@ -144,27 +144,27 @@ nonisolated enum AIList {
     }
 
     static func line(of source: AISource?, keyEnd: String?, isLooking: Bool) -> String {
-        guard let source else { return isLooking ? "Looking…" : "Not looked for yet" }
-        if source.isOff { return "Off" }
+        guard let source else { return isLooking ? say("Looking…") : say("Not looked for yet") }
+        if source.isOff { return say("Off") }
         if !source.isReady {
-            guard let problem = source.problem else { return isLooking ? "Looking…" : "Not ready" }
-            if source.trouble == .notAvailable { return "Not available yet. \(problem)" }
-            return source.isMissing && source.trouble == nil ? "Not on this Mac" : problem
+            guard let problem = source.problem else { return isLooking ? say("Looking…") : say("Not ready") }
+            if source.trouble == .notAvailable { return say("Not available yet. \(problem)") }
+            return source.isMissing && source.trouble == nil ? say("Not on this Mac") : problem
         }
-        if source.isByKey { return ["API key", keyEnd.map(ending)].compactMap { $0 }.joined(separator: " ") }
-        guard source.provider != .openCode else { return "With the sign-ins you made in OpenCode" }
+        if source.isByKey { return [say("API key"), keyEnd.map(ending)].compactMap { $0 }.joined(separator: " ") }
+        guard source.provider != .openCode else { return say("With the sign-ins you made in OpenCode") }
         let used = planUsage(of: source)
-        return used.map { "Your \(source.provider.title) plan · \($0)" } ?? "Your \(source.provider.title) sign-in"
+        return used.map { say("Your \(source.provider.title) plan · \($0)") } ?? say("Your \(source.provider.title) sign-in")
     }
 
     /// Only the end of a key is ever shown.
-    static func ending(_ keyEnd: String) -> String { keyEnd.isEmpty ? "" : "ending in \(keyEnd)" }
+    static func ending(_ keyEnd: String) -> String { keyEnd.isEmpty ? "" : say("ending in \(keyEnd)") }
 
     private static func planUsage(of source: AISource, now: Date = .now) -> String? {
         if source.isUsedUp {
             let next =
                 source.usage.filter { $0.percent >= 99 }.compactMap(\.resetsAt).max() ?? source.usage.compactMap(\.resetsAt).min()
-            return next.map { "Used up until \(when($0, now: now))" } ?? "Plan used up"
+            return next.map { say("Used up until \(when($0, now: now))") } ?? say("Plan used up")
         }
         guard !source.usage.isEmpty else { return source.place }
         return source.usage.prefix(2).map { "\($0.name) \(Int($0.percent.rounded()))%" }.joined(separator: ", ") + " used"
@@ -201,29 +201,29 @@ enum Permission: CaseIterable {
 
     var title: String {
         switch self {
-        case .readOnly: "Read only"
-        case .askBeforeActing: "Ask before acting"
-        case .auto: "Auto"
-        case .fullAccess: "Full access for this task"
+        case .readOnly: say("Read only")
+        case .askBeforeActing: say("Ask before acting")
+        case .auto: say("Auto")
+        case .fullAccess: say("Full access for this task")
         }
     }
 
     /// On the button there is room for one or two words.
     var short: String {
         switch self {
-        case .readOnly: "Read only"
-        case .askBeforeActing: "Ask first"
-        case .auto: "Auto"
-        case .fullAccess: "Full access"
+        case .readOnly: say("Read only")
+        case .askBeforeActing: say("Ask first")
+        case .auto: say("Auto")
+        case .fullAccess: say("Full access")
         }
     }
 
     var summary: String {
         switch self {
-        case .readOnly: "Reads the tabs you share. Cannot open, click or type"
-        case .askBeforeActing: "Opens and reads pages. Asks once for each site before it clicks or types"
-        case .auto: "Also clicks and types. Asks before it buys, sends, deletes and the like"
-        case .fullAccess: "Also the important steps, only on sites you choose"
+        case .readOnly: say("Reads the tabs you share. Cannot open, click or type")
+        case .askBeforeActing: say("Opens and reads pages. Asks once for each site before it clicks or types")
+        case .auto: say("Also clicks and types. Asks before it buys, sends, deletes and the like")
+        case .fullAccess: say("Also the important steps, only on sites you choose")
         }
     }
 
@@ -255,12 +255,12 @@ enum Addition: CaseIterable {
 
     var title: String {
         switch self {
-        case .files: "Files…"
-        case .picture: "Picture of this page"
-        case .tabs: "Tabs…"
-        case .skills: "Skills…"
-        case .connectors: "Connectors…"
-        case .notes: "Notes folder…"
+        case .files: say("Files…")
+        case .picture: say("Picture of this page")
+        case .tabs: say("Tabs…")
+        case .skills: say("Skills…")
+        case .connectors: say("Connectors…")
+        case .notes: say("Notes folder…")
         }
     }
 

@@ -13,10 +13,12 @@ let package = Package(
     // The AI core in Rust. scripts/core.sh builds it, and every make command runs that first.
     dependencies: [.package(path: "core/SelancarAI")],
     targets: [
+        // The language of the app. Every other part speaks through it.
+        .target(name: "SelancarLanguage"),
         // Tabs, addresses, commands and layout maths. No AppKit, no SwiftUI.
-        .target(name: "SelancarCore"),
+        .target(name: "SelancarCore", dependencies: ["SelancarLanguage"]),
         // What the shell needs from a web engine. No engine types.
-        .target(name: "SelancarEngine", swiftSettings: mainActorByDefault),
+        .target(name: "SelancarEngine", dependencies: ["SelancarLanguage"], swiftSettings: mainActorByDefault),
         // For working on the interface without a Chromium build. The only target allowed to import WebKit.
         .target(name: "SelancarWebKit", dependencies: ["SelancarEngine"], swiftSettings: mainActorByDefault),
         // What the shell needs from an AI, and the pretend one that stands in until Stage 2.
@@ -44,7 +46,7 @@ let package = Package(
             checksum: "f5328479d1cc4474e22ee872b4bba05f1db736490aedf9edfa50cf07f98a6c15"),
         // Development tool: records a window and the time of every frame. Not part of the app.
         .executableTarget(name: "FrameMeter", path: "Tools/FrameMeter"),
-        .testTarget(name: "SelancarCoreTests", dependencies: ["SelancarCore"]),
+        .testTarget(name: "SelancarCoreTests", dependencies: ["SelancarCore", "SelancarLanguage"]),
         // Opens the real window with a fake engine and goes through the interface.
         .testTarget(
             name: "SelancarTests",

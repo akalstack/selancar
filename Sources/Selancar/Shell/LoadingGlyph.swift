@@ -35,7 +35,7 @@ struct LoadingGlyph: View {
             try? await Task.sleep(for: .seconds(RingView.leaving))
             if !Task.isCancelled { isRingHere = false }
         }
-        .accessibilityLabel(isLoading ? "Loading" : "")
+        .accessibilityLabel(isLoading ? say("Loading") : "")
     }
 
     @ViewBuilder private var iconView: some View {

@@ -54,7 +54,7 @@ final class LargeDiagramModel {
         // AI knows the newest one. Another has to be told.
         let text =
             index == versions.count - 1
-            ? "Change the diagram: \(wish)" : "Change this diagram: \(wish)\n\n```mermaid\n\(now.source)\n```"
+            ? say("Change the diagram: \(wish)") : "Change this diagram: \(wish)\n\n```mermaid\n\(now.source)\n```"
         _ = chats.ask(Question(text: text), of: chat, from: shell)
         watch(model)
     }
@@ -80,17 +80,17 @@ final class LargeDiagramModel {
                 let source = code.lines.joined(separator: "\n")
                 guard case .success(let diagram) = DiagramShelf.shared.diagram(source) else { continue }
                 isChanging = false
-                guard source != now.source else { return status = "Nothing changed" }
+                guard source != now.source else { return status = say("Nothing changed") }
                 versions = Array(versions[...index]) + [Version(source: source, diagram: diagram)]
                 index += 1
-                shell.announce("The diagram has changed. \(diagram.summary)")
+                shell.announce(say("The diagram has changed. \(diagram.summary)"))
                 return changed()
             }
         }
         // The question itself is there at once, and AI begins a moment later.
         if !model.isRunning, new.contains(where: { !$0.isFromPerson }) {
             isChanging = false
-            status = "AI answered in the chat"
+            status = say("AI answered in the chat")
         }
     }
 }
@@ -285,7 +285,17 @@ final class LargeDiagramView: NSView {
         return Clipboard.take(item)
     }
 
-    enum Kind: String, CaseIterable { case png = "Picture", svg = "SVG", pdf = "PDF" }
+    enum Kind: CaseIterable {
+        case png, svg, pdf
+
+        var title: String {
+            switch self {
+            case .png: say("Save as Picture")
+            case .svg: say("Save as SVG")
+            case .pdf: say("Save as PDF")
+            }
+        }
+    }
 
     private func save(_ kind: Kind) {
         let data: Data? =
@@ -295,7 +305,7 @@ final class LargeDiagramView: NSView {
             case .pdf: painter.pdf(effectiveAppearance)
             }
         guard let data else { return }
-        shell.saveDrawing(data, as: model.now.diagram.title ?? "Diagram", ending: "\(kind)")
+        shell.saveDrawing(data, as: model.now.diagram.title ?? say("Diagram"), ending: "\(kind)")
     }
 
     // MARK: Keys and clicks
@@ -367,34 +377,36 @@ private struct LargeDiagramBar: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            Text(model.now.diagram.title ?? "Diagram").words(13, .semibold).foregroundStyle(Theme.ink)
+            Text(model.now.diagram.title ?? say("Diagram")).words(13, .semibold).foregroundStyle(Theme.ink)
                 .lineLimit(1).padding(.leading, 8)
             Spacer(minLength: 12)
             if model.versions.count > 1 {
-                IconButton(symbol: "arrow.uturn.backward", label: "Undo", keys: "⌘Z", action: model.undo).disabled(!model.canUndo)
-                IconButton(symbol: "arrow.uturn.forward", label: "Redo", keys: "⇧⌘Z", action: model.redo).disabled(!model.canRedo)
+                IconButton(symbol: "arrow.uturn.backward", label: say("Undo"), keys: "⌘Z", action: model.undo).disabled(
+                    !model.canUndo)
+                IconButton(symbol: "arrow.uturn.forward", label: say("Redo"), keys: "⇧⌘Z", action: model.redo).disabled(
+                    !model.canRedo)
             }
             if !model.showsText {
-                IconButton(symbol: "minus.magnifyingglass", label: "Smaller", keys: "−") { zoom(0.8) }
+                IconButton(symbol: "minus.magnifyingglass", label: say("Smaller"), keys: "−") { zoom(0.8) }
                 Button(action: fit) {
                     Text("\(Int((model.zoom * 100).rounded())) %").words(12).monospacedDigit()
                         .foregroundStyle(Theme.quiet).frame(width: 46, height: 28).contentShape(Rectangle())
                 }
-                .buttonStyle(PressStyle(scale: 0.96)).hoverLabel("Show all of it", keys: "0")
-                IconButton(symbol: "plus.magnifyingglass", label: "Larger", keys: "+") { zoom(1.25) }
+                .buttonStyle(PressStyle(scale: 0.96)).hoverLabel(say("Show all of it"), keys: "0")
+                IconButton(symbol: "plus.magnifyingglass", label: say("Larger"), keys: "+") { zoom(1.25) }
             }
             IconButton(
                 symbol: model.showsText ? "point.3.connected.trianglepath.dotted" : "text.alignleft",
-                label: model.showsText ? "Show the diagram" : "Show its text", action: showText)
-            CopyButton(label: "Copy as a picture", copy: copy)
+                label: model.showsText ? say("Show the diagram") : say("Show its text"), action: showText)
+            CopyButton(label: say("Copy as a picture"), copy: copy)
             Menu {
-                ForEach(LargeDiagramView.Kind.allCases, id: \.self) { kind in Button("Save as \(kind.rawValue)") { save(kind) } }
+                ForEach(LargeDiagramView.Kind.allCases, id: \.self) { kind in Button(kind.title) { save(kind) } }
             } label: {
                 Sign("square.and.arrow.down").font(.system(size: 13, weight: .medium))
             }
-            .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 30, height: 30).hoverLabel("Save")
-            .accessibilityLabel("Save")
-            IconButton(symbol: "xmark", label: "Close", keys: "esc", action: close)
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).frame(width: 30, height: 30).hoverLabel(say("Save"))
+            .accessibilityLabel(say("Save"))
+            IconButton(symbol: "xmark", label: say("Close"), keys: "esc", action: close)
         }
         .padding(.horizontal, 10).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -405,16 +417,16 @@ private struct LargeDiagramFoot: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            TextField("Change it, for example: make the second step red", text: $model.draft)
+            TextField(say("Change it, for example: make the second step red"), text: $model.draft)
                 .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).onSubmit(model.change)
-                .accessibilityLabel("What to change in the diagram")
+                .accessibilityLabel(say("What to change in the diagram"))
                 .padding(.horizontal, 12).frame(height: 36)
                 .background(Rounded(10).fill(Theme.field))
             if model.isChanging || model.status != nil {
-                Text(model.isChanging ? "Changing the diagram" : model.status ?? "").words(12)
+                Text(model.isChanging ? say("Changing the diagram") : model.status ?? "").words(12)
                     .foregroundStyle(Theme.quiet).lineLimit(1).fixedSize()
             }
-            ChoiceButton(title: "Change", isMain: true, action: model.change)
+            ChoiceButton(title: say("Change"), isMain: true, action: model.change)
                 .disabled(model.isChanging || model.draft.trimmingCharacters(in: .whitespaces).isEmpty)
                 .opacity(model.isChanging || model.draft.isEmpty ? 0.5 : 1)
         }
@@ -427,9 +439,9 @@ extension ShellModel {
         let downloads = space.downloads
         Task {
             guard let saved = await downloads.keep(data, as: "\(name).\(ending)") else {
-                return notify(Notice(text: "The Downloads folder cannot be written to"))
+                return notify(Notice(text: say("The Downloads folder cannot be written to")))
             }
-            notify(Notice(text: "Saved \(saved.name)", action: ("Show", { downloads.show(saved) })))
+            notify(Notice(text: say("Saved \(saved.name)"), action: (say("Show"), { downloads.show(saved) })))
         }
     }
 

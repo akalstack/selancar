@@ -140,7 +140,7 @@ extension ShellModel {
             skills.set(skill.id, isOn: isOn, in: profile.id)
         } else if isOn, await !skills.addForPackage(id) {
             space.packages.change { $0.didNotAdd(part, to: package.id) }
-            notify(Notice(text: skills.problem ?? "It could not be added"))
+            notify(Notice(text: skills.problem ?? say("It could not be added")))
         }
     }
 
@@ -160,7 +160,7 @@ extension ShellModel {
                 skills.set(skill.id, isOn: true, in: profile.id)
             } else if await !skills.addForPackage(id) {
                 space.packages.change { $0.didNotAdd(.skill(id), to: package.id) }
-                notify(Notice(text: skills.problem ?? "A skill could not be added"))
+                notify(Notice(text: skills.problem ?? say("A skill could not be added")))
             }
         }
         await signInOneByOne(package)
@@ -223,15 +223,17 @@ extension ShellModel {
             case .connector(let id): if let connector = connector(ofGallery: id) { center?.connectors.remove(connector.id) }
             }
         }
-        notify(Notice(text: "\(package.title) removed"))
+        notify(Notice(text: say("\(package.title) removed")))
     }
 
     /// What goes and what stays, before the person says yes.
     func wordsForRemoving(_ package: Package) -> String {
         let gone = space.packages.shelf.goes(with: package.id).count
         return gone == 0
-            ? "Its skills and connectors stay, because you had them before or use them elsewhere."
-            : "\(gone == 1 ? "1 part goes" : "\(gone) parts go") with it. What you had before stays, and so does what another package uses."
+            ? say("Its skills and connectors stay, because you had them before or use them elsewhere.")
+            : say(
+                gone, "1 part goes with it. What you had before stays, and so does what another package uses.",
+                "\(gone) parts go with it. What you had before stays, and so does what another package uses.")
     }
 }
 

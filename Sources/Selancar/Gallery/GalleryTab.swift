@@ -40,7 +40,7 @@ final class GalleryTab: OwnTab {
     let model = GalleryModel()
 
     init(in shell: ShellModel) {
-        super.init(title: "Gallery")
+        super.init(title: say("Gallery"))
         model.show = { [unowned self] in go(to: $0.url) }
         move(to: shell)
     }

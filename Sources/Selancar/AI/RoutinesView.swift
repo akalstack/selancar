@@ -13,8 +13,8 @@ struct RoutinesView: View {
             } else {
                 EmptyState(
                     symbol: BrowserCommand.showRoutines.symbol,
-                    text: "Routines are off. You can turn them on in Settings, under AI."
-                ) { Button("Open Settings") { shell.openSettings(.ai) } }
+                    text: say("Routines are off. You can turn them on in Settings, under AI.")
+                ) { Button(say("Open Settings")) { shell.openSettings(.ai) } }
             }
         }
         .frame(minWidth: 620, idealWidth: 780, maxWidth: .infinity, minHeight: 420, idealHeight: 600, maxHeight: .infinity)
@@ -59,20 +59,22 @@ private struct RoutinesPage: View {
 
     private var empty: some View {
         EmptyState(
-            symbol: BrowserCommand.showRoutines.symbol, title: "No routine yet",
+            symbol: BrowserCommand.showRoutines.symbol, title: say("No routine yet"),
             text:
-                "A routine lets AI do a task again: when you click it, at set times, or when a page changes. It only opens the sites you choose. Buying, sending, posting and deleting always wait for you."
-        ) { Button("New Routine…") { shell.makeRoutine(from: "") }.buttonStyle(.main) }
+                say(
+                    "A routine lets AI do a task again: when you click it, at set times, or when a page changes. It only opens the sites you choose. Buying, sending, posting and deleting always wait for you."
+                )
+        ) { Button(say("New Routine…")) { shell.makeRoutine(from: "") }.buttonStyle(.main) }
     }
 
     private var list: some View {
         VStack(spacing: 0) {
             if routines.arePaused {
                 HStack(spacing: 8) {
-                    Text("Routines are paused").words(12).foregroundStyle(Theme.quiet)
+                    Text(say("Routines are paused")).words(12).foregroundStyle(Theme.quiet)
                     Spacer(minLength: 0)
-                    Button("Resume") { withAnimation(motion.fade) { routines.resume() } }
-                        .accessibilityHint("Routines run by themselves again")
+                    Button(say("Resume")) { withAnimation(motion.fade) { routines.resume() } }
+                        .accessibilityHint(say("Routines run by themselves again"))
                 }
                 .padding(.leading, 9).padding(.bottom, 8)
                 .transition(.opacity)
@@ -87,7 +89,7 @@ private struct RoutinesPage: View {
                 }
                 .padding(.bottom, 8)
             }
-            SideListButton(title: "New Routine…", symbol: "plus", isChosen: false) { shell.makeRoutine(from: "") }
+            SideListButton(title: say("New Routine…"), symbol: "plus", isChosen: false) { shell.makeRoutine(from: "") }
         }
     }
 }
@@ -168,7 +170,7 @@ private struct RoutineDetails: View {
                 if plan.skill != nil {
                     let skill = routines.skill(of: plan)
                     Label {
-                        Text(skill?.skill.title ?? "A skill that was removed")
+                        Text(skill?.skill.title ?? say("A skill that was removed"))
                     } icon: {
                         SkillIcon(sites: skill?.skill.sites ?? [], id: skill?.galleryID ?? "", size: 15, color: Theme.accent)
                     }
@@ -185,10 +187,10 @@ private struct RoutineDetails: View {
             .frame(maxWidth: 680, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .confirmationDialog("Remove “\(plan.title)”?", isPresented: $isRemoving) {
-            Button("Remove", role: .destructive) { routines.remove(id) }
+        .confirmationDialog(say("Remove “\(plan.title)”?"), isPresented: $isRemoving) {
+            Button(say("Remove"), role: .destructive) { routines.remove(id) }
         } message: {
-            Text("Its past runs are deleted too.")
+            Text(say("Its past runs are deleted too."))
         }
     }
 
@@ -197,8 +199,8 @@ private struct RoutineDetails: View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 Text(plan.title).words(20, .semibold).foregroundStyle(Theme.ink).lineLimit(2)
                 Spacer(minLength: 8)
-                SwitchButton(title: "Runs by itself", isOn: info.routine.on) { routines.set(id, isOn: $0) }
-                    .help(info.routine.on ? "Turn off" : "Turn on")
+                SwitchButton(title: say("Runs by itself"), isOn: info.routine.on) { routines.set(id, isOn: $0) }
+                    .help(info.routine.on ? say("Turn off") : say("Turn on"))
             }
             // One line for everything it does, that changes in place.
             let needsAnswer = shell.waitsForAnswer(info), problem = routines.problem.flatMap { $0.id == id ? $0.text : nil }
@@ -215,24 +217,24 @@ private struct RoutineDetails: View {
                 } label: {
                     // As wide as the longer word, so the others stay where they are.
                     ZStack {
-                        Text("Run Now").opacity(isOpen ? 0 : 1).accessibilityHidden(isOpen)
-                        Text("Stop").opacity(isOpen ? 1 : 0).accessibilityHidden(!isOpen)
+                        Text(say("Run Now")).opacity(isOpen ? 0 : 1).accessibilityHidden(isOpen)
+                        Text(say("Stop")).opacity(isOpen ? 1 : 0).accessibilityHidden(!isOpen)
                     }
                 }
                 if needsAnswer, let chat = info.runs.first(where: { $0.state == .running })?.chat {
-                    Button("Answer") { shell.openRun(chat) }.buttonStyle(.main).keyboardShortcut(.defaultAction)
+                    Button(say("Answer")) { shell.openRun(chat) }.buttonStyle(.main).keyboardShortcut(.defaultAction)
                 }
-                Button("Edit…") { routines.draft = RoutineDraft(routine: id, plan: plan) }
+                Button(say("Edit…")) { routines.draft = RoutineDraft(routine: id, plan: plan) }
                 Spacer(minLength: 0)
                 Menu {
-                    Button("Remove…", role: .destructive) { isRemoving = true }
+                    Button(say("Remove…"), role: .destructive) { isRemoving = true }
                 } label: {
-                    Label("More for this routine", sign: "ellipsis").labelStyle(.iconOnly)
+                    Label(say("More for this routine"), sign: "ellipsis").labelStyle(.iconOnly)
                         .words(12, .semibold).foregroundStyle(Theme.quiet)
                         .frame(width: 26, height: 26).contentShape(Rectangle())
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                .help("More")
+                .help(say("More"))
             }
             .padding(.top, 10)
         }
@@ -240,23 +242,23 @@ private struct RoutineDetails: View {
 
     private var facts: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 10) {
-            fact("Runs", routines.whenWords(plan))
-            if let often = often { fact("How often", often) }
+            fact(say("Runs"), routines.whenWords(plan))
+            if let often = often { fact(say("How often"), often) }
             if !plan.justRemind { more }
         }
     }
 
     @ViewBuilder private var more: some View {
         Group {
-            fact("Sites", plan.sites.isEmpty ? "None" : plan.sites.joined(separator: ", "))
-            fact("May", plan.mayAct ? "Read, press and type there" : "Only read there")
+            fact(say("Sites"), plan.sites.isEmpty ? say("None") : plan.sites.joined(separator: ", "))
+            fact(say("May"), plan.mayAct ? say("Read, press and type there") : say("Only read there"))
             if !plan.connectors.isEmpty {
                 fact(
-                    "Connectors",
-                    plan.connectors.map { routines.name(ofConnector: $0) ?? "One that was removed" }.joined(separator: ", "))
+                    say("Connectors"),
+                    plan.connectors.map { routines.name(ofConnector: $0) ?? say("One that was removed") }.joined(separator: ", "))
             }
-            if plan.notes { fact("Notes", "May read them") }
-            fact("AI", routines.name(of: plan.ai))
+            if plan.notes { fact(say("Notes"), say("May read them")) }
+            fact(say("AI"), routines.name(of: plan.ai))
         }
     }
 
@@ -280,15 +282,17 @@ private struct RoutineDetails: View {
     }
 
     @ViewBuilder private var runList: some View {
-        Text("Past runs").words(15, .semibold).foregroundStyle(Theme.ink)
+        Text(say("Past runs")).words(15, .semibold).foregroundStyle(Theme.ink)
             .accessibilityAddTraits(.isHeader)
         if info.runs.isEmpty {
-            Text("It has not run yet.").words(13).foregroundStyle(Theme.quiet).padding(.top, 8)
+            Text(say("It has not run yet.")).words(13).foregroundStyle(Theme.quiet).padding(.top, 8)
         }
         LazyVStack(spacing: 0) {
             ForEach(info.runs, id: \.id) { run in
-                RunRow(run: run, words: run.state == .running && shell.waitsForAnswer(info) ? "Waits for your answer" : run.words)
-                {
+                RunRow(
+                    run: run,
+                    words: run.state == .running && shell.waitsForAnswer(info) ? say("Waits for your answer") : run.words
+                ) {
                     if let chat = run.chat { shell.openRun(chat) }
                 }
             }
@@ -330,7 +334,7 @@ private struct RunRow: View {
         .disabled(run.chat == nil)
         .onHover { isHovering = $0 }
         .accessibilityElement(children: .combine)
-        .accessibilityHint(run.chat == nil ? "" : "Shows everything it did")
+        .accessibilityHint(run.chat == nil ? "" : say("Shows everything it did"))
     }
 }
 
@@ -342,19 +346,19 @@ struct RoutineSettings: View {
     var body: some View {
         Section {
             LabeledContent {
-                Button("Show…") { shell.showRoutines() }
+                Button(say("Show…")) { shell.showRoutines() }
             } label: {
                 let on = routines.all.count { $0.routine.on }
                 Text(
                     routines.all.isEmpty
-                        ? "No routine yet" : routines.all.count == 1 ? "1 routine" : "\(routines.all.count) routines")
+                        ? say("No routine yet") : say(routines.all.count, "1 routine", "\(routines.all.count) routines"))
                 if !routines.all.isEmpty {
-                    Text(on == 1 ? "1 is on" : "\(on) are on").words(12).foregroundStyle(Theme.quiet)
+                    Text(say(on, "1 is on", "\(on) are on")).words(12).foregroundStyle(Theme.quiet)
                 }
             }
             if let background = routines.background { rows(background) }
         } header: {
-            Text("Routines")
+            Text(say("Routines"))
         } footer: {
             Text(routines.background?.loginProblem ?? words).modifier(SettingsFooter())
         }
@@ -366,25 +370,25 @@ struct RoutineSettings: View {
     }
 
     private var words: String {
-        let start = "Both need a routine that runs by itself. "
         let isOn = routines.background.map { $0.keepsRunning || $0.login != .off } ?? false
-        return (isOn ? start : "They run while Selancar is open. ")
-            + "A sleeping Mac is never woken. One that was missed runs once."
+        return isOn
+            ? say("Both need a routine that runs by itself. A sleeping Mac is never woken. One that was missed runs once.")
+            : say("They run while Selancar is open. A sleeping Mac is never woken. One that was missed runs once.")
     }
 
     @ViewBuilder private func rows(_ background: Background) -> some View {
         SwitchRow(
-            title: "Keep routines running after I quit", detail: "Selancar stays as a small icon in the menu bar",
+            title: say("Keep routines running after I quit"), detail: say("Selancar stays as a small icon in the menu bar"),
             isOn: background.keepsRunning
         ) { background.setKeepsRunning($0) }
         SwitchRow(
-            title: "Open at login",
+            title: say("Open at login"),
             detail: background.login == .needsApproval
-                ? "macOS waits for you to allow it" : "Starts only that icon, without a window",
+                ? say("macOS waits for you to allow it") : say("Starts only that icon, without a window"),
             isOn: background.login != .off
         ) { background.setOpensAtLogin($0) }
         if background.login == .needsApproval {
-            LabeledContent("Allow it in System Settings") { Button("Open…") { LoginItem.openSystemSettings() } }
+            LabeledContent(say("Allow it in System Settings")) { Button(say("Open…")) { LoginItem.openSystemSettings() } }
         }
     }
 }

@@ -106,12 +106,12 @@ final class WebKitDownload: NSObject, PageDownload, WKDownloadDelegate {
 
     func cancel() {
         download.cancel { _ in }
-        end("Stopped")
+        end(say("Stopped"))
     }
 
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String) async -> URL? {
         place = await delegate?.download(self, placeFor: suggestedFilename)
-        if place == nil { end("Stopped") } else { watch() }
+        if place == nil { end(say("Stopped")) } else { watch() }
         return place
     }
 
@@ -161,17 +161,18 @@ final class WebKitDownload: NSObject, PageDownload, WKDownloadDelegate {
 enum SignInSheet {
     static func ask(site: String, isRepeated: Bool, in window: NSWindow) async -> (name: String, password: String)? {
         let name = NSTextField(), password = NSSecureTextField()
-        name.placeholderString = "Name"
-        password.placeholderString = "Password"
+        name.placeholderString = say("Name")
+        password.placeholderString = say("Password")
         let fields = NSStackView(views: [name, password])
         fields.orientation = .vertical
         fields.frame = CGRect(x: 0, y: 0, width: 260, height: 56)
         for field in [name, password] { field.widthAnchor.constraint(equalToConstant: 260).isActive = true }
         let alert = NSAlert()
-        alert.messageText = "Sign in to \(site)"
-        alert.informativeText = isRepeated ? "That name or password was not right." : "The site asks for a name and a password."
-        alert.addButton(withTitle: "Sign In")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = say("Sign in to \(site)")
+        alert.informativeText =
+            isRepeated ? say("That name or password was not right.") : say("The site asks for a name and a password.")
+        alert.addButton(withTitle: say("Sign In"))
+        alert.addButton(withTitle: say("Cancel"))
         alert.accessoryView = fields
         alert.window.initialFirstResponder = name
         name.nextKeyView = password

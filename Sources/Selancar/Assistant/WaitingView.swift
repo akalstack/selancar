@@ -38,7 +38,7 @@ struct ChatStatus: View {
                     }
                     .padding(.bottom, Self.gap)
                     .accessibilityElement(children: .contain)
-                    .accessibilityLabel("Messages that wait")
+                    .accessibilityLabel(say("Messages that wait"))
                 }
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
@@ -73,14 +73,14 @@ private struct WaitingHeader: View {
                     .frame(maxHeight: .infinity).contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle(scale: 0.98))
-                .accessibilityValue(chat.isWaitingOpen ? "Open" : "Folded")
+                .accessibilityValue(chat.isWaitingOpen ? say("Open") : say("Folded"))
             } else {
                 words(list)
             }
             Spacer(minLength: 0)
             if list.isPaused {
-                button("Delete all", isMain: false) { shell.deleteWaiting(list.messages.map(\.id)) }
-                button("Send", isMain: true) { shell.sendWaiting() }
+                button(say("Delete all"), isMain: false) { shell.deleteWaiting(list.messages.map(\.id)) }
+                button(say("Send"), isMain: true) { shell.sendWaiting() }
             }
         }
         .padding(.leading, 14).padding(.trailing, 6)
@@ -200,7 +200,7 @@ private struct WaitingRow: View {
                 .background { if let flight { Color.clear.landing(flight, message.text, shell.flights) } }
             if !message.with.isEmpty, !message.text.isEmpty {
                 Sign("paperclip").font(.system(size: 11)).foregroundStyle(Theme.symbol)
-                    .help("With \(message.with.joined(separator: ", "))").accessibilityHidden(true)
+                    .help(say("With \(message.with.joined(separator: ", "))")).accessibilityHidden(true)
             }
             Spacer(minLength: 0)
             if let why {
@@ -208,10 +208,10 @@ private struct WaitingRow: View {
             }
             HStack(spacing: 4) {
                 if chat.isRunning, message.reason == nil {
-                    RowButton(symbol: "arrow.up", label: "Send now") { shell.sendWaitingNow(message.id) }
+                    RowButton(symbol: "arrow.up", label: say("Send now")) { shell.sendWaitingNow(message.id) }
                 }
-                RowButton(symbol: "pencil", label: "Change") { shell.editWaiting(message.id) }.disabled(isChanging)
-                RowButton(symbol: "xmark", label: "Delete") { shell.deleteWaiting([message.id]) }
+                RowButton(symbol: "pencil", label: say("Change")) { shell.editWaiting(message.id) }.disabled(isChanging)
+                RowButton(symbol: "xmark", label: say("Delete")) { shell.deleteWaiting([message.id]) }
             }
         }
         .padding(.leading, 14).padding(.trailing, 10)
@@ -227,8 +227,8 @@ private struct WaitingRow: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(
             [
-                "Waits, \(index + 1) of \(chat.waiting.messages.count)", message.title,
-                message.with.isEmpty || message.text.isEmpty ? nil : "with \(message.with.joined(separator: ", "))", why,
+                say("Waits, \(index + 1) of \(chat.waiting.messages.count)"), message.title,
+                message.with.isEmpty || message.text.isEmpty ? nil : say("with \(message.with.joined(separator: ", "))"), why,
             ]
             .compactMap { $0 }.joined(separator: ", ")
         )
@@ -236,20 +236,20 @@ private struct WaitingRow: View {
     }
 
     private var why: String? {
-        if shell.input?.editing?.id == message.id { return "Being changed" }
+        if shell.input?.editing?.id == message.id { return say("Being changed") }
         return switch message.reason {
-        case .files: "This AI takes files when it is done"
-        case .skill: "A skill starts when AI is done"
+        case .files: say("This AI takes files when it is done")
+        case .skill: say("A skill starts when AI is done")
         case nil: nil
         }
     }
 
     @ViewBuilder private var choices: some View {
         let messages = chat.waiting.messages
-        if message.reason == nil || !chat.isRunning { Button("Send Now") { shell.sendWaitingNow(message.id) } }
-        Button("Change") { shell.editWaiting(message.id) }
-        if index > 0 { Button("Move Up") { shell.moveWaiting(message.id, to: index - 1) } }
-        if index < messages.count - 1 { Button("Move Down") { shell.moveWaiting(message.id, to: index + 1) } }
-        Button("Delete", role: .destructive) { shell.deleteWaiting([message.id]) }
+        if message.reason == nil || !chat.isRunning { Button(say("Send Now")) { shell.sendWaitingNow(message.id) } }
+        Button(say("Change")) { shell.editWaiting(message.id) }
+        if index > 0 { Button(say("Move Up")) { shell.moveWaiting(message.id, to: index - 1) } }
+        if index < messages.count - 1 { Button(say("Move Down")) { shell.moveWaiting(message.id, to: index + 1) } }
+        Button(say("Delete"), role: .destructive) { shell.deleteWaiting([message.id]) }
     }
 }

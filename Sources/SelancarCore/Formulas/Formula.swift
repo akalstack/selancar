@@ -78,40 +78,48 @@ public struct Formula: Equatable, Sendable {
         case .large(let sign, _): spoken[sign] ?? sign
         case .name(let name, _): name
         case .scripts(.large(let sign, _), let below, let above), .scripts(.name(let sign, _), let below, let above):
-            [spoken[sign] ?? sign, below.map { "from \(words($0))" }, above.map { "to \(words($0))" }]
-                .compactMap { $0 }.joined(separator: " ") + " of"
-        case .scripts(let base, let below, let above): words(base) + (below.map { " sub \(words($0))" } ?? "") + power(above)
+            switch (spoken[sign] ?? sign, below.map(words), above.map(words)) {
+            case (let sign, let low?, let high?): say("\(sign) from \(low) to \(high) of")
+            case (let sign, let low?, nil): say("\(sign) from \(low) of")
+            case (let sign, nil, let high?): say("\(sign) to \(high) of")
+            case (let sign, nil, nil): say("\(sign) of")
+            }
+        case .scripts(let base, let below, let above):
+            power(above, of: below.map { say("\(words(base)) sub \(words($0))") } ?? words(base))
         case .fraction(let top, let bottom, let hasLine, _):
             isShort(top) && isShort(bottom)
-                ? "\(words(top)) \(hasLine ? "over" : "choose") \(words(bottom))"
-                : "fraction \(words(top)) over \(words(bottom)) end of fraction"
-        case .root(let part, nil): "square root of \(words(part))" + (isShort(part) ? "" : " end of root")
-        case .root(let part, let degree?): "root \(words(degree)) of \(words(part))" + (isShort(part) ? "" : " end of root")
+                ? hasLine ? say("\(words(top)) over \(words(bottom))") : say("\(words(top)) choose \(words(bottom))")
+                : say("fraction \(words(top)) over \(words(bottom)) end of fraction")
+        case .root(let part, nil):
+            isShort(part) ? say("square root of \(words(part))") : say("square root of \(words(part)) end of root")
+        case .root(let part, let degree?):
+            isShort(part)
+                ? say("root \(words(degree)) of \(words(part))") : say("root \(words(degree)) of \(words(part)) end of root")
         case .fence(let left, let part, let right): "\(spoken[left] ?? left) \(words(part)) \(spoken[right] ?? right)"
         case .bracket(let sign, _, _), .middle(let sign): spoken[sign] ?? sign
         case .grid(let rows, let grid):
-            (grid == .matrix || grid == .small ? "matrix with \(rows.count) rows: " : "")
+            (grid == .matrix || grid == .small ? say("matrix with \(rows.count) rows:") + " " : "")
                 + rows.map { $0.map(words).joined(separator: ", ") }.joined(separator: "; ")
         case .accent(let part, let sign, _), .line(let part, let sign, _): "\(words(part)) \(spoken[sign] ?? "")"
         case .stack(let part, let above, let below):
-            [words(part), above.map { "with \(words($0)) above" }, below.map { "with \(words($0)) below" }]
+            [words(part), above.map { say("with \(words($0)) above") }, below.map { say("with \(words($0)) below") }]
                 .compactMap { $0 }.joined(separator: " ")
         case .arrow(let sign, let above, let below):
-            [spoken[sign] ?? "arrow", above.map(words), below.map(words)].compactMap { $0 }.joined(separator: " ")
+            [spoken[sign] ?? say("arrow"), above.map(words), below.map(words)].compactMap { $0 }.joined(separator: " ")
         case .space: " "
         case .sized(let part, _), .boxed(let part): words(part)
-        case .struck(let part): "crossed out \(words(part))"
+        case .struck(let part): say("crossed out \(words(part))")
         }
     }
 
-    private static func power(_ part: Part?) -> String {
-        guard let part else { return "" }
+    private static func power(_ part: Part?, of base: String) -> String {
+        guard let part else { return base }
         let text = words(part).trimmingCharacters(in: .whitespaces)
         switch text {
-        case "2": return " squared"
-        case "3": return " cubed"
-        case "prime", "prime prime", "degrees": return " \(text)"
-        default: return " to the power of \(text)"
+        case "2": return say("\(base) squared")
+        case "3": return say("\(base) cubed")
+        case say("prime"), "\(say("prime")) \(say("prime"))", say("degrees"): return "\(base) \(text)"
+        default: return say("\(base) to the power of \(text)")
         }
     }
 
@@ -125,16 +133,26 @@ public struct Formula: Equatable, Sendable {
     }
 
     private static let spoken: [String: String] = [
-        "−": "minus", "+": "plus", "=": "equals", "±": "plus or minus", "∓": "minus or plus", "×": "times", "⋅": "times",
-        "÷": "divided by", "/": "over", "≠": "is not", "≤": "is at most", "≥": "is at least", "<": "is less than",
-        ">": "is greater than", "≈": "is about", "≡": "is equivalent to", "∼": "is like", "∝": "is proportional to",
-        "∈": "in", "∉": "not in", "⊂": "is a subset of", "⊆": "is a subset of or equals", "∪": "union",
-        "∩": "intersected with", "∅": "empty set", "∞": "infinity", "→": "to", "↦": "maps to", "⇒": "implies",
-        "⟹": "implies", "⇔": "exactly when", "⟺": "exactly when", "∀": "for all", "∃": "there is", "¬": "not",
-        "∧": "and", "∨": "or", "∂": "partial", "∇": "nabla", "∑": "sum", "∏": "product", "∫": "integral",
-        "∬": "double integral", "∭": "triple integral", "∮": "contour integral", "⋃": "union", "⋂": "intersection",
-        "′": "prime", "∘": "degrees", "…": "and so on", "⋯": "and so on", "(": "(", ")": ")", "|": "bar", "‖": "norm", "": "",
-        "\u{302}": "hat", "\u{303}": "tilde", "\u{304}": "bar", "\u{305}": "bar", "\u{307}": "dot", "\u{308}": "double dot",
-        "\u{20D7}": "vector", "\u{332}": "underlined", "⏞": "", "⏟": "",
+        "−": say("minus"), "+": say("plus"), "=": say("equals"), "±": say("plus or minus"), "∓": say("minus or plus"),
+        "×": say("times"), "⋅": say("times"),
+        "÷": say("divided by"), "/": say("over", meaning: "divided by"), "≠": say("is not"), "≤": say("is at most"),
+        "≥": say("is at least"), "<": say("is less than"),
+        ">": say("is greater than"), "≈": say("is about"), "≡": say("is equivalent to"), "∼": say("is like"),
+        "∝": say("is proportional to"),
+        "∈": say("in", meaning: "is a member of"), "∉": say("not in"), "⊂": say("is a subset of"),
+        "⊆": say("is a subset of or equals"), "∪": say("union"),
+        "∩": say("intersected with"), "∅": say("empty set"), "∞": say("infinity"), "→": say("to", meaning: "goes towards"),
+        "↦": say("maps to"), "⇒": say("implies"),
+        "⟹": say("implies"), "⇔": say("exactly when"), "⟺": say("exactly when"), "∀": say("for all"), "∃": say("there is"),
+        "¬": say("not"),
+        "∧": say("and"), "∨": say("or"), "∂": say("partial"), "∇": say("nabla"), "∑": say("sum"), "∏": say("product"),
+        "∫": say("integral"),
+        "∬": say("double integral"), "∭": say("triple integral"), "∮": say("contour integral"), "⋃": say("union"),
+        "⋂": say("intersection"),
+        "′": say("prime"), "∘": say("degrees"), "…": say("and so on"), "⋯": say("and so on"), "(": "(", ")": ")", "|": say("bar"),
+        "‖": say("norm"), "": "",
+        "\u{302}": say("hat"), "\u{303}": say("tilde"), "\u{304}": say("bar"), "\u{305}": say("bar"), "\u{307}": say("dot"),
+        "\u{308}": say("double dot"),
+        "\u{20D7}": say("vector"), "\u{332}": say("underlined"), "⏞": "", "⏟": "",
     ]
 }

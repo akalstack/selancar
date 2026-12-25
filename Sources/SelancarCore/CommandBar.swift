@@ -129,42 +129,46 @@ public enum CommandBar {
             places[$0.id, default: .max] < places[$1.id, default: .max]
         }
         let tabs = ranked(others, query: query) { [$0.title, $0.url?.siteName ?? ""] }.map { tab in
-            CommandBarItem(action: .switchTo(tab.value.id), title: tab.value.displayTitle, detail: "Switch to tab")
+            CommandBarItem(action: .switchTo(tab.value.id), title: tab.value.displayTitle, detail: say("Switch to tab"))
         }
 
         // Commands, groups to move to and settings are one list, so the best match is on top.
-        let commands = ranked(sources.commands, query: query, used: { sources.usage[$0] }) { [$0.title, $0.words] }.map {
+        let commands = ranked(sources.commands, query: query, used: { sources.usage[$0] }) { $0.names + [$0.words] }.map {
             (
                 score: $0.score,
                 item: CommandBarItem(
                     action: .run($0.value), title: $0.value.title, detail: sources.shortcuts[$0.value]?.label ?? "")
             )
         }
-        let groups = ranked(sources.groups, query: query) { ["Move Tab to “\($0.displayName)”", $0.displayName] }.map {
+        let groups = ranked(sources.groups, query: query) { [say("Move Tab to “\($0.displayName)”"), $0.displayName] }.map {
             (
                 score: $0.score,
                 item: CommandBarItem(
-                    action: .moveToGroup($0.value.id), title: "Move Tab to “\($0.value.displayName)”", detail: "Group")
+                    action: .moveToGroup($0.value.id), title: say("Move Tab to “\($0.value.displayName)”"), detail: say("Group"))
             )
         }
-        let settings = ranked(sources.settings, query: query) { [$0.title, $0.words] }.map {
-            (score: $0.score, item: CommandBarItem(action: .openSettings($0.value), title: $0.value.title, detail: "Settings"))
+        let settings = ranked(sources.settings, query: query) { $0.names + [$0.words] }.map {
+            (
+                score: $0.score,
+                item: CommandBarItem(action: .openSettings($0.value), title: $0.value.title, detail: say("Settings"))
+            )
         }
         let engines =
             asksForEngine(query)
-            ? ranked(sources.engines, query: query) { ["Search engine: \($0.name)"] }.map {
+            ? ranked(sources.engines, query: query) { [say("Search engine: \($0.name)")] }.map {
                 (
                     score: $0.score,
                     item: CommandBarItem(
-                        action: .searchWith($0.value), title: "Search with \($0.value.name)", detail: "Search engine")
+                        action: .searchWith($0.value), title: say("Search with \($0.value.name)"), detail: say("Search engine"))
                 )
             } : []
-        let profiles = ranked(sources.profiles, query: query) { ["Switch to \($0.displayName)", $0.displayName + " profile"] }.map
-        {
+        let profiles = ranked(sources.profiles, query: query) {
+            [say("Switch to \($0.displayName)"), $0.displayName + " profile"]
+        }.map {
             (
                 score: $0.score,
                 item: CommandBarItem(
-                    action: .switchProfile($0.value.id), title: "Switch to \($0.value.displayName)", detail: "Profile")
+                    action: .switchProfile($0.value.id), title: say("Switch to \($0.value.displayName)"), detail: say("Profile"))
             )
         }
         // "/" and a name finds skills alone, as in the input.
@@ -179,14 +183,15 @@ public enum CommandBar {
             return (
                 score: $0.score,
                 item: CommandBarItem(
-                    action: .useSkill($0.value), title: $0.value.title, detail: site.map { "Skill for \($0)" } ?? "Skill")
+                    action: .useSkill($0.value), title: $0.value.title,
+                    detail: site.map { say("Skill for \($0)") } ?? say("Skill"))
             )
         }
         if named != nil { return Array(skills.map(\.item).prefix(limit)) }
-        let macros = ranked(sources.macros, query: query) { [$0.name, "macro run"] }.map {
+        let macros = ranked(sources.macros, query: query) { [$0.name, say(search: "macro run")] }.map {
             (
                 score: $0.score,
-                item: CommandBarItem(action: .runMacro($0.value.id), title: $0.value.name, detail: "Macro")
+                item: CommandBarItem(action: .runMacro($0.value.id), title: $0.value.name, detail: say("Macro"))
             )
         }
         let actions = stableSorted(macros + skills + commands + groups + (query.isEmpty ? [] : settings + engines + profiles)) {
@@ -197,7 +202,7 @@ public enum CommandBar {
         if mode == .commands, query.isEmpty { return beginning((macros + skills).map(\.item), sources) }
 
         let chats = ranked(sources.chats, query: query) { [$0.title] }.map {
-            CommandBarItem(action: .openChat($0.value.id), title: $0.value.title, detail: "Chat")
+            CommandBarItem(action: .openChat($0.value.id), title: $0.value.title, detail: say("Chat"))
         }
 
         // What an open tab shows is listed there, and where Return goes is shown in the input.
@@ -214,7 +219,7 @@ public enum CommandBar {
             .map {
                 CommandBarItem(
                     action: .openPage($0.value.bookmark.url!), title: $0.value.bookmark.displayTitle,
-                    detail: $0.value.folder.isEmpty ? "Bookmark" : "Bookmark in \($0.value.folder)")
+                    detail: $0.value.folder.isEmpty ? say("Bookmark") : say("Bookmark in \($0.value.folder)"))
             }
         var seen = listed.union(sources.bookmarks.compactMap(\.bookmark.url))
         let known = (sources.found + sources.pages).filter { seen.insert($0.url).inserted }
@@ -227,19 +232,20 @@ public enum CommandBar {
 
         let routine =
             sources.offersRoutines && soundsLikeRoutine(query)
-            ? [CommandBarItem(action: .makeRoutine(query), title: "Make a routine of this", detail: "Routine")] : []
+            ? [CommandBarItem(action: .makeRoutine(query), title: say("Make a routine of this"), detail: say("Routine"))] : []
 
         // Where Return goes already is not listed again.
         let entered = destinations.compactMap { if case .link(let match) = $0 { match } else { nil } }
         let links = sources.links.filter { !entered.contains($0) }.prefix(3).map {
-            CommandBarItem(action: .go(.link($0)), title: $0.title, detail: "Quick Link")
+            CommandBarItem(action: .go(.link($0)), title: $0.title, detail: say("Quick Link"))
         }
         let about = sources.questionLink.map {
-            [CommandBarItem(action: .askAbout($0, query), title: "Ask AI about \($0.title)", detail: "Adds the page")]
+            [CommandBarItem(action: .askAbout($0, query), title: say("Ask AI about \($0.title)"), detail: say("Adds the page"))]
         }
         let suggested =
             query.isEmpty
-            ? sources.suggestedLink.map { [CommandBarItem(action: .addQuickLink($0), title: $0.offer, detail: "Add")] } ?? [] : []
+            ? sources.suggestedLink.map { [CommandBarItem(action: .addQuickLink($0), title: $0.offer, detail: say("Add"))] } ?? []
+            : []
 
         switch mode {
         case .commands:
@@ -274,11 +280,11 @@ public enum CommandBar {
             let commands = forPages.filter { known.contains($0) && !often.contains($0) }
             here = Array((skills.prefix(2) + rows(commands)).prefix(4))
         }
-        guard often.isEmpty else { return group("Often used", rows(often)) + group("This page", here) }
+        guard often.isEmpty else { return group(say("Often used"), rows(often)) + group(say("This page"), here) }
         // Nobody used one yet.
         let shown = Set(here.map(\.action))
         let first = forEverybody.filter(known.contains) + sources.commands.filter { !forEverybody.contains($0) }
-        return group("Commands", rows(first.filter { !shown.contains(.run($0)) }.prefix(4))) + group("This page", here)
+        return group(say("Commands"), rows(first.filter { !shown.contains(.run($0)) }.prefix(4))) + group(say("This page"), here)
     }
 
     private static let forEverybody: [BrowserCommand] = [.newTab, .reopenTab, .showHistory, .settings]
@@ -291,14 +297,18 @@ public enum CommandBar {
         let times: Set = [
             "minute", "minutes", "hour", "hours", "day", "days", "week", "weeks", "weekday", "weekdays", "morning", "evening",
             "night", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "month",
+            "menit", "jam", "hari", "minggu", "pagi", "siang", "sore", "malam", "senin", "selasa", "rabu", "kamis", "jumat",
+            "sabtu", "bulan",
         ]
         if !Set(words).isDisjoint(with: ["daily", "hourly", "weekly"]) { return true }
-        if let every = words.firstIndex(where: { $0 == "every" || $0 == "each" }) {
+        if let every = words.firstIndex(where: { ["every", "each", "setiap", "tiap"].contains($0) }) {
             return words[every...].dropFirst().prefix(3).contains(where: times.contains)
         }
-        return !Set(words).isDisjoint(with: ["when", "whenever", "once"])
-            && !Set(words).isDisjoint(with: ["changes", "changed", "appears"])
-            && !Set(words).isDisjoint(with: ["tell", "check", "watch", "notify", "alert", "me"])
+        return !Set(words).isDisjoint(with: ["when", "whenever", "once", "kalau", "jika", "saat", "ketika", "begitu", "bila"])
+            && !Set(words).isDisjoint(with: ["changes", "changed", "appears", "berubah", "muncul", "turun", "naik"])
+            && !Set(words).isDisjoint(with: [
+                "tell", "check", "watch", "notify", "alert", "me", "beritahu", "beri", "kabari", "pantau", "cek", "ingatkan",
+            ])
     }
 
     /// The bookmarks that fit, the best first. There can be thousands, so this runs beside the main thread.
@@ -316,7 +326,9 @@ public enum CommandBar {
     /// "search engine", also while it is typed. Not for every search that has one of these words.
     private static func asksForEngine(_ query: String) -> Bool {
         let query = query.lowercased()
-        return query.count > 3 && ("search engine".hasPrefix(query) || query.contains("engine"))
+        return query.count > 3
+            && (query.contains("engine") || ["search engine", "mesin pencari"].contains { $0.hasPrefix(query) }
+                || query.contains("mesin pencari"))
     }
 
     private static func ranked<T>(

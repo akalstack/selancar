@@ -128,8 +128,8 @@ public enum Unread: Equatable, Sendable {
 
     public var spoken: String {
         switch self {
-        case .count(let count): "\(count) unread"
-        case .some: "Something new"
+        case .count(let count): say("\(count) unread")
+        case .some: say("Something new")
         }
     }
 

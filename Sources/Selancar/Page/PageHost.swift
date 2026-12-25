@@ -370,8 +370,11 @@ private struct PageOverlay: View {
                 TroubleView(
                     failure: failure, isTrying: page.failure == nil,
                     leave: page.canGoBack
-                        ? ("Go Back", { shell.store.goBack(page) })
-                        : (shell.store.peek?.id == id ? "Close" : "Close Tab", { shell.store.close(id, from: .pointer) }),
+                        ? (say("Go Back"), { shell.store.goBack(page) })
+                        : (
+                            shell.store.peek?.id == id ? say("Close") : say("Close Tab"),
+                            { shell.store.close(id, from: .pointer) }
+                        ),
                     openAnyway: { shell.store.openAnyway(id) }, close: { shell.store.close(id, from: .pointer) },
                     proxy: shell.space.proxy.choice.map { ($0.host, { shell.openSettings(.profiles) }) },
                     retry: { shell.store.tryAgain(id) }
@@ -425,6 +428,6 @@ private struct AgentPointer: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("AI is working on this page")
+        .accessibilityLabel(say("AI is working on this page"))
     }
 }

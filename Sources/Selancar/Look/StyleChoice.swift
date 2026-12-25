@@ -18,7 +18,7 @@ struct StyleChoice: View {
                 }
                 OtherFont(chosen: isOther(style.font) ? style.font : nil, choose: choose)
             }
-            ChoiceRow(name: "Icons", all: IconSet.allCases, chosen: style.icons, title: \.name) { icons in
+            ChoiceRow(name: say("Icons"), all: IconSet.allCases, chosen: style.icons, title: \.name) { icons in
                 look.change { $0.style.icons = icons }
             }
             HStack(spacing: 10) {
@@ -28,7 +28,7 @@ struct StyleChoice: View {
                         get: { look.look.style.corners }, set: { value in look.change("corners") { $0.style.setCorners(value) } }),
                     in: LookStyle.cornerRange
                 )
-                .controlSize(.small).accessibilityLabel("Roundness of corners")
+                .controlSize(.small).accessibilityLabel(say("Roundness of corners"))
                 Circle().strokeBorder(Theme.quiet, lineWidth: 1.5).frame(width: 14, height: 14)
             }
         }
@@ -84,8 +84,8 @@ private struct OtherFont: View {
                 Button(font.name) { choose(font) }
             }
         } label: {
-            LetterLabel(font: chosen, name: chosen?.name ?? "Other", isChosen: chosen != nil)
+            LetterLabel(font: chosen, name: chosen?.name ?? say("Other"), isChosen: chosen != nil)
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel("Other font")
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel(say("Other font"))
     }
 }

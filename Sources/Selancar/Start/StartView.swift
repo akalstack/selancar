@@ -23,14 +23,14 @@ struct StartView: View {
             let isTyping = !(shell.tab?.input.isEmpty ?? true)
             ZStack(alignment: .top) {
                 if !tab.showsLogo {
-                    Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel("New Tab")
+                    Color.clear.frame(height: 1).accessibilityElement().accessibilityLabel(say("New Tab"))
                         .accessibilityAddTraits(.isHeader)
                 }
                 if tab.showsLogo {
                     LogoView(motion: shell.view == .start ? .sway : .still)
                         .frame(width: ShellLayout.startLogo, height: ShellLayout.startLogo)
                         .accessibilityElement()
-                        .accessibilityLabel("New Tab")
+                        .accessibilityLabel(say("New Tab"))
                         .accessibilityAddTraits(.isHeader)
                         .offset(y: input.minY - ShellLayout.startGap - ShellLayout.startLogo)
                 }
@@ -38,9 +38,9 @@ struct StartView: View {
                 VStack(spacing: 28) {
                     if shell.space.isPrivate {
                         VStack(spacing: 6) {
-                            Text("Private window").words(15, .semibold).foregroundStyle(Theme.ink)
+                            Text(say("Private window")).words(15, .semibold).foregroundStyle(Theme.ink)
                             Text(
-                                "History, cookies and searches are forgotten when it closes.\nDownloads and bookmarks stay."
+                                say("History, cookies and searches are forgotten when it closes.\nDownloads and bookmarks stay.")
                             )
                             .words(13).foregroundStyle(Theme.quiet).lineSpacing(3).multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -175,7 +175,7 @@ private struct CustomizeButton: View {
     let isOnPicture: Bool
 
     var body: some View {
-        IconButton(symbol: "paintpalette", label: "Customize") { shell.customize(from: .pointer) }
+        IconButton(symbol: "paintpalette", label: say("Customize")) { shell.customize(from: .pointer) }
             .background { if isOnPicture { Circle().fill(Theme.surface.opacity(0.75)).padding(3) } }
     }
 }

@@ -30,7 +30,7 @@ final class LinkPeekView: SurfaceView {
         host.setPlace(.sheet, with: nil)
         panel.setAccessibilityElement(false)
         panel.setAccessibilityRole(.group)
-        panel.setAccessibilityLabel("A look at a link")
+        panel.setAccessibilityLabel(say("A look at a link"))
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -154,8 +154,8 @@ private struct LinkPeekHead: View {
             if shell.peekAsks {
                 Text(ShellModel.peekQuestion).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
                 Spacer(minLength: 8)
-                NoticeButton(title: "Close Anyway", isMain: false) { shell.closePeek(from: .pointer, always: true) }
-                NoticeButton(title: "Keep Open", isMain: true) { shell.stayInPeek() }
+                NoticeButton(title: say("Close Anyway"), isMain: false) { shell.closePeek(from: .pointer, always: true) }
+                NoticeButton(title: say("Keep Open"), isMain: true) { shell.stayInPeek() }
             } else {
                 LoadingGlyph(
                     icon: page?.favicon, isLoading: page?.isLoading == true, progress: page?.progress ?? 0,
@@ -165,9 +165,9 @@ private struct LinkPeekHead: View {
                     PeekAddress(url: page.url, name: AddressSite.name(of: page, in: shell))
                 }
                 Spacer(minLength: 8)
-                NoticeButton(title: "Open as Tab", isMain: true) { shell.openPeekAsTab(from: .pointer) }
-                    .help("Open as Tab (⌘↩)")
-                IconButton(symbol: "xmark", label: "Close", keys: "esc", iconSize: 12) { shell.closePeek(from: .pointer) }
+                NoticeButton(title: say("Open as Tab"), isMain: true) { shell.openPeekAsTab(from: .pointer) }
+                    .help(say("Open as Tab (⌘↩)"))
+                IconButton(symbol: "xmark", label: say("Close"), keys: "esc", iconSize: 12) { shell.closePeek(from: .pointer) }
             }
         }
         .padding(.leading, 14).padding(.trailing, 8)

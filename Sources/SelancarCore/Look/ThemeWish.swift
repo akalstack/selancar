@@ -25,7 +25,7 @@ public struct ThemeWish: Equatable, Sendable {
         public var name: String {
             switch self {
             case .place(let place): place.name
-            case .figure: "Figure"
+            case .figure: say("Figure")
             }
         }
     }
@@ -213,7 +213,7 @@ extension Look {
             }
         var parts = [
             color, "font \(style.font.name)", "\(style.icons.rawValue) icons",
-            "corners \(style.corners.formatted(.number.locale(Locale(identifier: "en")).precision(.fractionLength(0...1))))",
+            "corners \(style.corners.formatted(.number.locale(Language.current.locale).precision(.fractionLength(0...1))))",
         ]
         let with =
             PicturePlace.allCases.filter { picture(at: $0) != nil }.map { ThemeWish.Spot.place($0).id }

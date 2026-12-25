@@ -274,7 +274,7 @@ final class ShellModel {
             guard let windows, !space.isPrivate else { return [] }
             return windows.otherProfiles(than: space).map { profile in
                 (
-                    "Open Link in \(profile.displayName)",
+                    say("Open Link in \(profile.displayName)"),
                     { [weak self] in if let self { windows.open($0, in: profile.id, from: self) } }
                 )
             }
@@ -529,7 +529,7 @@ final class ShellModel {
     func stepSidebar(by distance: CGFloat) {
         let range = ShellLayout.sidebarWidths
         finishSidebar(at: min(max(sides.sidebar + distance, range.lowerBound), range.upperBound))
-        announce("Sidebar \(Int(sides.sidebar)) points wide")
+        announce(say("Sidebar \(Int(sides.sidebar)) points wide"))
     }
 
     func finishSidebar(at width: CGFloat? = nil) {
@@ -609,7 +609,7 @@ final class ShellModel {
             showPage(from: .pointer)
         } else if !model.isPageWaiting {
             model.isPageWaiting = true
-            AccessibilityNotification.Announcement("Page ready").post()
+            AccessibilityNotification.Announcement(say("Page ready")).post()
         }
     }
 
@@ -781,7 +781,7 @@ final class ShellModel {
         }
         if case .missing(let names) = place {
             return notify(
-                Notice(text: "This skill needs \(names.formatted(.list(type: .and))). You can set that up in the Gallery"))
+                Notice(text: say("This skill needs \(say(all: names)). You can set that up in the Gallery")))
         }
         var picked = Set(input.sharedTabs + tabs)
         if pageIsForAI, includesPage, input.includesPage, chats.core != nil { picked.insert(tab.id) }
@@ -1018,7 +1018,7 @@ final class ShellModel {
                 bar.hasSent = true
                 shutBar(with: motion.fade)
                 focusForView()
-                announce("Sent to AI")
+                announce(say("Sent to AI"))
             } else {
                 closeBar(from: origin)
             }
@@ -1064,7 +1064,7 @@ final class ShellModel {
             let usual = origin == .keyboard ? nil : motion.morph(.commandBar)
             shutBar(with: flies == true ? nil : isCommand ? motion.fade : usual)
         }
-        if isCommand { announce("Opening \(url.siteName)") }
+        if isCommand { announce(say("Opening \(url.siteName)")) }
         stage?.focusPage()
     }
 

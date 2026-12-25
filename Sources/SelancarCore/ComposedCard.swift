@@ -53,7 +53,7 @@ public struct ComposedCard: Equatable, Sendable, Identifiable {
     /// Its first words, for the line it folds into.
     public var title: String {
         for case .text(let text, _) in parts { return text }
-        return "Card"
+        return say("Card")
     }
 }
 

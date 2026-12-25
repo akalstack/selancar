@@ -151,17 +151,18 @@ final class InputBarView: SurfaceView, ShapesPointer {
         if text.isContinuousSpellCheckingEnabled != asks { text.isContinuousSpellCheckingEnabled = asks }
         text.placeholder =
             shell.input?.editing != nil
-            ? "Change the message"
+            ? say("Change the message")
             : asks
                 ? (shell.isListOpen && shell.view == .page
-                    ? (shell.input?.includesPage == true && shell.pageIsForAI ? "Ask about this page" : "Give AI a new task")
-                    : shell.chat == nil ? "Ask about this page" : "Reply")
-                : shell.ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site"
-        text.setAccessibilityLabel(asks ? "Message to AI" : text.placeholder)
+                    ? (shell.input?.includesPage == true && shell.pageIsForAI
+                        ? say("Ask about this page") : say("Give AI a new task"))
+                    : shell.chat == nil ? say("Ask about this page") : say("Reply"))
+                : shell.ai.isOn(.chat) ? say("Search, open a site or ask") : say("Search or open a site")
+        text.setAccessibilityLabel(asks ? say("Message to AI") : text.placeholder)
         let destination = asks ? nil : shell.inputDestination
         if shell.inputKind != destination?.kind { shell.inputKind = destination?.kind }
         if let title = destination?.title, shell.inputTitle != title { shell.inputTitle = title }
-        let help = destination.map { "Return: \($0.title). Tab changes it." } ?? ""
+        let help = destination.map { say("Return: \($0.title). Tab changes it.") } ?? ""
         text.setAccessibilityHelp(help)
         // In a chat this is an AI item like any other.
         setAccessibilityIdentifier(asks ? AIMark.prefix + "input" : "input.surface")
@@ -453,31 +454,31 @@ private struct InputPills: View {
                         Sign("plus").font(.system(size: 14))
                     }
                 }
-                .hoverLabel("Add", detail: "Files, tabs, skills or connectors")
-                .accessibilityLabel("Add to the question")
+                .hoverLabel(say("Add"), detail: say("Files, tabs, skills or connectors"))
+                .accessibilityLabel(say("Add to the question"))
             }
             if shell.pageIsForAI, shell.center != nil, let input = shell.input, !shell.worksElsewhere {
                 AIItem(.chat, "thisPage", shell.ai) {
                     Button {
                         input.includesPage.toggle()
                     } label: {
-                        Pill(title: names > 2 ? "This page" : nil, isOpen: false, isOn: input.includesPage) {
+                        Pill(title: names > 2 ? say("This page") : nil, isOpen: false, isOn: input.includesPage) {
                             Sign(input.includesPage ? "doc.text.fill" : "doc.text").font(
                                 .system(size: 12.5))
                         }
                     }
                     .hoverLabel(
-                        input.includesPage ? "This page is shared" : "This page is not shared",
-                        detail: input.includesPage ? "Click to leave it out" : "Click to add it"
+                        input.includesPage ? say("This page is shared") : say("This page is not shared"),
+                        detail: input.includesPage ? say("Click to leave it out") : say("Click to add it")
                     )
-                    .accessibilityLabel("This page")
-                    .accessibilityValue(input.includesPage ? "Shared" : "Not shared")
+                    .accessibilityLabel(say("This page"))
+                    .accessibilityValue(input.includesPage ? say("Shared") : say("Not shared"))
                 }
             }
             let connectors = shell.chosenConnectors
             if !connectors.isEmpty {
                 AIItem(.connectors, "connectors", shell.ai) {
-                    let title = connectors.count == 1 ? connectors[0].name : "\(connectors.count) connectors"
+                    let title = connectors.count == 1 ? connectors[0].name : say("\(connectors.count) connectors")
                     Button {
                         shell.togglePicker(.connectors)
                     } label: {
@@ -489,8 +490,8 @@ private struct InputPills: View {
                             }
                         }
                     }
-                    .help("This chat may use \(connectors.map(\.name).formatted(.list(type: .and)))")
-                    .accessibilityLabel("Connectors of this chat: \(connectors.map(\.name).formatted(.list(type: .and)))")
+                    .help(say("This chat may use \(say(all: connectors.map(\.name)))"))
+                    .accessibilityLabel(say("Connectors of this chat: \(say(all: connectors.map(\.name)))"))
                 }
             }
             AIItem(.chat, "choice", shell.ai) {
@@ -504,8 +505,8 @@ private struct InputPills: View {
                         ProviderIcon(provider: shell.currentProvider, size: 14)
                     }
                 }
-                .help("Who answers")
-                .accessibilityLabel("AI that answers: \(shell.currentAIName)")
+                .help(say("Who answers"))
+                .accessibilityLabel(say("AI that answers: \(shell.currentAIName)"))
             }
             if shell.center != nil {
                 AIItem(.browsing, "permission", shell.ai) {
@@ -521,7 +522,7 @@ private struct InputPills: View {
                         }
                     }
                     .hoverLabel(permission.title, detail: permission.summary)
-                    .accessibilityLabel("What AI may do: \(permission.title)")
+                    .accessibilityLabel(say("What AI may do: \(permission.title)"))
                 }
             }
         }
@@ -574,7 +575,7 @@ private struct SharedTabs: View {
                 if let question = shell.input?.placeQuestion {
                     PlaceAnswers(shell: shell, question: question).transition(.opacity)
                 } else if let skill = shell.input?.skill {
-                    card(title: skill.title, remove: "Remove the skill \(skill.title)") {
+                    card(title: skill.title, remove: say("Remove the skill \(skill.title)")) {
                         withAnimation(motion.morph(.entry)) { shell.input?.follow(nil) }
                     } icon: {
                         SkillIcon(
@@ -586,14 +587,14 @@ private struct SharedTabs: View {
                     .transition(.opacity)
                 }
                 if tabs.count > 3 {
-                    card(title: "\(tabs.count) tabs", remove: "Remove all tabs", action: shell.removeShared) {
+                    card(title: say("\(tabs.count) tabs"), remove: say("Remove all tabs"), action: shell.removeShared) {
                         Sign("square.on.square").font(.system(size: 11)).foregroundStyle(Theme.symbol)
                     } open: {
                         shell.togglePicker(.tabs)
                     }
                 } else {
                     ForEach(tabs) { tab in
-                        card(title: tab.displayTitle, remove: "Remove \(tab.displayTitle)") {
+                        card(title: tab.displayTitle, remove: say("Remove \(tab.displayTitle)")) {
                             shell.toggleShared(tab.id)
                         } icon: {
                             TabIcon(shell: shell, id: tab.id, name: tab.url?.siteName ?? tab.title, size: 14)
@@ -606,7 +607,7 @@ private struct SharedTabs: View {
                 }
                 ForEach(shell.input?.drafts ?? []) { draft in
                     let problem = shell.problem(of: draft)
-                    card(title: draft.name, note: problem, remove: "Remove \(draft.name)") {
+                    card(title: draft.name, note: problem, remove: say("Remove \(draft.name)")) {
                         shell.remove(draft)
                     } icon: {
                         DraftIcon(draft: draft)
@@ -625,7 +626,7 @@ private struct SharedTabs: View {
         .animation(motion.fade, value: shell.input?.drafts.map(\.id))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("What the question comes with")
+        .accessibilityLabel(say("What the question comes with"))
         .accessibilityIdentifier(AIMark.prefix + "sharedTabs")
     }
 
@@ -682,8 +683,8 @@ private struct PlaceAnswers: View {
                 }
                 .buttonStyle(.quiet).fixedSize()
             }
-            if question.need?.isRole == true { Button("None") { shell.answerNone() }.buttonStyle(.quiet).fixedSize() }
-            RowButton(symbol: "xmark", label: "Not now", size: RowButton.compact) { shell.answerPlace(nil) }
+            if question.need?.isRole == true { Button(say("None")) { shell.answerNone() }.buttonStyle(.quiet).fixedSize() }
+            RowButton(symbol: "xmark", label: say("Not now"), size: RowButton.compact) { shell.answerPlace(nil) }
         }
         .accessibilityElement(children: .contain).accessibilityLabel("\(question.skill.title). \(words)")
         .onAppear { AccessibilityNotification.Announcement(words).post() }
@@ -709,14 +710,14 @@ private struct SkillPlaceMenu: View {
                 } else {
                     ForEach(shell.tabs(for: skill).prefix(12)) { tab in
                         choice(
-                            tab.id == shell.store.activeID && shell.view == .page ? "This page" : tab.displayTitle,
+                            tab.id == shell.store.activeID && shell.view == .page ? say("This page") : tab.displayTitle,
                             place == .tab(tab.id)
                         ) { shell.input?.skillPlace = .tab(tab.id) }
                     }
                     if shell.ai.isOn(.browsing) {
                         Divider()
                         ForEach(skill.services) { service in
-                            choice("Open \(service.name)", place == .opens(service.start)) { shell.choosePlace(service) }
+                            choice(say("Open \(service.name)"), place == .opens(service.start)) { shell.choosePlace(service) }
                         }
                     }
                 }
@@ -731,8 +732,8 @@ private struct SkillPlaceMenu: View {
                 .foregroundStyle(Theme.quiet).contentShape(Rectangle())
             }
             .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-            .help("Where this skill works. Click to choose another place.")
-            .accessibilityLabel("Where it works").accessibilityValue(words)
+            .help(say("Where this skill works. Click to choose another place."))
+            .accessibilityLabel(say("Where it works")).accessibilityValue(words)
         }
     }
 
@@ -742,7 +743,7 @@ private struct SkillPlaceMenu: View {
     @ViewBuilder private func needs(_ routes: [SkillRoute]) -> some View {
         ForEach(skill.needs) { need in
             let route = routes.first { $0.id == need.id }
-            Section(need.isRole ? need.title : skill.needs.count == 1 ? "Where it works" : need.title) {
+            Section(need.isRole ? need.title : skill.needs.count == 1 ? say("Where it works") : need.title) {
                 ForEach(need.services) { service in
                     choice(way(service, route), route?.isUsed == true && route?.service?.id == service.id) {
                         shell.input?.leftOut.remove(need.id)
@@ -756,7 +757,7 @@ private struct SkillPlaceMenu: View {
                         }
                     }
                 } else if !need.isNeeded {
-                    choice("Not this time", shell.input?.leftOut.contains(need.id) == true) {
+                    choice(say("Not this time"), shell.input?.leftOut.contains(need.id) == true) {
                         if shell.input?.leftOut.remove(need.id) == nil { shell.input?.leftOut.insert(need.id) }
                     }
                 }
@@ -765,8 +766,8 @@ private struct SkillPlaceMenu: View {
     }
 
     private func way(_ service: SkillService, _ route: SkillRoute?) -> String {
-        if let id = service.connector, shell.readyConnectors[id] != nil { return "\(service.name), with its connector" }
-        return "\(service.name), on its page"
+        if let id = service.connector, shell.readyConnectors[id] != nil { return say("\(service.name), with its connector") }
+        return say("\(service.name), on its page")
     }
 
     private func isOpen(_ service: SkillService) -> Bool { shell.tabs(for: skill).contains { service.has($0.url) } }
@@ -777,18 +778,18 @@ private struct SkillPlaceMenu: View {
 
     private func words(_ place: SkillPlace) -> String {
         switch place {
-        case .opens(let url): return "opens \(skill.services.first { $0.start == url }?.name ?? url.siteName)"
-        case .all: return "\(skill.services.count) sites"
-        case .unclear, .asks: return "choose a site"
-        case .missing(let names): return "needs \(names.formatted(.list(type: .and)))"
+        case .opens(let url): return say("opens \(skill.services.first { $0.start == url }?.name ?? url.siteName)")
+        case .all: return say(skill.services.count, "1 site", "\(skill.services.count) sites")
+        case .unclear, .asks: return say("choose a site")
+        case .missing(let names): return say("needs \(say(all: names))")
         case .uses(let routes):
             let used = routes.filter(\.isUsed)
-            guard used.count == 1 else { return "\(used.count) services" }
+            guard used.count == 1 else { return say("\(used.count) services") }
             if let tab = used[0].tab { return self.words(.tab(tab)) }
-            return used[0].way == .page ? "opens \(used[0].name)" : "uses \(used[0].name)"
+            return used[0].way == .page ? say("opens \(used[0].name)") : say("uses \(used[0].name)")
         case .closed(let services):
-            return "open \(services.map(\.name).formatted(.list(type: skill.opensAll ? .and : .or))) first"
-        case .tab(let id) where id == shell.store.activeID && shell.view == .page: return "this page"
+            return say("open \(skill.opensAll ? say(all: services.map(\.name)) : say(oneOf: services.map(\.name))) first")
+        case .tab(let id) where id == shell.store.activeID && shell.view == .page: return say("this page")
         case .tab(let id):
             let title = shell.store.tabs[id]?.displayTitle ?? ""
             return title.count > 22 ? title.prefix(21).trimmingCharacters(in: .whitespaces) + "…" : title
@@ -866,10 +867,10 @@ struct DestinationPill: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("Tab").words(11, .medium).foregroundStyle(Theme.quiet)
+            Text(say("Tab")).words(11, .medium).foregroundStyle(Theme.quiet)
                 .padding(.horizontal, 6).frame(height: 18)
                 .background(Rounded(5).fill(Theme.field))
-                .help("Tab changes where Return goes")
+                .help(say("Tab changes where Return goes"))
                 .accessibilityHidden(true)
             Button(action: action) {
                 Text(title).words(13, .semibold).foregroundStyle(Theme.onAccent)
@@ -920,10 +921,10 @@ struct SendButtons: View {
             .buttonStyle(PressStyle())
             .disabled(!stops && !hasText)
             .hoverLabel(
-                stops ? "Stop" : isEditing ? "Save" : "Send",
+                stops ? say("Stop") : isEditing ? say("Save") : say("Send"),
                 keys: stops ? shell.keys(.stopAnswer) : shell.look.returnMakesNewLine ? "⌘↩" : "↩"
             )
-            .accessibilityLabel(stops ? "Stop" : isEditing ? "Save the message" : "Send")
+            .accessibilityLabel(stops ? say("Stop") : isEditing ? say("Save the message") : say("Send"))
         }
         .onChange(of: stops) { if !stops { stoppedAt = CACurrentMediaTime() } }
         .transaction(value: shell.store.activeID) { $0.animation = nil }
@@ -964,7 +965,7 @@ private struct SendWhileWorking: View {
             } label: {
                 face("checkmark")
             }.buttonStyle(PressStyle())
-                .hoverLabel("Save").accessibilityLabel("Save the message")
+                .hoverLabel(say("Save")).accessibilityLabel(say("Save the message"))
         } else {
             let waits = shell.look.sendsWhenDone, line = shell.look.returnMakesNewLine
             Menu {
@@ -977,18 +978,19 @@ private struct SendWhileWorking: View {
             .menuStyle(.button).buttonStyle(PressStyle()).menuIndicator(.hidden).fixedSize()
             .contextMenu { ways }
             .hoverLabel(
-                waits ? "Send when done" : "Send now", keys: line ? "⌘↩" : "↩",
-                detail: "\(waits ? "Send now" : "Send when done"): \(line ? "⇧⌘↩" : "⌘↩"), or hold"
+                waits ? say("Send when done") : say("Send now"), keys: line ? "⌘↩" : "↩",
+                detail: waits
+                    ? say("Send now: \(line ? "⇧⌘↩" : "⌘↩"), or hold") : say("Send when done: \(line ? "⇧⌘↩" : "⌘↩"), or hold")
             )
-            .accessibilityLabel(waits ? "Send when done" : "Send now")
-            .accessibilityHint("Opens a choice when held")
+            .accessibilityLabel(waits ? say("Send when done") : say("Send now"))
+            .accessibilityHint(say("Opens a choice when held"))
         }
     }
 
     @ViewBuilder private var ways: some View {
         let waits = shell.look.sendsWhenDone
-        Button("Send Now") { shell.submitInput(inOtherWay: waits) }
-        Button("Send When Done") { shell.submitInput(inOtherWay: !waits) }
+        Button(say("Send Now")) { shell.submitInput(inOtherWay: waits) }
+        Button(say("Send When Done")) { shell.submitInput(inOtherWay: !waits) }
     }
 
     private func face(_ symbol: String) -> some View {

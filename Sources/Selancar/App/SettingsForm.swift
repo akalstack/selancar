@@ -41,7 +41,7 @@ struct SettingRow<Content: View>: View {
             Text(title)
             if !detail.isEmpty { Text(detail) }
         }
-        .setting("\(title) \(detail)")
+        .setting("\(Languages.names(of: title).joined(separator: " ")) \(title) \(detail)")
     }
 }
 

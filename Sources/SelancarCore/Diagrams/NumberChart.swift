@@ -21,7 +21,7 @@ public struct NumberChart: Equatable, Sendable {
 
     public static let mostSeries = 6, mostRows = 400
     /// What is left of a whole when its small parts are put together.
-    public static let rest = "Other"
+    public static let rest = say("Other")
 
     public init(kind: Kind) { self.kind = kind }
 
@@ -35,7 +35,7 @@ public struct NumberChart: Equatable, Sendable {
 
     /// - Parameter language: What stood behind the fence: "chart", or "mermaid" for the two charts Mermaid has.
     public init(reading text: String, language: String) throws(Diagram.Problem) {
-        guard text.utf8.count <= Diagram.mostText else { throw Diagram.Problem("The chart is too long.") }
+        guard text.utf8.count <= Diagram.mostText else { throw Diagram.Problem(say("The chart is too long.")) }
         self = language == "mermaid" ? try Self.mermaid(text) : try Self.plain(text)
         try check()
     }
@@ -49,16 +49,16 @@ public struct NumberChart: Equatable, Sendable {
 
     private mutating func check() throws(Diagram.Problem) {
         series.removeAll { $0.values.allSatisfy { $0 == nil } }
-        guard !labels.isEmpty, !series.isEmpty else { throw Diagram.Problem("The chart has no numbers.") }
+        guard !labels.isEmpty, !series.isEmpty else { throw Diagram.Problem(say("The chart has no numbers.")) }
         guard series.count <= Self.mostSeries else {
-            throw Diagram.Problem("The chart has more than \(Self.mostSeries) columns of numbers.")
+            throw Diagram.Problem(say("The chart has more than \(Self.mostSeries) columns of numbers."))
         }
-        guard labels.count <= Self.mostRows else { throw Diagram.Problem("The chart has more than \(Self.mostRows) rows.") }
-        if kind == .points, places == nil { throw Diagram.Problem("The first column of points has to be numbers.") }
+        guard labels.count <= Self.mostRows else { throw Diagram.Problem(say("The chart has more than \(Self.mostRows) rows.")) }
+        if kind == .points, places == nil { throw Diagram.Problem(say("The first column of points has to be numbers.")) }
         guard kind == .parts else { return }
         let values = series[0].values.map { $0 ?? 0 }
         guard values.allSatisfy({ $0 >= 0 }), values.contains(where: { $0 > 0 }) else {
-            throw Diagram.Problem("Parts of a whole cannot be less than nothing.")
+            throw Diagram.Problem(say("Parts of a whole cannot be less than nothing."))
         }
         // The largest first, and more than six in a circle nobody can tell apart.
         let sorted = zip(labels, values).enumerated().sorted { ($1.element.1, $0.offset) < ($0.element.1, $1.offset) }.map(
@@ -83,7 +83,7 @@ public struct NumberChart: Equatable, Sendable {
                 switch line[..<colon].lowercased() {
                 case "type", "kind":
                     guard let kind = kind(value) else {
-                        throw Diagram.Problem("Line \(index + 1): the type is line, bar, parts or points.")
+                        throw Diagram.Problem(say("Line \(index + 1): the type is line, bar, parts or points."))
                     }
                     chart.kind = kind
                 case "title": chart.title = DiagramReader.label(value)
@@ -97,7 +97,7 @@ public struct NumberChart: Equatable, Sendable {
             if line.allSatisfy({ "|-: ".contains($0) }) { continue }
             rows.append(cells(line))
         }
-        guard let head = rows.first, head.count > 1 else { throw Diagram.Problem("The chart has no numbers.") }
+        guard let head = rows.first, head.count > 1 else { throw Diagram.Problem(say("The chart has no numbers.")) }
         chart.about = head[0]
         let columns = head.dropFirst().prefix(mostSeries + 1)
         // Without names in the first row it is numbers already.
@@ -110,7 +110,7 @@ public struct NumberChart: Equatable, Sendable {
             for row in body {
                 let cell = row.count > index + 1 ? row[index + 1] : ""
                 guard cell.isEmpty || cell == "-" || cell == "–" || number(cell) != nil else {
-                    throw Diagram.Problem("\"\(cell.prefix(30))\" is not a number.")
+                    throw Diagram.Problem(say("\"\(cell.prefix(30))\" is not a number."))
                 }
                 values.append(number(cell))
             }
@@ -168,7 +168,7 @@ public struct NumberChart: Equatable, Sendable {
     private static func mermaid(_ text: String) throws(Diagram.Problem) -> NumberChart {
         var lines = text.split(separator: "\n").map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "; \t\r")) }
             .filter { !$0.isEmpty && !$0.hasPrefix("%%") }
-        guard let first = lines.first else { throw Diagram.Problem("The chart is empty.") }
+        guard let first = lines.first else { throw Diagram.Problem(say("The chart is empty.")) }
         if first.hasPrefix("pie") {
             var chart = NumberChart(kind: .parts), values: [Double?] = []
             let rest = first.dropFirst(3).replacingOccurrences(of: "showData", with: "").trimmingCharacters(in: .whitespaces)
@@ -179,7 +179,7 @@ public struct NumberChart: Equatable, Sendable {
                     continue
                 }
                 guard let colon = line.lastIndex(of: ":"), let value = number(String(line[line.index(after: colon)...])) else {
-                    throw Diagram.Problem("This line could not be read: \(line.prefix(80))")
+                    throw Diagram.Problem(say("This line could not be read: \(line.prefix(80))"))
                 }
                 chart.labels.append(DiagramReader.label(line[..<colon]))
                 values.append(value)
@@ -187,7 +187,7 @@ public struct NumberChart: Equatable, Sendable {
             chart.series = [Series(name: "", values: values)]
             return chart
         }
-        guard first.hasPrefix("xychart") else { throw Diagram.Problem("This is not a chart.") }
+        guard first.hasPrefix("xychart") else { throw Diagram.Problem(say("This is not a chart.")) }
         var chart = NumberChart(kind: .bar), hasBars = false, range: (Double, Double)?
         for line in lines.dropFirst() {
             let word = line.prefix { !$0.isWhitespace && $0 != "[" }, rest = line.dropFirst(word.count)
@@ -215,14 +215,14 @@ public struct NumberChart: Equatable, Sendable {
                 }
                 chart.unit = String(DiagramReader.label(words ?? String(rest)).prefix(20))
             case "bar", "line":
-                guard let list else { throw Diagram.Problem("This line could not be read: \(line.prefix(80))") }
+                guard let list else { throw Diagram.Problem(say("This line could not be read: \(line.prefix(80))")) }
                 let values = cells(String(list)).map(number)
                 if word == "bar" { hasBars = true }
                 // Many draw the same numbers as bars and as a line.
                 if !chart.series.contains(where: { $0.values == values }) {
                     chart.series.append(Series(name: name, values: values))
                 }
-            default: throw Diagram.Problem("This line could not be read: \(line.prefix(80))")
+            default: throw Diagram.Problem(say("This line could not be read: \(line.prefix(80))"))
             }
         }
         chart.kind = hasBars ? .bar : .line
@@ -268,7 +268,7 @@ public struct NumberChart: Equatable, Sendable {
     /// A number for people, without more digits than it needs.
     public static func written(_ value: Double) -> String {
         let digits = abs(value) >= 1_000 ? 0 : abs(value) >= 10 ? 1 : 2
-        return value.formatted(.number.precision(.fractionLength(0...digits)).locale(Locale(identifier: "en")))
+        return value.formatted(.number.precision(.fractionLength(0...digits)).locale(Language.current.locale))
     }
 
     /// The number with its unit. A sign of money stands before it.
@@ -288,14 +288,15 @@ public struct NumberChart: Equatable, Sendable {
     public var summary: String {
         let name =
             switch kind {
-            case .line: "Line chart"
-            case .bar: "Bar chart"
-            case .parts: "Parts of a whole"
-            case .points: "Points"
+            case .line: say("Line chart")
+            case .bar: say("Bar chart")
+            case .parts: say("Parts of a whole")
+            case .points: say("Points")
             }
         let values = series.flatMap { $0.values.compactMap(\.self) }
-        let range = values.min().flatMap { low in values.max().map { ", from \(written(low)) to \(written($0))" } } ?? ""
-        return name + (title.isEmpty ? "" : ": \(title)") + range
+        let named = title.isEmpty ? name : "\(name): \(title)"
+        guard let low = values.min(), let high = values.max() else { return named }
+        return say("\(named), from \(written(low)) to \(written(high))")
     }
 
     /// All numbers as a table with tabs, to be pasted into a sheet.

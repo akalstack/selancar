@@ -66,7 +66,7 @@ struct NoticeArea: View {
             if shell.notice != nil {
             } else if let text = shell.shareText {
                 NoticeCard(text: text) {
-                    NoticeButton(title: "Stop", isMain: true) { shell.space.sharing.current?.stop() }
+                    NoticeButton(title: say("Stop"), isMain: true) { shell.space.sharing.current?.stop() }
                 }
                 .id(text)
                 .transition(.opacity)
@@ -89,8 +89,8 @@ struct NoticeArea: View {
                 .transition(.opacity)
             } else if Self.showsSuggestion(shell), let suggestion = shell.store.suggestion {
                 NoticeCard(text: SuggestionCard.question(suggestion)) {
-                    NoticeButton(title: "Not Now", isMain: false) { shell.store.answerSuggestion(false) }
-                    NoticeButton(title: "Group", isMain: true) { shell.store.answerSuggestion(true) }
+                    NoticeButton(title: say("Not Now"), isMain: false) { shell.store.answerSuggestion(false) }
+                    NoticeButton(title: say("Group"), isMain: true) { shell.store.answerSuggestion(true) }
                 }
                 .id(SuggestionCard.question(suggestion))
                 .transition(.opacity)
@@ -125,7 +125,7 @@ private struct AdjustMenu: View {
         Menu {
             ForEach(choices, id: \.title) { choice in Button(choice.title, action: choice.run) }
         } label: {
-            NoticeWords(title: "Adjust", isMain: false, isHovering: isHovering)
+            NoticeWords(title: say("Adjust"), isMain: false, isHovering: isHovering)
         }
         .menuStyle(.button).buttonStyle(PressStyle(scale: 0.96)).menuIndicator(.hidden).fixedSize()
         .onHover { isHovering = $0 }
@@ -171,7 +171,7 @@ struct SuggestionCard: View {
     let suggestion: TabSuggester.Suggestion
 
     static func question(_ suggestion: TabSuggester.Suggestion) -> String {
-        "Group \(suggestion.tabs.count) tabs as “\(suggestion.name)”?"
+        say("Group \(suggestion.tabs.count) tabs as “\(suggestion.name)”?")
     }
 
     var body: some View {
@@ -179,8 +179,8 @@ struct SuggestionCard: View {
             Text(Self.question(suggestion)).words(12.5).foregroundStyle(Theme.ink)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
-                NoticeButton(title: "Group", isMain: true) { shell.store.answerSuggestion(true) }
-                NoticeButton(title: "Not Now", isMain: false) { shell.store.answerSuggestion(false) }
+                NoticeButton(title: say("Group"), isMain: true) { shell.store.answerSuggestion(true) }
+                NoticeButton(title: say("Not Now"), isMain: false) { shell.store.answerSuggestion(false) }
             }
         }
         .padding(12)
@@ -189,6 +189,6 @@ struct SuggestionCard: View {
         .background(Rounded(Theme.cardRadius).fill(Theme.field))
         .background(Rounded(Theme.cardRadius).fill(Theme.panel))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Suggestion")
+        .accessibilityLabel(say("Suggestion"))
     }
 }

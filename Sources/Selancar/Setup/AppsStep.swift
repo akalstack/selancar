@@ -10,8 +10,9 @@ struct AppsStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StepText(
-                title: "Your AIs",
-                detail: "Selancar works with the plans you already have. Use one, several or none. Settings has the same list.")
+                title: say("Your AIs"),
+                detail: say(
+                    "Selancar works with the plans you already have. Use one, several or none. Settings has the same list."))
             if let center = model.shell.center {
                 FadingScroll {
                     VStack(alignment: .leading, spacing: 0) {
@@ -42,7 +43,7 @@ struct AppsStep: View {
         HStack(spacing: 10) {
             Sign("cpu").font(.system(size: 14)).foregroundStyle(Theme.symbol).frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Local models and API keys").foregroundStyle(Theme.ink)
+                Text(say("Local models and API keys")).foregroundStyle(Theme.ink)
                 Text(Self.found(local.map(\.name), added: center.sources.filter { $0.provider == .other }.map(\.name)))
                     .words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
@@ -55,7 +56,7 @@ struct AppsStep: View {
     /// What is there, and where to add more.
     static func found(_ local: [String], added: [String]) -> String {
         let names = added + local.filter { !added.contains($0) }
-        guard !names.isEmpty else { return "Add one in Settings, such as Ollama or your own key" }
-        return "Found: \(names.joined(separator: ", ")). Add more in Settings"
+        guard !names.isEmpty else { return say("Add one in Settings, such as Ollama or your own key") }
+        return say("\(names.joined(separator: ", ")). More in Settings")
     }
 }

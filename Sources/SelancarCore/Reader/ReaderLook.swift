@@ -1,6 +1,15 @@
 /// How articles look in the reader view. One choice for all of them.
 public struct ReaderLook: Equatable, Sendable, Codable {
-    public enum Width: String, CaseIterable, Sendable, Codable { case narrow, medium, wide }
+    public enum Width: String, CaseIterable, Sendable, Codable {
+        case narrow, medium, wide
+        public var title: String {
+            switch self {
+            case .narrow: say("Narrow")
+            case .medium: say("Medium")
+            case .wide: say("Wide")
+            }
+        }
+    }
     public enum Font: String, CaseIterable, Sendable, Codable { case sans, serif }
     public enum Colors: String, CaseIterable, Sendable, Codable { case theme, paper }
 

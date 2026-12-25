@@ -166,29 +166,29 @@ extension MacroStep {
 extension MacroAct {
     public func words(names: (Macro.ID) -> String? = { _ in nil }) -> String {
         switch self {
-        case .click(let target): "Press \(target.quoted)"
-        case .type(let target, let text, false): "Type “\(text)” into \(target.quoted)"
-        case .type(let target, let text, true): "Type “\(text)” into \(target.quoted) and press Return"
-        case .choose(let target, let option): "Choose “\(option)” in \(target.quoted)"
-        case .key(.enter): "Press the Return key"
-        case .key(.escape): "Press the Escape key"
-        case .scroll(.down): "Scroll down"
-        case .scroll(.up): "Scroll up"
-        case .scroll(.top): "Scroll to the top"
-        case .scroll(.bottom): "Scroll to the end"
-        case .wait(let target): "Wait until \(target.quoted) is there"
-        case .pause(let seconds): seconds == 1 ? "Wait 1 second" : "Wait \(seconds.formatted()) seconds"
-        case .open(let address): "Open \(address)"
-        case .close: "Close the page that it opened"
-        case .hide(let target): "Hide \(target.quoted)"
-        case .copy(let target, let name): "Copy \(target.quoted) as {\(name)}"
-        case .ask(let question, let name): "Ask AI “\(question)” and keep the answer as {\(name)}"
-        case .run(let id, _): "Run the macro “\(names(id) ?? "which was removed")”"
-        case .give(let text): "Give back “\(text)”"
+        case .click(let target): say("Press \(target.quoted)")
+        case .type(let target, let text, false): say("Type “\(text)” into \(target.quoted)")
+        case .type(let target, let text, true): say("Type “\(text)” into \(target.quoted) and press Return")
+        case .choose(let target, let option): say("Choose “\(option)” in \(target.quoted)")
+        case .key(.enter): say("Press the Return key")
+        case .key(.escape): say("Press the Escape key")
+        case .scroll(.down): say("Scroll down")
+        case .scroll(.up): say("Scroll up")
+        case .scroll(.top): say("Scroll to the top")
+        case .scroll(.bottom): say("Scroll to the end")
+        case .wait(let target): say("Wait until \(target.quoted) is there")
+        case .pause(let seconds): say(Int(seconds.rounded(.up)), "Wait 1 second", "Wait \(seconds.formatted()) seconds")
+        case .open(let address): say("Open \(address)")
+        case .close: say("Close the page that it opened")
+        case .hide(let target): say("Hide \(target.quoted)")
+        case .copy(let target, let name): say("Copy \(target.quoted) as {\(name)}")
+        case .ask(let question, let name): say("Ask AI “\(question)” and keep the answer as {\(name)}")
+        case .run(let id, _): names(id).map { say("Run the macro “\($0)”") } ?? say("Run a macro that was removed")
+        case .give(let text): say("Give back “\(text)”")
         }
     }
 }
 
 extension MacroTarget {
-    var quoted: String { title.isEmpty ? "what is beside “\(near.prefix(40))”" : "“\(title.prefix(80))”" }
+    var quoted: String { title.isEmpty ? say("what is beside “\(near.prefix(40))”") : "“\(title.prefix(80))”" }
 }

@@ -269,7 +269,7 @@ final class AICore {
             source.version = info.version
             source.isInstalled = info.installed
             source.isReady = info.ready
-            source.problem = info.ready ? nil : info.problem?.text ?? "Not ready"
+            source.problem = info.ready ? nil : info.problem?.text ?? say("Not ready")
             source.trouble = info.ready ? nil : info.problem.flatMap { AISource.Trouble($0.kind) }
             source.models = info.models.map {
                 AISource.Model(
@@ -282,7 +282,7 @@ final class AICore {
             source.way = login == nil ? way(of: provider) : .signIn
             source.hasKey = login == nil && use(of: provider)?.keyEnd != nil
         } else {
-            source.problem = "Could not be checked"
+            source.problem = say("Could not be checked")
         }
         put(source)
     }
@@ -442,7 +442,7 @@ final class AICore {
         for api in apis {
             var source = AISource(provider: .other, connection: api.id, name: api.name, isReady: !api.models.isEmpty)
             source.place = Self.place(of: api.address)
-            source.problem = api.models.isEmpty ? "It has no model yet" : nil
+            source.problem = api.models.isEmpty ? say("It has no model yet") : nil
             if api.off { (source.isReady, source.way) = (false, .off) }
             source.models = api.models.map {
                 AISource.Model(id: $0.id, name: $0.id, readsPictures: $0.readsPictures ?? false, canAct: $0.canAct ?? true)
@@ -453,15 +453,17 @@ final class AICore {
     }
 
     /// Its words stay on this Mac or in the person's own network.
-    static func isNear(_ source: AISource) -> Bool { source.place == "On this Mac" || source.place == "On your network" }
+    static func isNear(_ source: AISource) -> Bool {
+        source.place == say("On this Mac") || source.place == say("On your network")
+    }
 
     static func place(of address: String) -> String {
         guard let host = URL(string: address)?.host()?.lowercased() else { return address }
-        if host == "localhost" || host.hasPrefix("127.") || host == "::1" { return "On this Mac" }
+        if host == "localhost" || host.hasPrefix("127.") || host == "::1" { return say("On this Mac") }
         let isNear =
             !host.contains(".") || host.hasSuffix(".local") || host.hasPrefix("192.168.") || host.hasPrefix("10.")
             || host.range(of: #"^172\.(1[6-9]|2\d|3[01])\."#, options: .regularExpression) != nil
-        return isNear ? "On your network" : host
+        return isNear ? say("On your network") : host
     }
 
     func localApps() async -> [LocalApp] {

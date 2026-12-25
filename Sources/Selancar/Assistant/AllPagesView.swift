@@ -31,7 +31,7 @@ final class AllPagesView: SurfaceView {
         super.init(fill: Theme.surface, radius: Theme.sheetRadius)
         setAccessibilityElement(false)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("All pages of this task")
+        setAccessibilityLabel(say("All pages of this task"))
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -51,7 +51,7 @@ final class AllPagesView: SurfaceView {
         }
         // Keys would go to a page that is only small now.
         if (before as? NSView)?.isDescendant(of: pages) == true { window?.makeFirstResponder(self) }
-        shell.announce("\(order.count) pages of this task beside each other")
+        shell.announce(say("\(order.count) pages of this task beside each other"))
     }
 
     func close() {
@@ -182,7 +182,7 @@ private struct TileHead: View {
             Text(doing.words).words(12).foregroundStyle(Theme.quiet).lineLimit(1).layoutPriority(1)
             Spacer(minLength: 0)
             if doing == .paused {
-                NoticeButton(title: "Let AI continue", isMain: false) { shell.chats?.giveBack(tab, of: chat) }
+                NoticeButton(title: say("Let AI continue"), isMain: false) { shell.chats?.giveBack(tab, of: chat) }
             }
         }
         .frame(maxHeight: .infinity)

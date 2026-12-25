@@ -63,12 +63,12 @@ struct PickerView: View {
 
     private var label: String {
         switch shell.picker.kind {
-        case .providers: "Who answers"
-        case .permission: "What AI may do"
-        case .add: "Add to the question"
-        case .connectors: "Connectors this chat may use"
-        case .skills: "Skills"
-        case .tabs, .mention, nil: "Tabs to add"
+        case .providers: say("Who answers")
+        case .permission: say("What AI may do")
+        case .add: say("Add to the question")
+        case .connectors: say("Connectors this chat may use")
+        case .skills: say("Skills")
+        case .tabs, .mention, nil: say("Tabs to add")
         }
     }
 
@@ -93,7 +93,7 @@ struct PickerView: View {
         case .tabs, .mention, nil:
             VStack(spacing: 0) {
                 if shell.picker.kind == .tabs {
-                    PickerSearch(shell: shell, prompt: "Search tabs").frame(height: Self.search)
+                    PickerSearch(shell: shell, prompt: say("Search tabs")).frame(height: Self.search)
                 }
                 TabRows(shell: shell, padding: Self.padding)
             }
@@ -152,10 +152,10 @@ private struct SkillRows: View {
         let picker = shell.picker
         VStack(spacing: 0) {
             if picker.searchesSkills {
-                PickerSearch(shell: shell, prompt: "Search skills").frame(height: PickerView.search)
+                PickerSearch(shell: shell, prompt: say("Search skills")).frame(height: PickerView.search)
             }
             if picker.hasNoSkill {
-                Text("No skill matches “\(picker.lookedFor)”").words(12).foregroundStyle(Theme.quiet).lineLimit(1)
+                Text(say("No skill matches “\(picker.lookedFor)”")).words(12).foregroundStyle(Theme.quiet).lineLimit(1)
                     .padding(.horizontal, 16).frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: Self.nothing, alignment: .bottom)
                 Spacer(minLength: 0)
@@ -165,7 +165,7 @@ private struct SkillRows: View {
             PickerRow(shell: shell, index: picker.skills.count, height: Self.last) {
                 Sign(picker.hasNoSkill ? "magnifyingglass" : "ellipsis").font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.symbol).frame(width: 18)
-                Text(picker.hasNoSkill ? "Look in the Gallery" : "Skills and Gallery").words(13)
+                Text(picker.hasNoSkill ? say("Look in the Gallery") : say("Skills and Gallery")).words(13)
                     .foregroundStyle(Theme.ink)
             } trailing: {
             }
@@ -212,8 +212,8 @@ private struct SkillRow: View {
         } trailing: {
             // The icon already says for which site it is.
         }
-        .help(skill.sites.isEmpty ? "" : "For \(skill.sites.formatted(.list(type: .and)))")
-        .accessibilityLabel(([skill.title, skill.about] + skill.sites.map { "for \($0)" }).joined(separator: ", "))
+        .help(skill.sites.isEmpty ? "" : say("For \(say(all: skill.sites))"))
+        .accessibilityLabel(([skill.title, skill.about] + skill.sites.map { say("for \($0)") }).joined(separator: ", "))
     }
 }
 
@@ -236,7 +236,7 @@ private struct TabRows: View {
     var body: some View {
         let picker = shell.picker
         if picker.rows.isEmpty {
-            Text("No tab matches").words(13).foregroundStyle(Theme.quiet)
+            Text(say("No tab matches")).words(13).foregroundStyle(Theme.quiet)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollViewReader { scroll in
@@ -284,7 +284,7 @@ private struct TabRow: View {
         }
         .accessibilityLabel("\(title), \(row.address)")
         .accessibilityAddTraits(isShared ? .isSelected : [])
-        .accessibilityHint(isShared ? "Takes the tab out of the question" : "Adds the tab to the question")
+        .accessibilityHint(isShared ? say("Takes the tab out of the question") : say("Adds the tab to the question"))
     }
 }
 

@@ -52,7 +52,7 @@ public struct FreePicture: Equatable, Sendable {
             let title = page.title.replacing("File:", with: "", maxReplacements: 1)
             return FreePicture(
                 title: String((title.lastIndex(of: ".").map { String(title[..<$0]) } ?? title).prefix(80)),
-                maker: maker.isEmpty ? "Unknown" : maker, license: license.name, page: place, file: file,
+                maker: maker.isEmpty ? say("Unknown") : maker, license: license.name, page: place, file: file,
                 width: width, height: height)
         }
     }
@@ -65,7 +65,7 @@ public struct FreePicture: Equatable, Sendable {
         init?(code: String?, name: String?) {
             let code = (code ?? "").lowercased()
             if ["pd", "cc0", "cc-zero"].contains(code) {
-                (self.name, namesMaker) = (code == "pd" ? "Public domain" : "CC0", false)
+                (self.name, namesMaker) = (code == "pd" ? say("Public domain") : "CC0", false)
             } else if let name, code.wholeMatch(of: /cc-by(-sa)?-[1-4]\.[05](-[a-z]{2,3})?/) != nil, name.count <= 40 {
                 (self.name, namesMaker) = (name, true)
             } else {

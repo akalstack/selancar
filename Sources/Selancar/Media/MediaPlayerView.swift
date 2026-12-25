@@ -49,7 +49,7 @@ struct MediaPlayerView: View {
             .onHover { if !$0 { player.pointer(on: nil) } }
             .onExitCommand { if player.isPanelOpen { player.closePanel() } else { player.show(nil) } }
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Media player")
+            .accessibilityLabel(say("Media player"))
             .transition(motion.effects == .reduced ? .opacity : .move(edge: hangs ? .top : .bottom).combined(with: .opacity))
         }
     }
@@ -105,17 +105,19 @@ private struct MediaRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Go to \(title)")
+            .accessibilityLabel(say("Go to \(title)"))
             if media.isCall, media.abilities.contains(.microphone) {
                 microphone.focused($isFocused)
             } else if media.abilities.contains(.play) {
-                IconButton(symbol: media.isPlaying ? "pause.fill" : "play.fill", label: media.isPlaying ? "Pause" : "Play") {
+                IconButton(
+                    symbol: media.isPlaying ? "pause.fill" : "play.fill", label: media.isPlaying ? say("Pause") : say("Play")
+                ) {
                     player.toggle(item.id)
                 }
                 .focused($isFocused)
             }
             if !media.isPlaying, !media.isCall {
-                RowButton(symbol: "xmark", label: "Close") { player.close(item.id) }
+                RowButton(symbol: "xmark", label: say("Close")) { player.close(item.id) }
             }
         }
         .padding(.horizontal, Self.edge)
@@ -218,19 +220,21 @@ private struct MediaRow: View {
             if can.contains(.camera) {
                 button(
                     media.cameraIsOn ? "video.fill" : "video.slash.fill",
-                    media.cameraIsOn ? "Turn Camera Off" : "Turn Camera On", .camera)
+                    media.cameraIsOn ? say("Turn Camera Off") : say("Turn Camera On"), .camera)
             }
             float
-            if can.contains(.hangUp) { button("phone.down.fill", "Leave the Call", .hangUp).foregroundStyle(Theme.warning) }
+            if can.contains(.hangUp) { button("phone.down.fill", say("Leave the Call"), .hangUp).foregroundStyle(Theme.warning) }
         } else {
-            if can.contains(.previous) { button("backward.end.fill", "Previous", .previous) }
+            if can.contains(.previous) { button("backward.end.fill", say("Previous"), .previous) }
             if can.contains(.step) {
-                button("gobackward.10", "Back 10 Seconds", .step(by: -10))
-                button("goforward.10", "Forward 10 Seconds", .step(by: 10))
+                button("gobackward.10", say("Back 10 Seconds"), .step(by: -10))
+                button("goforward.10", say("Forward 10 Seconds"), .step(by: 10))
             }
-            if can.contains(.next) { button("forward.end.fill", "Next", .next) }
-            IconButton(symbol: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", label: isMuted ? "Turn On Sound" : "Mute")
-            {
+            if can.contains(.next) { button("forward.end.fill", say("Next"), .next) }
+            IconButton(
+                symbol: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                label: isMuted ? say("Turn On Sound") : say("Mute")
+            ) {
                 shell.store.setMuted(!isMuted, item.id)
             }
             float
@@ -240,12 +244,14 @@ private struct MediaRow: View {
     private var microphone: some View {
         button(
             media.microphoneIsOn ? "mic.fill" : "mic.slash.fill",
-            media.microphoneIsOn ? "Turn Microphone Off" : "Turn Microphone On", .microphone)
+            media.microphoneIsOn ? say("Turn Microphone Off") : say("Turn Microphone On"), .microphone)
     }
 
     @ViewBuilder private var float: some View {
         if media.isFloating || (media.abilities.contains(.float) && (media.hasVideo || media.isCall)) {
-            IconButton(symbol: media.isFloating ? "pip.exit" : "pip.enter", label: media.isFloating ? "Stop Floating" : "Float") {
+            IconButton(
+                symbol: media.isFloating ? "pip.exit" : "pip.enter", label: media.isFloating ? say("Stop Floating") : say("Float")
+            ) {
                 player.toggleFloating(item.id)
             }
         }
@@ -287,9 +293,9 @@ struct MediaButton: View {
         }
         .buttonStyle(PressStyle())
         .onHover { isHovering = $0 }
-        .hoverLabel("Media Player")
-        .accessibilityLabel("Media Player")
-        .accessibilityValue(player.isPanelOpen ? "Open" : "Closed")
+        .hoverLabel(say("Media Player"))
+        .accessibilityLabel(say("Media Player"))
+        .accessibilityValue(player.isPanelOpen ? say("Open") : say("Closed"))
     }
 }
 
@@ -304,7 +310,8 @@ struct SoundMark: View {
         ZStack {
             if isMuted || isHovering {
                 RowButton(
-                    symbol: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", label: isMuted ? "Turn On Sound" : "Mute Tab",
+                    symbol: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                    label: isMuted ? say("Turn On Sound") : say("Mute Tab"),
                     action: mute)
             } else {
                 SoundBars(isMoving: isPlaying)

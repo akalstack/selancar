@@ -127,7 +127,7 @@ extension ShellModel {
 /// At the end of the toolbar of a small window.
 struct LinkWindowTail: View {
     let shell: ShellModel
-    private static let title = "Open as Tab"
+    private static let title = say("Open as Tab")
 
     static func width(_ shell: ShellModel) -> CGFloat {
         let font = NSFont.systemFont(ofSize: 12.5, weight: .medium)
@@ -150,11 +150,11 @@ struct LinkWindowTail: View {
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
                 .frame(width: ShellLayout.button, height: ShellLayout.button)
-                .help("Profile of this window")
-                .accessibilityLabel("Profile \(shell.space.profile.displayName)")
+                .help(say("Profile of this window"))
+                .accessibilityLabel(say("Profile \(shell.space.profile.displayName)"))
             }
             NoticeButton(title: Self.title, isMain: true) { shell.openLinkAsTab(from: .pointer) }
-                .help("Open as Tab (⌘↩)")
+                .help(say("Open as Tab (⌘↩)"))
                 .disabled(shell.store.activePage == nil)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)

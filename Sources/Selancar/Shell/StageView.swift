@@ -100,7 +100,7 @@ final class StageView: NSView, ShellStage {
         notice = host(NoticeArea(shell: shell))
         tools = host(PageTools(shell: shell))
         sidebarButton = host(
-            IconButton(symbol: "sidebar.left", label: "Show or hide sidebar", keys: shell.keys(.toggleSidebar)) {
+            IconButton(symbol: "sidebar.left", label: say("Show or hide sidebar"), keys: shell.keys(.toggleSidebar)) {
                 shell.toggleSidebar(from: .pointer)
             }, on: { [unowned shell] in shell.sidebarButtonPlace })
         let onBar: () -> PicturePlace? = { [unowned shell] in shell.barPlace }

@@ -35,19 +35,19 @@ struct FirefoxReader {
         let places = folder.appending(path: "places.sqlite")
         if kinds.contains(.bookmarks) {
             do { data.bookmarks = try Database.withCopy(of: places, bookmarks) ?? [] } catch {
-                data.problems.append("The bookmarks could not be read.")
+                data.problems.append(say("The bookmarks could not be read."))
             }
         }
         if kinds.contains(.history) {
             do { data.history = try Database.withCopy(of: places, history) ?? [] } catch {
-                data.problems.append("The history could not be read.")
+                data.problems.append(say("The history could not be read."))
             }
         }
         if kinds.contains(.tabs) {
             if let session = openTabs() {
                 (data.tabs, data.groups) = (session.tabs, session.groups)
             } else {
-                data.problems.append("The open tabs could not be read.")
+                data.problems.append(say("The open tabs could not be read."))
             }
         }
         data.icons = (try? icons(for: data.pagesInView)) ?? [:]
@@ -88,7 +88,8 @@ struct FirefoxReader {
         }
         var result = root("toolbar_____")
         for (guid, name) in [
-            ("menu________", "Bookmarks Menu"), ("unfiled_____", "Other Bookmarks"), ("mobile______", "Mobile Bookmarks"),
+            ("menu________", say("Bookmarks Menu")), ("unfiled_____", say("Other Bookmarks")),
+            ("mobile______", say("Mobile Bookmarks")),
         ] {
             let items = root(guid)
             if !items.isEmpty { result.append(Bookmark(folder: name, items)) }

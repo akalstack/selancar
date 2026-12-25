@@ -196,7 +196,7 @@ extension ChatController {
     // Routines tell their own news.
     func didAsk(_ id: ChatID, _ question: CoreQuestion) {
         guard !isOfRoutine(id) else { return }
-        News.tell(models[id]?.title ?? "AI", "AI needs an answer")
+        News.tell(models[id]?.title ?? say("AI"), say("AI needs an answer"))
     }
 
     /// - Parameter tellsAlways: The person asked to be told. In front, a line in the window says so.
@@ -206,14 +206,15 @@ extension ChatController {
         if !isLookedAt(id) { withAnimation(host.motion.fade) { models[id]?.setNews(true) } }
         guard !isOfRoutine(id) else { return }
         News.tell(
-            models[id]?.title ?? "AI", ending == .done ? "AI is done" : "AI stopped before it was done",
+            models[id]?.title ?? say("AI"), ending == .done ? say("AI is done") : say("AI stopped before it was done"),
             aloud: ending == .done && isLookedAt(id) ? spokenAnswer(of: id) : nil)
         guard tellsAlways, NSApp.isActive || LaunchOptions.usesScratch, !isLookedAt(id) else { return }
-        let title = models[id]?.title ?? "AI"
+        let title = models[id]?.title ?? say("AI")
+        let short = title.count > 40 ? title.prefix(39) + "…" : title
         host.notify(
             Notice(
-                text: "\(title.count > 40 ? title.prefix(39) + "…" : title): \(ending == .done ? "it is done" : "it stopped")",
-                action: ("Show", { [weak host] in host?.window()?.openChat(id, from: .pointer) })))
+                text: ending == .done ? say("\(short): it is done") : say("\(short): it stopped"),
+                action: (say("Show"), { [weak host] in host?.window()?.openChat(id, from: .pointer) })))
     }
 
     /// New words are never read out while they arrive. Once the answer is there, its beginning is, and the rest is in
@@ -221,14 +222,14 @@ extension ChatController {
     private func spokenAnswer(of id: ChatID) -> String? {
         guard let text = book[id]?.lastAnswer else { return nil }
         let plain = (try? AttributedString(markdown: text)).map { String($0.characters) } ?? text
-        return "Answer: \(plain.prefix(400))\(plain.count > 400 ? "… The rest is in the chat." : "")"
+        return plain.count > 400 ? say("Answer: \(plain.prefix(400))… The rest is in the chat.") : say("Answer: \(plain)")
     }
 
     /// What stands below a message that AI has not read yet. Some AI apps take nothing in the middle of an answer.
     func whenRead(_ id: ChatID) -> String {
         switch models[id]?.ai?.kind {
-        case .antigravity: "AI reads this after its answer"
-        default: "AI reads this at its next step"
+        case .antigravity: say("AI reads this after its answer")
+        default: say("AI reads this at its next step")
         }
     }
 }

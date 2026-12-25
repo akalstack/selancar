@@ -39,10 +39,10 @@ struct ArcSidebar {
             }
         }
         bookmarks = tabs.map { Bookmark($0.title, url: $0.url) }
-        if !bookmarks.isEmpty { bookmarks = [Bookmark(folder: "Favorites", bookmarks)] }
+        if !bookmarks.isEmpty { bookmarks = [Bookmark(folder: say("Favorites"), bookmarks)] }
 
         for (index, space) in spaces.enumerated() {
-            let name = (space["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "Space \(index + 1)"
+            let name = (space["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? say("Space \(index + 1)")
             var parts: [String: String] = [:]
             for list in ["containerIDs", "newContainerIDs"] {
                 for (key, id) in Self.pairs(space[list]) {
@@ -115,7 +115,7 @@ struct ArcSidebar {
             if let url = item.url { return [Bookmark(item.title, url: url, added: item.added)] }
             let children = bookmarks(in: id, of: items, depth: depth + 1)
             guard item.isFolder, !children.isEmpty else { return children }
-            return [Bookmark(folder: item.title.isEmpty ? "Folder" : item.title, children, added: item.added)]
+            return [Bookmark(folder: item.title.isEmpty ? say("Folder") : item.title, children, added: item.added)]
         }
     }
 }

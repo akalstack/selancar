@@ -10,7 +10,7 @@ extension ShellModel {
         labels.hide()
         page.choosesPicture = true
         store.activatePane(id)
-        announce("Drag over a part of the page, or press Return for what you see")
+        announce(say("Drag over a part of the page, or press Return for what you see"))
     }
 
     /// - Parameter part: In the page's own points. Nil for all that is in view.
@@ -26,12 +26,12 @@ extension ShellModel {
 
     private func keep(_ picture: CGImage?, of page: PageModel) {
         guard let picture, let data = PagePicture.png(picture) else {
-            return notify(Notice(text: "This page could not be drawn", kind: "picture"))
+            return notify(Notice(text: say("This page could not be drawn"), kind: "picture"))
         }
         let name = PagePicture.name(of: page.url?.siteName ?? page.title, at: .now)
         guard let place = PagePicture.place(for: name, asks: DownloadCenter.asksWhere) else { return }
         do { try data.write(to: place, options: .withoutOverwriting) } catch {
-            return notify(Notice(text: "The picture could not be saved", kind: "picture"))
+            return notify(Notice(text: say("The picture could not be saved"), kind: "picture"))
         }
         let copy = {
             NSPasteboard.general.clearContents()
@@ -39,8 +39,8 @@ extension ShellModel {
         }
         notify(
             Notice(
-                text: "Picture saved", kind: "picture",
-                action: ("Show", { NSWorkspace.shared.activateFileViewerSelecting([place]) }), other: ("Copy", copy)))
+                text: say("Picture saved"), kind: "picture",
+                action: (say("Show"), { NSWorkspace.shared.activateFileViewerSelecting([place]) }), other: (say("Copy"), copy)))
     }
 
     // MARK: Sharing
@@ -141,15 +141,15 @@ struct PicturePart: View {
         }
         .background(Crosshair())
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Take a picture of the page")
+        .accessibilityLabel(say("Take a picture of the page"))
     }
 
     private func choices(_ size: CGSize) -> some View {
         HStack(spacing: 8) {
-            Text("Drag over a part, or take").words(13).foregroundStyle(Theme.ink).lineLimit(1)
-            Button("What You See") { shell.takePicture(of: page, part: nil, in: size) }.buttonStyle(.quiet)
-            Button("The Whole Page") { shell.takeWholePicture(of: page) }.buttonStyle(.quiet)
-            IconButton(symbol: "xmark", label: "Cancel", iconSize: 11) { end() }
+            Text(say("Drag over a part, or take")).words(13).foregroundStyle(Theme.ink).lineLimit(1)
+            Button(say("What You See")) { shell.takePicture(of: page, part: nil, in: size) }.buttonStyle(.quiet)
+            Button(say("The Whole Page")) { shell.takeWholePicture(of: page) }.buttonStyle(.quiet)
+            IconButton(symbol: "xmark", label: say("Cancel"), iconSize: 11) { end() }
         }
         .padding(.leading, 14).padding(.trailing, 6).frame(height: 44)
         .background(FloatingPanel(shape: Rounded(Theme.cardRadius)))

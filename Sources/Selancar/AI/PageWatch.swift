@@ -46,7 +46,7 @@ final class PageWatch: PageGuardian, PageAsking {
 
     func page(_ page: any PageEngine, asks question: String) async -> Bool? {
         guard hands.holds(tab, for: chat) else { return nil }
-        messages.append("The page asked “\(question.prefix(200))”.")
+        messages.append(say("The page asked “\(question.prefix(200))”."))
         isStanding = true
         defer { isStanding = false }
         return await ask { await hands.may(.asks(question), in: tab, for: chat) }
@@ -54,7 +54,7 @@ final class PageWatch: PageGuardian, PageAsking {
 
     func page(_ page: any PageEngine, says message: String) -> Bool {
         guard hands.holds(tab, for: chat) else { return false }
-        if messages.count < 5 { messages.append("The page says “\(message.prefix(200))”.") }
+        if messages.count < 5 { messages.append(say("The page says “\(message.prefix(200))”.")) }
         return true
     }
 

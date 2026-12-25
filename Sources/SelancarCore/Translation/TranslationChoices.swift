@@ -73,6 +73,6 @@ public enum PageLanguage {
 
     /// Such as "German", in the language of the interface.
     public static func name(_ language: String) -> String {
-        Locale(identifier: "en").localizedString(forLanguageCode: base(language)) ?? language
+        Language.current.locale.localizedString(forLanguageCode: base(language)) ?? language
     }
 }

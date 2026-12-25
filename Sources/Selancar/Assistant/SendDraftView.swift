@@ -11,7 +11,7 @@ struct SendDraftView: View {
             // First, because it is what a page likes to say in small letters.
             ForEach(Array(draft.repeats.enumerated()), id: \.offset) { _, part in
                 VStack(alignment: .leading, spacing: 2) {
-                    line("arrow.triangle.2.circlepath", "This payment may come again", Theme.accent)
+                    line("arrow.triangle.2.circlepath", say("This payment may come again"), Theme.accent)
                     value(part)
                 }
             }
@@ -40,7 +40,7 @@ struct SendDraftView: View {
             }
             ForEach(Array(draft.totals.enumerated()), id: \.offset) { _, part in
                 HStack(alignment: .firstTextBaseline) {
-                    Text(part.label.isEmpty ? "Total" : part.label).words(13).foregroundStyle(Theme.quiet).lineLimit(2)
+                    Text(part.label.isEmpty ? say("Total") : part.label).words(13).foregroundStyle(Theme.quiet).lineLimit(2)
                     Spacer(minLength: 12)
                     Text(part.text).words(17, .semibold).foregroundStyle(Theme.ink).monospacedDigit().textSelection(.enabled)
                 }
@@ -57,7 +57,7 @@ struct SendDraftView: View {
 
     private func value(_ part: SendDraft.Part) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            if part.isHidden { line("eye.slash", "Not shown on the page", Theme.accent) }
+            if part.isHidden { line("eye.slash", say("Not shown on the page"), Theme.accent) }
             Text(part.text).words(13).foregroundStyle(Theme.ink).textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }

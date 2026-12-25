@@ -45,7 +45,7 @@ final class Background {
     func setOpensAtLogin(_ isOn: Bool) {
         loginProblem = nil
         do { try loginItem.set(isOn) } catch {
-            loginProblem = "macOS did not allow it. Move Selancar to the Applications folder and try again."
+            loginProblem = say("macOS did not allow it. Move Selancar to the Applications folder and try again.")
         }
         readLogin()
         if login != .off || !isOn { loginProblem = nil }
@@ -104,11 +104,11 @@ final class Background {
         /// In words, for VoiceOver and the line in the menu.
         func words(now: Date = .now) -> String {
             if let first = working.first {
-                return working.count == 1 ? "\(first) is running" : "\(working.count) routines are running"
+                return say(working.count, "\(first) is running", "\(working.count) routines are running")
             }
-            if isPaused { return "Routines are paused" }
-            guard let next else { return "No run is planned" }
-            return "Next: \(next.title), \(RoutineInfo.words(max(next.date, now), now: now))"
+            if isPaused { return say("Routines are paused") }
+            guard let next else { return say("No run is planned") }
+            return say("Next: \(next.title), \(RoutineInfo.words(max(next.date, now), now: now))")
         }
     }
 
@@ -250,11 +250,13 @@ final class Background {
 
     private static func tellInWords() -> Bool? {
         let alert = NSAlert()
-        alert.messageText = "Your routines keep running"
+        alert.messageText = say("Your routines keep running")
         alert.informativeText =
-            "Selancar stays as a small icon in the menu bar. To end it, choose Quit Completely there. You can change this in Settings, under AI."
-        alert.addButton(withTitle: "Keep Running")
-        alert.addButton(withTitle: "Quit Completely")
+            say(
+                "Selancar stays as a small icon in the menu bar. To end it, choose Quit Completely there. You can change this in Settings, under AI."
+            )
+        alert.addButton(withTitle: say("Keep Running"))
+        alert.addButton(withTitle: say("Quit Completely"))
         // Logging out does not wait for this.
         alert.window.preventsApplicationTerminationWhenModal = false
         switch alert.runModal() {

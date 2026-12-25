@@ -49,10 +49,17 @@ set -- --use-fake-device-for-media-stream=device-count=2 "$@"
 # The call of that page is with itself. It has no name on the network, which macOS would have to allow.
 case " $* " in *codecs*) set -- --disable-features=WebRtcHideLocalIpsWithMdns --allow-loopback-in-peer-connection "$@" ;; esac
 # A pretend AI, for tasks that meet a test for people.
-case " $* " in *solve* | *several* | *drafts* | *shops* | *cards* | *tasks*)
+case " $* " in *solve* | *several* | *drafts* | *shops* | *cards* | *tasks* | *language*)
   # By a name, because AI asks before it opens an address on this Mac.
   PAGES="http://closed.example:${CHECK_PORT:-8126}" python3 -B Tools/demo/pretend_ai.py $((${CHECK_PORT:-8126} + 20)) > /dev/null & pretend=$!
   set -- --ai-api "http://127.0.0.1:$((${CHECK_PORT:-8126} + 20))/v1" "$@" ;;
+esac
+# Another language than English: "id", or a made-up one, "eo", with every text longer and with other letters.
+case " $* " in *language*)
+  mkdir "$home/languages"
+  cp Languages/*.json "$home/languages/"
+  python3 -B scripts/languages.py --pretend "$home/languages/eo.json"
+  set -- --languages "$home/languages" -AppleLanguages "(${CHECK_LANGUAGE:-eo})" "$@" ;;
 esac
 # A pretend key for passkeys can only be plugged in through Chromium's tools.
 case " $* " in *passkeys*) set -- --remote-debugging-port=0 "$@" ;; esac

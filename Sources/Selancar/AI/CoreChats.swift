@@ -27,9 +27,9 @@ enum AgentMark: Equatable {
 
     var label: String {
         switch self {
-        case .working: "AI is using this tab"
-        case .needsAnswer: "AI needs an answer"
-        case .paused: "AI is paused here"
+        case .working: say("AI is using this tab")
+        case .needsAnswer: say("AI needs an answer")
+        case .paused: say("AI is paused here")
         }
     }
 }
@@ -107,7 +107,7 @@ final class CoreChats {
             if summary.routine != nil { controller.keepApart(id) }
             controller.put(
                 SelancarCore.Chat(
-                    id: id, title: summary.title.isEmpty ? "Chat" : summary.title, startedAt: Self.date(summary.createdAt),
+                    id: id, title: summary.title.isEmpty ? say("Chat") : summary.title, startedAt: Self.date(summary.createdAt),
                     updatedAt: Self.date(summary.updatedAt)))
             controller.models[id]?.ai = summary.ai
         }
@@ -170,7 +170,7 @@ final class CoreChats {
         controller.keepApart(id)
         transcripts[id] = Transcript()
         controller.put(
-            SelancarCore.Chat(id: id, title: "Routine", startedAt: .now, updatedAt: .now))
+            SelancarCore.Chat(id: id, title: say("Routine"), startedAt: .now, updatedAt: .now))
         Task { [host, controller] in
             defer { keep(host, controller) }
             await refresh(id)
@@ -276,7 +276,9 @@ final class CoreChats {
             guard let ai = await center.readyChoice(question.ai) else {
                 throw NobodyThere(
                     words:
-                        "No AI is ready yet. Install and sign in to an AI app, such as Claude Code or Codex, or add a model in Settings."
+                        say(
+                            "No AI is ready yet. Install and sign in to an AI app, such as Claude Code or Codex, or add a model in Settings."
+                        )
                 )
             }
             try Task.checkCancellation()
@@ -315,7 +317,7 @@ final class CoreChats {
         _ button: Int, in card: String, of id: ChatID, seen changes: Int, entered: [String: [String]], tab: TabID?,
         _ shell: ShellModel
     ) async -> String? {
-        guard let core = coreIDs[id] else { return "This chat is not there any more" }
+        guard let core = coreIDs[id] else { return say("This chat is not there any more") }
         do {
             let engine = try await center.open()
             hands.begin(core, in: tab, from: shell, watches: tab.map { host.model($0)?.place.view != .page } ?? false)
@@ -329,7 +331,7 @@ final class CoreChats {
     private static func title(_ question: Question) -> String {
         let line =
             question.text.split(whereSeparator: \.isNewline).first.map(String.init) ?? question.skill?.title ?? question.drafts
-            .first?.name ?? "Chat"
+            .first?.name ?? say("Chat")
         let title = line.prefix(1).uppercased() + line.dropFirst()
         return title.count > 60 ? title.prefix(59) + "…" : title
     }
@@ -393,14 +395,14 @@ final class CoreChats {
     func fillPrivately(_ text: String, for id: ChatID) async -> String? {
         guard let question = transcripts[id]?.question, case .private(let element, _, let site, _) = question.kind,
             let tab = question.tab.flatMap(TabID.init(text:))
-        else { return "The page changed. Press Cancel and ask again." }
+        else { return say("The page changed. Press Cancel and ask again.") }
         do {
             try await hands.fillPrivately(text, element: element, in: tab, site: site)
             if transcripts[id]?.question?.id == question.id { turnDone(true, for: id) }
             return nil
         } catch BrowserError.NotPossible(let reason) {
             return reason
-        } catch { return "The page changed. Press Cancel and ask again." }
+        } catch { return say("The page changed. Press Cancel and ask again.") }
     }
 
     /// Adds it, signs in and tests it. What does not work is not kept.
@@ -418,7 +420,7 @@ final class CoreChats {
             }
             setConnectors((controller.models[id]?.connectors ?? []) + [connector.id], for: id)
             let count = connector.tools.count
-            turnDone(true, for: id, note: count == 1 ? "It has 1 tool." : "It has \(count) tools.")
+            turnDone(true, for: id, note: say(count, "It has 1 tool.", "It has \(count) tools."))
             return nil
         }
     }
@@ -563,7 +565,7 @@ final class CoreChats {
         Task { [host, controller] in
             defer { keep(host, controller) }
             do { try await center.engine?.undo(chat: core, step: step) } catch {
-                host.notify(Notice(text: "This can no longer be undone"))
+                host.notify(Notice(text: say("This can no longer be undone")))
             }
         }
     }
@@ -602,7 +604,7 @@ final class CoreChats {
         Task { [host, controller] in
             defer { keep(host, controller) }
             guard let file = (try? await center.engine?.noteFile(path: path)) ?? nil else {
-                return host.notify(Notice(text: "This note is not there any more"))
+                return host.notify(Notice(text: say("This note is not there any more")))
             }
             NSWorkspace.shared.open(URL(filePath: file))
         }
@@ -613,7 +615,7 @@ final class CoreChats {
 
     // MARK: Hearing
 
-    private static func say(_ words: String) { AccessibilityNotification.Announcement(words).post() }
+    private static func announce(_ words: String) { AccessibilityNotification.Announcement(words).post() }
 
     private func heard(_ core: String, _ events: [ChatEvent]) {
         guard let id = appIDs[core] ?? adopt(core), transcripts[id] != nil else { return }
@@ -623,8 +625,8 @@ final class CoreChats {
             switch event {
             case .changed: needsReading = true
             case .usage(let usage): if let ai = infos[id]?.ai ?? controller.models[id]?.ai { center.take(usage, for: ai) }
-            case .messageAdded(let message) where message.unread: Self.say("Sent. \(controller.whenRead(id))")
-            case .read: Self.say("AI read your message")
+            case .messageAdded(let message) where message.unread: Self.announce(say("Sent. \(controller.whenRead(id))"))
+            case .read: Self.announce(say("AI read your message"))
             case .ended(_, let ending):
                 isOver = true
                 isDone = ending == .done && !controller.isOfRoutine(id)
@@ -668,7 +670,7 @@ final class CoreChats {
     private func take(_ chat: CoreChat, for id: ChatID) {
         let before = infos[id]?.waiting.count ?? 0
         infos[id] = chat
-        if chat.working, chat.waiting.count > before { Self.say("Waits until AI is done") }
+        if chat.working, chat.waiting.count > before { Self.announce(say("Waits until AI is done")) }
         if let model = controller.models[id] {
             if model.ai != chat.ai { model.ai = chat.ai }
             if model.mode != chat.mode { model.mode = chat.mode }
@@ -686,7 +688,7 @@ final class CoreChats {
         guard let transcript = transcripts[id] else { return }
         let info = infos[id]
         let asked = transcript.messages.last { $0.author == .person }.map { Self.date($0.at) } ?? .now
-        let title = info?.title.isEmpty == false ? info!.title : controller.book[id]?.title ?? "Chat"
+        let title = info?.title.isEmpty == false ? info!.title : controller.book[id]?.title ?? say("Chat")
         controller.models[id]?.setPaused(transcript.isPaused || transcript.isHeld)
         controller.put(
             SelancarCore.Chat(

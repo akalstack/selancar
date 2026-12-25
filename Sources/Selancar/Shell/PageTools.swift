@@ -115,8 +115,8 @@ private struct FindBar: View {
         let find = shell.find
         let isEmpty = find.text.isEmpty
         HStack(spacing: 2) {
-            PromptField("Find in page", text: Bindable(find).text, prompt: "Find in page").accessibilityLabel(
-                "Find in page"
+            PromptField(say("Find in page"), text: Bindable(find).text, prompt: say("Find in page")).accessibilityLabel(
+                say("Find in page")
             )
             .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)
             .focused($isFocused)
@@ -130,15 +130,15 @@ private struct FindBar: View {
                 Text(words).words(12).monospacedDigit().fixedSize()
                     .foregroundStyle(find.result?.isFound == false ? Theme.warning : Theme.quiet).padding(.horizontal, 6)
             }
-            IconButton(symbol: "chevron.up", label: "Find Previous", keys: shell.keys(.findPrevious), iconSize: 11) {
+            IconButton(symbol: "chevron.up", label: say("Find Previous"), keys: shell.keys(.findPrevious), iconSize: 11) {
                 shell.findNext(forward: false)
             }.disabled(
                 isEmpty)
-            IconButton(symbol: "chevron.down", label: "Find Next", keys: shell.keys(.findNext), iconSize: 11) {
+            IconButton(symbol: "chevron.down", label: say("Find Next"), keys: shell.keys(.findNext), iconSize: 11) {
                 shell.findNext(forward: true)
             }.disabled(
                 isEmpty)
-            IconButton(symbol: "xmark", label: "Close Find", keys: "esc", iconSize: 11) { shell.closeFind() }
+            IconButton(symbol: "xmark", label: say("Close Find"), keys: "esc", iconSize: 11) { shell.closeFind() }
         }
         .padding(.leading, 14).padding(.trailing, 6)
         .frame(maxHeight: .infinity)
@@ -150,7 +150,7 @@ private struct FindBar: View {
             Task { NSApp.sendAction(#selector(NSText.selectAll(_:)), to: nil, from: nil) }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Find in page")
+        .accessibilityLabel(say("Find in page"))
     }
 }
 
@@ -164,7 +164,7 @@ private struct QuestionCard: View {
         PageCardSize.height(detail: detail(question), content: question.devices?.height ?? 0)
     }
 
-    private static func detail(_ question: SiteQuestion) -> String { "wants to \(SitePermission.phrase(question.kinds))" }
+    private static func detail(_ question: SiteQuestion) -> String { say("wants to \(SitePermission.phrase(question.kinds))") }
 
     var body: some View {
         PageCard(title: question.name, detail: Self.detail(question), help: question.site, cutsTitle: .head) {
@@ -180,12 +180,12 @@ private struct QuestionCard: View {
             Button {
                 shell.answer(question, false)
             } label: {
-                Text("Don’t Allow").frame(maxWidth: .infinity)
+                Text(say("Don’t Allow")).frame(maxWidth: .infinity)
             }
             Button {
                 shell.answer(question, true)
             } label: {
-                Text("Allow").frame(maxWidth: .infinity)
+                Text(say("Allow")).frame(maxWidth: .infinity)
             }
         }
         .buttonStyle(.quiet)

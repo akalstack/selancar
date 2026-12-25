@@ -25,8 +25,8 @@ public enum TabPicker {
         let first = Set((current + used).map(\.id))
         let rest = pages.filter { !first.contains($0.id) }
         let parts = [
-            ("Current tab", current), ("Used last", used), ("Pinned", rest.filter(\.isPinned)),
-            (current.isEmpty && used.isEmpty ? "Tabs" : "Other tabs", rest.filter { !$0.isPinned }),
+            (say("Current tab"), current), (say("Used last"), used), (say("Pinned"), rest.filter(\.isPinned)),
+            (current.isEmpty && used.isEmpty ? say("Tabs") : say("Other tabs"), rest.filter { !$0.isPinned }),
         ]
         let query = query.trimmingCharacters(in: .whitespaces)
         guard query.isEmpty else {
@@ -88,14 +88,14 @@ public enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
 
     public var title: String {
         switch self {
-        case .demo: "Demo"
+        case .demo: say("Demo")
         case .claude: "Claude"
         case .codex: "Codex"
         case .openCode: "OpenCode"
         case .grokBuild: "Grok Build"
         case .antigravity: "Antigravity"
         case .muse: "Muse"
-        case .other: "Added models"
+        case .other: say("Added models")
         }
     }
 
@@ -112,8 +112,10 @@ public enum AIProvider: String, CaseIterable, Identifiable, Codable, Sendable {
     /// What its makers may do with the chats of a plan, where that is on until the person turns it off.
     public var planNote: String? {
         switch self {
-        case .antigravity: "With a personal account, Google may use your chats to improve its products unless you opt out there."
-        case .muse: "With a plan, Meta may train its models with your chats until you turn off Contributor mode in Muse Code."
+        case .antigravity:
+            say("With a personal account, Google may use your chats to improve its products unless you opt out there.")
+        case .muse:
+            say("With a plan, Meta may train its models with your chats until you turn off Contributor mode in Muse Code.")
         case .demo, .claude, .codex, .openCode, .grokBuild, .other: nil
         }
     }

@@ -60,7 +60,7 @@ final class ApplePasswords {
             pairing?.isWaiting = false
         } catch {
             pairing?.isWaiting = false
-            pairing?.problem = "macOS showed no code. Try again."
+            pairing?.problem = say("macOS showed no code. Try again.")
         }
     }
 
@@ -78,7 +78,7 @@ final class ApplePasswords {
             // Each code can be tried once, so macOS shows another one.
             pairing = nil
             await connect(in: window)
-            if pairing?.problem == nil { pairing?.problem = "That was not the code. macOS shows a new one." }
+            if pairing?.problem == nil { pairing?.problem = say("That was not the code. macOS shows a new one.") }
             return false
         }
     }

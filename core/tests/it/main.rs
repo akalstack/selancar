@@ -24,3 +24,6 @@ mod tool_server;
 mod tricks;
 mod waiting;
 mod world;
+
+/// These tests are in English, as the sentences in the code. `indonesian.rs` does it in another language.
+pub fn in_its_language() {}

@@ -11,7 +11,13 @@ extension SiteDevice.Kind {
         case .speaker: .speaker
         }
     }
-    var title: String { rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .camera: say("Camera")
+        case .microphone: say("Microphone")
+        case .speaker: say("Speaker")
+        }
+    }
     var symbol: String {
         switch self {
         case .camera: "video"
@@ -102,8 +108,9 @@ final class QuestionDevices {
     }
     var showsPicture: Bool { shown.contains(.camera) }
     var blockedText: String {
-        let names = blocked.map(\.rawValue).joined(separator: " and ")
-        return "macOS blocks the \(names) for Selancar."
+        if blocked.count > 1 { return say("macOS blocks the camera and the microphone for Selancar.") }
+        return blocked == [.camera]
+            ? say("macOS blocks the camera for Selancar.") : say("macOS blocks the microphone for Selancar.")
     }
 
     static func openSystemSettings(_ kind: SiteDevice.Kind) {
@@ -130,7 +137,7 @@ struct QuestionDevicesView: View {
                     }
                 }
                 .frame(height: Self.picture).clipShape(Rounded(10)).padding(.bottom, 8)
-                .accessibilityElement().accessibilityLabel("Picture of your camera. The site does not see it yet.")
+                .accessibilityElement().accessibilityLabel(say("Picture of your camera. The site does not see it yet."))
             }
             ForEach(devices.kinds, id: \.self) { kind in
                 HStack(spacing: 8) {
@@ -148,7 +155,7 @@ struct QuestionDevicesView: View {
                 HStack(spacing: 8) {
                     Text(devices.blockedText).words(12).foregroundStyle(Theme.warning).lineLimit(2)
                     Spacer(minLength: 0)
-                    Button("System Settings") { QuestionDevices.openSystemSettings(first) }.buttonStyle(.quiet)
+                    Button(say("System Settings")) { QuestionDevices.openSystemSettings(first) }.buttonStyle(.quiet)
                 }
                 .frame(height: Self.blocked)
             }
@@ -232,11 +239,14 @@ extension ShellModel {
         Task {
             let all = await space.engine.devices()
             let name = now.isEmpty ? all?.speakers.first?.name : all?.name(of: now)
-            let site = store.models[tab]?.page?.url?.siteName ?? "The page"
-            let words = name.map { "goes on with \($0)" } ?? "goes on with another device"
+            let site = store.models[tab]?.page?.url?.siteName ?? say("The page")
             // The one that is gone has no name any more, unless it was chosen by hand.
             let chosen = space.sites.rules.devices.values.flatMap(\.values).first { $0.id == gone }?.name
-            notify(Notice(text: "\(chosen ?? "A device") is gone. \(site) \(words)", kind: "device"))
+            let device = chosen ?? say("A device")
+            let words =
+                name.map { say("\(device) is gone. \(site) goes on with \($0)") }
+                ?? say("\(device) is gone. \(site) goes on with another device")
+            notify(Notice(text: words, kind: "device"))
         }
     }
 }

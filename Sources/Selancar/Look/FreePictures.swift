@@ -10,8 +10,8 @@ nonisolated enum FreePictures {
 
         var words: String {
             switch self {
-            case .nothing: "No free picture was found for this. Say it in other words."
-            case .notReachable: "Wikimedia Commons did not answer. Try again later."
+            case .nothing: say("No free picture was found for this. Say it in other words.")
+            case .notReachable: say("Wikimedia Commons did not answer. Try again later.")
             }
         }
     }

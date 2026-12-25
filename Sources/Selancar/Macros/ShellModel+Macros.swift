@@ -114,10 +114,10 @@ extension ShellModel {
         guard store.activeID == tab, view == .page else { return }
         notify(
             Notice(
-                text: "“\(macro.name)” does not work on this page: \(stop.text)", kind: "macro",
+                text: say("“\(macro.name)” does not work on this page: \(stop.text)"), kind: "macro",
                 action: canRepairMacros
-                    ? ("Ask AI", { [weak self] in self?.askAboutMacro(macro, stop, at: stop.step) })
-                    : ("Edit…", { [weak self] in self?.editMacro(macro) })))
+                    ? (say("Ask AI"), { [weak self] in self?.askAboutMacro(macro, stop, at: stop.step) })
+                    : (say("Edit…"), { [weak self] in self?.editMacro(macro) })))
     }
 
     func macroPlace(for tab: TabID) -> MacroRun.Place {
@@ -150,13 +150,13 @@ extension ShellModel {
         guard let tab = store.activeID, canUseMacros else { return }
         if let problem = macros.problem(of: macro) {
             return notify(
-                Notice(text: problem.text, kind: "macro", action: ("Edit…", { [weak self] in self?.editMacro(macro) })))
+                Notice(text: problem.text, kind: "macro", action: (say("Edit…"), { [weak self] in self?.editMacro(macro) })))
         }
         guard macro.covers(macroURL) else {
-            return notify(Notice(text: "“\(macro.name)” works on \(macro.sites.formatted(.list(type: .or)))", kind: "macro"))
+            return notify(Notice(text: say("“\(macro.name)” works on \(say(oneOf: macro.sites))"), kind: "macro"))
         }
         guard !macroDesk.runs.contains(where: { $0.home == tab && !$0.isOver }) else {
-            return notify(Notice(text: "Another macro is still running on this page", kind: "macro"))
+            return notify(Notice(text: say("Another macro is still running on this page"), kind: "macro"))
         }
         if values == nil, !macro.blanks.isEmpty {
             openMacros(false)
@@ -175,8 +175,8 @@ extension ShellModel {
                 try await Task.sleep(for: .seconds(1))
                 notify(
                     Notice(
-                        text: "“\(macro.name)” is running", kind: "macro", lasts: .infinity,
-                        action: ("Stop", { run.stop() })))
+                        text: say("“\(macro.name)” is running"), kind: "macro", lasts: .infinity,
+                        action: (say("Stop"), { run.stop() })))
             }
             var end: MacroStop?
             do { try await run.go() } catch { end = error as? MacroStop }
@@ -194,24 +194,24 @@ extension ShellModel {
                     Notice(
                         text: String(given.prefix(200)), kind: "macro", lasts: 20,
                         action: (
-                            "Copy",
+                            say("Copy"),
                             {
                                 NSPasteboard.general.clearContents()
                                 NSPasteboard.general.setString(given, forType: .string)
                             }
                         )))
             }
-            return notify(Notice(text: "“\(name)” is done", kind: "macro", lasts: 2.5))
+            return notify(Notice(text: say("“\(name)” is done"), kind: "macro", lasts: 2.5))
         }
-        guard end.kind != .cancelled else { return notify(Notice(text: "“\(name)” was stopped", kind: "macro", lasts: 2.5)) }
-        let text = "“\(name)” stopped at step \(run.index + 1). \(end.text)"
+        guard end.kind != .cancelled else { return notify(Notice(text: say("“\(name)” was stopped"), kind: "macro", lasts: 2.5)) }
+        let text = say("“\(name)” stopped at step \(run.index + 1). \(end.text)")
         let repairs = end.kind == .missing && canRepairMacros
         notify(
             Notice(
                 text: text, kind: "macro", lasts: 12,
                 action: repairs
-                    ? ("Ask AI", { [weak self] in self?.askAboutMacro(run.macro, end, at: run.index) })
-                    : ("Edit…", { [weak self] in self?.editMacro(run.macro) })))
+                    ? (say("Ask AI"), { [weak self] in self?.askAboutMacro(run.macro, end, at: run.index) })
+                    : (say("Edit…"), { [weak self] in self?.editMacro(run.macro) })))
     }
 
     func answerBlanks(_ goes: Bool) {
@@ -274,7 +274,10 @@ extension ShellModel {
     /// One step at a time on the page in view, with a mark on what it means.
     func tryMacro(_ macro: Macro, values: [String: String]) {
         guard let tab = store.activeID, macro.covers(macroURL) else {
-            return notify(Notice(text: "Open a page of \(macro.sites.first ?? "its site") first, then try it", kind: "macro"))
+            return notify(
+                Notice(
+                    text: macro.sites.first.map { say("Open a page of \($0) first, then try it") }
+                        ?? say("Open a page of its site first, then try it"), kind: "macro"))
         }
         macroDesk.trial?.end()
         let trial = MacroTrial(macro)
@@ -329,7 +332,7 @@ extension ShellModel {
         else { return [] }
         let point = page.view.convert(window.mouseLocationOutsideOfEventStream, from: nil), zoom = max(page.zoom, 0.1)
         let place = CGPoint(x: point.x / zoom, y: (page.view.isFlipped ? point.y : page.view.bounds.height - point.y) / zoom)
-        return [.doing("Click This Whenever It Appears") { [weak self] in self?.clickAlways(at: place, page) }]
+        return [.doing(say("Click This Whenever It Appears")) { [weak self] in self?.clickAlways(at: place, page) }]
     }
 
     private func clickAlways(at point: CGPoint, _ page: any PageActions & PageEngine) {
@@ -337,7 +340,7 @@ extension ShellModel {
             guard let there = await PageReader.target(at: point, page), let target = there.target, let facts = there.facts,
                 target.role != "other", let url = page.documentURL
             else {
-                return notify(Notice(text: "There is nothing to press here", kind: "macro"))
+                return notify(Notice(text: say("There is nothing to press here"), kind: "macro"))
             }
             let site = url.siteName
             let tab = TabFacts(id: "here", url: url.absoluteString, title: "", signedIn: true, private: false)
@@ -345,22 +348,25 @@ extension ShellModel {
                 action: .click(tab: "here", element: facts.id), facts: Facts(tab: tab, elements: [facts], targetSignedIn: true),
                 byItself: true, sites: [site])
             var macro = Macro(
-                name: "Press \(target.title.prefix(40))", sites: [site], trigger: .appears, steps: [MacroStep(.click(target))])
+                name: say("Press \(target.title.prefix(40))"), sites: [site], trigger: .appears,
+                steps: [MacroStep(.click(target))])
             guard answer == .free, !target.isEmpty else {
                 // By hand it can still be done, and asks then.
                 macro.trigger = .byHand
                 return notify(
                     Notice(
                         text:
-                            "Selancar never presses “\(target.title.prefix(40))” by itself, because it may do something that counts",
-                        kind: "macro", action: ("Run It by Hand", { [weak self] in self?.editMacro(macro) })))
+                            say(
+                                "Selancar never presses “\(target.title.prefix(40))” by itself, because it may do something that counts"
+                            ),
+                        kind: "macro", action: (say("Run It by Hand"), { [weak self] in self?.editMacro(macro) })))
             }
             macros.save(macro, isOn: true)
             notify(
                 Notice(
-                    text: "“\(target.title.prefix(40))” is pressed on \(site) whenever it appears", kind: "macro", lasts: 8,
-                    action: ("Undo", { [weak self] in _ = self?.macros.remove(macro) }),
-                    other: ("Edit…", { [weak self] in self?.editMacro(macro) })))
+                    text: say("“\(target.title.prefix(40))” is pressed on \(site) whenever it appears"), kind: "macro", lasts: 8,
+                    action: (say("Undo"), { [weak self] in _ = self?.macros.remove(macro) }),
+                    other: (say("Edit…"), { [weak self] in self?.editMacro(macro) })))
         }
     }
 
@@ -374,7 +380,7 @@ extension ShellModel {
         store.closeReader(tab)
         withAnimation(motion.fade) { macroDesk.recorder = recorder }
         recorder.start()
-        announce("Recording a macro")
+        announce(say("Recording a macro"))
     }
 
     /// - Parameter keeps: Opens what was recorded, to read it, change it and save it.
@@ -383,12 +389,12 @@ extension ShellModel {
         withAnimation(motion.fade) { macroDesk.recorder = nil }
         recorder.stop()
         guard keeps else { return }
-        guard !recorder.maker.steps.isEmpty else { return notify(Notice(text: "Nothing was recorded", kind: "macro")) }
+        guard !recorder.maker.steps.isEmpty else { return notify(Notice(text: say("Nothing was recorded"), kind: "macro")) }
         openSettings(.macros)
         macros.draft = .init(
             macro: recorder.maker.macro(), isNew: true,
             note: recorder.maker.leftSomethingOut
-                ? "A password, card or code was typed. It is not in the list, and no macro ever types one." : nil)
+                ? say("A password, card or code was typed. It is not in the list, and no macro ever types one.") : nil)
     }
 
     // MARK: With AI
@@ -396,13 +402,13 @@ extension ShellModel {
     /// Saved only after a yes.
     func offer(_ repair: MacroRepair) {
         withAnimation(motion.fade) { macroDesk.repair = repair }
-        announce("Repair the macro \(repair.old.name)?")
+        announce(say("Repair the macro \(repair.old.name)?"))
         guard view != .page else { return }
         notify(
             Notice(
-                text: "“\(repair.old.name)” can be repaired", kind: "macro", lasts: 20,
+                text: say("“\(repair.old.name)” can be repaired"), kind: "macro", lasts: 20,
                 action: (
-                    "See the Change",
+                    say("See the Change"),
                     { [weak self] in
                         self?.answer(repair, saves: false)
                         self?.edit(repair)
@@ -412,7 +418,7 @@ extension ShellModel {
     private func edit(_ repair: MacroRepair) {
         editMacro(repair.new)
         macros.draft?.note =
-            "Step \(repair.index + 1) was “\(repair.before)” and is “\(repair.after)” now. It changes when you save it."
+            say("Step \(repair.index + 1) was “\(repair.before)” and is “\(repair.after)” now. It changes when you save it.")
     }
     var macroRepair: MacroRepair? { view == .page ? macroDesk.repair : nil }
 
@@ -423,33 +429,39 @@ extension ShellModel {
         macros.save(repair.new)
         notify(
             Notice(
-                text: "“\(repair.old.name)” is repaired", kind: "macro",
-                action: ("Undo", { [weak self] in self?.macros.save(repair.old) })))
+                text: say("“\(repair.old.name)” is repaired"), kind: "macro",
+                action: (say("Undo"), { [weak self] in self?.macros.save(repair.old) })))
     }
 
     /// AI did the same steps some times. It is offered once, and is nothing before the person read and saved it.
     func offer(_ macro: Macro) {
         notify(
             Notice(
-                text: "AI did these \(macro.steps.count) steps \(MacroHabits.enough) times. They can be a macro", kind: "macro",
+                text: say("AI did these \(macro.steps.count) steps \(MacroHabits.enough) times. They can be a macro"),
+                kind: "macro",
                 lasts: 25,
                 action: (
-                    "See the Steps",
+                    say("See the Steps"),
                     { [weak self] in
                         self?.editMacro(macro)
                         self?.macros.draft?.note =
-                            "AI did these steps for you. As a macro they run without AI. Read them, and save them if they are right."
+                            say(
+                                "AI did these steps for you. As a macro they run without AI. Read them, and save them if they are right."
+                            )
                     }
-                ), other: ("Not for This", {})))
+                ), other: (say("Not for This"), {})))
     }
 
     /// A routine runs with AI, which starts the macro as one step.
     func makeRoutine(of macro: Macro) {
         guard hasRoutines, let center, let site = macro.sites.first else { return }
-        let blanks = macro.blanks.isEmpty ? "" : " Fill in \(macro.blanks.map { "“\($0.name)”" }.formatted(.list(type: .and)))."
+        let address = "https://\(site)\(macro.path)", blanks = say(all: macro.blanks.map { "“\($0.name)”" })
         var plan = Routines.empty
         plan.title = macro.name
-        plan.task = "Open https://\(site)\(macro.path) and run my macro “\(macro.name)”.\(blanks) Tell me what it gave back."
+        plan.task =
+            macro.blanks.isEmpty
+            ? say("Open \(address) and run my macro “\(macro.name)”. Tell me what it gave back.")
+            : say("Open \(address) and run my macro “\(macro.name)”. Fill in \(blanks). Tell me what it gave back.")
         plan.sites = macro.sites
         // A macro presses buttons. The form shows this, and nothing is on before the person saves it.
         plan.mayAct = true
@@ -464,7 +476,9 @@ extension ShellModel {
         if let tab = store.activeID { macroDesk.stuck[tab] = StuckMacro(macro: macro, index: index) }
         let step = macro.steps.indices.contains(index) ? macro.steps[index].words(names: macros.name) : ""
         ask(
-            "The macro “\(macro.name)” stopped at step \(index + 1), “\(step)”: \(stop.text) Look at this page and do only that step for me."
+            say(
+                "The macro “\(macro.name)” stopped at step \(index + 1), “\(step)”: \(stop.text) Look at this page and do only that step for me."
+            )
         )
     }
 }

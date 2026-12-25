@@ -20,7 +20,7 @@ final class TaskListSurface: SurfaceView {
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("All tasks")
+        setAccessibilityLabel(say("All tasks"))
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -100,10 +100,10 @@ struct TaskList: View {
         let board = board, search = shell.taskSearch
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Corner.gap) {
-                Text("All tasks").words(13, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                Text(say("All tasks")).words(13, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 if !search.isOpen, !board.items.isEmpty {
-                    IconButton(symbol: "magnifyingglass", label: "Search tasks") { shell.searchTasks() }
+                    IconButton(symbol: "magnifyingglass", label: say("Search tasks")) { shell.searchTasks() }
                 }
             }
             // The AI button of the toolbar lies in the corner.
@@ -111,7 +111,7 @@ struct TaskList: View {
             if search.isOpen { field(board, search).padding(.horizontal, 10).padding(.bottom, 8) }
             if board.items.isEmpty {
                 if !search.query.isEmpty {
-                    Text("Nothing found").words(13).foregroundStyle(Theme.quiet).padding(.horizontal, 16).padding(.top, 8)
+                    Text(say("Nothing found")).words(13).foregroundStyle(Theme.quiet).padding(.horizontal, 16).padding(.top, 8)
                 }
                 Spacer(minLength: 0)
             } else {
@@ -126,12 +126,12 @@ struct TaskList: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .coordinateSpace(.named("tasks"))
         .confirmationDialog(
-            "Delete this chat?", isPresented: Binding(get: { deleted != nil }, set: { if !$0 { deleted = nil } }),
+            say("Delete this chat?"), isPresented: Binding(get: { deleted != nil }, set: { if !$0 { deleted = nil } }),
             presenting: deleted
         ) { item in
-            Button("Delete Chat", role: .destructive) { shell.deleteChat(item.id) }
+            Button(say("Delete Chat"), role: .destructive) { shell.deleteChat(item.id) }
         } message: { _ in
-            Text("Its tabs stay open. This cannot be undone.")
+            Text(say("Its tabs stay open. This cannot be undone."))
         }
     }
 
@@ -139,7 +139,7 @@ struct TaskList: View {
         HStack(spacing: 7) {
             Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
                 .accessibilityHidden(true)
-            PromptField("Search tasks", text: Bindable(search).query, prompt: "Search tasks")
+            PromptField(say("Search tasks"), text: Bindable(search).query, prompt: say("Search tasks"))
                 .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)
                 .autocorrectionDisabled()
                 .focused($isSearching).onAppear { isSearching = true }
@@ -228,18 +228,18 @@ struct TaskList: View {
     }
 
     @ViewBuilder private func menu(_ item: TaskItem, _ board: TaskBoard) -> some View {
-        Button("Open") { shell.openChat(item.id, from: .pointer) }
-        if shell.view == .page { Button("Open in Full") { shell.openInFull(item.id, from: .pointer) } }
+        Button(say("Open")) { shell.openChat(item.id, from: .pointer) }
+        if shell.view == .page { Button(say("Open in Full")) { shell.openInFull(item.id, from: .pointer) } }
         if item.state.isRunning {
-            Button("Stop") { chats.stop(item.id) }
-            if board.order(moving: item.id, by: -1) != nil { Button("Move Up") { shell.moveTask(item.id, by: -1) } }
-            if board.order(moving: item.id, by: 1) != nil { Button("Move Down") { shell.moveTask(item.id, by: 1) } }
+            Button(say("Stop")) { chats.stop(item.id) }
+            if board.order(moving: item.id, by: -1) != nil { Button(say("Move Up")) { shell.moveTask(item.id, by: -1) } }
+            if board.order(moving: item.id, by: 1) != nil { Button(say("Move Down")) { shell.moveTask(item.id, by: 1) } }
         }
         if let id = shell.store.activeID, shell.isPage(id), shell.canGive([id], to: item.id) {
-            Button("Add Page in View") { shell.give([id], to: item.id) }
+            Button(say("Add Page in View")) { shell.give([id], to: item.id) }
         }
         Divider()
-        Button("Delete Chat…", role: .destructive) { deleted = item }
+        Button(say("Delete Chat…"), role: .destructive) { deleted = item }
     }
 
     /// Running tasks change their order under the hand. Escape puts them back.
@@ -278,9 +278,9 @@ struct TaskList: View {
 extension TaskBoard.Section {
     fileprivate var title: String {
         switch self {
-        case .needsAnswer: "Needs you"
-        case .working: "Working"
-        case .past: "Earlier"
+        case .needsAnswer: say("Needs you")
+        case .working: say("Working")
+        case .past: say("Earlier")
         }
     }
 }
@@ -288,10 +288,10 @@ extension TaskBoard.Section {
 extension TaskItem.State {
     var words: String {
         switch self {
-        case .needsAnswer: "needs your answer"
+        case .needsAnswer: say("needs your answer")
         case .working: "working"
         case .paused: "paused"
-        case .news: "done, not opened yet"
+        case .news: say("done, not opened yet")
         case .past: "done"
         }
     }
@@ -354,20 +354,20 @@ private struct TaskRow: View {
 
     private var step: String {
         switch item.state {
-        case .needsAnswer: "Waits for your answer"
-        case .paused: "Paused. You’re in control"
-        default: model?.status ?? "Working in the background"
+        case .needsAnswer: say("Waits for your answer")
+        case .paused: say("Paused. You’re in control")
+        default: model?.status ?? say("Working in the background")
         }
     }
 
     private var age: String {
         let seconds = Date.now.timeIntervalSince(item.updatedAt)
         return switch seconds {
-        case ..<60: "now"
-        case ..<3600: "\(Int(seconds / 60)) min"
-        case ..<86400: "\(Int(seconds / 3600)) h"
-        case ..<(86400 * 7): "\(Int(seconds / 86400)) d"
-        default: item.updatedAt.formatted(.dateTime.day().month(.abbreviated).locale(Locale(identifier: "en")))
+        case ..<60: say("now")
+        case ..<3600: say("\(Int(seconds / 60)) min")
+        case ..<86400: say("\(Int(seconds / 3600)) h")
+        case ..<(86400 * 7): say("\(Int(seconds / 86400)) d")
+        default: item.updatedAt.formatted(.dateTime.day().month(.abbreviated).locale(Language.current.locale))
         }
     }
 }

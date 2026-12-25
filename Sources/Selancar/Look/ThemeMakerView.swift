@@ -12,22 +12,22 @@ struct ThemeMakerView: View {
     var body: some View {
         if shell.ai.isOn(.chat), let center = shell.center {
             HStack(alignment: .bottom, spacing: 6) {
-                PromptField("Describe a theme", text: $words, prompt: "A rainy night in a harbor…", axis: .vertical)
+                PromptField(say("Describe a theme"), text: $words, prompt: say("A rainy night in a harbor…"), axis: .vertical)
                     .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).lineLimit(1...5)
                     .focused($isWriting).onSubmit { make(with: center) }
-                    .padding(.vertical, 9).accessibilityLabel("Describe a theme")
-                Button(maker.isThinking ? "Thinking…" : "Make") { make(with: center) }
+                    .padding(.vertical, 9).accessibilityLabel(say("Describe a theme"))
+                Button(maker.isThinking ? say("Thinking…") : say("Make")) { make(with: center) }
                     .disabled(maker.isThinking || words.allSatisfy(\.isWhitespace)).padding(.vertical, 3)
             }
             .padding(.leading, 10).padding(.trailing, 3).background { QuietField() }
-            if maker.isWorking { Button("Stop") { maker.stop() } }
+            if maker.isWorking { Button(say("Stop")) { maker.stop() } }
             if let problem = maker.problem { line(problem, Theme.warning) }
             if maker.isAsking { question(center) }
             ForEach(maker.parts) { part in row(part) }
         }
         another
         ForEach(shell.space.look.credits, id: \.self) { credit in
-            line("\(credit.title) by \(credit.maker), \(credit.license)", Theme.quiet).textSelection(.enabled)
+            line(say("\(credit.title) by \(credit.maker), \(credit.license)"), Theme.quiet).textSelection(.enabled)
         }
     }
 
@@ -56,7 +56,7 @@ struct ThemeMakerView: View {
                 }
                 .buttonStyle(PressStyle(scale: 0.99))
             }
-            Button("No pictures") { maker.choose(nil) }
+            Button(say("No pictures")) { maker.choose(nil) }
         }
     }
 
@@ -66,10 +66,10 @@ struct ThemeMakerView: View {
                 Text(part.spot.name).words(13, .medium).foregroundStyle(Theme.ink)
                 Spacer()
                 switch part.state {
-                case .working: Text("Making…").words(12).foregroundStyle(Theme.quiet)
-                case .waiting: button("Make", part)
-                case .done: button("Another", part)
-                case .failed: button("Try Again", part)
+                case .working: Text(say("Making…")).words(12).foregroundStyle(Theme.quiet)
+                case .waiting: button(say("Make"), part)
+                case .done: button(say("Another"), part)
+                case .failed: button(say("Try Again"), part)
                 }
             }
             if case .failed(let problem) = part.state {
@@ -90,12 +90,12 @@ struct ThemeMakerView: View {
     private var another: some View {
         let look = shell.space.look
         return VStack(alignment: .leading, spacing: 6) {
-            line("Or try another", Theme.quiet)
+            line(say("Or try another"), Theme.quiet)
             HStack(spacing: 6) {
-                Button("Color") { look.anotherColor() }.accessibilityLabel("Another color")
-                Button("Letters") { look.anotherFont() }.accessibilityLabel("Other letters")
-                Button("Icons") { look.anotherIcons() }.accessibilityLabel("Other icons")
-                Button("Corners") { look.anotherCorners() }.accessibilityLabel("Other corners")
+                Button(say("Color")) { look.anotherColor() }.accessibilityLabel(say("Another color"))
+                Button(say("Letters")) { look.anotherFont() }.accessibilityLabel(say("Other letters"))
+                Button(say("Icons")) { look.anotherIcons() }.accessibilityLabel(say("Other icons"))
+                Button(say("Corners")) { look.anotherCorners() }.accessibilityLabel(say("Other corners"))
             }
         }
     }
@@ -112,12 +112,12 @@ struct ThemePicturesSetting: View {
 
     var body: some View {
         let offers = ThemeMaker.offers(center)
-        SettingPicker("Pictures for themes", selection: $chosen) {
-            Text("Ask me").tag(ThemeMaker.Painter?.none)
+        SettingPicker(say("Pictures for themes"), selection: $chosen) {
+            Text(say("Ask me")).tag(ThemeMaker.Painter?.none)
             ForEach(offers) { Text($0.name).tag(ThemeMaker.Painter?.some($0.painter)) }
             // It stays chosen while its AI is off or signed out.
             if let chosen, !offers.contains(where: { $0.painter == chosen }) {
-                Text("Not ready now").tag(ThemeMaker.Painter?.some(chosen))
+                Text(say("Not ready now")).tag(ThemeMaker.Painter?.some(chosen))
             }
         }
         .onChange(of: chosen) { _, chosen in ThemeMaker.chosen = chosen }

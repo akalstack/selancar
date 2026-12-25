@@ -32,14 +32,14 @@ struct SwitchRow: View {
                             .background(Rounded(5).fill(Theme.field))
                     }
                 }
-                if !detail.isEmpty { Text(detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1) }
+                if !detail.isEmpty { Text(detail).words(12).foregroundStyle(Theme.quiet).lineLimit(inset > 0 ? 1 : 3) }
             }
             .opacity(isAvailable ? 1 : 0.55)
             Spacer(minLength: 0)
             SwitchMark(isOn: isOn).opacity(isAvailable ? 1 : 0.5)
         }
         .padding(.horizontal, inset)
-        .frame(height: height)
+        .frame(minHeight: height, maxHeight: inset > 0 ? height : nil).fixedSize(horizontal: false, vertical: true)
         .background {
             Rounded(8)
                 .fill(isHovering && isAvailable ? Theme.hover.opacity(0.6) : .clear)
@@ -142,7 +142,7 @@ struct AISwitches: View {
             // It keeps its choice while what it needs is off, and comes back with it.
             let missing = feature.needs.flatMap { ai.isOn($0) ? nil : $0 }
             SwitchRow(
-                title: feature.title, detail: missing.map { "Needs \($0.title)" } ?? feature.summary,
+                title: feature.title, detail: missing.map { say("Needs \($0.title)") } ?? feature.summary,
                 isOn: ai.isOn(feature), isAvailable: missing == nil, inset: inset
             ) { ai.set(feature, $0) }
         }

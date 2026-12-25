@@ -73,7 +73,7 @@ On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/sela
 | `say.rs` | Everything the core writes for the person: whole sentences with named blanks, and plurals |
 | `store.rs`, `chat.rs` | Chats and settings on disk, and the types for the interface |
 
-**Texts.** What a person reads is written with `say!("Open {site}?", site)`, or with `count!` when it holds a number, so that Stage 4F can translate it in one place. The rules:
+**Texts.** What a person reads is written with `say!("Open {site}?", site)`, or with `count!` when it holds a number, so that it finds its translation, see [languages.md](languages.md). The rules:
 
 - Whole sentences. A part of one is never put into another, and nothing is decided by what a text says.
 - A step brings its three sentences: while it runs, when it is done, and when it did not work. The app shows them as they are.

@@ -105,7 +105,7 @@ struct WindowPicture: View {
             if isVertical {
                 HStack {
                     Sign("plus").font(.system(size: 14)).frame(width: 18)
-                    Text("New Tab").words(13)
+                    Text(say("New Tab")).words(13)
                     Spacer()
                     if model.shell.ai.isOn(.tidy) { Sign("rectangle.3.group").font(.system(size: 14)).transition(.opacity) }
                 }
@@ -128,7 +128,7 @@ struct WindowPicture: View {
                 .offset(
                     x: input.midX - ShellLayout.startLogo / 2, y: input.minY - ShellLayout.startGap - ShellLayout.startLogo)
             VStack(alignment: .leading, spacing: 0) {
-                Text(ai.isOn(.chat) ? "Search, open a site or ask" : "Search or open a site").words(15)
+                Text(ai.isOn(.chat) ? say("Search, open a site or ask") : say("Search or open a site")).words(15)
                     .foregroundStyle(Theme.quiet)
                 Spacer(minLength: 0)
                 HStack {
@@ -169,7 +169,7 @@ struct WindowPicture: View {
                 if ai.isOn(.writing) {
                     ZStack(alignment: .topLeading) {
                         Rounded(5).fill(Theme.accent.opacity(0.2)).frame(width: width * 0.7, height: 22)
-                        chip("Explain").offset(x: 10, y: 28)
+                        chip(say("Explain")).offset(x: 10, y: 28)
                     }
                     .offset(y: 49).transition(.opacity)
                 }
@@ -200,7 +200,7 @@ struct WindowPicture: View {
             .padding(20).frame(width: frame.width, height: frame.height, alignment: .topLeading)
             .offset(x: frame.minX, y: frame.minY)
             VStack(alignment: .leading, spacing: 0) {
-                Text("Ask about this page").words(14).foregroundStyle(Theme.quiet)
+                Text(say("Ask about this page")).words(14).foregroundStyle(Theme.quiet)
                 Spacer(minLength: 0)
                 sendButton.frame(maxWidth: .infinity, alignment: .trailing)
             }

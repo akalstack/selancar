@@ -64,12 +64,12 @@ public struct SendDraft: Equatable, Sendable {
                 let label = part.label.isEmpty ? nil : part.label
                 let name =
                     switch kind {
-                    case .shop: label ?? "Shop"
-                    case .delivery: label ?? "Delivery"
-                    case .address: "Goes to"
-                    case .payment: "Paid with"
-                    case .item: label ?? "Item"
-                    default: label ?? "Also"
+                    case .shop: label ?? say("Shop")
+                    case .delivery: label ?? say("Delivery")
+                    case .address: say("Goes to")
+                    case .payment: say("Paid with")
+                    case .item: label ?? say("Item")
+                    default: label ?? say("Also")
                     }
                 rows.append(Row(id: rows.count, name: name, values: [part]))
             }
@@ -85,55 +85,55 @@ public struct SendDraft: Equatable, Sendable {
 
     private static func name(of part: Part) -> String {
         switch part.kind {
-        case .account: "From"
+        case .account: say("From")
         // Who gets a copy, and who gets one that the others do not see, is worth a line of its own.
         case .recipient:
             part.label.lowercased().split(whereSeparator: { !$0.isLetter }).first { $0 == "bcc" || $0 == "cc" }
-                .map { $0 == "cc" ? "Cc" : "Bcc" } ?? "To"
-        case .subject: "Subject"
-        case .when: part.label.isEmpty ? "When" : part.label
-        default: part.label.isEmpty ? "Field" : part.label
+                .map { $0 == "cc" ? say("Cc") : say("Bcc") } ?? say("To")
+        case .subject: say("Subject")
+        case .when: part.label.isEmpty ? say("When") : part.label
+        default: part.label.isEmpty ? say("Field") : part.label
         }
     }
 
     /// For VoiceOver, in one go.
     public var spoken: String {
         var lines = rows.map { row in
-            "\(row.name): \(row.values.map { $0.isHidden ? "\($0.text), not shown on the page" : $0.text }.joined(separator: ", "))"
+            "\(row.name): \(row.values.map { $0.isHidden ? say("\($0.text), not shown on the page") : $0.text }.joined(separator: ", "))"
         }
-        lines += texts.map { $0.isHidden ? "Not shown on the page: \($0.text)" : $0.text }
-        lines += repeats.map { "This payment may come again: \($0.text)" }
-        lines += totals.map { "\($0.label.isEmpty ? "Total" : $0.label): \($0.text)" }
-        if !attachments.isEmpty { lines.append("Attached: \(attachments.map(\.text).joined(separator: ", "))") }
+        lines += texts.map { $0.isHidden ? say("Not shown on the page: \($0.text)") : $0.text }
+        lines += repeats.map { say("This payment may come again: \($0.text)") }
+        lines += totals.map { "\($0.label.isEmpty ? say("Total") : $0.label): \($0.text)" }
+        if !attachments.isEmpty { lines.append(say("Attached: \(attachments.map(\.text).joined(separator: ", "))")) }
         return (lines + gaps).joined(separator: "\n")
     }
 
     /// The words of its three buttons.
     public var yes: String {
         switch act {
-        case .send: "Send"
-        case .post: "Post"
-        case .buy: "Buy"
-        case .other: "Go on"
+        case .send: say("Send")
+        case .post: say("Post")
+        case .buy: say("Buy")
+        case .other: say("Go on")
         }
     }
-    public static let change = "Change"
+    public static let change = say("Change")
     public var no: String {
         switch act {
-        case .send: "Don’t send"
-        case .post: "Don’t post"
-        case .buy: "Don’t buy"
-        case .other: "Don’t"
+        case .send: say("Don’t send")
+        case .post: say("Don’t post")
+        case .buy: say("Don’t buy")
+        case .other: say("Don’t")
         }
     }
-    public var notDone: String { act == .buy ? "Not bought" : "Not sent" }
+    public var notDone: String { act == .buy ? say("Not bought") : say("Not sent") }
     /// Once it is out.
     public var done: String {
         switch act {
-        case .send: "Sent"
-        case .post: "Posted"
-        case .buy: totals.count == 1 && gaps.isEmpty ? "Bought for \(totals[0].text)" : "Bought"
-        case .other: "Done"
+        case .send: say("Sent")
+        case .post: say("Posted")
+        case .buy: totals.count == 1 && gaps.isEmpty ? say("Bought for \(totals[0].text)") : say("Bought")
+        case .other: say("Done")
         }
     }
 }

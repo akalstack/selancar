@@ -55,7 +55,7 @@ final class Memory {
         }
     }
 
-    func say(_ text: String?) { problem = text }
+    func note(_ problem: String?) { self.problem = problem }
 
     func add(_ text: String) async -> Bool { await change { _ = try await $0.addMemory(text: text) } }
     func change(_ old: String, to new: String) async -> Bool {
@@ -75,8 +75,10 @@ final class Memory {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.message =
-            "Choose the folder that holds your notes. What AI reads in it goes to the AI of that chat. With a local model it stays on this Mac."
-        panel.prompt = "Use This Folder"
+            say(
+                "Choose the folder that holds your notes. What AI reads in it goes to the AI of that chat. With a local model it stays on this Mac."
+            )
+        panel.prompt = say("Use This Folder")
         guard await panel.begin() == .OK, let folder = panel.url else { return }
         await setNotes(NotesFolder(path: folder.path, maySave: false))
     }
@@ -94,17 +96,19 @@ struct MemorySettings: View {
         if shell.ai.isOn(.memory) {
             Section {
                 LabeledContent {
-                    Button("Show…") { isOpen = true }
+                    Button(say("Show…")) { isOpen = true }
                 } label: {
-                    Text(memory.all.isEmpty ? "Nothing yet" : memory.all.count == 1 ? "1 memory" : "\(memory.all.count) memories")
-                    Text("AI adds one when you ask it to").words(12).foregroundStyle(Theme.quiet)
+                    Text(
+                        memory.all.isEmpty
+                            ? say("Nothing yet") : say(memory.all.count, "1 memory", "\(memory.all.count) memories"))
+                    Text(say("AI adds one when you ask it to")).words(12).foregroundStyle(Theme.quiet)
                 }
                 if !shell.space.isPrivate, let center = shell.center { MemoryTidyRows(center: center, memory: memory) }
             } header: {
-                Text("Memory")
+                Text(say("Memory"))
             } footer: {
                 Text(
-                    ["AI sees your memories in every chat of this profile. They are in a file on this Mac.", tidying]
+                    [say("AI sees your memories in every chat of this profile. They are in a file on this Mac."), tidying]
                         .compactMap { $0 }.joined(separator: " ")
                 )
                 .modifier(SettingsFooter())
@@ -122,29 +126,32 @@ struct MemorySettings: View {
         Section {
             if let notes = memory.notes {
                 LabeledContent {
-                    Button("Disconnect") { Task { await memory.setNotes(nil) } }
+                    Button(say("Disconnect")) { Task { await memory.setNotes(nil) } }
                 } label: {
                     Text((notes.path as NSString).lastPathComponent).lineLimit(1).truncationMode(.middle)
                     Text((notes.path as NSString).abbreviatingWithTildeInPath).words(12).foregroundStyle(Theme.quiet)
                         .lineLimit(2).truncationMode(.middle)
                 }
-                SwitchRow(title: "Let AI save notes", detail: "It shows you each one before", isOn: notes.maySave) { isOn in
+                SwitchRow(title: say("Let AI save notes"), detail: say("It shows you each one before"), isOn: notes.maySave) {
+                    isOn in
                     Task { await memory.setNotes(NotesFolder(path: notes.path, maySave: isOn)) }
                 }
             } else {
                 LabeledContent {
-                    Button("Choose…") { Task { await memory.chooseNotes() } }
+                    Button(say("Choose…")) { Task { await memory.chooseNotes() } }
                 } label: {
-                    Text("Folder with your notes")
-                    Text("Markdown and text files").words(12).foregroundStyle(Theme.quiet)
+                    Text(say("Folder with your notes"))
+                    Text(say("Markdown and text files")).words(12).foregroundStyle(Theme.quiet)
                 }
             }
             if let problem = memory.problem, !isOpen { Text(problem).words(12).foregroundStyle(Theme.warning) }
         } header: {
-            Text("Notes")
+            Text(say("Notes"))
         } footer: {
             Text(
-                "AI finds and reads what fits your question. Notes it reads go to the AI of that chat, and with a local model they stay on this Mac. Nothing is ever deleted or moved."
+                say(
+                    "AI finds and reads what fits your question. Notes it reads go to the AI of that chat, and with a local model they stay on this Mac. Nothing is ever deleted or moved."
+                )
             )
             .modifier(SettingsFooter())
         }
@@ -163,12 +170,12 @@ struct MemoryPage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Memory").words(15, .semibold).foregroundStyle(Theme.ink)
+            Text(say("Memory")).words(15, .semibold).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
-                PromptField("New memory", text: $new, prompt: "I am vegetarian", inset: 10)
+                PromptField(say("New memory"), text: $new, prompt: say("I am vegetarian"), inset: 10)
                     .quietField(height: 30).onSubmit(add)
-                Button("Add", action: add).disabled(new.trimmed.isEmpty)
+                Button(say("Add"), action: add).disabled(new.trimmed.isEmpty)
             }
             .padding(.horizontal, 20).padding(.bottom, 8)
             if let problem = memory.problem {
@@ -180,18 +187,18 @@ struct MemoryPage: View {
             }
             .overlay {
                 if memory.all.isEmpty {
-                    Text("Nothing yet. Say “remember that…” in a chat, or write it here.").words(13)
+                    Text(say("Nothing yet. Say “remember that…” in a chat, or write it here.")).words(13)
                         .foregroundStyle(Theme.quiet).multilineTextAlignment(.center).padding(40)
                 }
             }
             HStack {
-                Button("Show in Finder") { Task { await memory.showInFinder() } }
+                Button(say("Show in Finder")) { Task { await memory.showInFinder() } }
                 if !memory.host.isPrivate {
-                    Button(memory.isTidying ? "Tidying…" : "Tidy Now") { Task { await memory.tidy() } }
+                    Button(memory.isTidying ? say("Tidying…") : say("Tidy Now")) { Task { await memory.tidy() } }
                         .disabled(memory.isTidying || memory.all.count < 2)
                 }
                 Spacer()
-                Button("Done", action: close).buttonStyle(.main).keyboardShortcut(edited == nil ? .defaultAction : nil)
+                Button(say("Done"), action: close).buttonStyle(.main).keyboardShortcut(edited == nil ? .defaultAction : nil)
             }
             .padding(16)
         }
@@ -205,11 +212,11 @@ struct MemoryPage: View {
         let isKept = memory.tidied.kept.contains(text)
         if edited == text {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                TextField("Memory", text: $words, axis: .vertical).makesNewLines().textFieldStyle(.plain).words(13)
+                TextField(say("Memory"), text: $words, axis: .vertical).makesNewLines().textFieldStyle(.plain).words(13)
                     .lineLimit(1...6)
                     .focused($isEditing).onSubmit(save).onExitCommand { edited = nil }
-                Button("Cancel") { edited = nil }
-                Button("Save", action: save).disabled(words.trimmed.isEmpty)
+                Button(say("Cancel")) { edited = nil }
+                Button(say("Save"), action: save).disabled(words.trimmed.isEmpty)
             }
             .padding(8).background(Rounded(8).fill(Theme.field))
         } else {
@@ -217,21 +224,23 @@ struct MemoryPage: View {
                 Text(text).words(13).foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
                 if isKept {
                     Sign("pin").font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.symbol)
-                        .help("Stays as it is").accessibilityLabel("Stays as it is")
+                        .help(say("Stays as it is")).accessibilityLabel(say("Stays as it is"))
                 }
                 Spacer(minLength: 8)
-                RowButton(symbol: "pencil", label: "Change", reach: .around(2)) {
+                RowButton(symbol: "pencil", label: say("Change"), reach: .around(2)) {
                     (edited, words, isEditing) = (text, text, true)
                 }
-                RowButton(symbol: "trash", label: "Forget", reach: .around(2)) {
+                RowButton(symbol: "trash", label: say("Forget"), reach: .around(2)) {
                     Task { await memory.forget(text) }
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
             .contentShape(Rectangle())
             .contextMenu {
-                Button(isKept ? "Let It Be Tidied" : "Keep as It Is") { Task { await memory.keepAsItIs(text, !isKept) } }
-                Button("Forget") { Task { await memory.forget(text) } }
+                Button(isKept ? say("Let It Be Tidied") : say("Keep as It Is")) {
+                    Task { await memory.keepAsItIs(text, !isKept) }
+                }
+                Button(say("Forget")) { Task { await memory.forget(text) } }
             }
             .accessibilityElement(children: .contain).accessibilityLabel(text)
         }

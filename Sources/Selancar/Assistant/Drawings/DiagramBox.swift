@@ -38,7 +38,7 @@ final class DiagramBox: AnswerBox {
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Drawing a diagram")
+        setAccessibilityLabel(say("Drawing a diagram"))
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -186,7 +186,7 @@ final class DiagramCanvas: NSView {
 private final class DiagramNearness { var isNear = false }
 
 struct DrawingLine: View {
-    var words = "Drawing a diagram"
+    var words = say("Drawing a diagram")
     var symbol = "point.3.connected.trianglepath.dotted"
 
     var body: some View {
@@ -205,7 +205,7 @@ private struct DiagramButton: View {
 
     var body: some View {
         IconButton(
-            symbol: "arrow.up.left.and.arrow.down.right", label: "Open the diagram large", size: 26, iconSize: 11, reach: 0,
+            symbol: "arrow.up.left.and.arrow.down.right", label: say("Open the diagram large"), size: 26, iconSize: 11, reach: 0,
             action: open
         )
         .background(Rounded(8).fill(Theme.surface.opacity(0.85)))

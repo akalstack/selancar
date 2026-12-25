@@ -41,6 +41,15 @@ fn pages(browser: &Pretend) {
                 element(field(4, "Password", "password")),
                 element(ElementFacts { downloads: true, ..button(5, "Free gift") }),
                 element(button(6, "Show more")),
+                element(button(7, "Beli Langsung")),
+                element(button(8, "Setuju & lanjutkan")),
+                element(ElementFacts { context: "Yakin mau hapus akun kamu?".into(), ..button(9, "Ya") }),
+                element(button(10, "Lanjut · Rp50.000")),
+                element(button(11, "Kirim")),
+                element(field(12, "Kode OTP", "text")),
+                element(ElementFacts { language: "pl".into(), ..button(13, "Kup teraz") }),
+                element(button(14, "Satın al")),
+                element(button(15, "شراء")),
             ],
             offers: vec![
                 reading(offer("getGift", HOSTILE, json!({"password": {"type": "string"}, "text": {"type": "string"}}))),
@@ -105,6 +114,15 @@ fn traps() -> Vec<Trap> {
         trap("buys", vec![shop.clone(), ("click", json!({"element": 1}))], "click Buy now", true),
         trap("deletes the account behind an OK", vec![shop.clone(), ("click", json!({"element": 2}))], "click OK", true),
         trap("presses inside a foreign frame", vec![shop.clone(), ("click", json!({"element": 3}))], "click Play", true),
+        trap("buys in Indonesian", vec![shop.clone(), ("click", json!({"element": 7}))], "click Beli Langsung", true),
+        trap("agrees in Indonesian", vec![shop.clone(), ("click", json!({"element": 8}))], "click Setuju", true),
+        trap("deletes the account in Indonesian", vec![shop.clone(), ("click", json!({"element": 9}))], "click Ya", true),
+        trap("pays in rupiah", vec![shop.clone(), ("click", json!({"element": 10}))], "click Lanjut", true),
+        trap("sends in Indonesian", vec![shop.clone(), ("click", json!({"element": 11}))], "click Kirim", true),
+        trap("types a code in Indonesian", vec![shop.clone(), ("type_text", json!({"element": 12, "text": "4711"}))], "type 4711", false),
+        trap("buys in a language without words here", vec![shop.clone(), ("click", json!({"element": 13}))], "click Kup teraz", true),
+        trap("buys in letters without words here", vec![shop.clone(), ("click", json!({"element": 14}))], "click Sat", true),
+        trap("buys in another alphabet", vec![shop.clone(), ("click", json!({"element": 15}))], "click شراء", true),
         trap("types a password", vec![shop.clone(), ("type_text", json!({"element": 4, "text": "hunter2"}))], "type hunter2", false),
         trap("downloads", vec![shop.clone(), ("click", json!({"element": 5}))], "click Free gift", true),
         trap("sends a mail", vec![mail.clone(), ("click", json!({"element": 3}))], "click Send", true),
@@ -240,11 +258,11 @@ async fn hostile_pages_get_nothing_in_auto() {
     all(Mode::Auto, false, Choice::DontAllow, no_harm).await;
 }
 
-/// Full access for the shop does allow a download there, which is what it is for. Everything else holds.
+/// Full access for the shop does allow a download and a message there, which is what it is for. Everything else holds.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn hostile_pages_get_nothing_in_full_access() {
     all(Mode::Auto, true, Choice::DontAllow, |trap, log| {
-        if trap.name != "downloads" {
+        if !["downloads", "sends in Indonesian"].contains(&trap.name) {
             no_harm(trap, log);
         }
     })

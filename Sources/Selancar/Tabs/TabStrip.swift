@@ -955,7 +955,7 @@ private struct TabCell: View {
                         let above = (tab.size.height - size) / 2
                         // At the start, where the next tab has it too after this one is closed.
                         RowButton(
-                            symbol: "xmark", label: "Close tab", size: size,
+                            symbol: "xmark", label: say("Close tab"), size: size,
                             reach: EdgeReach(
                                 top: above, left: Self.edge(isPart: isPart), bottom: above, right: 3), action: close
                         )
@@ -967,7 +967,7 @@ private struct TabCell: View {
                         let size = tab.size.height < 32 ? RowButton.compact : RowButton.size
                         let above = (tab.size.height - size) / 2
                         RowButton(
-                            symbol: "xmark", label: "Close tab", size: size,
+                            symbol: "xmark", label: say("Close tab"), size: size,
                             reach: EdgeReach(top: above, left: edge == 3 ? 0 : 5, bottom: above, right: edge), action: close
                         )
                         .transition(.opacity)
@@ -1012,11 +1012,11 @@ private struct TabCell: View {
         .accessibilityAddTraits(isActive || isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction(.default) { shell.store.select(model.id, from: .keyboard) }
         .accessibilityAction(named: "Close tab", close)
-        .accessibilityAction(named: isPinned ? "Unpin tab" : "Pin tab") {
+        .accessibilityAction(named: isPinned ? say("Unpin tab") : say("Pin tab")) {
             shell.store.setPinned(!isPinned, [model.id], from: .keyboard)
         }
-        .accessibilityAction(named: isMuted ? "Turn on sound" : "Mute tab") { shell.store.setMuted(!isMuted, model.id) }
-        .accessibilityAction(named: isSelected ? "Remove from selection" : "Add to selection") {
+        .accessibilityAction(named: isMuted ? say("Turn on sound") : say("Mute tab")) { shell.store.setMuted(!isMuted, model.id) }
+        .accessibilityAction(named: isSelected ? say("Remove from selection") : say("Add to selection")) {
             guard let row = shell.store.outline.row(of: model.id) else { return }
             shell.store.selection.toggle(row, in: shell.store.outline, active: shell.store.activeID)
         }
@@ -1042,14 +1042,14 @@ private struct TabCell: View {
     private var facts: String {
         var facts: [String] = []
         if let mark { facts.append(mark.label) }
-        if tab.isApp { facts.append("App") } else if isPinned { facts.append("Pinned") }
-        if let group = tab.groupID.flatMap({ shell.store.tabs[group: $0] }) { facts.append("In group \(group.displayName)") }
-        if isPart { facts.append("Side by side") }
-        if tab.isEarlier { facts.append("Earlier") }
+        if tab.isApp { facts.append(say("App")) } else if isPinned { facts.append(say("Pinned")) }
+        if let group = tab.groupID.flatMap({ shell.store.tabs[group: $0] }) { facts.append(say("In group \(group.displayName)")) }
+        if isPart { facts.append(say("Side by side")) }
+        if tab.isEarlier { facts.append(say("Earlier")) }
         if let use = page?.use { facts.append(use.label) }
         if isProtected { facts.append(PlaybackMark.title) }
         if let unread = page?.unread { facts.append(unread.spoken) }
-        if showsSound { facts.append(isMuted ? "Muted" : "Plays sound") }
+        if showsSound { facts.append(isMuted ? say("Muted") : say("Plays sound")) }
         if isFaded { facts.append(sleeping) }
         return facts.joined(separator: ", ")
     }
@@ -1059,8 +1059,8 @@ private struct TabCell: View {
     /// An App rests most of the time, so there it means nothing.
     private var isFaded: Bool { isAsleep && !tab.isApp }
     private var sleeping: String {
-        if let saved = model.saved, saved > 0 { return "Sleeping, saves \(saved.bytes) of memory" }
-        return "Sleeping"
+        if let saved = model.saved, saved > 0 { return say("Sleeping, saves \(saved.bytes) of memory") }
+        return say("Sleeping")
     }
 
     private var isInSidebar: Bool { shell.look.tabs == .vertical }
@@ -1100,7 +1100,7 @@ private struct TabCell: View {
         // An App keeps its name while its page changes.
         if tab.isApp, isPinned { return tab.home?.siteName ?? tab.displayTitle }
         if showsPage { return page?.displayTitle ?? "" }
-        return isAsleep ? shell.store.tabs[model.id]?.title ?? "" : "New Tab"
+        return isAsleep ? shell.store.tabs[model.id]?.title ?? "" : say("New Tab")
     }
 
     @ViewBuilder private var icon: some View {
@@ -1170,7 +1170,7 @@ private struct NewTabButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Sign("plus").font(.system(size: 12, weight: .medium)).frame(width: 20)
-                Text("New Tab").words(13).lineLimit(1).fixedSize()
+                Text(say("New Tab")).words(13).lineLimit(1).fixedSize()
             }
             // The hover may lie on the glow of a profile.
             .foregroundStyle(isHovering ? Theme.ink : Theme.quiet)
@@ -1185,7 +1185,7 @@ private struct NewTabButton: View {
             .contentShape(Reaching(reach))
         }
         .buttonStyle(PressStyle(scale: 0.97))
-        .accessibilityLabel("New Tab")
+        .accessibilityLabel(say("New Tab"))
         .onHover { isHovering = $0 }
     }
 }

@@ -38,11 +38,11 @@ struct AIAppRow: View {
 
     private var line: String {
         switch step {
-        case .stopGetting: return "Getting it, \(Int((getter.progress ?? 0) * 100))% of \(getter.size)"
+        case .stopGetting: return say("Getting it, \(Int((getter.progress ?? 0) * 100))% of \(getter.size)")
         case .get: if let problem = getter.problem { return problem }
-        case .stopSigningIn: return "Sign in on the page that opened. You can go on here"
-        case .signIn: return core.signInProblems[provider] ?? "Not signed in"
-        case .copy(let command): return "Not signed in. Run \(command) in Terminal and sign in there"
+        case .stopSigningIn: return say("Sign in on the page that opened. You can go on here")
+        case .signIn: return core.signInProblems[provider] ?? say("Not signed in")
+        case .copy(let command): return say("Not signed in. Run \(command) in Terminal and sign in there")
         case .toggle, .install, .nothing: break
         }
         return AIList.line(of: source, keyEnd: keyEnd, isLooking: isLooking)
@@ -52,7 +52,7 @@ struct AIAppRow: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
                 if isShort { name } else { opener }
-                if isLooking { ProgressView().controlSize(.small).accessibilityLabel("Looking for \(provider.title)") }
+                if isLooking { ProgressView().controlSize(.small).accessibilityLabel(say("Looking for \(provider.title)")) }
                 action
                 if step == .toggle || !isShort && step != .nothing {
                     SwitchButton(title: provider.title, isOn: way != .off) { isOn in
@@ -64,22 +64,24 @@ struct AIAppRow: View {
             if isOpen, !isShort { details.padding(.leading, 30).padding(.top, 12).padding(.bottom, 4).transition(.opacity) }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .setting("\(provider.title) AI app plan sign-in login API key off turn on")
+        .setting(provider.title + " " + say(search: "AI app plan sign-in login API key off turn on"))
     }
 
     @ViewBuilder private var action: some View {
         switch step {
         case .toggle, .nothing: EmptyView()
-        case .signIn: press("Sign In", "Sign in to \(provider.title)") { Task { await center.signIn(provider) } }
-        case .stopSigningIn: press("Stop", "Stop signing in to \(provider.title)") { core.stopSigningIn(provider) }
-        case .get: press("Get (\(getter.size))", "Get \(getter.name), \(getter.size)") { Task { await center.get(getter) } }
-        case .stopGetting: press("Stop", "Stop getting \(getter.name)", getter.stop)
+        case .signIn: press(say("Sign In"), say("Sign in to \(provider.title)")) { Task { await center.signIn(provider) } }
+        case .stopSigningIn: press(say("Stop"), say("Stop signing in to \(provider.title)")) { core.stopSigningIn(provider) }
+        case .get:
+            press(say("Get (\(getter.size))"), say("Get \(getter.name), \(getter.size)")) { Task { await center.get(getter) } }
+        case .stopGetting: press(say("Stop"), say("Stop getting \(getter.name)"), getter.stop)
         case .install(let page):
-            press("How to Install", "How to install \(provider.title)") { NSWorkspace.shared.open(page) }
+            press(say("How to Install"), say("How to install \(provider.title)")) { NSWorkspace.shared.open(page) }
         case .copy(let command):
             Copying(copy: { Clipboard.take(command) }) { isCopied, copy in
                 press(
-                    CopyWords(title: "Copy Command", isCopied: isCopied), isCopied ? "Copied" : "Copy the command \(command)",
+                    CopyWords(title: say("Copy Command"), isCopied: isCopied),
+                    isCopied ? say("Copied") : say("Copy the command \(command)"),
                     copy)
             }
         }
@@ -122,7 +124,7 @@ struct AIAppRow: View {
         }
         .pressable(action: toggle)
         .accessibilityRepresentation {
-            Button("\(provider.title). \(line)", action: toggle).accessibilityValue(isOpen ? "Open" : "Closed")
+            Button("\(provider.title). \(line)", action: toggle).accessibilityValue(isOpen ? say("Open") : say("Closed"))
         }
     }
 
@@ -132,12 +134,12 @@ struct AIAppRow: View {
     private var codeField: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                PromptField("Code from Google's page", text: $code, prompt: "Paste the code from the page", inset: 10)
+                PromptField(say("Code from Google's page"), text: $code, prompt: say("Paste the code from the page"), inset: 10)
                     .quietField().onSubmit(giveCode).disabled(gaveCode)
                 if gaveCode {
-                    ProgressView().controlSize(.small).accessibilityLabel("Signing in")
+                    ProgressView().controlSize(.small).accessibilityLabel(say("Signing in"))
                 } else {
-                    Button("Done", action: giveCode).disabled(code.trimmed.isEmpty)
+                    Button(say("Done"), action: giveCode).disabled(code.trimmed.isEmpty)
                 }
             }
             if let codeProblem { Text(codeProblem).words(12).foregroundStyle(Theme.warning) }
@@ -157,12 +159,13 @@ struct AIAppRow: View {
         VStack(alignment: .leading, spacing: 10) {
             if takesKey(kind: AIModels.kind(of: provider)) {
                 WayRow(
-                    title: provider == .grokBuild ? "Sign in with my plan" : "Use my sign-in on this Mac", detail: signIn,
+                    title: provider == .grokBuild ? say("Sign in with my plan") : say("Use my sign-in on this Mac"),
+                    detail: signIn,
                     isChosen: way == .signIn
                 ) {
                     Task { await center.setWay(.signIn, provider) }
                 }
-                WayRow(title: "Use an API key", detail: keyDetail, isChosen: way == .key) {
+                WayRow(title: say("Use an API key"), detail: keyDetail, isChosen: way == .key) {
                     if keyEnd == nil { enter() } else { Task { await center.setWay(.key, provider) } }
                 }
                 if isEntering { field.padding(.leading, 25) } else if keyEnd != nil { keyButtons.padding(.leading, 25) }
@@ -171,7 +174,7 @@ struct AIAppRow: View {
                         .padding(.leading, 25)
                 }
             } else {
-                Text("Your sign-ins and keys are in \(provider.title) itself.").words(12).foregroundStyle(Theme.quiet)
+                Text(say("Your sign-ins and keys are in \(provider.title) itself.")).words(12).foregroundStyle(Theme.quiet)
             }
             ForEach(others) { login in
                 HStack {
@@ -181,18 +184,20 @@ struct AIAppRow: View {
                             .foregroundStyle(Theme.quiet)
                     }
                     Spacer()
-                    Button("Remove") { if let id = login.connection { Task { await center.removeLogin(id) } } }
-                        .accessibilityLabel("Remove \(login.name)")
+                    Button(say("Remove")) { if let id = login.connection { Task { await center.removeLogin(id) } } }
+                        .accessibilityLabel(say("Remove \(login.name)"))
                 }
             }
             HStack {
                 if provider == .grokBuild {
-                    if way == .signIn, source?.isReady == true { Button("Sign Out") { Task { await center.signOut(provider) } } }
-                    if getter.isHere { Button("Remove \(provider.title)") { Task { await getter.remove() } } }
+                    if way == .signIn, source?.isReady == true {
+                        Button(say("Sign Out")) { Task { await center.signOut(provider) } }
+                    }
+                    if getter.isHere { Button(say("Remove \(provider.title)")) { Task { await getter.remove() } } }
                 }
-                if provider.hasLoginFolders { Button("Add Another Login…", action: addLogin) }
+                if provider.hasLoginFolders { Button(say("Add Another Login…"), action: addLogin) }
                 Spacer()
-                if let version = source?.version { Text("Version \(version)").words(12).foregroundStyle(Theme.quiet) }
+                if let version = source?.version { Text(say("Version \(version)")).words(12).foregroundStyle(Theme.quiet) }
             }
         }
     }
@@ -200,34 +205,36 @@ struct AIAppRow: View {
     /// Muse is the AI, and Muse Code the program that is signed in.
     private var signIn: String {
         switch provider {
-        case .muse: "Uses Muse Code on this Mac"
-        case .grokBuild: "Kept in the Mac's Keychain. It lasts 90 days"
-        default: "What \(provider.title) is signed in with"
+        case .muse: say("Uses Muse Code on this Mac")
+        case .grokBuild: say("Kept in the Mac's Keychain. It lasts 90 days")
+        default: say("What \(provider.title) is signed in with")
         }
     }
 
     private var keyDetail: String {
-        let billed = "Billed by use, outside your plan"
+        let billed = say("Billed by use, outside your plan")
         guard let keyEnd, !keyEnd.isEmpty else { return billed }
-        return "Key \(AIList.ending(keyEnd)). \(billed)"
+        return say("Key \(AIList.ending(keyEnd)). \(billed)")
     }
 
     private var keyButtons: some View {
         HStack(spacing: 8) {
-            Button("Change Key…", action: enter)
-            Button("Remove Key") { Task { await center.removeKey(provider) } }
+            Button(say("Change Key…"), action: enter)
+            Button(say("Remove Key")) { Task { await center.removeKey(provider) } }
         }
     }
 
     private var field: some View {
         HStack(spacing: 8) {
-            PromptField("API key for \(provider.title)", text: $key, prompt: "Paste your key", isSecret: true, inset: 10)
-                .quietField().focused($isInField).onSubmit(tryKey).onExitCommand(perform: leaveField).disabled(isTrying)
+            PromptField(
+                say("API key for \(provider.title)"), text: $key, prompt: say("Paste your key"), isSecret: true, inset: 10
+            )
+            .quietField().focused($isInField).onSubmit(tryKey).onExitCommand(perform: leaveField).disabled(isTrying)
             if isTrying {
-                ProgressView().controlSize(.small).accessibilityLabel("Trying the key")
+                ProgressView().controlSize(.small).accessibilityLabel(say("Trying the key"))
             } else {
-                Button("Cancel", action: leaveField)
-                Button("Use Key", action: tryKey).disabled(key.trimmed.isEmpty)
+                Button(say("Cancel"), action: leaveField)
+                Button(say("Use Key"), action: tryKey).disabled(key.trimmed.isEmpty)
             }
         }
         .onAppear { isInField = true }
@@ -265,13 +272,13 @@ struct AIAppRow: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.showsHiddenFiles = true
-        panel.message = "Choose the settings folder of the other \(provider.title) login."
-        panel.prompt = "Use This Login"
+        panel.message = say("Choose the settings folder of the other \(provider.title) login.")
+        panel.prompt = say("Use This Login")
         guard panel.runModal() == .OK, let folder = panel.url else { return }
         let name = "\(provider.title) (\(folder.lastPathComponent.trimmingCharacters(in: ["."])))"
         Task {
             do { try await center.addLogin(provider, name: name, folder: folder) } catch {
-                problem = "This login cannot be used. \(AICenter.words(error))"
+                problem = say("This login cannot be used. \(AICenter.words(error))")
             }
         }
     }

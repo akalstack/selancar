@@ -16,6 +16,7 @@ if [ "${1:-}" = "--scripts" ]; then
   done
   python3 -B scripts/testing/run.py --check-map
   python3 -B scripts/gallery.py --check
+  python3 -B scripts/languages.py --check
   exec python3 -B scripts/testing/test_run.py
 fi
 if grep -rln "import WebKit" Sources | grep -v "^Sources/SelancarWebKit/"; then

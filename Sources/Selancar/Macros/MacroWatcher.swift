@@ -97,7 +97,7 @@ final class MacroWatcher {
         if went, case .click(let target)? = macro.steps.first?.act, await isStillThere(id, target, actions) {
             // Once more, since a page that is still building itself does not listen yet.
             _ = try? await actions.run(PageScript.handled, ["id": Int(id), "isDone": false])
-            return failed(macro, MacroStop(kind: .page, text: "The site does not react when “\(target.title)” is pressed."))
+            return failed(macro, MacroStop(kind: .page, text: say("The site does not react when “\(target.title)” is pressed.")))
         }
         if went { _ = pace.ended(macro.id, well: true) }
         return true

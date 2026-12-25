@@ -80,7 +80,7 @@ public struct OtherBrowser: Equatable, Sendable, Identifiable {
             let sidebar = root(in: library).deletingLastPathComponent().appending(path: "StorableSidebar.json")
             guard !kinds.isDisjoint(with: [.bookmarks, .tabs]) else { return data }
             guard let content = try? Data(contentsOf: sidebar), let arc = ArcSidebar(content, profile: profile.id) else {
-                data.problems.append("The sidebar of Arc could not be read.")
+                data.problems.append(say("The sidebar of Arc could not be read."))
                 return data
             }
             if kinds.contains(.bookmarks) { data.bookmarks += arc.bookmarks }

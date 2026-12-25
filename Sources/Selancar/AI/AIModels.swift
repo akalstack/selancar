@@ -117,8 +117,13 @@ nonisolated enum AIModels {
 
     static func effortTitle(_ effort: String) -> String {
         switch effort.lowercased() {
-        case "xhigh": "Very high"
-        case "none": "None"
+        case "xhigh": say("Very high")
+        case "none": say("None")
+        case "minimal": say("Minimal")
+        case "low": say("Low")
+        case "medium": say("Medium")
+        case "high": say("High")
+        case "max": say("Max")
         default: effort.prefix(1).uppercased() + effort.dropFirst()
         }
     }

@@ -149,9 +149,9 @@ struct AppIconChoice: View {
                     .modifier(OneOfSeveral(name: choice.name, isChosen: isChosen) { icon.choose(choice) })
                 }
             }
-            Text("In the Dock while Selancar runs.").words(12).foregroundStyle(Theme.quiet)
+            Text(say("In the Dock while Selancar runs.")).words(12).foregroundStyle(Theme.quiet)
         }
-        .accessibilityElement(children: .contain).accessibilityLabel("App icon")
+        .accessibilityElement(children: .contain).accessibilityLabel(say("App icon"))
     }
 }
 

@@ -13,18 +13,20 @@ struct PlaybackOffer: Equatable {
 
     var title: String {
         switch kind {
-        case .video: "This video is protected"
-        case .usual: "Videos here are usually protected"
-        case .fails: "Videos here do not play in Selancar"
+        case .video: say("This video is protected")
+        case .usual: say("Videos here are usually protected")
+        case .fails: say("Videos here do not play in Selancar")
         }
     }
     var text: String {
         switch kind {
         case .video:
-            "It can play in this tab with Protected playback. The site may ask you to sign in again, and extensions stay off here."
+            say(
+                "It can play in this tab with Protected playback. The site may ask you to sign in again, and extensions stay off here."
+            )
         case .usual:
-            "They can play in this tab with Protected playback. Better now than after you sign in. Extensions stay off here."
-        case .fails: "They are protected, and Protected playback was tried here as well. Everything else on the site works."
+            say("They can play in this tab with Protected playback. Better now than after you sign in. Extensions stay off here.")
+        case .fails: say("They are protected, and Protected playback was tried here as well. Everything else on the site works.")
         }
     }
 }
@@ -32,14 +34,14 @@ struct PlaybackOffer: Equatable {
 extension EngineAbility {
     var title: String {
         switch self {
-        case .askAI: "Ask AI"
-        case .extensions: "Extensions"
-        case .passwords: "Passwords saved in Selancar"
-        case .passkeys: "Passkeys"
+        case .askAI: say("Ask AI")
+        case .extensions: say("Extensions")
+        case .passwords: say("Passwords saved in Selancar")
+        case .passkeys: say("Passkeys")
         }
     }
     /// What to do instead.
-    static let reason = "Only when opened normally"
+    static let reason = say("Only when opened normally")
 }
 
 /// Protected playback for the page in view.
@@ -57,8 +59,8 @@ extension ShellModel {
             model.playbackNote = nil
             notify(
                 Notice(
-                    text: "Opened with Protected playback so it can play here", kind: "playback", lasts: 10,
-                    action: ("Open Normally", { [weak self] in self?.setPlayback(false, host, in: id) })))
+                    text: say("Opened with Protected playback so it can play here"), kind: "playback", lasts: 10,
+                    action: (say("Open Normally"), { [weak self] in self?.setPlayback(false, host, in: id) })))
         }
         guard !page.engine.playsProtected, let url = page.url, playback.mayOffer(url) else {
             return endOffer(for: id)
@@ -161,8 +163,8 @@ struct PlaybackCard: View {
         } content: {
         } buttons: {
             Spacer(minLength: 0)
-            Button(offer.kind == .fails ? "OK" : "Not Now") { shell.answer(offer, false) }.buttonStyle(.quiet)
-            if offer.kind != .fails { Button("Play Here") { shell.answer(offer, true) }.buttonStyle(.main) }
+            Button(offer.kind == .fails ? say("OK") : say("Not Now")) { shell.answer(offer, false) }.buttonStyle(.quiet)
+            if offer.kind != .fails { Button(say("Play Here")) { shell.answer(offer, true) }.buttonStyle(.main) }
         }
         .accessibilityLabel(offer.title)
     }
@@ -170,7 +172,7 @@ struct PlaybackCard: View {
 
 /// In the address bar, before the name of the site. A click on it opens the panel of the site.
 struct PlaybackMark: View {
-    static let title = "Protected playback"
+    static let title = say("Protected playback")
     static let symbol = "play.rectangle"
     /// The width of the address bar.
     let bar: CGFloat
@@ -207,7 +209,7 @@ struct PlaybackRows: View {
                 .foregroundStyle(isThere ? Theme.ink : Theme.quiet)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(ability.title)
-                .accessibilityValue(isThere ? "Works here" : EngineAbility.reason)
+                .accessibilityValue(isThere ? say("Works here") : EngineAbility.reason)
             }
         }
         .padding(.leading, 10).padding(.trailing, 10).padding(.top, 2).padding(.bottom, 8)
@@ -237,33 +239,35 @@ struct PlaybackSettings: View {
         Section {
             ForEach(playback.sites, id: \.host) { row in
                 HStack(spacing: 8) {
-                    SwitchRow(title: row.host, detail: "", tag: row.isOwn ? "Added by you" : nil, isOn: row.isOn) {
+                    SwitchRow(title: row.host, detail: "", tag: row.isOwn ? say("Added by you") : nil, isOn: row.isOn) {
                         playback.choose($0, row.host)
                     }
                     if row.isOwn {
                         if row.isOn, let form = PlaybackLists.form(for: row.host) {
-                            Button("Suggest for Everybody") { open(form) }
-                                .help("Opens a form on GitHub with only the name of this site and your system")
-                                .accessibilityLabel("Suggest \(row.host) for everybody")
+                            Button(say("Suggest for Everybody")) { open(form) }
+                                .help(say("Opens a form on GitHub with only the name of this site and your system"))
+                                .accessibilityLabel(say("Suggest \(row.host) for everybody"))
                         }
-                        Button("Remove") { playback.forget(row.host) }.accessibilityLabel("Remove \(row.host)")
+                        Button(say("Remove")) { playback.forget(row.host) }.accessibilityLabel(say("Remove \(row.host)"))
                     }
                 }
             }
             LabeledContent {
-                Button("Add Site") { add() }.disabled(site.isEmpty)
+                Button(say("Add Site")) { add() }.disabled(site.isEmpty)
             } label: {
-                PromptField("Site", text: $site, prompt: "play.example.com").accessibilityLabel("Site").onSubmit(add)
+                PromptField(say("Site"), text: $site, prompt: "play.example.com").accessibilityLabel(say("Site")).onSubmit(add)
                     .foregroundStyle(isWrong ? Theme.warning : Theme.ink).quietField()
             }
-            SwitchRow(title: "Keep the list up to date", detail: "Fetched from GitHub at most once a day", isOn: isUpdated) {
+            SwitchRow(
+                title: say("Keep the list up to date"), detail: say("Fetched from GitHub at most once a day"), isOn: isUpdated
+            ) {
                 isUpdated = $0
                 PlaybackLists.isOn = $0
             }
         } header: {
             Text(PlaybackMark.title)
         } footer: {
-            Text("These sites play protected video and music with what macOS brings along. Open tabs stay as they are.")
+            Text(say("These sites play protected video and music with what macOS brings along. Open tabs stay as they are."))
                 .modifier(SettingsFooter())
         }
         .onChange(of: site) { isWrong = false }

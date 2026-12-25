@@ -13,8 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if menu == nil { menu = MainMenu(center: center) }
         menu?.show()
     }
-    private lazy var library = PanelWindow(title: "Library")
-    private lazy var routines = PanelWindow(title: "Routines")
+    private lazy var library = PanelWindow(title: say("Library"))
+    private lazy var routines = PanelWindow(title: say("Routines"))
     /// Links other apps gave us before there was a window.
     private var waiting: [URL] = []
     private var isReady = false
@@ -138,7 +138,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The person quits, but routines are to go on.
     private func staysBehind(_ reason: QuitReason) -> Bool {
-        guard reason == .person, !endsCompletely, !center.updates.isRestarting, center.background.staysAfterQuit else {
+        guard reason == .person, !endsCompletely, !center.updates.isRestarting, !center.startsAgain,
+            center.background.staysAfterQuit
+        else {
             return false
         }
         later { [unowned self] in
@@ -178,10 +180,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         isAsking = true
         later { [unowned self] in
             let alert = NSAlert()
-            alert.messageText = "Stop downloads and quit?"
-            alert.informativeText = "Files that are still on their way will not be complete."
-            alert.addButton(withTitle: "Quit")
-            alert.addButton(withTitle: "Cancel")
+            alert.messageText = say("Stop downloads and quit?")
+            alert.informativeText = say("Files that are still on their way will not be complete.")
+            alert.addButton(withTitle: say("Quit"))
+            alert.addButton(withTitle: say("Cancel"))
             alert.window.preventsApplicationTerminationWhenModal = false
             let answer = alert.runModal()
             isAsking = false
@@ -193,6 +195,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case .abort: break
             default:
                 center.updates.stayed()
+                center.startsAgain = false
                 endsCompletely = false
             }
         }
@@ -216,6 +219,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The last thing before the app is gone.
     func cleanUp() {
         AppFolders.removeScratch()
+        if center.startsAgain { AppLanguage.openAgain() }
     }
 
     /// Selancar decides itself, because it may go on without one.

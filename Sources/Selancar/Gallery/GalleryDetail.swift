@@ -31,19 +31,20 @@ struct GalleryDetail: View {
                 }
             }
         }
-        .confirmationDialog("Remove \(entry.title)?", isPresented: $isRemoving) {
-            Button("Remove", role: .destructive, action: remove)
+        .confirmationDialog(say("Remove \(entry.title)?"), isPresented: $isRemoving) {
+            Button(say("Remove"), role: .destructive, action: remove)
         } message: {
             Text(
                 entry.isConnector
-                    ? "Its key and sign-in are removed from this Mac. Chats go on without it."
-                    : entry.item == nil ? "Its text and its earlier versions are removed." : "You can add it again at any time.")
+                    ? say("Its key and sign-in are removed from this Mac. Chats go on without it.")
+                    : entry.item == nil
+                        ? say("Its text and its earlier versions are removed.") : say("You can add it again at any time."))
         }
     }
 
     private var more: String {
-        guard let service = entry.service, let known = shell.skills?.book[service: service] else { return "More like this" }
-        return "More for \(known.name)"
+        guard let service = entry.service, let known = shell.skills?.book[service: service] else { return say("More like this") }
+        return say("More for \(known.name)")
     }
 
     private func remove() {
@@ -81,13 +82,13 @@ struct GalleryDetail: View {
             HStack(spacing: 8) {
                 if entry.isAdded { menu }
                 if let skill = entry.skill {
-                    Button("Edit…") {
+                    Button(say("Edit…")) {
                         shell.claimGallery(model)
                         shell.skills?.draft = Skills.Draft(skill: skill, text: skill.skill)
                     }
                 }
                 if state == .signingIn, let id = entry.connector?.id {
-                    Button("Cancel") { shell.center?.connectors.cancelSignIn(id) }
+                    Button(say("Cancel")) { shell.center?.connectors.cancelSignIn(id) }
                 }
                 // A key or an app is entered below, and its button stands there.
                 if !(state == .new && entry.asksForMore) && state != .needsApp {
@@ -100,53 +101,55 @@ struct GalleryDetail: View {
     private var menu: some View {
         Menu {
             if let connector = entry.connector, let connectors = shell.center?.connectors {
-                Button("Test") { connectors.look(at: connector.id) }.disabled(connectors.work[connector.id] != nil)
-                Button("Copy Address") { copy(Connectors.place(of: connector)) }
-                if connector.signedIn { Button("Sign Out") { connectors.signOut(connector.id) } }
+                Button(say("Test")) { connectors.look(at: connector.id) }.disabled(connectors.work[connector.id] != nil)
+                Button(say("Copy Address")) { copy(Connectors.place(of: connector)) }
+                if connector.signedIn { Button(say("Sign Out")) { connectors.signOut(connector.id) } }
             }
-            if let skill = entry.skill { Button("Save as a File…") { shell.skills?.share(skill) } }
+            if let skill = entry.skill { Button(say("Save as a File…")) { shell.skills?.share(skill) } }
             Divider()
-            Button("Remove…", role: .destructive) { isRemoving = true }
+            Button(say("Remove…"), role: .destructive) { isRemoving = true }
         } label: {
-            Label("More for \(entry.title)", sign: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
+            Label(say("More for \(entry.title)"), sign: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
                 .foregroundStyle(Theme.quiet).frame(width: 28, height: 28).contentShape(Rectangle())
         }
-        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help("More")
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(say("More"))
     }
 
     private func copy(_ text: String) {
-        if Clipboard.take(text) { shell.notify(Notice(text: "Copied")) }
+        if Clipboard.take(text) { shell.notify(Notice(text: say("Copied"))) }
     }
 
     // MARK: Facts
 
     private var facts: [Fact] {
-        var all = [Fact("By", entry.maker)]
+        var all = [Fact(say("By"), entry.maker)]
         if entry.isConnector {
-            all.append(Fact("Sign-in", signIn))
+            all.append(Fact(say("Sign-in"), signIn))
         } else {
-            all.append(Fact("Works on", SkillCompare.sites(entry.sites)))
-            if let name = entry.skill?.name ?? entry.item?.id { all.append(Fact("Type", "/\(name)")) }
+            all.append(Fact(say("Works on"), SkillCompare.sites(entry.sites)))
+            if let name = entry.skill?.name ?? entry.item?.id { all.append(Fact(say("Type"), "/\(name)")) }
         }
         // Only what was read by us says so.
         switch entry.skill?.source {
-        case .own: all.append(Fact("From", "Made by you"))
-        case .ai: all.append(Fact("From", "Suggested by AI"))
-        case .file, .address: all.append(Fact("Checked by", "Not reviewed", isWarning: true))
-        default: all.append(Fact("Checked by", entry.item == nil ? "Not reviewed" : "Selancar", isWarning: entry.item == nil))
+        case .own: all.append(Fact(say("From"), say("Made by you")))
+        case .ai: all.append(Fact(say("From"), say("Suggested by AI")))
+        case .file, .address: all.append(Fact(say("Checked by"), say("Not reviewed"), isWarning: true))
+        default:
+            all.append(
+                Fact(say("Checked by"), entry.item == nil ? say("Not reviewed") : "Selancar", isWarning: entry.item == nil))
         }
         return all
     }
 
     private var signIn: String {
         guard let signIn = entry.signIn else {
-            return entry.connector?.signedIn == true ? "In your browser" : "Added by address"
+            return entry.connector?.signedIn == true ? say("In your browser") : say("Added by address")
         }
         return switch signIn {
-        case .browser: "In your browser"
-        case .app: "With an app you register"
-        case .key: "With a key"
-        case .none: "Not needed"
+        case .browser: say("In your browser")
+        case .app: say("With an app you register")
+        case .key: say("With a key")
+        case .none: say("Not needed")
         }
     }
 }
@@ -262,12 +265,12 @@ private struct SkillPartsOfPage: View {
             VStack(spacing: 12) {
                 if let example = entry.item?.example, !example.isEmpty { tryIt(example) }
                 GalleryPair(layout: layout) {
-                    GalleryBox(title: "What it may do") {
+                    GalleryBox(title: say("What it may do")) {
                         GalleryPower(
                             isAsked: false,
                             text: entry.sites.isEmpty
-                                ? "Reads the page you are on" : "Works only on \(entry.sites.formatted(.list(type: .and)))")
-                        GalleryPower(isAsked: true, text: "Asks before it sends, buys or deletes")
+                                ? say("Reads the page you are on") : say("Works only on \(say(all: entry.sites))"))
+                        GalleryPower(isAsked: true, text: say("Asks before it sends, buys or deletes"))
                         SkillPowers()
                     }
                 } second: {
@@ -300,25 +303,26 @@ private struct SkillPartsOfPage: View {
         } label: {
             SkillPicture(entry: entry, example: example).frame(height: 148).clipShape(Rounded(Theme.cardRadius))
                 .overlay(alignment: .bottomTrailing) {
-                    Text("Try it").words(12.5, .medium).foregroundStyle(Theme.accent).padding(16)
+                    Text(say("Try it")).words(12.5, .medium).foregroundStyle(Theme.accent).padding(16)
                 }
                 .contentShape(Rounded(Theme.cardRadius))
         }
-        .buttonStyle(PressStyle(scale: 0.99, radius: Theme.cardRadius)).help("Opens a new tab with this in the input")
-        .accessibilityLabel("Try it: \(example)")
+        .buttonStyle(PressStyle(scale: 0.99, radius: Theme.cardRadius)).help(say("Opens a new tab with this in the input"))
+        .accessibilityLabel(say("Try it: \(example)"))
     }
 
     @ViewBuilder private var switches: some View {
         if let skill = entry.skill, let skills = shell.skills {
             VStack(alignment: .leading, spacing: 8) {
                 SwitchRow(
-                    title: "AI may choose it by itself", detail: "The chat says when it did. You can always start it with /",
+                    title: say("AI may choose it by itself"),
+                    detail: say("The chat says when it did. You can always start it with /"),
                     isOn: skill.aiPicks
                 ) { skills.setAIPicks(skill.id, $0) }
-                let profiles = shell.windows?.skillProfiles ?? [(shell.profile.id, "this profile")]
+                let profiles = shell.windows?.skillProfiles ?? [(shell.profile.id, say("this profile"))]
                 ForEach(profiles, id: \.id) { profile in
                     SwitchRow(
-                        title: profiles.count == 1 ? "On" : "On in \(profile.name)", detail: "",
+                        title: say(profiles.count, "On", "On in \(profile.name)"), detail: "",
                         isOn: !skill.offIn.contains(profile.id)
                     ) { skills.set(skill.id, isOn: $0, in: profile.id) }
                 }
@@ -331,11 +335,11 @@ private struct SkillPartsOfPage: View {
         let isLong = words.text.count > 420 || words.text.split(separator: "\n", omittingEmptySubsequences: false).count > 7
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("What it tells AI").words(15, .semibold).foregroundStyle(Theme.ink)
+                Text(say("What it tells AI")).words(15, .semibold).foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
                 if isLong {
-                    WordLink(title: model.showsText ? "Show less" : "Show all") { model.showsText.toggle() }
+                    WordLink(title: model.showsText ? say("Show less") : say("Show all")) { model.showsText.toggle() }
                 }
             }
             VStack(alignment: .leading, spacing: 10) {
@@ -344,7 +348,7 @@ private struct SkillPartsOfPage: View {
                     .lineLimit(isLong && !model.showsText ? 7 : nil).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if !words.files.isEmpty {
-                    Text("With \(words.files.formatted(.list(type: .and)))").words(12).foregroundStyle(Theme.quiet)
+                    Text(say("With \(say(all: words.files))")).words(12).foregroundStyle(Theme.quiet)
                 }
             }
             .padding(14).card()
@@ -354,17 +358,19 @@ private struct SkillPartsOfPage: View {
 
     private var earlier: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Earlier versions").words(15, .semibold).foregroundStyle(Theme.ink)
+            Text(say("Earlier versions")).words(15, .semibold).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
             VStack(spacing: 0) {
                 ForEach(versions, id: \.number) { version in
                     HStack {
                         Text(
-                            "Until \(Date(timeIntervalSince1970: TimeInterval(version.until)).formatted(date: .abbreviated, time: .shortened))"
+                            say(
+                                "Until \(Date(timeIntervalSince1970: TimeInterval(version.until)).formatted(date: .abbreviated, time: .shortened))"
+                            )
                         )
                         .words(13).foregroundStyle(Theme.ink)
                         Spacer()
-                        Button("Compare…") { older = Older(version: version) }
+                        Button(say("Compare…")) { older = Older(version: version) }
                     }
                     .padding(.horizontal, 14).frame(minHeight: 40)
                 }
@@ -393,43 +399,46 @@ private struct ConnectorParts: View {
             if state == .needsApp { enterApp }
             VStack(spacing: 12) {
                 GalleryPair(layout: layout) {
-                    GalleryBox(title: "What AI can do with it") {
-                        GalleryPower(isAsked: false, name: "By itself:", text: "look things up in \(entry.title)")
-                        GalleryPower(isAsked: true, name: "Asks you first:", text: "anything that creates, changes or deletes")
+                    GalleryBox(title: say("What AI can do with it")) {
+                        GalleryPower(isAsked: false, name: say("By itself:"), text: say("look things up in \(entry.title)"))
+                        GalleryPower(
+                            isAsked: true, name: say("Asks you first:"), text: say("anything that creates, changes or deletes"))
                     }
                 } second: {
                     FactRows(facts: facts).padding(.vertical, 6).frame(maxHeight: .infinity, alignment: .top).card()
                 }
-                GalleryBox(title: "You decide where") {
+                GalleryBox(title: say("You decide where")) {
                     if let connector = entry.connector {
-                        SwitchRow(title: "Use in new chats", detail: "", isOn: connector.inNewChats) {
+                        SwitchRow(title: say("Use in new chats"), detail: "", isOn: connector.inNewChats) {
                             shell.center?.connectors.setInNewChats(connector.id, $0)
                         }
                     }
                     Text(
                         entry.isAdded
-                            ? "A chat uses it only when you choose it with the + button, or when this is on."
-                            : "A chat uses it only when you choose it with the + button, or turn it on for new chats."
+                            ? say("A chat uses it only when you choose it with the + button, or when this is on.")
+                            : say("A chat uses it only when you choose it with the + button, or turn it on for new chats.")
                     )
                     .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 }
                 if let place {
                     GalleryBox(
-                        title: isProgram ? "Runs on this Mac and can do what you can do" : "What AI asks it goes to this address"
+                        title: isProgram
+                            ? say("Runs on this Mac and can do what you can do") : say("What AI asks it goes to this address")
                     ) {
                         Text(place).font(.system(size: 11.5, design: .monospaced)).foregroundStyle(Theme.ink).textSelection(
                             .enabled
                         )
                         .lineLimit(4)
                         if let about {
-                            WordLink(title: "Read more") { shell.store.open(about, from: .pointer) }
+                            WordLink(title: say("Read more")) { shell.store.open(about, from: .pointer) }
                         }
                     }
                 }
             }
             group(
-                "By itself", tools.filter { $0.asks == .reads }, "Its name and the connector itself both say that it only reads.")
-            group("Asks you first", tools.filter { $0.asks != .reads }, "")
+                say("By itself"), tools.filter { $0.asks == .reads },
+                say("Its name and the connector itself both say that it only reads."))
+            group(say("Asks you first"), tools.filter { $0.asks != .reads }, "")
         }
     }
 
@@ -470,17 +479,17 @@ private struct ConnectorParts: View {
     }
 
     private var enterKey: some View {
-        GalleryBox(title: entry.signIn == .key ? "Your key" : "Your app") {
-            if entry.signIn == .key { field("Key", $key, "The key you made there", connect) }
+        GalleryBox(title: entry.signIn == .key ? say("Your key") : say("Your app")) {
+            if entry.signIn == .key { field(say("Key"), $key, say("The key you made there"), connect) }
             HStack(alignment: .firstTextBaseline) {
                 Text(
                     entry.signIn == .key
-                        ? "It goes to the Mac’s Keychain. AI does not see it."
-                        : "This service only lets apps in that it knows. You enter the one you made there next."
+                        ? say("It goes to the Mac’s Keychain. AI does not see it.")
+                        : say("This service only lets apps in that it knows. You enter the one you made there next.")
                 )
                 .words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 8)
-                Button("Connect", action: connect).buttonStyle(.main).disabled(entry.signIn == .key && key.trimmed.isEmpty)
+                Button(say("Connect"), action: connect).buttonStyle(.main).disabled(entry.signIn == .key && key.trimmed.isEmpty)
             }
         }
     }
@@ -494,20 +503,22 @@ private struct ConnectorParts: View {
 
     @ViewBuilder private var enterApp: some View {
         if let id = entry.connector?.id, let connectors = shell.center?.connectors {
-            GalleryBox(title: "Your app") {
-                Text("This service only lets apps in that it knows. Make an app in its settings, and enter what it gives you.")
-                    .words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+            GalleryBox(title: say("Your app")) {
+                Text(
+                    say("This service only lets apps in that it knows. Make an app in its settings, and enter what it gives you.")
+                )
+                .words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Text("Address to come back to").words(13).foregroundStyle(Theme.quiet)
+                    Text(say("Address to come back to")).words(13).foregroundStyle(Theme.quiet)
                     Text(connectors.returnAddress).font(.system(size: 12, design: .monospaced)).foregroundStyle(Theme.ink)
                         .textSelection(.enabled)
                 }
                 let signIn = {
                     if !clientID.trimmed.isEmpty { connectors.setApp(id, clientID: clientID.trimmed, secret: secret) }
                 }
-                field("Client ID", $clientID, "Client ID", isSecret: false, signIn)
-                field("Client secret", $secret, "Client secret, only if it gave you one", signIn)
-                Button("Sign In", action: signIn).buttonStyle(.main).disabled(clientID.trimmed.isEmpty)
+                field(say("Client ID"), $clientID, say("Client ID"), isSecret: false, signIn)
+                field(say("Client secret"), $secret, say("Client secret, only if it gave you one"), signIn)
+                Button(say("Sign In"), action: signIn).buttonStyle(.main).disabled(clientID.trimmed.isEmpty)
             }
         }
     }
@@ -528,7 +539,9 @@ extension ShellModel {
             var skill = entry.skill
             if skill == nil, let item = entry.item { skill = await skills.addFromGallery(item, in: self) }
             guard let skill else { return }
-            if skill.offIn.contains(profile.id) { return notify(Notice(text: "\(skill.skill.title) is off in this profile")) }
+            if skill.offIn.contains(profile.id) {
+                return notify(Notice(text: say("\(skill.skill.title) is off in this profile")))
+            }
             useInNewTab(skill.item, from: .pointer)
             input?.text = example
         }
@@ -543,19 +556,21 @@ struct GallerySettings: View {
         let skills = shell.skills?.all.count ?? 0, connectors = shell.center?.connectors.all.count ?? 0
         Section {
             LabeledContent {
-                Button("Open…") { shell.openGallery(.part(.connectors)) }
+                Button(say("Open…")) { shell.openGallery(.part(.connectors)) }
             } label: {
-                Text("Skills and connectors")
+                Text(say("Skills and connectors"))
                 Text(
-                    "\(skills == 1 ? "1 skill" : "\(skills) skills"), \(connectors == 1 ? "1 connector" : "\(connectors) connectors")"
+                    say(skills, "1 skill", "\(skills) skills") + ", " + say(connectors, "1 connector", "\(connectors) connectors")
                 )
                 .words(12).foregroundStyle(Theme.quiet)
             }
         } header: {
-            Text("Gallery")
+            Text(say("Gallery"))
         } footer: {
             Text(
-                "A chat uses a connector only when you choose it. AI may look things up by itself. Everything else asks you first."
+                say(
+                    "A chat uses a connector only when you choose it. AI may look things up by itself. Everything else asks you first."
+                )
             )
             .modifier(SettingsFooter())
         }

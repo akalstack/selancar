@@ -46,7 +46,7 @@ extension ChromiumEngine: ExtensionEngine {
         await ready()
         let text = try await answer { bridge.extensions_list(id, $0, $1) }
         do { return try JSONDecoder().decode([InstalledExtension].self, from: Data(text.utf8)) } catch {
-            throw PageControlError(reason: "The answer could not be read.")
+            throw PageControlError(reason: say("The answer could not be read."))
         }
     }
 

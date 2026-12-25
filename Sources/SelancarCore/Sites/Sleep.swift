@@ -5,7 +5,14 @@ public enum MemorySaving: String, CaseIterable, Sendable, Identifiable {
     case off, light, balanced, maximum
     public var id: Self { self }
 
-    public var title: String { rawValue.capitalized }
+    public var title: String {
+        switch self {
+        case .off: say("Off", meaning: "a choice")
+        case .light: say("Light", meaning: "a little")
+        case .balanced: say("Balanced")
+        case .maximum: say("Maximum")
+        }
+    }
 
     /// Unused for this long, a tab sleeps. Nil is never.
     public var idle: TimeInterval? {
@@ -28,8 +35,8 @@ public enum MemorySaving: String, CaseIterable, Sendable, Identifiable {
     }
 
     public func summary(byChromium: Bool) -> String {
-        guard let time = byChromium ? chromiumIdle : idle else { return "Tabs never sleep" }
-        return "Tabs sleep after \(Duration.seconds(time).formatted(.units(allowed: [.hours, .minutes], width: .wide)))"
+        guard let time = byChromium ? chromiumIdle : idle else { return say("Tabs never sleep") }
+        return say("Tabs sleep after \(Duration.seconds(time).formatted(.units(allowed: [.hours, .minutes], width: .wide)))")
     }
 }
 

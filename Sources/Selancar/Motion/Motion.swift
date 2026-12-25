@@ -76,6 +76,14 @@ final class MotionSettings {
     enum Choice: String, CaseIterable, Identifiable {
         case automatic, full, lighter, reduced
         var id: Self { self }
+        var title: String {
+            switch self {
+            case .automatic: say("Automatic")
+            case .full: say("Full", meaning: "all movement")
+            case .lighter: say("Lighter")
+            case .reduced: say("Reduced")
+            }
+        }
     }
 
     var choice: Choice {

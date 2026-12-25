@@ -151,7 +151,7 @@ struct ThemeGrid: View {
                 }
             }
         }
-        .accessibilityElement(children: .contain).accessibilityLabel("Theme")
+        .accessibilityElement(children: .contain).accessibilityLabel(say("Theme"))
     }
 
     /// As many beside each other as there is room for.

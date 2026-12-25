@@ -13,9 +13,9 @@ public struct TaskPage: Identifiable, Equatable, Sendable {
         public var words: String {
             switch self {
             case .done: "done"
-            case .paused: "paused, you’re in control"
+            case .paused: say("paused, you’re in control")
             case .reading, .acting: "working"
-            case .needsAnswer: "needs an answer"
+            case .needsAnswer: say("needs an answer")
             }
         }
     }

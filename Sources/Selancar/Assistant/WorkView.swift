@@ -45,11 +45,11 @@ struct ReachButtons: View {
             HStack(spacing: 0) {
                 if goesOn {
                     if hasArrow { Color.clear.frame(width: ReachButtons.height + 8, height: 1) }
-                    FloatingButton(title: "Let AI continue", isMain: true) { chats.core?.goOn(chat.id) }.transition(.opacity)
+                    FloatingButton(title: say("Let AI continue"), isMain: true) { chats.core?.goOn(chat.id) }.transition(.opacity)
                     if hasArrow { arrow.padding(.leading, 8).transition(.opacity) }
                 } else if isAsking {
-                    FloatingButton(title: "Needs you", isMain: false) { reading.goToRequest() }
-                        .help("Go to the question").accessibilityHint("Goes to the question").transition(.opacity)
+                    FloatingButton(title: say("Needs you"), isMain: false) { reading.goToRequest() }
+                        .help(say("Go to the question")).accessibilityHint(say("Goes to the question")).transition(.opacity)
                 } else if hasArrow {
                     arrow.transition(.opacity)
                 }
@@ -71,7 +71,7 @@ struct ReachButtons: View {
         }
 
         private var arrow: some View {
-            let label = chat.isRunning ? "Follow the newest text" : "Go to the newest message"
+            let label = chat.isRunning ? say("Follow the newest text") : say("Go to the newest message")
             return Button {
                 reading.goToNewest()
             } label: {
@@ -227,8 +227,8 @@ private struct FoldButton<Content: View>: View {
         .buttonStyle(PressStyle(scale: 0.985))
         .onHover { isHovering = $0 }
         .accessibilityLabel(label)
-        .accessibilityValue(isOpen ? "Open" : "Folded")
-        .accessibilityHint(isOpen ? "Hides the steps" : "Shows the steps")
+        .accessibilityValue(isOpen ? say("Open") : say("Folded"))
+        .accessibilityHint(isOpen ? say("Hides the steps") : say("Shows the steps"))
     }
 }
 
@@ -246,7 +246,7 @@ private struct SiteIcons: View {
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(sites.count == 1 ? sites[0] : "\(sites.count) sites")
+            .accessibilityLabel(sites.count == 1 ? sites[0] : say("\(sites.count) sites"))
         }
     }
 }
@@ -266,7 +266,7 @@ private struct StepList: View {
         let shown = showsAll ? lines[...] : lines.suffix(StepGroup.shownLines)
         LazyVStack(alignment: .leading, spacing: 0) {
             if shown.count < lines.count {
-                MoreButton(count: lines.count - shown.count, word: "earlier") { open("all \(group)") }
+                MoreButton(count: lines.count - shown.count, isEarlier: true) { open("all \(group)") }
             }
             ForEach(shown) { line in
                 let name = "line \(group) \(line.id)"
@@ -298,7 +298,7 @@ private struct StepList: View {
                     }
                 }
                 if shown.count < line.steps.count {
-                    MoreButton(count: line.steps.count - shown.count, word: "more") { open("all \(name)") }
+                    MoreButton(count: line.steps.count - shown.count, isEarlier: false) { open("all \(name)") }
                 }
             }
         }
@@ -348,7 +348,7 @@ private struct StepRow: View, Equatable {
         .buttonStyle(PressStyle(scale: 0.985))
         .onHover { isHovering = $0 }
         .accessibilityLabel([line.title, line.detail].filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityValue(isOpen ? "Open" : "Folded")
+        .accessibilityValue(isOpen ? say("Open") : say("Folded"))
     }
 
     private var symbol: String {
@@ -382,7 +382,7 @@ private struct StepDetail: View {
                     .frame(width: 200, height: 124, alignment: .top)
                     .clipShape(Rounded(8))
                     .overlay(Rounded(8).strokeBorder(Theme.hairline))
-                    .accessibilityLabel("The page at that moment")
+                    .accessibilityLabel(say("The page at that moment"))
             } else if step.page == nil {
                 Text(step.startedAt.formatted(date: .omitted, time: .shortened)).words(12).foregroundStyle(
                     Theme.quiet)
@@ -405,7 +405,7 @@ private struct PageLink<Label: View>: View {
                 label.frame(height: 22).contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.985))
-            .help("Open \(page.siteName) beside the chat")
+            .help(say("Open \(page.siteName) beside the chat"))
         } else {
             label.frame(height: 22)
         }
@@ -414,13 +414,15 @@ private struct PageLink<Label: View>: View {
 
 private struct MoreButton: View {
     let count: Int
-    let word: String
+    let isEarlier: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text("Show \(count) \(word)").words(12, .medium).foregroundStyle(Theme.accent)
-                .padding(.horizontal, 8).frame(height: 26).contentShape(Rectangle())
+            Text(isEarlier ? say("Show \(count) earlier") : say("Show \(count) more")).words(12, .medium).foregroundStyle(
+                Theme.accent
+            )
+            .padding(.horizontal, 8).frame(height: 26).contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.985))
     }
@@ -497,14 +499,14 @@ struct ChangeRow: View {
             .accessibilityElement(children: .combine)
             if change.canUndo, !change.isUndone {
                 Spacer(minLength: 8)
-                ChoiceButton(title: "Undo", isMain: false, action: undo)
+                ChoiceButton(title: say("Undo"), isMain: false, action: undo)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var detail: String? {
-        if change.isUndone { return "Changed back" }
+        if change.isUndone { return say("Changed back") }
         guard let after = change.after, !after.isEmpty else { return change.before }
         return change.before.flatMap { $0.isEmpty ? nil : "\($0) → \(after)" } ?? after
     }
@@ -520,6 +522,6 @@ struct ProblemRow: View {
         }
         .foregroundStyle(Theme.warning)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Problem: \(text)")
+        .accessibilityLabel(say("Problem: \(text)"))
     }
 }

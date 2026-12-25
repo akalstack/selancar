@@ -109,7 +109,7 @@ final class Connectors {
                 guard await signInNow(id, returnsToGallery: true) else { return nil }
                 await lookNow(id)
             }
-            if isReady(id) { host.notify(Notice(text: "\(self[id]?.name ?? name) is connected")) }
+            if isReady(id) { host.notify(Notice(text: say("\(self[id]?.name ?? name) is connected"))) }
             return nil
         } catch { return AICenter.words(error) }
     }
@@ -194,7 +194,7 @@ final class Connectors {
             defer { keep(host, center) }
             guard await signInNow(id, returnsToGallery: true) else { return }
             look(at: id)
-            host.notify(Notice(text: "Signed in to \(self[id]?.name ?? "the connector")"))
+            host.notify(Notice(text: say("Signed in to \(self[id]?.name ?? say("the connector"))")))
         }
     }
 
@@ -245,12 +245,14 @@ final class Connectors {
             await read(engine)
             var report = try await engine.lookAtConnector(id: id)
             if report.needsSignIn {
-                guard await signInNow(id) else { throw SetUpProblem(words: problems[id] ?? "The sign-in did not work.") }
+                guard await signInNow(id) else { throw SetUpProblem(words: problems[id] ?? say("The sign-in did not work.")) }
                 report = try await engine.lookAtConnector(id: id)
             }
             if let problem = report.problem { throw SetUpProblem(words: problem) }
             await read(engine)
-            guard !report.needsSignIn, let connector = self[id] else { throw SetUpProblem(words: "The sign-in did not work.") }
+            guard !report.needsSignIn, let connector = self[id] else {
+                throw SetUpProblem(words: say("The sign-in did not work."))
+            }
             return .success(connector)
         } catch {
             if let added { remove(added) }
@@ -285,14 +287,14 @@ final class Connectors {
     func words(for connector: Connector) -> String {
         let id = connector.id
         switch work[id] {
-        case .looking: return "Connecting…"
-        case .signingIn: return "Waiting for you to sign in"
+        case .looking: return say("Connecting…")
+        case .signingIn: return say("Waiting for you to sign in")
         case nil: break
         }
-        if needSignIn.contains(id) { return "Sign in to use it" }
+        if needSignIn.contains(id) { return say("Sign in to use it") }
         if let problem = problems[id] { return problem }
-        guard connector.lookedAt != nil else { return "Not tested yet" }
-        return connector.tools.count == 1 ? "1 tool" : "\(connector.tools.count) tools"
+        guard connector.lookedAt != nil else { return say("Not tested yet") }
+        return say(connector.tools.count, "1 tool", "\(connector.tools.count) tools")
     }
 
     static func place(of connector: Connector) -> String {

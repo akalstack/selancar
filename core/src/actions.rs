@@ -308,6 +308,10 @@ pub struct ElementFacts {
     /// Part of a test whether a person is there, or on a page that is one.
     #[uniffi(default)]
     pub person_check: bool,
+    /// Of its words, as the page says it: "id", "en-US". Empty when it does not. A page can say anything here, so it only
+    /// ever makes the gate ask more.
+    #[uniffi(default)]
+    pub language: String,
     /// What pressing it would send, for a button or a field with others around it.
     #[uniffi(default)]
     pub draft: Option<crate::draft::PageDraft>,

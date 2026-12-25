@@ -75,7 +75,7 @@ final class Passwords {
 
     func detail(of place: PasswordPlace) -> String {
         guard place == .apple, apple.state == .notAvailable else { return place.detail }
-        return "Not available yet. Apple decides which browsers may use it, and Selancar is not on its list"
+        return say("Not available yet. Apple decides which browsers may use it, and Selancar is not on its list")
     }
 
     /// The one that is chosen can always be left, and Apple's comes back by itself once it works.
@@ -121,18 +121,22 @@ final class Passwords {
         var parts: [String] = []
         if place == .apple, apple.state == .notAvailable {
             parts.append(
-                "Selancar neither saves nor fills in until Apple allows it. It then works by itself. Until then you can use "
-                    + "Selancar’s own passwords, or Apple’s iCloud Passwords extension from the Chrome Web Store.")
+                say(
+                    "Selancar neither saves nor fills in until Apple allows it. It then works by itself. Until then you can use Selancar’s own passwords, or Apple’s iCloud Passwords extension from the Chrome Web Store."
+                ))
         } else if place == .off {
             parts.append(
-                "Selancar neither offers nor saves passwords. The ones it saved before stay, can be looked up here, and work "
-                    + "again when you turn it back on.")
+                say(
+                    "Selancar neither offers nor saves passwords. The ones it saved before stay, can be looked up here, and work again when you turn it back on."
+                ))
         } else if takenBy == nil {
             parts.append(
-                "Only this place asks to save and fills in. Passwords that were saved before stay, and can be looked up here.")
+                say(
+                    "Only this place asks to save and fills in. Passwords that were saved before stay, and can be looked up here."
+                ))
         }
         if let takenBy {
-            parts.append("\(takenBy.isEmpty ? "An extension" : takenBy) keeps your passwords and has turned this off.")
+            parts.append(say("\(takenBy.isEmpty ? say("An extension") : takenBy) keeps your passwords and has turned this off."))
         }
         return parts.joined(separator: " ")
     }
@@ -194,7 +198,7 @@ final class Passwords {
 
     /// - Returns: What went wrong.
     func save(_ login: NewLogin, replacing old: SavedLogin?) async -> String? {
-        guard isUnlocked, let engine else { return "Unlock the passwords first." }
+        guard isUnlocked, let engine else { return say("Unlock the passwords first.") }
         stayUnlocked()
         do {
             try await engine.saveLogin(login, replacing: old?.id)
@@ -222,7 +226,7 @@ final class Passwords {
         importing = .working
         leftover = nil
         guard let found = try? await Self.read(url) else {
-            return importing = .problem("There are no passwords in this file.")
+            return importing = .problem(say("There are no passwords in this file."))
         }
         await take(found, failed: 0, from: nil)
         if case .done = importing { leftover = url }
@@ -233,11 +237,11 @@ final class Passwords {
         guard importing != .working else { return }
         importing = .working
         guard let key = await chromeKey() else {
-            return importing = .problem("macOS did not give Selancar the key of Chrome. Nothing was read.")
+            return importing = .problem(say("macOS did not give Selancar the key of Chrome. Nothing was read."))
         }
         let folder = OtherBrowser.chrome.folder(of: profile, in: AppFolders.otherBrowsers)
         guard let (found, failed) = try? await Self.read(folder, key) else {
-            return importing = .problem("Chrome's passwords could not be read.")
+            return importing = .problem(say("Chrome's passwords could not be read."))
         }
         await take(found, failed: failed, from: profile.id)
         if case .done = importing { change { $0.chromeProfile = profile.id } }
@@ -249,7 +253,7 @@ final class Passwords {
         guard let engine else { return importing = .idle }
         guard !found.isEmpty else {
             return importing = .problem(
-                failed == 0 ? "There are no passwords there." : "Chrome's passwords could not be opened.")
+                failed == 0 ? say("There are no passwords there.") : say("Chrome's passwords could not be opened."))
         }
         do {
             var memory = profile.flatMap { choices.imports?[$0] } ?? ImportMemory()
@@ -322,17 +326,16 @@ final class Passwords {
     }
 
     static func summary(_ result: ImportedLogins, failed: Int, asked: Int, updated: Int = 0, kept: Int = 0) -> String {
-        func count(_ number: Int, _ one: String, _ more: String) -> String? {
-            number == 0 ? nil : "\(number) \(number == 1 ? one : more)"
-        }
+        let (added, same, unusable) = (result.added, result.same, result.unusable + failed)
         let parts = [
-            count(result.added, "password added", "passwords added"), count(updated, "updated", "updated"),
-            count(result.same, "already here", "already here"),
-            count(kept, "left as you changed it here", "left as you changed them here"),
-            count(asked, "is different here", "are different here"),
-            count(result.unusable + failed, "could not be used", "could not be used"),
+            added == 0 ? nil : say(added, "1 password added", "\(added) passwords added"),
+            updated == 0 ? nil : say(updated, "1 updated", "\(updated) updated"),
+            same == 0 ? nil : say(same, "1 already here", "\(same) already here"),
+            kept == 0 ? nil : say(kept, "1 left as you changed it here", "\(kept) left as you changed them here"),
+            asked == 0 ? nil : say(asked, "1 is different here", "\(asked) are different here"),
+            unusable == 0 ? nil : say(unusable, "1 could not be used", "\(unusable) could not be used"),
         ].compactMap { $0 }
-        return parts.isEmpty ? "Nothing new" : parts.joined(separator: ", ")
+        return parts.isEmpty ? say("Nothing new") : parts.joined(separator: ", ")
     }
 
     /// To the Trash, so a mistake can be taken back.
@@ -355,7 +358,8 @@ final class Passwords {
     private static func askForTouchID() async -> Bool {
         let context = LAContext()
         // Touch ID, an Apple Watch, or the password of the Mac.
-        return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "show your passwords")) ?? false
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: say("show your passwords")))
+            ?? false
     }
 
     @concurrent private static func askKeychain() async -> Data? {

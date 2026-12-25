@@ -1,23 +1,23 @@
-//! Everything the core writes for the person goes through here, so that it can be said in another language later. The
+//! Everything the core writes for the person goes through here, so that it can be said in another language. The
 //! English sentence stands where it is used, whole and with named blanks, and is what a translation is found by.
 //! What only an AI reads stays English and does not come here.
 
 /// One sentence: `say!("Open {site}?", site)` or `say!("Open {site}?", site = host(url))`.
 macro_rules! say {
     ($text:literal $(, $name:ident $(= $value:expr)?)* $(,)?) => {
-        $crate::say::fill($text, &[$((stringify!($name), $crate::say::say!(@$name $($value)?))),*])
+        $crate::say::sentence($text, &[$((stringify!($name), $crate::say::say!(@$name $($value)?))),*])
     };
     (@$name:ident) => { $name.to_string() };
     (@$name:ident $value:expr) => { $value.to_string() };
 }
 
 /// The same for a number of things, `{n}`: `count!(tabs.len(), "Closed 1 tab", "Closed {n} tabs")`. Both are whole
-/// sentences, because the rest of one can change with the number too.
+/// sentences, because the rest of one can change with the number too. A language file finds them by the second.
 macro_rules! count {
     ($n:expr, $one:literal, $many:literal $(, $name:ident $(= $value:expr)?)* $(,)?) => {{
         let n = $n;
         let blanks = [("n", n.to_string()) $(, (stringify!($name), $crate::say::say!(@$name $($value)?)))*];
-        $crate::say::fill(if n == 1 { $one } else { $many }, &blanks)
+        $crate::say::counted(n == 1, $one, $many, &blanks)
     }};
 }
 
@@ -25,12 +25,24 @@ macro_rules! count {
 macro_rules! step {
     ($doing:literal, $done:literal, $could_not:literal $(, $name:ident $(= $value:expr)?)* $(,)?) => {{
         let blanks = [$((stringify!($name), $crate::say::say!(@$name $($value)?))),*];
-        let say = |text| $crate::say::fill(text, &blanks);
+        let say = |text| $crate::say::sentence(text, &blanks);
         $crate::actions::StepWords { doing: say($doing), done: say($done), could_not: say($could_not) }
     }};
 }
 
 pub(crate) use {count, say, step};
+
+use crate::language;
+
+/// In the language of the app, with its values.
+pub fn sentence(text: &str, blanks: &[(&str, String)]) -> String {
+    language::words(text, None, |words| fill(words, blanks))
+}
+
+/// The same for a number of things, `{n}`, which is the first blank.
+pub fn counted(is_one: bool, one: &str, many: &str, blanks: &[(&str, String)]) -> String {
+    language::words(many, blanks.first().map(|(_, n)| n.as_str()), |words| fill(if is_one && std::ptr::eq(words, many) { one } else { words }, blanks))
+}
 
 /// Puts the values into the blanks. Whatever a value holds stays as it is, also when it looks like a blank.
 pub fn fill(text: &str, blanks: &[(&str, String)]) -> String {

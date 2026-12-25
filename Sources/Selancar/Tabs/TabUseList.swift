@@ -57,15 +57,15 @@ struct TabUseSettings: View {
     }
 
     var body: some View {
-        Section("Awake now") {
-            SettingPicker("Order", selection: $order, isSideBySide: true) {
-                Text("Memory").tag(TabUse.Order.memory)
-                Text("Power").tag(TabUse.Order.power)
+        Section(say("Awake now")) {
+            SettingPicker(say("Order"), selection: $order, isSideBySide: true) {
+                Text(say("Memory", meaning: "of the Mac")).tag(TabUse.Order.memory)
+                Text(say("Power")).tag(TabUse.Order.power)
             }
             ForEach(TabUse.sorted(uses, by: order).prefix(Self.most), id: \.tab) { use in
                 if let place = place(of: use.tab) { row(use, place) }
             }
-            if uses.isEmpty { Text("No page is loaded.").words(13).foregroundStyle(Theme.quiet) }
+            if uses.isEmpty { Text(say("No page is loaded.")).words(13).foregroundStyle(Theme.quiet) }
         }
         .settings(.tabUse)
         .task {
@@ -80,17 +80,18 @@ struct TabUseSettings: View {
         SettingRow(place.title, Self.words(use)) {
             HStack(spacing: 6) {
                 if place.shell.store.mayRest(use.tab) {
-                    Button("Let Sleep") {
+                    Button(say("Let Sleep")) {
                         Task {
                             if await place.shell.store.sleep([use.tab]).count == 0 {
-                                shell.notify(Notice(text: "This page plays, records or holds something you typed"))
+                                shell.notify(Notice(text: say("This page plays, records or holds something you typed")))
                             }
                         }
                     }
-                    .accessibilityLabel("Let \(place.title) sleep")
+                    .accessibilityLabel(say("Let \(place.title) sleep"))
                 }
-                Button("Show") { show(use.tab, in: place.shell) }.accessibilityLabel("Show \(place.title)")
-                Button("Close") { place.shell.store.close(use.tab, from: .pointer) }.accessibilityLabel("Close \(place.title)")
+                Button(say("Show")) { show(use.tab, in: place.shell) }.accessibilityLabel(say("Show \(place.title)"))
+                Button(say("Close")) { place.shell.store.close(use.tab, from: .pointer) }.accessibilityLabel(
+                    say("Close \(place.title)"))
             }
         }
     }
@@ -104,12 +105,12 @@ struct TabUseSettings: View {
     static func words(_ use: TabUse) -> String {
         var words = [Int64(use.memory).formatted(.byteCount(style: .memory))]
         switch use.power {
-        case .none: words.append("no power")
-        case .low: words.append("little power")
-        case .middle: words.append("some power")
-        case .high: words.append("much power")
+        case .none: words.append(say("no power"))
+        case .low: words.append(say("little power"))
+        case .middle: words.append(say("some power"))
+        case .high: words.append(say("much power"))
         }
-        if use.sharedBy > 1 { words.append("together with \(use.sharedBy - 1) more of its site") }
+        if use.sharedBy > 1 { words.append(say("together with \(use.sharedBy - 1) more of its site")) }
         return words.joined(separator: ", ")
     }
 
@@ -124,6 +125,7 @@ struct TabUseSettings: View {
         guard let window = center.windows.first(where: { $0.shell.store.models[tab] != nil }) else { return nil }
         let isHidden = window.shell.space.isPrivate && window.shell !== shell
         let title = window.shell.store.models[tab]?.page?.title ?? ""
-        return Place(shell: window.shell, title: isHidden ? "A page in a private window" : title.isEmpty ? "A page" : title)
+        return Place(
+            shell: window.shell, title: isHidden ? say("A page in a private window") : title.isEmpty ? say("A page") : title)
     }
 }

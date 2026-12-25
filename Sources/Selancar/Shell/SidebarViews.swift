@@ -144,7 +144,7 @@ final class SurfaceEdge: NSView, ShapesPointer {
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.splitter)
-        setAccessibilityLabel(surface == .sidebar ? "Width of the sidebar" : "Width of the AI panel")
+        setAccessibilityLabel(surface == .sidebar ? say("Width of the sidebar") : say("Width of the AI panel"))
         if surface == .panel { setAccessibilityIdentifier(AIMark.prefix + "width") }
     }
 
@@ -161,7 +161,7 @@ final class SurfaceEdge: NSView, ShapesPointer {
     }
 
     override func accessibilityValue() -> Any? {
-        "\(Int(surface == .sidebar ? shell.sides.sidebar : shell.sides.panel)) points"
+        say("\(Int(surface == .sidebar ? shell.sides.sidebar : shell.sides.panel)) points")
     }
     override func accessibilityPerformIncrement() -> Bool { step(20); return true }
     override func accessibilityPerformDecrement() -> Bool { step(-20); return true }

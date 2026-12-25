@@ -12,25 +12,27 @@ struct QuickLinkSettings: View {
                 HStack(spacing: 8) {
                     SiteIcon(site: link.example?.siteName ?? link.host, size: 16, store: shell.store)
                     SwitchRow(
-                        title: link.name, detail: "\(link.usage) opens \(link.example?.shortAddress ?? link.host)",
-                        tag: link.origin == .learned ? "Learned" : nil, isOn: link.isOn
+                        title: link.name, detail: say("\(link.usage) opens \(link.example?.shortAddress ?? link.host)"),
+                        tag: link.origin == .learned ? say("Learned") : nil, isOn: link.isOn
                     ) { isOn in links.change { $0.turn(link.id, on: isOn) } }
-                    Button("Edit…") { links.draft = .init(link: link) }.accessibilityLabel("Edit \(link.name)")
-                    Button("Remove") { links.change { $0.remove(link.id) } }.accessibilityLabel("Remove \(link.name)")
+                    Button(say("Edit…")) { links.draft = .init(link: link) }.accessibilityLabel(say("Edit \(link.name)"))
+                    Button(say("Remove")) { links.change { $0.remove(link.id) } }.accessibilityLabel(say("Remove \(link.name)"))
                 }
                 .setting(link.name)
             }
-            SettingRow("") { Button("Add Quick Link…") { links.draft = .init() } }
+            SettingRow("") { Button(say("Add Quick Link…")) { links.draft = .init() } }
             SwitchRow(
-                title: "Suggest Quick Links",
-                detail: "When you change the same part of an address again and again, at most once a day",
+                title: say("Suggest Quick Links"),
+                detail: say("When you change the same part of an address again and again, at most once a day"),
                 isOn: links.book.suggests
             ) { isOn in links.change { $0.suggests = isOn } }
         } header: {
-            Text("Quick Links")
+            Text(say("Quick Links"))
         } footer: {
             Text(
-                "Type the code of a ticket, such as PROJ-300, to open it. Selancar learns a code after one visit, on this Mac only and never in a private window."
+                say(
+                    "Type the code of a ticket, such as PROJ-300, to open it. Selancar learns a code after one visit, on this Mac only and never in a private window."
+                )
             )
             .modifier(SettingsFooter())
         }
@@ -67,20 +69,21 @@ struct QuickLinkForm: View {
     }
 
     var body: some View {
-        SheetForm(title: draft.link == nil ? "Make a Quick Link" : "Change the Quick Link", width: 540, height: 460) {
+        SheetForm(title: draft.link == nil ? say("Make a Quick Link") : say("Change the Quick Link"), width: 540, height: 460) {
             Section {
-                SettingField("Address", text: $address, prompt: "https://example.com/orders/5734", width: 330)
+                SettingField(say("Address"), text: $address, prompt: "https://example.com/orders/5734", width: 330)
                     .autocorrectionDisabled()
                 if let parts, parts.count > 0 {
-                    SettingRow("What changes") {
+                    SettingRow(say("What changes")) {
                         Flow(spacing: 6) {
                             ForEach(0..<parts.count, id: \.self) { index in part(index, parts) }
                         }
                     }
                 }
-                SettingField("Name", text: Binding(get: { name }, set: { (name, hasOwnNames) = ($0, true) }), prompt: "Orders")
                 SettingField(
-                    "Short word", text: Binding(get: { word }, set: { (word, hasOwnNames) = ($0, true) }), prompt: "order"
+                    say("Name"), text: Binding(get: { name }, set: { (name, hasOwnNames) = ($0, true) }), prompt: say("Orders"))
+                SettingField(
+                    say("Short word"), text: Binding(get: { word }, set: { (word, hasOwnNames) = ($0, true) }), prompt: "order"
                 )
                 .autocorrectionDisabled()
             } footer: {
@@ -94,18 +97,19 @@ struct QuickLinkForm: View {
                                 .middle)
                         }
                         SettingRow("") {
-                            Button(search == nil ? "Find It with AI" : "Looking…", action: askAI).disabled(search != nil)
+                            Button(search == nil ? say("Find It with AI") : say("Looking…"), action: askAI).disabled(
+                                search != nil)
                         }
                     } footer: {
-                        Text("Not sure what changes? Only the addresses above are sent, when you press the button.")
+                        Text(say("Not sure what changes? Only the addresses above are sent, when you press the button."))
                             .modifier(SettingsFooter())
                     }
                 }
             }
         } buttons: {
             Spacer()
-            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-            Button(draft.link == nil ? "Add" : "Save", action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
+            Button(say("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(draft.link == nil ? say("Add") : say("Save"), action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
                 .disabled(address.isEmpty || name.isEmpty)
         }
         .onAppear(perform: begin)
@@ -136,15 +140,15 @@ struct QuickLinkForm: View {
             Text(parts.text(index)).lineLimit(1).truncationMode(.middle)
         }
         .toggleStyle(.chip)
-        .accessibilityHint("Marks the part that changes")
+        .accessibilityHint(say("Marks the part that changes"))
     }
 
     private var footer: String {
         if let problem { return problem }
         guard let link = try? made(), let example = link.example else {
-            return "Paste an address of the site, then mark the part that changes."
+            return say("Paste an address of the site, then mark the part that changes.")
         }
-        return "“\(link.usage)” opens \(example.shortAddress)"
+        return say("“\(link.usage)” opens \(example.shortAddress)")
     }
 
     private func begin() {
@@ -191,7 +195,7 @@ struct QuickLinkForm: View {
             if let answer, let found = QuickLinks.read(answer, for: urls) {
                 (blanks, name, word, hasOwnNames) = (found.blanks, found.name, found.word, true)
             } else {
-                problem = "AI found nothing that leads to exactly these addresses."
+                problem = say("AI found nothing that leads to exactly these addresses.")
             }
         }
     }

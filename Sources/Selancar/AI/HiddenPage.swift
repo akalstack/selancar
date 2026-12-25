@@ -7,11 +7,11 @@ extension BrowserHands {
     /// Loads a page that nobody sees, takes its text and throws it away. No AI is asked, and nothing is pressed.
     func look(at address: String) async throws -> PageLook {
         guard host.hasRoutines, let url = URL(string: address), ["https", "http"].contains(url.scheme) else {
-            throw BrowserError.NotPossible(reason: "This page cannot be looked at.")
+            throw BrowserError.NotPossible(reason: say("This page cannot be looked at."))
         }
         let front = host.front
         guard let engine = front?.space.engine ?? host.space?().engine else {
-            throw BrowserError.NotPossible(reason: "This page cannot be looked at.")
+            throw BrowserError.NotPossible(reason: say("This page cannot be looked at."))
         }
         try await keepPace(.page, on: url) { try Task.checkCancellation() }
         let page = HiddenPage(engine.makePage(), in: front?.stage?.backstage)
@@ -44,7 +44,7 @@ private final class HiddenPage: PageEngineDelegate, PageGuardian {
 
     func text(of url: URL) async throws -> PageLook {
         guard let page = engine as? any PageActions else {
-            throw BrowserError.NotPossible(reason: "Pages cannot be read yet.")
+            throw BrowserError.NotPossible(reason: say("Pages cannot be read yet."))
         }
         engine.load(url)
         // The engine says that it is loading a moment later.
@@ -54,14 +54,14 @@ private final class HiddenPage: PageEngineDelegate, PageGuardian {
             try check()
             let time = ContinuousClock.now - start
             if page.documentURL != nil, time > .seconds(10) { break }
-            if time > .seconds(25) { throw BrowserError.CouldNotLoad(reason: "It took too long.") }
+            if time > .seconds(25) { throw BrowserError.CouldNotLoad(reason: say("It took too long.")) }
             try await Task.sleep(for: .milliseconds(100))
         }
         try check()
         hasArrived = true
         _ = try? await page.run(PageScript.settle, ["quiet": 400, "limit": 4000])
         guard let json = try? await page.run(PageScript.read, [:]) else {
-            throw BrowserError.CouldNotLoad(reason: "It could not be read.")
+            throw BrowserError.CouldNotLoad(reason: say("It could not be read."))
         }
         let said = try await PageReader.page(json)
         if let paper = try await PaperReader.read(engine) {
@@ -75,7 +75,7 @@ private final class HiddenPage: PageEngineDelegate, PageGuardian {
         switch engine.state.failure {
         case .couldNotLoad(_, let reason): throw BrowserError.CouldNotLoad(reason: reason)
         case .stopped: throw BrowserError.CouldNotLoad(reason: PageWarning.forAI)
-        case .crashed: throw BrowserError.CouldNotLoad(reason: "The page stopped working.")
+        case .crashed: throw BrowserError.CouldNotLoad(reason: say("The page stopped working."))
         case nil: break
         }
     }

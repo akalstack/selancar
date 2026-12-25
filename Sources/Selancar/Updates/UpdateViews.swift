@@ -9,10 +9,10 @@ struct UpdateButton: View {
     var body: some View {
         let version = updates.readyVersion ?? ""
         Menu {
-            Text("Selancar \(version) is ready")
-            Button("Restart to Update") { updates.restart() }
+            Text(say("Selancar \(version) is ready"))
+            Button(say("Restart to Update")) { updates.restart() }
             Divider()
-            Text("Your tabs come back. Or just quit later, it updates then.")
+            Text(say("Your tabs come back. Or just quit later, it updates then."))
         } label: {
             Sign("arrow.down.app").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.accent)
                 .frame(width: ShellLayout.button, height: ShellLayout.button)
@@ -25,8 +25,8 @@ struct UpdateButton: View {
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         .fixedSize()
         .onHover { isHovering = $0 }
-        .hoverLabel("Selancar \(version) is ready")
-        .accessibilityLabel("Update ready: Selancar \(version)")
+        .hoverLabel(say("Selancar \(version) is ready"))
+        .accessibilityLabel(say("Update ready: Selancar \(version)"))
     }
 }
 
@@ -38,9 +38,9 @@ struct UpdateSettings: View {
         Section {
             LabeledContent {
                 if updates.readyVersion != nil {
-                    Button("Restart to Update") { updates.restart() }
+                    Button(say("Restart to Update")) { updates.restart() }
                 } else if updates.isAvailable {
-                    Button("Check Now") { updates.check() }.disabled(isBusy)
+                    Button(say("Check Now")) { updates.check() }.disabled(isBusy)
                 }
             } label: {
                 Text("Selancar \(UpdateCenter.currentVersion)")
@@ -48,15 +48,15 @@ struct UpdateSettings: View {
             }
             if updates.isAvailable {
                 SwitchRow(
-                    title: "Update automatically", detail: "Loads in the background, and is there after a restart",
+                    title: say("Update automatically"), detail: say("Loads in the background, and is there after a restart"),
                     isOn: updates.isAutomatic
                 ) { updates.setAutomatic($0) }
             }
         } header: {
-            Text("Updates")
+            Text(say("Updates"))
         } footer: {
             if updates.isAvailable {
-                Text("Selancar only asks which version is the newest. It sends nothing about you or your Mac.")
+                Text(say("Selancar only asks which version is the newest. It sends nothing about you or your Mac."))
                     .modifier(SettingsFooter())
             }
         }
@@ -71,14 +71,14 @@ struct UpdateSettings: View {
     }
 
     private var detail: String {
-        guard updates.isAvailable else { return "This build does not look for updates" }
+        guard updates.isAvailable else { return say("This build does not look for updates") }
         return switch updates.state {
-        case .idle: updates.isAutomatic ? "Looks for updates by itself" : "Only looks for updates when you ask"
-        case .checking: "Checking…"
-        case .loading(let part): part.map { "Loading the update, \(Int($0 * 100)) percent" } ?? "Loading the update…"
-        case .preparing: "Preparing the update…"
-        case .ready(let version): "Version \(version) is ready. Your tabs come back"
-        case .upToDate: "This is the newest version"
+        case .idle: updates.isAutomatic ? say("Looks for updates by itself") : say("Only looks for updates when you ask")
+        case .checking: say("Checking…")
+        case .loading(let part): part.map { say("Loading the update, \(Int($0 * 100)) percent") } ?? say("Loading the update…")
+        case .preparing: say("Preparing the update…")
+        case .ready(let version): say("Version \(version) is ready. Your tabs come back")
+        case .upToDate: say("This is the newest version")
         case .problem(let words): words
         }
     }

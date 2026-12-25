@@ -62,7 +62,7 @@ extension ChromiumEngine: PasswordEngine {
         let list = logins.map {
             Row(url: $0.url, username: $0.username, password: $0.password.value, note: $0.note, adds: $0.addsWhenMissing)
         }
-        guard let data = try? JSONEncoder().encode(list) else { throw PageControlError(reason: "Nothing could be read.") }
+        guard let data = try? JSONEncoder().encode(list) else { throw PageControlError(reason: say("Nothing could be read.")) }
         let json = String(decoding: data, as: UTF8.self)
         return try read(try await answer { bridge.passwords_import(id, json, replaces, $0, $1) })
     }
@@ -70,7 +70,7 @@ extension ChromiumEngine: PasswordEngine {
     /// The text can hold names, so it is not part of the error.
     func read<Value: Decodable>(_ text: String) throws(PageControlError) -> Value {
         do { return try JSONDecoder().decode(Value.self, from: Data(text.utf8)) } catch {
-            throw PageControlError(reason: "The answer could not be read.")
+            throw PageControlError(reason: say("The answer could not be read."))
         }
     }
 }

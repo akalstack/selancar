@@ -118,13 +118,14 @@ enum PageHand {
         // It has no place on the page, such as a box for a file or one that only a keyboard reaches.
         case "nowhere": return try await run(PageScript.press, values, on: spot, watch)
         case "covered":
-            let by = aim.by.flatMap { $0.isEmpty ? nil : " “\($0)”" } ?? ""
-            throw BrowserError.NotPossible(reason: "Something else on the page lies over it:\(by). Close that first.")
+            throw BrowserError.NotPossible(
+                reason: aim.by.flatMap { $0.isEmpty ? nil : say("“\($0)” lies over it. Close that first.") }
+                    ?? say("Something else on the page lies over it. Close that first."))
         default: return "changed"
         }
         guard let x = aim.x, let y = aim.y, let place = await point(x, y, of: spot) else {
             _ = try? await spot.run(PageScript.pressed, ["id": Int(element)])
-            throw BrowserError.NotPossible(reason: "Something else on the page lies over it.")
+            throw BrowserError.NotPossible(reason: say("Something else on the page lies over it."))
         }
         // A frame that slips under the press at the last moment gets nothing.
         let others = await input.frames().filter { $0.id != spot.place?.frame.id }

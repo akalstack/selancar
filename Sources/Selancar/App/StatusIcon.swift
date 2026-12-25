@@ -35,9 +35,9 @@ final class StatusIcon: NSObject, NSMenuDelegate {
 
     private static func words(_ now: Background.Now) -> String {
         switch now.sign {
-        case .needsAnswer: "A routine waits for your answer"
-        case .works: "A routine is running"
-        case .none: now.isPaused ? "Routines are paused" : "Routines are on"
+        case .needsAnswer: say("A routine waits for your answer")
+        case .works: say("A routine is running")
+        case .none: now.isPaused ? say("Routines are paused") : say("Routines are on")
         }
     }
 
@@ -49,7 +49,7 @@ final class StatusIcon: NSObject, NSMenuDelegate {
     static func fill(_ menu: NSMenu, _ now: Background.Now, for target: StatusIcon?) {
         menu.removeAllItems()
         for answer in now.answers {
-            let item = NSMenuItem(title: "Answer “\(answer.title)”…", action: #selector(answer(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: say("Answer “\(answer.title)”…"), action: #selector(answer(_:)), keyEquivalent: "")
             item.representedObject = answer.chat
             item.target = target
             menu.addItem(item)
@@ -60,15 +60,15 @@ final class StatusIcon: NSObject, NSMenuDelegate {
         menu.addItem(next)
         menu.addItem(.separator())
         for (title, action) in [
-            ("Open Selancar", #selector(open)),
-            (now.isPaused ? "Resume Routines" : "Pause Routines", #selector(pause)),
+            (say("Open Selancar"), #selector(open)),
+            (now.isPaused ? say("Resume Routines") : say("Pause Routines"), #selector(pause)),
         ] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = target
             menu.addItem(item)
         }
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit Completely", action: #selector(quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: say("Quit Completely"), action: #selector(quit), keyEquivalent: "q")
         quit.target = target
         menu.addItem(quit)
     }

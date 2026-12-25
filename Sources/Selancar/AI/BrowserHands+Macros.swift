@@ -175,7 +175,7 @@ extension BrowserHands {
         guard let trail = work.trail, let shell = shell(for: chat), !shell.space.isPrivate else { return }
         change(chat) { $0.trail = nil }
         let name = chats?.core?.title(of: chat) ?? ""
-        guard let macro = shell.space.macros.habits.add(trail, named: name.isEmpty ? "Repeated steps" : name),
+        guard let macro = shell.space.macros.habits.add(trail, named: name.isEmpty ? say("Repeated steps") : name),
             !shell.space.macros.all.contains(where: { $0.steps.map(\.act) == macro.steps.map(\.act) })
         else { return }
         shell.space.macros.habits.end(trail)

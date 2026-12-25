@@ -62,6 +62,12 @@ final class WindowCenter {
         // Never inside a task: macOS waits there until everything is saved, and saving needs the main thread's tasks.
         RunLoop.main.perform(inModes: [.common]) { MainActor.assumeIsolated { NSApp.terminate(nil) } }
     }
+    /// It quits to open again, with the same tabs.
+    @ObservationIgnored var startsAgain = false
+    func startAgain() {
+        startsAgain = true
+        quit()
+    }
     @ObservationIgnored var lastClosed: () -> Void = {}
 
     /// The menu bar follows the window in front.
@@ -91,7 +97,7 @@ final class WindowCenter {
         guard engine != nil, !Preferences.store.bool(forKey: "toldAboutSignIns") else { return }
         Preferences.store.set(true, forKey: "toldAboutSignIns")
         guard wasUsed else { return }
-        front?.notify(Notice(text: "Selancar now runs on Chromium. You will need to sign in to sites again", lasts: 20))
+        front?.notify(Notice(text: say("Selancar now runs on Chromium. You will need to sign in to sites again"), lasts: 20))
     }
 
     /// Reads everything first, then opens what was open.
@@ -107,7 +113,8 @@ final class WindowCenter {
         isLoading = false
         if LaunchOptions.wasStartedByAScript {
             front?.notify(
-                Notice(text: "Started by a script, so without your data. Open Selancar in the Finder to see yours", lasts: 30))
+                Notice(
+                    text: say("Started by a script, so without your data. Open Selancar in the Finder to see yours"), lasts: 30))
         }
         follower.start()
         updates.start()
@@ -128,7 +135,7 @@ final class WindowCenter {
             await space.archive.forgetAll(except: kept)
         }
         if saved.windows.isEmpty == false, !saved.endedWell {
-            front?.notify(Notice(text: "Selancar closed unexpectedly. Your tabs are back"))
+            front?.notify(Notice(text: say("Selancar closed unexpectedly. Your tabs are back")))
         } else {
             tellAboutSignIns(wasUsed: !saved.windows.isEmpty)
         }
@@ -453,9 +460,9 @@ final class WindowCenter {
         guard let opensHere else { return }
         target.shell.notify(
             Notice(
-                text: "Opened in \(profile.displayName)", lasts: 8,
+                text: say("Opened in \(profile.displayName)"), lasts: 8,
                 action: (
-                    "Open Here",
+                    say("Open Here"),
                     { [weak self, weak shell, weak target] in
                         guard let self, let shell, let target else { return }
                         // Back to where the person came from, as if it had never been there.
@@ -598,13 +605,13 @@ final class WindowCenter {
     func whatGoes(with id: Profile.ID) -> String {
         let ai = profileAIs[id]?.center
         let own = [
-            ai.map { _ in "chats" }, ai?.connectors.all.isEmpty == false ? "connectors" : nil,
-            ai?.routines.all.isEmpty == false ? "routines" : nil,
+            ai.map { _ in say("chats") }, ai?.connectors.all.isEmpty == false ? say("connectors") : nil,
+            ai?.routines.all.isEmpty == false ? say("routines") : nil,
         ].compactMap { $0 }
-        let parts = ["tabs", "history", "bookmarks", "sign-ins"] + own
-        return "Its \(parts.dropLast().joined(separator: ", ")) and \(parts.last!) are gone for good."
-            + (ai?.routines.all.contains { $0.isRunning } == true ? " A routine that works now stops." : "")
-            + " Downloaded files stay."
+        let parts = say(all: [say("tabs"), say("history"), say("bookmarks"), say("sign-ins")] + own)
+        return ai?.routines.all.contains { $0.isRunning } == true
+            ? say("Its \(parts) are gone for good. A routine that works now stops. Downloaded files stay.")
+            : say("Its \(parts) are gone for good. Downloaded files stay.")
     }
 
     /// With everything in it: history, bookmarks, data of sites, open tabs, chats, connectors and routines. Downloaded
@@ -615,7 +622,7 @@ final class WindowCenter {
         let ai = aiOf(profile)
         profileAIs[id] = nil
         guard await ai.remove() else {
-            front?.notify(Notice(text: "The profile could not be deleted. Try again"))
+            front?.notify(Notice(text: say("The profile could not be deleted. Try again")))
             return
         }
         guard profiles.remove(id) else { return }
@@ -707,7 +714,7 @@ final class WindowCenter {
         // Without a window, what was open is saved already.
         if !background.isActive {
             session.endedWell = true
-            session.isRestarting = updates.isRestarting ? true : nil
+            session.isRestarting = updates.isRestarting || startsAgain ? true : nil
             session.crashes = 0
             sessionFile.save(session)
         }

@@ -37,7 +37,7 @@ extension ShellModel {
             shareQuestions.removeAll(where: \.question.isOver)
             shareQuestions.append(SiteShareQuestion(tab: tab, question: question))
         }
-        announce("\(shareName(question)) wants to see your screen")
+        announce(say("\(shareName(question)) wants to see your screen"))
     }
 
     /// Without its scheme.
@@ -69,11 +69,13 @@ extension ShellModel {
     /// In sight in every tab, as long as somebody sees something.
     var shareText: String? {
         guard let share = space.sharing.current else { return nil }
-        let site = share.page?.state.url?.siteName ?? "A site"
+        let site = share.page?.state.url?.siteName ?? say("A site")
         return switch share.kind {
-        case .tab: "\(site) sees \(share.tab === share.page ? "this tab" : share.tab?.state.title ?? "a tab")"
-        case .window: "\(site) sees a window"
-        case .screen: "\(site) sees your screen"
+        case .tab:
+            share.tab === share.page
+                ? say("\(site) sees this tab") : say("\(site) sees \(share.tab?.state.title ?? say("a tab"))")
+        case .window: say("\(site) sees a window")
+        case .screen: say("\(site) sees your screen")
         }
     }
 }
@@ -93,7 +95,7 @@ struct ShareCard: View {
     private static let list: CGFloat = 236
     private static let picture: CGFloat = 92
     static let height = PageCardSize.height(detail: detail, content: 12 + 28 + 10 + list + 34)
-    private static let detail = "wants to see a tab, a window or your screen"
+    private static let detail = say("wants to see a tab, a window or your screen")
 
     private struct Choice: Identifiable {
         let id: String
@@ -108,7 +110,7 @@ struct ShareCard: View {
             PageCardSign(symbol: "rectangle.inset.filled.and.person.filled")
         } content: {
             VStack(alignment: .leading, spacing: 10) {
-                ChoiceBar("What to share", selection: $kind) {
+                ChoiceBar(say("What to share"), selection: $kind) {
                     ForEach(question.kinds, id: \.self) { Text($0.title).tag($0) }
                 }
                 .frame(height: 28)
@@ -116,15 +118,15 @@ struct ShareCard: View {
                     if all.isEmpty { empty } else { grid(all) }
                 }
                 .frame(maxWidth: .infinity).frame(height: Self.list)
-                SwitchLine(title: "Share its sound", isOn: $withSound)
+                SwitchLine(title: say("Share its sound"), isOn: $withSound)
                     .opacity(takesSound ? 1 : 0).disabled(!takesSound).accessibilityHidden(!takesSound)
                     .frame(height: 24)
             }
             .padding(.top, 12)
         } buttons: {
             Spacer(minLength: 0)
-            Button("Don’t Share") { shell.answer(asked, .no) }.buttonStyle(.quiet)
-            Button("Share") {
+            Button(say("Don’t Share")) { shell.answer(asked, .no) }.buttonStyle(.quiet)
+            Button(say("Share")) {
                 if let choice = all.first(where: { $0.id == chosen }) {
                     shell.answer(asked, choice.answer(withSound && takesSound))
                 }
@@ -146,7 +148,7 @@ struct ShareCard: View {
         if kind == .tab {
             return shell.shareableTabs.compactMap { tab in
                 guard let page = shell.store.models[tab.id]?.page else { return nil }
-                let name = tab.id == asked.tab ? "This tab" : page.displayTitle
+                let name = tab.id == asked.tab ? say("This tab") : page.displayTitle
                 return Choice(id: tab.id.text, name: name, picture: pictures[tab.id]) { .tab(page.engine, sound: $0) }
             }
         }
@@ -180,15 +182,15 @@ struct ShareCard: View {
     private var empty: some View {
         VStack(spacing: 10) {
             if isBlocked, kind != .tab {
-                Text("macOS has to allow Selancar to record the screen first.").words(12.5).foregroundStyle(Theme.quiet)
+                Text(say("macOS has to allow Selancar to record the screen first.")).words(12.5).foregroundStyle(Theme.quiet)
                     .multilineTextAlignment(.center)
-                Button("System Settings") {
+                Button(say("System Settings")) {
                     let place = "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
                     if let url = URL(string: place) { NSWorkspace.shared.open(url) }
                 }
                 .buttonStyle(.quiet)
             } else {
-                Text(kind == .tab ? "No tab can be shared." : "Looking…").words(12.5).foregroundStyle(Theme.quiet)
+                Text(kind == .tab ? say("No tab can be shared.") : say("Looking…")).words(12.5).foregroundStyle(Theme.quiet)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -217,7 +219,7 @@ struct ShareCard: View {
                 }
                 .frame(height: Self.picture)
                 .overlay { Rounded(8).strokeBorder(Theme.accent, lineWidth: 2).opacity(isChosen ? 1 : 0) }
-                Text(choice.name.isEmpty ? "Untitled" : choice.name).words(12).foregroundStyle(Theme.ink)
+                Text(choice.name.isEmpty ? say("Untitled") : choice.name).words(12).foregroundStyle(Theme.ink)
                     .lineLimit(1).truncationMode(.middle)
             }
             .contentShape(Rectangle())
@@ -230,9 +232,9 @@ struct ShareCard: View {
 extension ShareKind {
     fileprivate var title: String {
         switch self {
-        case .tab: "Tab"
-        case .window: "Window"
-        case .screen: "Whole Screen"
+        case .tab: say("Tab")
+        case .window: say("Window")
+        case .screen: say("Whole Screen")
         }
     }
 }

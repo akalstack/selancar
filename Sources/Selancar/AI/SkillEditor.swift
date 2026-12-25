@@ -37,20 +37,20 @@ struct SkillEditor: View {
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("skill.note")
                 Spacer(minLength: 8)
                 if let suggestion {
-                    Button("Keep the Old Text") { self.suggestion = nil }.keyboardShortcut(.cancelAction)
-                    Button("Use This Text") {
+                    Button(say("Keep the Old Text")) { self.suggestion = nil }.keyboardShortcut(.cancelAction)
+                    Button(say("Use This Text")) {
                         draft.text = suggestion
                         self.suggestion = nil
                         wish = ""
                     }
                     .buttonStyle(.main).keyboardShortcut(.defaultAction)
                 } else {
-                    Button("Cancel") {
+                    Button(say("Cancel")) {
                         asking?.cancel()
                         close()
                     }
                     .keyboardShortcut(.cancelAction)
-                    Button(draft.skill == nil ? "Add Skill" : "Save", action: save).buttonStyle(.main)
+                    Button(draft.skill == nil ? say("Add Skill") : say("Save"), action: save).buttonStyle(.main)
                         .keyboardShortcut(.defaultAction)
                         .disabled(isSaving || asking != nil || isEmpty || draft.text.title.trimmed.isEmpty)
                 }
@@ -64,9 +64,9 @@ struct SkillEditor: View {
     }
 
     private var note: String {
-        if asking != nil { return "AI is writing…" }
-        if let same = skills.like(draft.text.title, except: draft.skill?.id) { return "Looks like your skill “\(same)”" }
-        if case .gallery? = draft.skill?.source { return "It is your own version once you change it." }
+        if asking != nil { return say("AI is writing…") }
+        if let same = skills.like(draft.text.title, except: draft.skill?.id) { return say("Looks like your skill “\(same)”") }
+        if case .gallery? = draft.skill?.source { return say("It is your own version once you change it.") }
         return ""
     }
 
@@ -74,47 +74,50 @@ struct SkillEditor: View {
         FadingScroll {
             CardForm {
                 Section {
-                    SettingField("Name", text: $draft.text.title, prompt: "Weekly report", width: 330)
-                    SettingField("When to use it", text: $draft.text.description, prompt: "Use it for…", width: 330, lines: 1...3)
-                    SettingField("Only on these sites", text: $sites, prompt: "Everywhere", width: 330)
+                    SettingField(say("Name"), text: $draft.text.title, prompt: say("Weekly report"), width: 330)
+                    SettingField(
+                        say("When to use it"), text: $draft.text.description, prompt: say("Use it for…"), width: 330, lines: 1...3
+                    )
+                    SettingField(say("Only on these sites"), text: $sites, prompt: say("Everywhere"), width: 330)
                     if !sites.trimmed.isEmpty {
-                        SettingField("Begins at", text: $starts, prompt: "The front page", width: 330)
+                        SettingField(say("Begins at"), text: $starts, prompt: say("The front page"), width: 330)
                         if (SiteName.all(in: sites)?.count ?? 0) > 1 {
-                            SettingPicker("Needs", selection: $draft.text.opensAll) {
-                                Text("One of them").tag(false)
-                                Text("All of them").tag(true)
+                            SettingPicker(say("Needs"), selection: $draft.text.opensAll) {
+                                Text(say("One of them")).tag(false)
+                                Text(say("All of them")).tag(true)
                             }
                         }
                     }
-                    Toggle("Starts as soon as it is chosen", isOn: $draft.text.atOnce)
+                    Toggle(say("Starts as soon as it is chosen"), isOn: $draft.text.atOnce)
                 } footer: {
-                    Text("AI sees the name and when to use it. It reads the rest only when it uses the skill.")
+                    Text(say("AI sees the name and when to use it. It reads the rest only when it uses the skill."))
                         .modifier(SettingsFooter())
                 }
-                Section("What AI should do") {
+                Section(say("What AI should do")) {
                     TextEditor(text: $draft.text.text).words(13).scrollContentBackground(.hidden)
-                        .frame(minHeight: 190).accessibilityLabel("What AI should do")
+                        .frame(minHeight: 190).accessibilityLabel(say("What AI should do"))
                 }
                 if shell.center != nil {
                     Section {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             PromptField(
-                                "Let AI write", text: $wish,
-                                prompt: isEmpty || draft.chat != nil ? "Say what the skill is for" : "Say what should be better",
+                                say("Let AI write"), text: $wish,
+                                prompt: isEmpty || draft.chat != nil
+                                    ? say("Say what the skill is for") : say("Say what should be better"),
                                 axis: .vertical
                             )
                             .quietArea(1...3).accessibilityIdentifier("skill.wish")
                             if asking == nil {
-                                Button(draft.chat == nil ? "Ask AI" : "Write It from the Chat", action: ask)
+                                Button(draft.chat == nil ? say("Ask AI") : say("Write It from the Chat"), action: ask)
                                     .disabled(wish.trimmed.isEmpty && draft.chat == nil)
                             } else {
-                                Button("Stop") { asking?.cancel() }
+                                Button(say("Stop")) { asking?.cancel() }
                             }
                         }
                     } header: {
-                        Text("Let AI write")
+                        Text(say("Let AI write"))
                     } footer: {
-                        Text("You see the old and the new text before anything changes.").modifier(SettingsFooter())
+                        Text(say("You see the old and the new text before anything changes.")).modifier(SettingsFooter())
                     }
                 }
             }
@@ -126,7 +129,7 @@ struct SkillEditor: View {
 
     private func compare(_ new: SkillText) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("AI suggests this text").words(15, .semibold).foregroundStyle(Theme.ink)
+            Text(say("AI suggests this text")).words(15, .semibold).foregroundStyle(Theme.ink)
             SkillCompare(old: isEmpty ? nil : draft.text.words, new: new.words, maxHeight: 440)
             Spacer(minLength: 0)
         }
@@ -162,7 +165,7 @@ struct SkillEditor: View {
     }
 
     private func save() {
-        guard let names = SiteName.all(in: sites) else { return problem = "One of the sites is not the name of a site." }
+        guard let names = SiteName.all(in: sites) else { return problem = say("One of the sites is not the name of a site.") }
         draft.text.sites = names
         // The core says which of them is on none of the sites.
         draft.text.starts = names.isEmpty ? [] : starts.split { $0 == "," || $0.isWhitespace }.map(String.init)
@@ -202,18 +205,18 @@ struct SkillReview: View {
         let isUpdate = review.old != nil, words = draft.skill.words
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(isUpdate ? "Update “\(words.title)”?" : words.title).words(17, .semibold)
+                Text(isUpdate ? say("Update “\(words.title)”?") : words.title).words(17, .semibold)
                     .foregroundStyle(Theme.ink).lineLimit(2)
                 Spacer(minLength: 8)
                 if review.item == nil { NotReviewed() }
             }
             if !isUpdate { Text(words.about).words(13).foregroundStyle(Theme.quiet).lineLimit(4) }
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 14, verticalSpacing: 6) {
-                fact("Maker", words.maker.isEmpty ? "Not named" : words.maker)
-                fact("Sites", SkillCompare.sites(words.sites))
-                if !words.begins.isEmpty { fact("Begins", words.begins.joined(separator: "\n")) }
-                fact("From", origin(draft.source))
-                if !draft.skill.license.isEmpty { fact("License", draft.skill.license) }
+                fact(say("Maker"), words.maker.isEmpty ? say("Not named") : words.maker)
+                fact(say("Sites"), SkillCompare.sites(words.sites))
+                if !words.begins.isEmpty { fact(say("Begins"), words.begins.joined(separator: "\n")) }
+                fact(say("From"), origin(draft.source))
+                if !draft.skill.license.isEmpty { fact(say("License"), draft.skill.license) }
             }
             if review.item == nil { sites(named: draft) }
             SkillCompare(old: review.old?.skill.words, new: words, maxHeight: 300)
@@ -225,8 +228,8 @@ struct SkillReview: View {
             HStack {
                 if let problem = skills.problem { Text(problem).words(12).foregroundStyle(Theme.warning) }
                 Spacer()
-                Button(isUpdate ? "Keep Mine" : "Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button(isUpdate ? "Update" : "Add") {
+                Button(isUpdate ? say("Keep Mine") : say("Cancel"), action: close).keyboardShortcut(.cancelAction)
+                Button(isUpdate ? say("Update") : say("Add")) {
                     isAdding = true
                     Task {
                         if await skills.add(review) { close() }
@@ -243,7 +246,7 @@ struct SkillReview: View {
         let found = SkillHosts.suggested(for: draft.skill.text, sites: suggested.isEmpty ? draft.skill.sites : [])
         if !found.isEmpty {
             Toggle(
-                "Only for \(found.formatted(.list(type: .and))), which its text names",
+                say("Only for \(say(all: found)), which its text names"),
                 isOn: Binding(
                     get: { !suggested.isEmpty },
                     set: { isOn in
@@ -258,20 +261,20 @@ struct SkillReview: View {
     private func warnings(_ draft: SkillDraft) -> [String] {
         var all = draft.warnings
         if !draft.leftOut.isEmpty {
-            all.append("Left out, because Selancar runs no programs: \(draft.leftOut.joined(separator: ", "))")
+            all.append(say("Left out, because Selancar runs no programs: \(draft.leftOut.joined(separator: ", "))"))
         }
         if skills.review?.old == nil, let same = skills.like(draft.skill.title, except: nil) {
-            all.append("You have a skill that looks the same: \(same)")
+            all.append(say("You have a skill that looks the same: \(same)"))
         }
         return all
     }
 
     private func origin(_ source: SkillSource) -> String {
         switch source {
-        case .gallery: "The Gallery"
+        case .gallery: say("The Gallery")
         case .file(let name): name
         case .address(let url): url
-        case .own, .ai: "This Mac"
+        case .own, .ai: say("This Mac")
         }
     }
 
@@ -287,12 +290,13 @@ struct SkillReview: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(
                 review.found.isEmpty
-                    ? "No skill was found there"
+                    ? say("No skill was found there")
                     : review.found.contains(where: \.isPackage)
-                        ? "\(review.found.count) packages and skills were found" : "\(review.found.count) skills were found"
+                        ? say("\(review.found.count) packages and skills were found")
+                        : say("\(review.found.count) skills were found")
             )
             .words(17, .semibold).foregroundStyle(Theme.ink)
-            Text("Choose one to read it. Nothing is added yet.").words(13).foregroundStyle(Theme.quiet)
+            Text(say("Choose one to read it. Nothing is added yet.")).words(13).foregroundStyle(Theme.quiet)
             FadingScroll {
                 LazyVStack(spacing: 2) {
                     ForEach(review.found, id: \.place) { found in
@@ -309,7 +313,7 @@ struct SkillReview: View {
             HStack {
                 if let problem = skills.problem { Text(problem).words(12).foregroundStyle(Theme.warning) }
                 Spacer()
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+                Button(say("Cancel"), action: close).keyboardShortcut(.cancelAction)
             }
         }
     }
@@ -324,12 +328,14 @@ struct SkillAddress: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Add a skill or a package from GitHub").words(15, .semibold).foregroundStyle(Theme.ink)
+            Text(say("Add a skill or a package from GitHub")).words(15, .semibold).foregroundStyle(Theme.ink)
             Text(
-                "Paste the address of a repository, a folder or a SKILL.md. A package made for Claude works too. You can read all of it before it is added."
+                say(
+                    "Paste the address of a repository, a folder or a SKILL.md. A package made for Claude works too. You can read all of it before it is added."
+                )
             )
             .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
-            PromptField("Address", text: $address, prompt: "https://github.com/…", inset: 6).textFieldStyle(.roundedBorder)
+            PromptField(say("Address"), text: $address, prompt: "https://github.com/…", inset: 6).textFieldStyle(.roundedBorder)
                 .labelsHidden().focused($isFocused).autocorrectionDisabled()
             HStack {
                 if let problem = skills.problem {
@@ -337,8 +343,8 @@ struct SkillAddress: View {
                         horizontal: false, vertical: true)
                 }
                 Spacer()
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button(skills.isBusy ? "Reading…" : "Read") {
+                Button(say("Cancel"), action: close).keyboardShortcut(.cancelAction)
+                Button(skills.isBusy ? say("Reading…") : say("Read")) {
                     Task {
                         await skills.open(address: address.trimmed)
                         if skills.problem == nil { close() }

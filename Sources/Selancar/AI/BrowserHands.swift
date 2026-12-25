@@ -94,7 +94,7 @@ final class BrowserHands {
 
     /// The core may still ask after AI was turned off. While it is answered, these parts stay.
     func whileOpen<Result>(_ body: @MainActor (BrowserHands) async throws -> Result) async throws -> Result {
-        guard let openHost, let openCenter else { throw BrowserError.NotPossible(reason: "The window was closed.") }
+        guard let openHost, let openCenter else { throw BrowserError.NotPossible(reason: say("The window was closed.")) }
         defer { withExtendedLifetime((openHost, openCenter)) {} }
         return try await body(self)
     }
@@ -112,7 +112,7 @@ final class BrowserHands {
     }
 
     func place(of chat: String) throws -> ShellModel {
-        guard let shell = shell(for: chat) else { throw BrowserError.NotPossible(reason: "The window was closed.") }
+        guard let shell = shell(for: chat) else { throw BrowserError.NotPossible(reason: say("The window was closed.")) }
         if works[chat] != nil, works[chat]?.place !== shell { works[chat]?.place = shell }
         return shell
     }
@@ -355,7 +355,7 @@ final class BrowserHands {
     func page(_ tab: TabID) throws -> any PageActions & PageEngine {
         guard let model = host.model(tab) else { throw BrowserError.TabIsClosed }
         guard let page = model.page?.engine as? any PageActions & PageEngine else {
-            throw BrowserError.NotPossible(reason: "This page is not loaded.")
+            throw BrowserError.NotPossible(reason: say("This page is not loaded."))
         }
         // The gate says no before. This holds when a tab goes there in between.
         guard Self.isForAI(page.documentURL ?? page.state.url) else {
@@ -490,7 +490,7 @@ final class BrowserHands {
         case .saveQuickLink(let wish):
             let link: QuickLink
             do { link = try QuickLinks.made(of: wish) } catch {
-                throw BrowserError.NotPossible(reason: (error as? QuickLink.Problem)?.words ?? "This is no Quick Link.")
+                throw BrowserError.NotPossible(reason: (error as? QuickLink.Problem)?.words ?? say("This is no Quick Link."))
             }
             let shell = try place(of: chat)
             guard !shell.space.isPrivate else { throw BrowserError.NotPossible(reason: "A private window keeps no Quick Links.") }
@@ -500,7 +500,8 @@ final class BrowserHands {
             return Facts(
                 targetSignedIn: false,
                 changes: [
-                    "“\(link.usage)” opens \(link.example?.absoluteString ?? "")", "On \(link.host) only, in the address bar",
+                    say("“\(link.usage)” opens \(link.example?.absoluteString ?? "")"),
+                    say("On \(link.host) only, in the address bar"),
                 ])
         case .findTabs, .findQuickLinks, .findHistory, .findBookmarks, .findDownloads, .findSettings, .show, .showTab, .closeTabs,
             .groupTabs,
@@ -667,14 +668,14 @@ final class BrowserHands {
             switch model.engine.state.failure {
             case .couldNotLoad(_, let reason): throw BrowserError.CouldNotLoad(reason: reason)
             case .stopped: throw BrowserError.CouldNotLoad(reason: PageWarning.forAI)
-            case .crashed: throw BrowserError.CouldNotLoad(reason: "The page stopped working.")
+            case .crashed: throw BrowserError.CouldNotLoad(reason: say("The page stopped working."))
             case nil: break
             }
             if !model.engine.state.isLoading || watch.isAsking { return }
             let time = ContinuousClock.now - start
             let isThere = (model.engine as? any PageActions)?.documentURL != nil
             if isThere, time > .seconds(6) { return }
-            if time > .seconds(25) { throw BrowserError.CouldNotLoad(reason: "It took too long.") }
+            if time > .seconds(25) { throw BrowserError.CouldNotLoad(reason: say("It took too long.")) }
             try await Task.sleep(for: .milliseconds(40))
         }
     }
@@ -757,7 +758,7 @@ final class BrowserHands {
         _ text: String, _ count: Int, _ near: [String], in tab: TabID, _ expected: Facts, _ watch: PageWatch
     ) async throws -> Outcome {
         let note =
-            count == 0 ? "“\(text)” is not on this page." : "Found \(count) times. Near it: " + near.joined(separator: " … ")
+            count == 0 ? say("“\(text)” is not on this page.") : "Found \(count) times. Near it: " + near.joined(separator: " … ")
         let outcome = try await outcome(tab, watch, note: note)
         try compare(expected, outcome.tab?.url ?? "")
         return outcome
@@ -962,7 +963,7 @@ final class BrowserHands {
         switch answer {
         case "changed": throw BrowserError.PageChanged
         case "disabled":
-            throw BrowserError.NotPossible(reason: "This cannot be used right now. The page may want something else first.")
+            throw BrowserError.NotPossible(reason: say("This cannot be used right now. The page may want something else first."))
         case "no option": throw BrowserError.NotFound(what: "that option")
         default: break
         }
@@ -1015,7 +1016,7 @@ final class BrowserHands {
 
     func undo(_ token: String) throws {
         guard let body = undos.removeValue(forKey: token), body() else {
-            throw BrowserError.NotPossible(reason: "This can no longer be undone.")
+            throw BrowserError.NotPossible(reason: say("This can no longer be undone."))
         }
     }
 }

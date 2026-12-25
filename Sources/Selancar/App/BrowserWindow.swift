@@ -30,7 +30,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         )
         // One dark look for every private window, so nobody takes it for another.
         if shell.space.isPrivate { appearance = NSAppearance(named: .darkAqua) }
-        title = shell.space.isPrivate ? "Selancar, Private" : "Selancar"
+        title = shell.space.isPrivate ? say("Selancar, Private") : "Selancar"
         titleVisibility = .hidden
         titlebarAppearsTransparent = true
         isReleasedWhenClosed = false
@@ -92,7 +92,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
             glow.settle(from: color, share: 1, with: origin == .pointer ? ProfileGlow.fade(over: 0.12) : nil)
         }
         if origin == .pointer { next.tabs.fadeIn(over: 0.12) }
-        shell.announce("Profile \(shell.space.profile.displayName)")
+        shell.announce(say("Profile \(shell.space.profile.displayName)"))
     }
 
     /// A text field has the text view of the window while it is used.

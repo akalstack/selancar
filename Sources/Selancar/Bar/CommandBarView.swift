@@ -111,7 +111,7 @@ struct CommandBarView: View {
         .buttonStyle(StillStyle())
         .onHover { if !bar.isOpen, !bar.isAtRest { bar.isPointedAt = $0 } }
         .allowsHitTesting(!bar.isOpen)
-        .accessibilityLabel("Address and commands")
+        .accessibilityLabel(say("Address and commands"))
         .accessibilityValue(page?.url?.absoluteString ?? "")
         .accessibilityHidden(bar.isOpen)
     }
@@ -157,8 +157,8 @@ struct CommandBarView: View {
                         return .handled
                     }
                     .onExitCommand { shell.closeBar(from: .keyboard) }
-                    .accessibilityLabel(isAddress ? "Address and search" : "Commands")
-                    .accessibilityHint(bar.kind == nil ? "" : "Return: \(bar.title). Tab changes it.")
+                    .accessibilityLabel(isAddress ? say("Address and search") : say("Commands"))
+                    .accessibilityHint(bar.kind == nil ? "" : say("Return: \(bar.title). Tab changes it."))
                 if bar.isEdited, bar.selection == nil, let kind = bar.kind {
                     DestinationPill(
                         kind: kind, title: bar.title, height: button, radius: Corner.radius(in: radius, gap: buttonGap)
@@ -222,7 +222,7 @@ struct CommandBarView: View {
     private var placeholder: String {
         switch bar.mode {
         case .address: AddressSite.placeholder
-        case .commands: "Run a command"
+        case .commands: say("Run a command")
         }
     }
 }
@@ -251,7 +251,7 @@ struct CommandBarRow: View, Equatable {
         if case .addQuickLink(let link) = item.action {
             HStack(spacing: 4) {
                 row
-                Button("Not Now") {
+                Button(say("Not Now")) {
                     shell.answerQuickLink(link, adds: false)
                     shell.lookForBar(again: true)
                 }

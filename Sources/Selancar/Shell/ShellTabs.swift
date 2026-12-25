@@ -43,7 +43,9 @@ extension ShellModel {
         store.close(ids, from: origin)
         let closed = before - store.tabs.tabs.count
         guard ids.count > 1, closed > 1 else { return }
-        notify(Notice(text: "Closed \(closed) tabs", action: ("Undo", { [weak self] in self?.store.reopen(from: .pointer) })))
+        notify(
+            Notice(
+                text: say("Closed \(closed) tabs"), action: (say("Undo"), { [weak self] in self?.store.reopen(from: .pointer) })))
     }
 
     /// The tabs around the one in view. Pinned tabs and Apps stay, as they do in other browsers.
@@ -80,7 +82,7 @@ extension ShellModel {
         guard let group = store.tabs[group: id] else { return }
         store.markFolding(id)
         store.arrange(from: origin) { $0.setFolded(!group.isFolded, id) }
-        announce(group.isFolded ? "\(group.displayName) opened" : "\(group.displayName) folded")
+        announce(group.isFolded ? say("\(group.displayName) opened") : say("\(group.displayName) folded"))
     }
 
     /// - Parameter name: Nil keeps the old one.
@@ -100,12 +102,12 @@ extension ShellModel {
             // Its own start page, not the article that happens to be open.
             $0.setHome(tab.isApp ? nil : tab.url, id)
         }
-        announce(tab.isApp ? "\(tab.displayTitle) is an ordinary pinned tab" : "\(tab.displayTitle) is kept as an App")
+        announce(tab.isApp ? say("\(tab.displayTitle) is an ordinary pinned tab") : say("\(tab.displayTitle) is kept as an App"))
     }
 
     func copyAddress(of id: TabID) {
         guard let url = store.models[id]?.page?.url ?? store.tabs[id]?.url else { return }
-        if Clipboard.take(url.absoluteString) { notify(Notice(text: "Copied")) }
+        if Clipboard.take(url.absoluteString) { notify(Notice(text: say("Copied"))) }
     }
 
     // MARK: AI

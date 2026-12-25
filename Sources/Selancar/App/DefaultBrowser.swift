@@ -35,19 +35,20 @@ struct DefaultBrowserSettings: View {
     var body: some View {
         Section {
             SettingRow(
-                "Default browser",
-                browser.isMine ? "Links from other apps open in Selancar" : "Links from other apps open in another browser"
+                say("Default browser"),
+                browser.isMine
+                    ? say("Links from other apps open in Selancar") : say("Links from other apps open in another browser")
             ) {
                 if browser.isMine {
                     Text("Selancar").foregroundStyle(Theme.quiet)
                 } else {
-                    Button("Make Default…") { Task { await browser.ask() } }.accessibilityLabel(
-                        "Make Selancar the default browser")
+                    Button(say("Make Default…")) { Task { await browser.ask() } }.accessibilityLabel(
+                        say("Make Selancar the default browser"))
                 }
             }
             SwitchRow(
-                title: "Open links from other apps in a small window",
-                detail: "To look at one page. Open as Tab moves it to your tabs", isOn: look.opensLinksSmall
+                title: say("Open links from other apps in a small window"),
+                detail: say("To look at one page. Open as Tab moves it to your tabs"), isOn: look.opensLinksSmall
             ) { look.setOpensLinksSmall($0) }
         }
         .settings(.defaultBrowser)

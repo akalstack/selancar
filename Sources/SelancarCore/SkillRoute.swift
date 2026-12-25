@@ -36,7 +36,8 @@ public struct SkillNeed: Identifiable, Hashable, Sendable {
     public var isNeeded: Bool
 
     public init(
-        id: String, title: String, question: String = "Where should it work?", services: [SkillService], isRole: Bool = false,
+        id: String, title: String, question: String = say("Where should it work?"), services: [SkillService],
+        isRole: Bool = false,
         isNeeded: Bool = false
     ) {
         (self.id, self.title, self.question, self.services) = (id, title, question, services)
@@ -63,7 +64,7 @@ extension SkillItem {
         let parts = roles.map { id -> SkillNeed in
             let role = book[role: id]
             return SkillNeed(
-                id: id, title: role?.title ?? id.capitalized, question: role?.question ?? "Where should it work?",
+                id: id, title: role?.title ?? id.capitalized, question: role?.question ?? say("Where should it work?"),
                 services: role?.services.compactMap { book[service: $0] } ?? [], isRole: true)
         }
         if opensAll {
@@ -81,7 +82,7 @@ extension SkillItem {
             for service in parts.flatMap(\.services) where !all.contains(where: service.isSame) { all.append(service) }
             item.needs = [
                 SkillNeed(
-                    id: all.count == 1 ? all[0].id : "one", title: all.map(\.name).formatted(.list(type: .or)),
+                    id: all.count == 1 ? all[0].id : "one", title: say(oneOf: all.map(\.name)),
                     question: SkillService.question(all), services: all)
             ]
         }

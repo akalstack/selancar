@@ -156,7 +156,7 @@ final class PageModel {
         }
     }
 
-    var displayTitle: String { title.isEmpty ? (url?.siteName ?? "Untitled") : title }
+    var displayTitle: String { title.isEmpty ? (url?.siteName ?? say("Untitled")) : title }
 }
 
 /// A page that sees or hears the person. The one that matters most, because there is room for one mark.
@@ -178,9 +178,9 @@ enum PageUse {
 
     var label: String {
         switch self {
-        case .screen: "Sees your screen"
-        case .camera: "Uses your camera"
-        case .microphone: "Uses your microphone"
+        case .screen: say("Sees your screen")
+        case .camera: say("Uses your camera")
+        case .microphone: say("Uses your microphone")
         }
     }
 }

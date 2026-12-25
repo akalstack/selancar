@@ -50,9 +50,11 @@ struct SearchStep: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StepText(
-                title: "Choose your search engine",
+                title: say("Choose your search engine"),
                 detail:
-                    "Everything you search for goes there, and nothing before you press Return. You can change it in Settings.")
+                    say(
+                        "Everything you search for goes there, and nothing before you press Return. You can change it in Settings."
+                    ))
             FadingScroll {
                 VStack(spacing: 6) {
                     ForEach(model.engines) { engine in
@@ -65,7 +67,7 @@ struct SearchStep: View {
                         }
                     }
                 }
-                .accessibilityElement(children: .contain).accessibilityLabel("Search engines")
+                .accessibilityElement(children: .contain).accessibilityLabel(say("Search engines"))
             }
         }
     }
@@ -86,7 +88,7 @@ struct SearchEngineSettings: View {
         let search = shell.space.search
         Section {
             SettingPicker(
-                "Search engine",
+                say("Search engine"),
                 selection: Binding(
                     get: { search.engine.id }, set: { id in search.change { $0.choose(id) } })
             ) {
@@ -107,20 +109,22 @@ struct SearchEngineSettings: View {
                         Text(engine.address).words(12).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.middle)
                     }
                     Spacer(minLength: 8)
-                    Button("Edit…") { edited = Edited(engine: engine) }.accessibilityLabel("Edit \(engine.name)")
-                    Button("Remove") { search.change { $0.remove(engine.id) } }.disabled(search.engine == engine)
-                        .accessibilityLabel("Remove \(engine.name)")
+                    Button(say("Edit…")) { edited = Edited(engine: engine) }.accessibilityLabel(say("Edit \(engine.name)"))
+                    Button(say("Remove")) { search.change { $0.remove(engine.id) } }.disabled(search.engine == engine)
+                        .accessibilityLabel(say("Remove \(engine.name)"))
                 }
                 .setting(engine.name)
             }
-            SettingRow("Any other site with a search") {
-                Button("Add…") { edited = Edited() }.accessibilityLabel("Add a search engine")
+            SettingRow(say("Any other site with a search")) {
+                Button(say("Add…")) { edited = Edited() }.accessibilityLabel(say("Add a search engine"))
             }
         } header: {
-            Text("Search")
+            Text(say("Search"))
         } footer: {
             Text(
-                "For \(shell.space.profile.displayName). Each profile has its own. It gets your words when you press Return, never while you type."
+                say(
+                    "For \(shell.space.profile.displayName). Each profile has its own. It gets your words when you press Return, never while you type."
+                )
             )
             .modifier(SettingsFooter())
         }
@@ -139,22 +143,22 @@ private struct SearchEngineForm: View {
     @State private var problem: SearchEngine.Problem?
 
     var body: some View {
-        SheetForm(title: engine == nil ? "Add a search engine" : "Change the search engine", width: 500) {
+        SheetForm(title: engine == nil ? say("Add a search engine") : say("Change the search engine"), width: 500) {
             Section {
-                SettingField("Name", text: $name, prompt: "Wikipedia", width: 330)
+                SettingField(say("Name"), text: $name, prompt: "Wikipedia", width: 330)
                 SettingField(
-                    "Address", text: $address, prompt: "https://en.wikipedia.org/w/index.php?search=%s", width: 330
+                    say("Address"), text: $address, prompt: "https://en.wikipedia.org/w/index.php?search=%s", width: 330
                 )
                 .autocorrectionDisabled()
             } footer: {
-                Text(problem?.words ?? "Search for something there, copy the address, and write %s in place of your words.")
+                Text(problem?.words ?? say("Search for something there, copy the address, and write %s in place of your words."))
                     .modifier(SettingsFooter())
                     .foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
             }
         } buttons: {
             Spacer()
-            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-            Button(engine == nil ? "Add" : "Save", action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
+            Button(say("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(engine == nil ? say("Add") : say("Save"), action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
                 .disabled(name.isEmpty || address.isEmpty)
         }
         .onAppear { (name, address) = (engine?.name ?? "", engine?.address ?? "") }

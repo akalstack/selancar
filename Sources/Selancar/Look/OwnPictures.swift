@@ -15,9 +15,9 @@ nonisolated struct OwnPictures: Sendable {
 
         var words: String {
             switch self {
-            case .notAPicture: "This file can't be read as a picture."
-            case .tooLarge: "This picture is too large. Up to 200 MB and 250 megapixels work."
-            case .notSaved: "The picture couldn't be saved. The disk may be full."
+            case .notAPicture: say("This file can't be read as a picture.")
+            case .tooLarge: say("This picture is too large. Up to 200 MB and 250 megapixels work.")
+            case .notSaved: say("The picture couldn't be saved. The disk may be full.")
             }
         }
     }

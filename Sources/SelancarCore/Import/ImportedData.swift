@@ -52,15 +52,12 @@ public struct ImportedData: Equatable, Sendable {
 
     /// "240 bookmarks, 3,120 pages of history and 12 tabs"
     public static func summary(bookmarks: Int, history: Int, tabs: Int) -> String {
-        func part(_ count: Int, _ one: String, _ many: String) -> String? {
-            count == 0 ? nil : "\(count.formatted(.number.locale(Locale(identifier: "en_US")))) \(count == 1 ? one : many)"
-        }
         let parts = [
-            part(bookmarks, "bookmark", "bookmarks"), part(history, "page of history", "pages of history"),
-            part(tabs, "tab", "tabs"),
+            bookmarks == 0 ? nil : say(bookmarks, "1 bookmark", "\(bookmarks) bookmarks"),
+            history == 0 ? nil : say(history, "1 page of history", "\(history) pages of history"),
+            tabs == 0 ? nil : say(tabs, "1 tab", "\(tabs) tabs"),
         ].compactMap { $0 }
-        guard let last = parts.last else { return "Nothing new" }
-        return parts.count == 1 ? last : parts.dropLast().joined(separator: ", ") + " and " + last
+        return parts.isEmpty ? say("Nothing new") : say(all: parts)
     }
 }
 
@@ -68,7 +65,13 @@ public struct ImportedData: Equatable, Sendable {
 public enum ImportKind: String, CaseIterable, Sendable, Codable, Identifiable {
     case bookmarks, history, tabs
     public var id: Self { self }
-    public var title: String { self == .tabs ? "Open tabs" : rawValue.capitalized }
+    public var title: String {
+        switch self {
+        case .bookmarks: say("Bookmarks")
+        case .history: say("History")
+        case .tabs: say("Open tabs")
+        }
+    }
 }
 
 extension TabList {

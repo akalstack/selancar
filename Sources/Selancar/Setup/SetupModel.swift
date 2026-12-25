@@ -29,6 +29,8 @@ final class SetupModel {
     /// Opened from Settings or the menu, for this step alone.
     let isSingle: Bool
     @ObservationIgnored var finish: () -> Void = {}
+    /// After another language was chosen.
+    func startAgain() { shell.windows?.startAgain() }
     /// The window in front again, after a sign-in in the browser.
     @ObservationIgnored var comesBack: () -> Void = {}
 
@@ -195,8 +197,8 @@ final class SetupModel {
     func chooseFile() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
-        panel.message = "Choose the file your other browser saved."
-        panel.prompt = "Import"
+        panel.message = say("Choose the file your other browser saved.")
+        panel.prompt = say("Import")
         guard panel.runModal() == .OK, let file = panel.url else { return }
         bring(file)
     }

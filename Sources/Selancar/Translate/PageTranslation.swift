@@ -46,7 +46,7 @@ final class PageTranslation {
                 guard let self, let units = await next() else { break }
                 do { try await translate(units) } catch {
                     if !Task.isCancelled {
-                        problem = (error as? any LocalizedError)?.errorDescription ?? "The translation stopped. Try again."
+                        problem = (error as? any LocalizedError)?.errorDescription ?? say("The translation stopped. Try again.")
                     }
                     break
                 }

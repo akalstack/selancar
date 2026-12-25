@@ -104,7 +104,7 @@ final class CodeBox: AnswerBox {
         wantsLayer = true
         model.wraps = wraps
         text.wraps = wraps
-        head.name = "Code"
+        head.name = say("Code")
         head.rootView = AnyView(
             CodeHeader(
                 model: model, copy: { [weak self] in self.map { Clipboard.take($0.words) } ?? false },
@@ -135,7 +135,8 @@ final class CodeBox: AnswerBox {
         draw()
         if model.count != code.lines.count { model.count = code.lines.count }
         setAccessibilityLabel(
-            "Code, \(model.language), \(code.lines.count) \(code.lines.count == 1 ? "line" : "lines")")
+            say(
+                code.lines.count, "Code, \(model.language), 1 line", "Code, \(model.language), \(code.lines.count) lines"))
     }
 
     private func restart(_ language: String) {
@@ -325,10 +326,11 @@ private struct CodeHeader: View {
             if model.isLong || model.wraps {
                 IconButton(
                     symbol: model.wraps ? "arrow.left.and.right" : "arrow.turn.down.left",
-                    label: model.wraps ? "Keep each line in one row" : "Wrap long lines", size: 24, iconSize: 11, reach: 0,
+                    label: model.wraps ? say("Keep each line in one row") : say("Wrap long lines"), size: 24, iconSize: 11,
+                    reach: 0,
                     action: wrap)
             }
-            CopyButton(label: "Copy the code", size: 24, iconSize: 11, reach: 0, copy: copy)
+            CopyButton(label: say("Copy the code"), size: 24, iconSize: 11, reach: 0, copy: copy)
         }
         .padding(.leading, 12).padding(.trailing, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -343,7 +345,7 @@ private struct CodeFooter: View {
     var body: some View {
         Button(action: toggle) {
             HStack(spacing: 6) {
-                Text(model.isOpen ? "Show less" : "Show all \(model.count) lines").monospacedDigit()
+                Text(model.isOpen ? say("Show less") : say("Show all \(model.count) lines")).monospacedDigit()
                 Sign("chevron.down").font(.system(size: 9, weight: .bold))
                     .rotationEffect(.degrees(model.isOpen ? 180 : 0))
             }
@@ -423,7 +425,7 @@ final class CodeText: NSTextView {
         view.isHorizontallyResizable = false
         view.layoutManager?.allowsNonContiguousLayout = true
         view.selectedTextAttributes = [.backgroundColor: Theme.selection.ns(colors)]
-        view.setAccessibilityLabel("Code")
+        view.setAccessibilityLabel(say("Code"))
         return view
     }
 

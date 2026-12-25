@@ -17,7 +17,7 @@ extension ShellModel {
             peekAsks = false
             if find.isOpen { closeFind(returnsKeyboard: false) }
             stage?.showPeek(from: origin)
-            if let page = peekPage { announce("\(page.url?.siteName ?? "A page") over this page") }
+            if let page = peekPage { announce(say("\(page.url?.siteName ?? say("A page")) over this page")) }
         }
         store.peekEnded = { [unowned self] origin, end in
             guard let stage else { return end() }
@@ -38,7 +38,7 @@ extension ShellModel {
         }
     }
 
-    static let peekQuestion = "What you typed here was not sent."
+    static let peekQuestion = say("What you typed here was not sent.")
 
     func stayInPeek() {
         peekAsks = false

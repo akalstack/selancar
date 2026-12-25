@@ -220,7 +220,8 @@ nonisolated struct Transcript: Sendable {
         let steps = message.parts.compactMap { if case .step(let step) = $0, together.contains(step.id) { step } else { nil } }
         let reads = steps.allSatisfy { [.read, .look, .open, .search, .find].contains($0.kind) }
         let done = together.count - running.count
-        return "\(reads ? "Reading" : "Working on") \(together.count) pages" + (done > 0 ? " · \(done) done" : "")
+        let words = reads ? say("Reading \(together.count) pages") : say("Working on \(together.count) pages")
+        return done > 0 ? say("\(words) · \(done) done") : words
     }
 
     // MARK: Making entries
@@ -461,7 +462,7 @@ nonisolated struct Transcript: Sendable {
         switch ending {
         case .done: return nil
         case .stopped: return (.stopped, [.goOn])
-        case .stepLimit: return (.failed("This took many steps, so AI stopped to ask you."), [.goOn])
+        case .stepLimit: return (.failed(say("This took many steps, so AI stopped to ask you.")), [.goOn])
         case .stuck(let reason): return (.failed(reason), [.goOn, .otherAI])
         case .failed(let problem):
             let offers: [ChatEntry.Offer] =
@@ -479,13 +480,13 @@ nonisolated struct Transcript: Sendable {
 
     static func words(_ notice: SelancarAI.Notice) -> String {
         switch notice {
-        case .shortened: "Earlier messages were shortened so the chat can go on"
-        case .aiChanged(_, let to): "\(AIModels.name(of: to)) answers from here"
+        case .shortened: say("Earlier messages were shortened so the chat can go on")
+        case .aiChanged(_, let to): say("\(AIModels.name(of: to)) answers from here")
         case .modelGone(let ai, let now):
-            "\(AIModels.name(of: ai)) is no longer offered. \(AIModels.name(of: now)) answers from here"
-        case .fullAccess(let sites, _): "Full access on \(sites.formatted(.list(type: .and))) for this task"
-        case .fullAccessEnded: "Full access ended"
-        case .notReadable(let name): "\(name) could not be read by this AI"
+            say("\(AIModels.name(of: ai)) is no longer offered. \(AIModels.name(of: now)) answers from here")
+        case .fullAccess(let sites, _): say("Full access on \(say(all: sites)) for this task")
+        case .fullAccessEnded: say("Full access ended")
+        case .notReadable(let name): say("\(name) could not be read by this AI")
         }
     }
 
@@ -500,27 +501,29 @@ nonisolated struct Transcript: Sendable {
         }
         // Such a card has a yes and a no.
         if case .skill(let before, _) = kind {
-            return choice == .dontAllow ? before == nil ? "Don’t add" : "Don’t change" : before == nil ? "Add" : "Change"
+            return choice == .dontAllow
+                ? before == nil ? say("Don’t add") : say("Don’t change") : before == nil ? say("Add") : say("Change")
         }
         if case .words(let before, _) = kind {
-            return choice == .dontAllow ? before == nil ? "Don’t save" : "Don’t change" : before == nil ? "Save" : "Change"
+            return choice == .dontAllow
+                ? before == nil ? say("Don’t save") : say("Don’t change") : before == nil ? say("Save") : say("Change")
         }
         return switch choice {
-        case .allowOnce: "Allow once"
-        case .alwaysOnThisSite: "Always on this site"
-        case .allowForThisTask: "Allow for this task"
-        case .change: "Change"
-        case .dontAllow: "Don’t allow"
+        case .allowOnce: say("Allow once")
+        case .alwaysOnThisSite: say("Always on this site")
+        case .allowForThisTask: say("Allow for this task")
+        case .change: say("Change")
+        case .dontAllow: say("Don’t allow")
         }
     }
 
     static func title(_ choice: ChoiceMade) -> String {
         switch choice {
-        case .allowedOnce: "Allowed once"
-        case .alwaysOnThisSite: "Always allowed on this site"
-        case .allowedForThisTask: "Allowed for this task"
-        case .toChange: "To change"
-        case .notAllowed: "Not allowed"
+        case .allowedOnce: say("Allowed once")
+        case .alwaysOnThisSite: say("Always allowed on this site")
+        case .allowedForThisTask: say("Allowed for this task")
+        case .toChange: say("To change")
+        case .notAllowed: say("Not allowed")
         }
     }
 
@@ -530,7 +533,7 @@ nonisolated struct Transcript: Sendable {
         for part in parts[(number + 1)...] {
             if case .step = part { break }
             // The page had changed it, so it was asked again.
-            if case .answered = part { return "Changed by the page" }
+            if case .answered = part { return say("Changed by the page") }
         }
         for case .step(let step) in parts[..<number].reversed() {
             if case .failed = step.state { return draft.notDone }
@@ -571,20 +574,25 @@ nonisolated struct Transcript: Sendable {
     private static func words(_ gap: DraftGap) -> String {
         let count = Int(gap.count)
         return switch gap.kind {
-        case .frame: "A part from \(gap.what.isEmpty ? "another site" : gap.what) could not be read"
-        case .closed: "One part of the page could not be read"
-        case .drawing: "The page draws a part of it, so its words could not be read"
-        case .hiddenValues: "The page also sends \(count == 1 ? "1 value" : "\(count) values") that it does not show"
-        case .rest: "The text goes on for \(count.formatted()) more letters"
-        case .fields: "\(count) more fields are not listed here"
-        case .recipient: "Who gets it could not be read"
-        case .account: "Which account sends it could not be read"
-        case .total: "What it costs could not be read. Look at the page before you say yes"
-        case .totals: "The page names \(count) different totals"
-        case .currencies: "The prices are in \(count) currencies"
-        case .items: "\(count) more prices are not listed here"
-        case .address: "Where it goes could not be read"
-        case .payment: "How it is paid could not be read"
+        case .frame:
+            gap.what.isEmpty
+                ? say("A part from another site could not be read") : say("A part from \(gap.what) could not be read")
+        case .closed: say("One part of the page could not be read")
+        case .drawing: say("The page draws a part of it, so its words could not be read")
+        case .hiddenValues:
+            say(
+                count, "The page also sends 1 value that it does not show",
+                "The page also sends \(count) values that it does not show")
+        case .rest: say("The text goes on for \(count.formatted()) more letters")
+        case .fields: say("\(count) more fields are not listed here")
+        case .recipient: say("Who gets it could not be read")
+        case .account: say("Which account sends it could not be read")
+        case .total: say("What it costs could not be read. Look at the page before you say yes")
+        case .totals: say("The page names \(count) different totals")
+        case .currencies: say("The prices are in \(count) currencies")
+        case .items: say("\(count) more prices are not listed here")
+        case .address: say("Where it goes could not be read")
+        case .payment: say("How it is paid could not be read")
         }
     }
 
@@ -599,12 +607,12 @@ nonisolated struct Transcript: Sendable {
             return step.words
         }
         return switch status {
-        case .thinking: "Thinking"
-        case .reading(let site): site.map { "Reading \($0)" } ?? "Reading"
-        case .acting(let site): site.map { "Working on \($0)" } ?? "Working"
+        case .thinking: say("Thinking")
+        case .reading(let site): site.map { say("Reading \($0)") } ?? say("Reading")
+        case .acting(let site): site.map { say("Working on \($0)") } ?? say("Working")
         case .writing: Chat.writing
-        case .waitingForPerson: "Needs you"
-        case .paused, .pagesPaused: "Paused. You’re in control"
+        case .waitingForPerson: say("Needs you")
+        case .paused, .pagesPaused: say("Paused. You’re in control")
         }
     }
 }

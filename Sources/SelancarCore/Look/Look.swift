@@ -72,7 +72,7 @@ public struct Look: Equatable, Sendable {
     public var name: String {
         switch colors {
         case .ready(let theme): theme.name
-        case .own(let blend): blend.colors.count > 1 ? "Your Colors" : "Your Color"
+        case .own(let blend): blend.colors.count > 1 ? say("Your Colors") : say("Your Color")
         }
     }
 
@@ -212,7 +212,14 @@ public struct PlacedPicture: Hashable, Sendable, Codable {
 public enum DrawnBackground: String, CaseIterable, Identifiable, Sendable, Codable {
     case dawn, waves, hills, dots
     public var id: Self { self }
-    public var name: String { rawValue.capitalized }
+    public var name: String {
+        switch self {
+        case .dawn: say("Dawn")
+        case .waves: say("Waves")
+        case .hills: say("Hills")
+        case .dots: say("Dots")
+        }
+    }
 }
 
 // MARK: The file

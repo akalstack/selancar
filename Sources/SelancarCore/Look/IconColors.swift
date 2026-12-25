@@ -63,7 +63,17 @@ public enum IconChoice: String, CaseIterable, Identifiable, Sendable, Codable {
     case selancar, theme, night, paper, forest, sunset, violet
 
     public var id: Self { self }
-    public var name: String { self == .theme ? "Match the Theme" : rawValue.capitalized }
+    public var name: String {
+        switch self {
+        case .selancar: say("Selancar")
+        case .theme: say("Match the Theme")
+        case .night: say("Night")
+        case .paper: say("Paper")
+        case .forest: say("Forest")
+        case .sunset: say("Sunset")
+        case .violet: say("Violet")
+        }
+    }
 
     /// - Parameter look: Of the profile in the front window.
     /// - Returns: Nil for the icon the app comes with.

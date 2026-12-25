@@ -30,7 +30,7 @@ final class CopyMark {
     /// Copying once more starts the time again.
     func show(fade: Animation? = nil) {
         withAnimation(fade) { isCopied = true }
-        AccessibilityNotification.Announcement("Copied").post()
+        AccessibilityNotification.Announcement(say("Copied")).post()
         forgetting?.cancel()
         forgetting = Task { [weak self, pause] in
             guard (try? await pause()) != nil, !Task.isCancelled else { return }
@@ -62,7 +62,8 @@ struct CopyButton: View {
     var body: some View {
         Copying(copy: copy) { isCopied, press in
             IconButton(
-                symbol: "square.on.square", label: isCopied ? "Copied" : label, size: size, iconSize: iconSize, isDone: isCopied,
+                symbol: "square.on.square", label: isCopied ? say("Copied") : label, size: size, iconSize: iconSize,
+                isDone: isCopied,
                 reach: reach, action: press)
         }
     }
@@ -76,9 +77,9 @@ struct CopyWords: View {
     var body: some View {
         ZStack {
             Text(title).opacity(isCopied ? 0 : 1)
-            Text("Copied").opacity(isCopied ? 1 : 0)
+            Text(say("Copied")).opacity(isCopied ? 1 : 0)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(isCopied ? "Copied" : title)
+        .accessibilityLabel(isCopied ? say("Copied") : title)
     }
 }

@@ -13,20 +13,23 @@ struct GalleryThemes: View {
         let look = shell.space.look
         VStack(alignment: .leading, spacing: 30) {
             if look.isFixed {
-                GalleryTitle(title: "Themes")
-                Text("A private window always has the same look.").words(13).foregroundStyle(Theme.quiet)
+                GalleryTitle(title: say("Themes"))
+                Text(say("A private window always has the same look.")).words(13).foregroundStyle(Theme.quiet)
             } else {
                 VStack(alignment: .leading, spacing: 18) {
                     GalleryTitle(
-                        title: "Themes",
-                        note: "A theme changes colors, pictures, letters, icons and corners. Each has a light and a dark side.")
+                        title: say("Themes"),
+                        note: say(
+                            "A theme changes colors, pictures, letters, icons and corners. Each has a light and a dark side."))
                     ThemeCards(
                         shell: shell, model: model, themes: ThemeScene.allCases.map { $0.theme() }, layout: layout, canMake: true)
                 }
                 if !look.saved.isEmpty {
-                    GallerySection(title: "Yours") { ThemeCards(shell: shell, model: model, themes: look.saved, layout: layout) }
+                    GallerySection(title: say("Yours")) {
+                        ThemeCards(shell: shell, model: model, themes: look.saved, layout: layout)
+                    }
                 }
-                GallerySection(title: "Only colors") { ThemeGrid(look: look, width: 150, height: 96) }
+                GallerySection(title: say("Only colors")) { ThemeGrid(look: look, width: 150, height: 96) }
             }
         }
     }
@@ -52,7 +55,7 @@ private struct MakeCard: View {
     let action: () -> Void
 
     var body: some View {
-        PictureCard(title: "Make your own", line: "Colors, pictures, letters and icons", hint: "", open: action) {
+        PictureCard(title: say("Make your own"), line: say("Colors, pictures, letters and icons"), hint: "", open: action) {
             Theme.field.overlay {
                 Sign("paintpalette").font(.system(size: 28, weight: .light)).foregroundStyle(Theme.accent)
             }
@@ -68,7 +71,8 @@ private struct ThemeCard: View {
 
     var body: some View {
         PictureCard(
-            title: theme.name, line: theme.line.isEmpty ? theme.maker.isEmpty ? "Yours" : "By \(theme.maker)" : theme.line
+            title: theme.name,
+            line: theme.line.isEmpty ? theme.maker.isEmpty ? say("Yours") : say("By \(theme.maker)") : theme.line
         ) {
             model.open(.theme(theme.id), from: theme.id)
         } picture: {
@@ -89,7 +93,7 @@ struct UseTheme: View {
 
     var body: some View {
         let isWorn = shell.space.look.isWearing(theme)
-        Button(isBusy ? "Drawing…" : isWorn ? "In Use" : "Use") {
+        Button(isBusy ? say("Drawing…") : isWorn ? say("In Use") : say("Use")) {
             guard !isWorn else { return }
             isBusy = true
             Task {
@@ -98,7 +102,7 @@ struct UseTheme: View {
             }
         }
         .disabled(isBusy || isWorn).fixedSize()
-        .accessibilityLabel(isWorn ? "\(theme.name) is in use" : "Use \(theme.name)")
+        .accessibilityLabel(isWorn ? say("\(theme.name) is in use") : say("Use \(theme.name)"))
     }
 }
 
@@ -122,10 +126,10 @@ private struct ThemeActions: View {
     let model: GalleryModel
 
     var body: some View {
-        Button("Save as a File…") { shell.saveThemeFile(theme) }
+        Button(say("Save as a File…")) { shell.saveThemeFile(theme) }
         if shell.space.look.saved.contains(where: { $0.id == theme.id }) {
-            Button("Rename…") { shell.renameTheme(theme) }
-            Button("Remove…", role: .destructive) {
+            Button(say("Rename…")) { shell.renameTheme(theme) }
+            Button(say("Remove…"), role: .destructive) {
                 guard shell.removeTheme(theme), case .theme = model.address else { return }
                 model.open(.part(.themes))
             }
@@ -159,48 +163,51 @@ struct GalleryThemePage: View {
                 Menu {
                     ThemeActions(shell: shell, theme: theme, model: model)
                 } label: {
-                    Label("More", sign: "ellipsis").labelStyle(.iconOnly).words(13, .semibold)
+                    Label(say("More"), sign: "ellipsis").labelStyle(.iconOnly).words(13, .semibold)
                         .foregroundStyle(Theme.symbol).frame(width: 28, height: 28).contentShape(Rectangle())
                 }
                 .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                 UseTheme(shell: shell, theme: theme)
             }
             FactRows(facts: [
-                Fact("By", theme.maker.isEmpty ? "You" : theme.maker), Fact("Letters", theme.look.style.font.name),
-                Fact("Icons", theme.look.style.icons.name), Fact("Corners", corners), Fact("Pictures", pictures),
+                Fact(say("By"), theme.maker.isEmpty ? say("You") : theme.maker), Fact(say("Letters"), theme.look.style.font.name),
+                Fact(say("Icons"), theme.look.style.icons.name), Fact(say("Corners"), corners), Fact(say("Pictures"), pictures),
             ])
             .padding(.vertical, 6).card()
             if !theme.credits.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Where the pictures are from").words(13, .semibold).foregroundStyle(Theme.ink)
+                    Text(say("Where the pictures are from")).words(13, .semibold).foregroundStyle(Theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(theme.credits, id: \.self) { credit in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("“\(credit.title)” by \(credit.maker), \(credit.license)").words(12).foregroundStyle(Theme.ink)
+                            Text(say("“\(credit.title)” by \(credit.maker), \(credit.license)")).words(12).foregroundStyle(
+                                Theme.ink)
                             if let address = credit.address { Text(address).words(12).foregroundStyle(Theme.quiet).lineLimit(1) }
                         }
                         .textSelection(.enabled)
                     }
                 }
             }
-            Text("A theme never hides or moves anything, and questions, warnings and the name of the site stay as they are.")
+            Text(say("A theme never hides or moves anything, and questions, warnings and the name of the site stay as they are."))
                 .words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var corners: String {
         switch theme.look.style.corners {
-        case ..<0.25: "Square"
-        case ..<0.75: "A little round"
-        case ..<1.15: "Round"
-        default: "Very round"
+        case ..<0.25: say("Square")
+        case ..<0.75: say("A little round")
+        case ..<1.15: say("Round")
+        default: say("Very round")
         }
     }
 
     private var pictures: String {
-        if ThemeScene.allCases.contains(where: { $0.theme().id == theme.id }) { return "Sidebar and new tab, drawn for Selancar" }
+        if ThemeScene.allCases.contains(where: { $0.theme().id == theme.id }) {
+            return say("Sidebar and new tab, drawn for Selancar")
+        }
         let names = PicturePlace.allCases.filter { theme.look.picture(at: $0) != nil }.map(\.name)
-        return names.isEmpty ? "None" : names.formatted(.list(type: .and))
+        return names.isEmpty ? say("None") : say(all: names)
     }
 }
 
@@ -213,7 +220,7 @@ extension UTType {
 extension ShellModel {
     func wear(_ theme: BrowserTheme) async {
         do throws(OwnPictures.Problem) { try await space.look.wear(theme) } catch {
-            tellTheme("The theme can't be used.", error.words)
+            tellTheme(say("The theme can't be used."), error.words)
         }
     }
 
@@ -221,11 +228,11 @@ extension ShellModel {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.selancarTheme]
         panel.nameFieldStringValue = theme.name
-        panel.message = "The file has the colors, the pictures and the names of the letters. Nothing about you."
+        panel.message = say("The file has the colors, the pictures and the names of the letters. Nothing about you.")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             do { try await space.look.file(of: theme).write(to: url, options: .atomic) } catch {
-                tellTheme("The theme can't be saved.", error.localizedDescription)
+                tellTheme(say("The theme can't be saved."), error.localizedDescription)
             }
         }
     }
@@ -233,7 +240,7 @@ extension ShellModel {
     func openThemeFile() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.selancarTheme, .json]
-        panel.prompt = "Use"
+        panel.prompt = say("Use")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task { await openTheme(at: url) }
     }
@@ -243,13 +250,15 @@ extension ShellModel {
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
             guard size <= ThemeFile.mostBytes else { throw ThemeFile.Problem.tooLarge }
             if let theme = try await space.look.open(Data(contentsOf: url)) { try await space.look.wear(theme) }
-        } catch let problem as ThemeFile.Problem { tellTheme("This theme can't be opened.", problem.words) } catch {
-            tellTheme("This theme can't be opened.", error.localizedDescription)
+        } catch let problem as ThemeFile.Problem { tellTheme(say("This theme can't be opened."), problem.words) } catch {
+            tellTheme(say("This theme can't be opened."), error.localizedDescription)
         }
     }
 
     func renameTheme(_ theme: BrowserTheme) {
-        if let name = askThemeName("Rename “\(theme.name)”", theme.name, button: "Rename") { space.look.rename(theme.id, name) }
+        if let name = askThemeName(say("Rename “\(theme.name)”"), theme.name, button: say("Rename")) {
+            space.look.rename(theme.id, name)
+        }
     }
 
     /// - Returns: The name, or nil when the person thought better of it.
@@ -257,10 +266,10 @@ extension ShellModel {
         let alert = NSAlert()
         alert.messageText = title
         alert.addButton(withTitle: button)
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: say("Cancel"))
         let field = NSTextField(string: name)
         field.frame = CGRect(x: 0, y: 0, width: 240, height: 24)
-        field.setAccessibilityLabel("Name of the theme")
+        field.setAccessibilityLabel(say("Name of the theme"))
         alert.accessoryView = field
         alert.window.initialFirstResponder = field
         guard alert.runModal() == .alertFirstButtonReturn, !field.stringValue.trimmed.isEmpty else { return nil }
@@ -269,10 +278,10 @@ extension ShellModel {
 
     func removeTheme(_ theme: BrowserTheme) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Remove “\(theme.name)”?"
-        alert.informativeText = "It can't be brought back. If you wear it now, your browser keeps looking like this."
-        alert.addButton(withTitle: "Remove").hasDestructiveAction = true
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = say("Remove “\(theme.name)”?")
+        alert.informativeText = say("It can't be brought back. If you wear it now, your browser keeps looking like this.")
+        alert.addButton(withTitle: say("Remove")).hasDestructiveAction = true
+        alert.addButton(withTitle: say("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn else { return false }
         space.look.remove(theme.id)
         return true

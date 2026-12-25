@@ -34,7 +34,7 @@ public struct BrowserTab: Identifiable, Equatable, Sendable, Codable {
 }
 
 extension BrowserTab {
-    public var displayTitle: String { title.isEmpty ? (url?.siteName ?? "New Tab") : title }
+    public var displayTitle: String { title.isEmpty ? (url?.siteName ?? say("New Tab")) : title }
 }
 
 public struct TabGroup: Identifiable, Equatable, Sendable, Codable {
@@ -46,6 +46,18 @@ public struct TabGroup: Identifiable, Equatable, Sendable, Codable {
     public enum Color: String, CaseIterable, Sendable, Codable, Identifiable {
         case blue, teal, green, yellow, orange, pink, purple, grey
         public var id: Self { self }
+        public var title: String {
+            switch self {
+            case .blue: say("Blue")
+            case .teal: say("Teal")
+            case .green: say("Green")
+            case .yellow: say("Yellow")
+            case .orange: say("Orange")
+            case .pink: say("Pink")
+            case .purple: say("Purple")
+            case .grey: say("Grey")
+            }
+        }
     }
 
     public let id: ID
@@ -53,7 +65,7 @@ public struct TabGroup: Identifiable, Equatable, Sendable, Codable {
     public var color: Color
     public var isFolded = false
 
-    public var displayName: String { name.isEmpty ? "Group" : name }
+    public var displayName: String { name.isEmpty ? say("Group") : name }
 }
 
 /// The tab list as it really is: pinned things, then loose tabs and groups. What belongs together cannot

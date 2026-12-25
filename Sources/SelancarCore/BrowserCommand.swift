@@ -28,135 +28,212 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
 
     private var facts: (title: String, symbol: String, shortcut: Shortcut?, words: String) {
         switch self {
-        case .newTab: ("New Tab", "plus", Shortcut("t"), "")
-        case .closeTab: ("Close Tab", "xmark", Shortcut("w"), "")
-        case .closeOtherTabs: ("Close Other Tabs", "xmark.square", Shortcut("w", [.option, .command]), "")
-        case .reopenTab: ("Reopen Closed Tabs", "arrow.uturn.backward", Shortcut("t", [.shift, .command]), "undo restore")
-        case .openAddress: ("Open Address…", "character.cursor.ibeam", Shortcut("l"), "url search go")
-        case .openCommands: ("Commands…", "command", Shortcut("p", [.shift, .command]), "palette")
-        case .back: ("Back", "chevron.left", Shortcut("["), "")
-        case .forward: ("Forward", "chevron.right", Shortcut("]"), "")
-        case .reload: ("Reload Page", "arrow.clockwise", Shortcut("r"), "refresh")
-        case .copyAddress: ("Copy Address", "link", Shortcut("c", [.shift, .command]), "url link")
-        case .makeQuickLink: ("Make a Quick Link…", "link.badge.plus", nil, "shortcut code ticket number address")
-        case .showMacros: ("Macros on This Page", "repeat", nil, "automatic clicks repeat skip run steps")
-        case .recordMacro: ("Record a Macro", "record.circle", nil, "repeat clicks steps automatic")
-        case .newMacro: ("New Macro…", "plus.circle", nil, "repeat clicks steps automatic")
-        case .nextTab: ("Next Tab", "arrow.down.square", Shortcut("tab", .control), "")
-        case .previousTab: ("Previous Tab", "arrow.up.square", Shortcut("tab", [.control, .shift]), "")
-        case .focusTabs: ("Go to Tab List", "list.bullet", Shortcut("t", [.option, .command]), "select keyboard focus")
-        case .togglePin: ("Pin or Unpin Tab", "pin", Shortcut("d", [.shift, .command]), "")
-        case .toggleApp: ("Keep Site as App", "app.badge", nil, "pin remove app")
-        case .moveTabUp: ("Move Tab Up", "arrow.up", Shortcut("up", [.control, .command]), "left")
-        case .moveTabDown: ("Move Tab Down", "arrow.down", Shortcut("down", [.control, .command]), "right")
-        case .groupTabs: ("New Group with Tab", "folder.badge.plus", Shortcut("g", [.control, .command]), "group tabs selected")
-        case .ungroupTabs: ("Ungroup", "folder.badge.minus", Shortcut("g", [.control, .shift, .command]), "group remove")
-        case .nameGroup: ("Rename Group", "pencil", nil, "name")
+        case .newTab: (say("New Tab"), "plus", Shortcut("t"), "")
+        case .closeTab: (say("Close Tab"), "xmark", Shortcut("w"), "")
+        case .closeOtherTabs: (say("Close Other Tabs"), "xmark.square", Shortcut("w", [.option, .command]), "")
+        case .reopenTab:
+            (say("Reopen Closed Tabs"), "arrow.uturn.backward", Shortcut("t", [.shift, .command]), say(search: "undo restore"))
+        case .openAddress: (say("Open Address…"), "character.cursor.ibeam", Shortcut("l"), say(search: "url search go"))
+        case .openCommands: (say("Commands…"), "command", Shortcut("p", [.shift, .command]), "palette")
+        case .back: (say("Back"), "chevron.left", Shortcut("["), "")
+        case .forward: (say("Forward"), "chevron.right", Shortcut("]"), "")
+        case .reload: (say("Reload Page"), "arrow.clockwise", Shortcut("r"), "refresh")
+        case .copyAddress: (say("Copy Address"), "link", Shortcut("c", [.shift, .command]), say(search: "url link"))
+        case .makeQuickLink:
+            (say("Make a Quick Link…"), "link.badge.plus", nil, say(search: "shortcut code ticket number address"))
+        case .showMacros: (say("Macros on This Page"), "repeat", nil, say(search: "automatic clicks repeat skip run steps"))
+        case .recordMacro: (say("Record a Macro"), "record.circle", nil, say(search: "repeat clicks steps automatic"))
+        case .newMacro: (say("New Macro…"), "plus.circle", nil, say(search: "repeat clicks steps automatic"))
+        case .nextTab: (say("Next Tab"), "arrow.down.square", Shortcut("tab", .control), "")
+        case .previousTab: (say("Previous Tab"), "arrow.up.square", Shortcut("tab", [.control, .shift]), "")
+        case .focusTabs:
+            (say("Go to Tab List"), "list.bullet", Shortcut("t", [.option, .command]), say(search: "select keyboard focus"))
+        case .togglePin: (say("Pin or Unpin Tab"), "pin", Shortcut("d", [.shift, .command]), "")
+        case .toggleApp: (say("Keep Site as App"), "app.badge", nil, say(search: "pin remove app"))
+        case .moveTabUp: (say("Move Tab Up"), "arrow.up", Shortcut("up", [.control, .command]), "left")
+        case .moveTabDown: (say("Move Tab Down"), "arrow.down", Shortcut("down", [.control, .command]), "right")
+        case .groupTabs:
+            (
+                say("New Group with Tab"), "folder.badge.plus", Shortcut("g", [.control, .command]),
+                say(search: "group tabs selected")
+            )
+        case .ungroupTabs:
+            (say("Ungroup"), "folder.badge.minus", Shortcut("g", [.control, .shift, .command]), say(search: "group remove"))
+        case .nameGroup: (say("Rename Group"), "pencil", nil, "name")
         case .foldGroup:
-            ("Fold or Open Group", "chevron.down.square", Shortcut("f", [.control, .shift, .command]), "collapse expand")
-        case .tidyTabs: ("Tidy Tabs with AI", "rectangle.3.group", nil, "ai group topic sort organize clean")
-        case .splitView: ("Open Side by Side", "rectangle.split.2x1", Shortcut("\\", [.option, .command]), "split view tile")
+            (
+                say("Fold or Open Group"), "chevron.down.square", Shortcut("f", [.control, .shift, .command]),
+                say(search: "collapse expand")
+            )
+        case .tidyTabs: (say("Tidy Tabs with AI"), "rectangle.3.group", nil, say(search: "ai group topic sort organize clean"))
+        case .splitView:
+            (
+                say("Open Side by Side"), "rectangle.split.2x1", Shortcut("\\", [.option, .command]),
+                say(search: "split view tile")
+            )
         case .separatePages:
-            ("Separate Pages", "rectangle.on.rectangle", Shortcut("\\", [.option, .shift, .command]), "split view close end")
+            (
+                say("Separate Pages"), "rectangle.on.rectangle", Shortcut("\\", [.option, .shift, .command]),
+                say(search: "split view close end")
+            )
         case .movePageLeft:
-            ("Move Page Left", "arrow.left.square", Shortcut("left", [.control, .option, .command]), "split swap")
+            (
+                say("Move Page Left"), "arrow.left.square", Shortcut("left", [.control, .option, .command]),
+                say(search: "split swap")
+            )
         case .movePageRight:
-            ("Move Page Right", "arrow.right.square", Shortcut("right", [.control, .option, .command]), "split swap")
-        case .movePageUp: ("Move Page Up", "arrow.up.to.line", Shortcut("up", [.control, .option, .command]), "split swap")
+            (say("Move Page Right"), "arrow.right.square", Shortcut("right", [.control, .option, .command]), say("split swap"))
+        case .movePageUp:
+            (say("Move Page Up"), "arrow.up.to.line", Shortcut("up", [.control, .option, .command]), say("split swap"))
         case .movePageDown:
-            ("Move Page Down", "arrow.down.to.line", Shortcut("down", [.control, .option, .command]), "split swap")
-        case .widenPage: ("Make Page Wider", "arrow.left.and.right", Shortcut("=", [.control, .command]), "split resize bigger")
+            (say("Move Page Down"), "arrow.down.to.line", Shortcut("down", [.control, .option, .command]), say("split swap"))
+        case .widenPage:
+            (
+                say("Make Page Wider"), "arrow.left.and.right", Shortcut("=", [.control, .command]),
+                say(search: "split resize bigger")
+            )
         case .narrowPage:
             (
-                "Make Page Narrower", "arrow.right.and.line.vertical.and.arrow.left", Shortcut("-", [.control, .command]),
-                "split resize smaller"
+                say("Make Page Narrower"), "arrow.right.and.line.vertical.and.arrow.left", Shortcut("-", [.control, .command]),
+                say(search: "split resize smaller")
             )
-        case .equalPages: ("Make Pages Equal", "equal.square", Shortcut("0", [.control, .command]), "split resize same size")
-        case .toggleSidebar: ("Show or Hide Sidebar", "sidebar.left", Shortcut("s"), "")
-        case .switchSidebarSide: ("Move Sidebar to Other Side", "arrow.left.arrow.right.square", nil, "left right")
-        case .toggleTabLayout: ("Tabs on Top or in Sidebar", "menubar.rectangle", nil, "horizontal vertical layout")
-        case .widenSidebar: ("Make Sidebar Wider", "rectangle.righthalf.inset.filled.arrow.right", nil, "resize bigger width")
+        case .equalPages:
+            (say("Make Pages Equal"), "equal.square", Shortcut("0", [.control, .command]), say(search: "split resize same size"))
+        case .toggleSidebar: (say("Show or Hide Sidebar"), "sidebar.left", Shortcut("s"), "")
+        case .switchSidebarSide:
+            (say("Move Sidebar to Other Side"), "arrow.left.arrow.right.square", nil, say(search: "left right"))
+        case .toggleTabLayout:
+            (say("Tabs on Top or in Sidebar"), "menubar.rectangle", nil, say(search: "horizontal vertical layout"))
+        case .widenSidebar:
+            (say("Make Sidebar Wider"), "rectangle.righthalf.inset.filled.arrow.right", nil, say(search: "resize bigger width"))
         case .narrowSidebar:
-            ("Make Sidebar Narrower", "rectangle.lefthalf.inset.filled.arrow.left", nil, "resize smaller width")
-        case .toggleTabSize: ("Compact or Comfortable Tabs", "arrow.up.and.down.text.horizontal", nil, "size small dense")
-        case .newWindow: ("New Window", "macwindow.badge.plus", Shortcut("n"), "open")
-        case .newPrivateWindow: ("New Private Window", "eyeglasses", Shortcut("n", [.shift, .command]), "incognito secret open")
-        case .closeWindow: ("Close Window", "xmark.rectangle", Shortcut("w", [.shift, .command]), "")
+            (say("Make Sidebar Narrower"), "rectangle.lefthalf.inset.filled.arrow.left", nil, say(search: "resize smaller width"))
+        case .toggleTabSize:
+            (say("Compact or Comfortable Tabs"), "arrow.up.and.down.text.horizontal", nil, say(search: "size small dense"))
+        case .newWindow: (say("New Window"), "macwindow.badge.plus", Shortcut("n"), "open")
+        case .newPrivateWindow:
+            (say("New Private Window"), "eyeglasses", Shortcut("n", [.shift, .command]), say(search: "incognito secret open"))
+        case .closeWindow: (say("Close Window"), "xmark.rectangle", Shortcut("w", [.shift, .command]), "")
         case .toggleFullScreen:
-            ("Full Screen", "arrow.up.left.and.arrow.down.right", Shortcut("f", [.control, .command]), "enter exit leave")
-        case .toggleBookmark: ("Bookmark Page or Remove Bookmark", "bookmark", Shortcut("d"), "save favorite remove star")
+            (
+                say("Full Screen"), "arrow.up.left.and.arrow.down.right", Shortcut("f", [.control, .command]),
+                say(search: "enter exit leave")
+            )
+        case .toggleBookmark:
+            (say("Bookmark Page or Remove Bookmark"), "bookmark", Shortcut("d"), say(search: "save favorite remove star"))
         case .showBookmarks:
-            ("Show Bookmarks", "books.vertical", Shortcut("b", [.option, .command]), "library favorites folders")
-        case .showHistory: ("Show History", "clock", Shortcut("y"), "library visited pages")
-        case .showDownloads: ("Show Downloads", "arrow.down.circle", Shortcut("j", [.shift, .command]), "library files")
-        case .find: ("Find in Page…", "doc.text.magnifyingglass", Shortcut("f"), "search text")
+            (
+                say("Show Bookmarks"), "books.vertical", Shortcut("b", [.option, .command]),
+                say(search: "library favorites folders")
+            )
+        case .showHistory: (say("Show History"), "clock", Shortcut("y"), say(search: "library visited pages"))
+        case .showDownloads:
+            (say("Show Downloads"), "arrow.down.circle", Shortcut("j", [.shift, .command]), say(search: "library files"))
+        case .find: (say("Find in Page…"), "doc.text.magnifyingglass", Shortcut("f"), say(search: "search text"))
         case .readerView:
-            ("Reader View", "text.page", Shortcut("r", [.shift, .command]), "article read text only distraction calm serif")
+            (
+                say("Reader View"), "text.page", Shortcut("r", [.shift, .command]),
+                say(search: "article read text only distraction calm serif")
+            )
         case .translatePage:
-            ("Translate Page or Show Original", "character.bubble", nil, "language foreign translation german english indonesian")
-        case .findNext: ("Find Next", "chevron.down", Shortcut("g"), "search again")
-        case .showPlayer: ("Show Media Player", "play.circle", nil, "music video call song pause play sound what plays")
-        case .findPrevious: ("Find Previous", "chevron.up", Shortcut("g", [.shift, .command]), "search again back")
-        case .zoomIn: ("Zoom In", "plus.magnifyingglass", Shortcut("="), "larger bigger text size")
-        case .zoomOut: ("Zoom Out", "minus.magnifyingglass", Shortcut("-"), "smaller text size")
-        case .actualSize: ("Actual Size", "1.magnifyingglass", Shortcut("0"), "zoom reset normal 100")
-        case .printPage: ("Print…", "printer", Shortcut("p"), "pdf paper")
-        case .sharePage: ("Share…", "square.and.arrow.up", nil, "send airdrop messages mail link")
-        case .takePicture: ("Take a Picture of the Page…", "camera.viewfinder", nil, "screenshot capture image part whole full")
+            (
+                say("Translate Page or Show Original"), "character.bubble", nil,
+                say(search: "language foreign translation german english indonesian")
+            )
+        case .findNext: (say("Find Next"), "chevron.down", Shortcut("g"), say(search: "search again"))
+        case .showPlayer:
+            (say("Show Media Player"), "play.circle", nil, say(search: "music video call song pause play sound what plays"))
+        case .findPrevious:
+            (say("Find Previous"), "chevron.up", Shortcut("g", [.shift, .command]), say(search: "search again back"))
+        case .zoomIn: (say("Zoom In"), "plus.magnifyingglass", Shortcut("="), say(search: "larger bigger text size"))
+        case .zoomOut: (say("Zoom Out"), "minus.magnifyingglass", Shortcut("-"), say(search: "smaller text size"))
+        case .actualSize: (say("Actual Size"), "1.magnifyingglass", Shortcut("0"), say(search: "zoom reset normal 100"))
+        case .printPage: (say("Print…"), "printer", Shortcut("p"), say(search: "pdf paper"))
+        case .sharePage: (say("Share…"), "square.and.arrow.up", nil, say(search: "send airdrop messages mail link"))
+        case .takePicture:
+            (
+                say("Take a Picture of the Page…"), "camera.viewfinder", nil,
+                say(search: "screenshot capture image part whole full")
+            )
         case .developerTools:
-            ("Developer Tools", "hammer", Shortcut("i", [.option, .command]), "inspect element console network debug")
+            (
+                say("Developer Tools"), "hammer", Shortcut("i", [.option, .command]),
+                say(search: "inspect element console network debug")
+            )
         case .pageSource:
-            ("Page Source", "chevron.left.forwardslash.chevron.right", Shortcut("u", [.option, .command]), "html code view")
-        case .moveToNewWindow: ("Move Tab to New Window", "macwindow.on.rectangle", nil, "detach separate")
-        case .sleepTab: ("Sleep Tab", "moon", nil, "memory unload suspend")
-        case .sleepOtherTabs: ("Sleep Other Tabs", "moon.zzz", nil, "memory unload suspend free")
+            (
+                say("Page Source"), "chevron.left.forwardslash.chevron.right", Shortcut("u", [.option, .command]),
+                say(search: "html code view")
+            )
+        case .moveToNewWindow: (say("Move Tab to New Window"), "macwindow.on.rectangle", nil, say(search: "detach separate"))
+        case .sleepTab: (say("Sleep Tab"), "moon", nil, say(search: "memory unload suspend"))
+        case .sleepOtherTabs: (say("Sleep Other Tabs"), "moon.zzz", nil, say(search: "memory unload suspend free"))
         case .pageProblems:
-            ("What Is Wrong with This Page…", "stethoscope", nil, "error broken problem fix not working load console network")
+            (
+                say("What Is Wrong with This Page…"), "stethoscope", nil,
+                say(search: "error broken problem fix not working load console network")
+            )
         case .showSite:
-            ("About This Site", "info.circle", nil, "secure connection lock permissions camera microphone location cookies")
-        case .clearSiteData: ("Clear Data of This Site", "eraser", nil, "cookies storage delete sign out")
+            (
+                say("About This Site"), "info.circle", nil,
+                say(search: "secure connection lock permissions camera microphone location cookies")
+            )
+        case .clearSiteData: (say("Clear Data of This Site"), "eraser", nil, say(search: "cookies storage delete sign out"))
         case .clearData:
-            ("Clear Browsing Data…", "trash", Shortcut("delete", [.shift, .command]), "history cookies delete privacy")
+            (
+                say("Clear Browsing Data…"), "trash", Shortcut("delete", [.shift, .command]),
+                say(search: "history cookies delete privacy")
+            )
         case .importData:
             (
-                "Import from Another Browser…", "square.and.arrow.down", nil,
-                "chrome safari firefox arc dia edge brave vivaldi opera zen bookmarks"
+                say("Import from Another Browser…"), "square.and.arrow.down", nil,
+                say(search: "chrome safari firefox arc dia edge brave vivaldi opera zen bookmarks")
             )
-        case .checkUpdates: ("Check for Updates…", "arrow.down.app", nil, "new version upgrade latest")
-        case .settings: ("Settings", "gearshape", Shortcut(","), "preferences options")
+        case .checkUpdates: (say("Check for Updates…"), "arrow.down.app", nil, say(search: "new version upgrade latest"))
+        case .settings: (say("Settings"), "gearshape", Shortcut(","), say(search: "preferences options"))
         case .customize:
             (
-                "Customize Theme and New Tab…", "paintpalette", nil,
-                "color background picture wallpaper look appearance dark light graphite teal forest sand copper rose violet"
+                say("Customize Theme and New Tab…"), "paintpalette", nil,
+                say(
+                    search:
+                        "color background picture wallpaper look appearance dark light graphite teal forest sand copper rose violet"
+                )
             )
-        case .standardLook: ("Standard Look", "arrow.counterclockwise", nil, "theme original reset normal colors font icons")
-        case .setup: ("Show Setup Again", "slider.horizontal.3", nil, "welcome import")
-        case .toggleAssistant: ("Open or Close AI Panel", "sidebar.right", Shortcut("e"), "chat assistant")
+        case .standardLook:
+            (say("Standard Look"), "arrow.counterclockwise", nil, say(search: "theme original reset normal colors font icons"))
+        case .setup: (say("Show Setup Again"), "slider.horizontal.3", nil, say(search: "welcome import"))
+        case .toggleAssistant: (say("Open or Close AI Panel"), "sidebar.right", Shortcut("e"), say(search: "chat assistant"))
         case .showTasks:
             (
-                "Show All AI Tasks", "list.bullet.rectangle", Shortcut("e", [.option, .command]),
-                "ai chats history running list panel"
+                say("Show All AI Tasks"), "list.bullet.rectangle", Shortcut("e", [.option, .command]),
+                say(search: "ai chats history running list panel")
             )
-        case .widenPanel: ("Make AI Panel Wider", "arrow.left.to.line.compact", nil, "resize bigger width chat")
+        case .widenPanel: (say("Make AI Panel Wider"), "arrow.left.to.line.compact", nil, say(search: "resize bigger width chat"))
         case .narrowPanel:
-            ("Make AI Panel Narrower", "arrow.right.to.line.compact", nil, "resize smaller width chat")
-        case .toggleFullChat: ("Switch Between Chat and Page", "arrow.left.arrow.right", Shortcut("e", [.shift, .command]), "")
-        case .newChat: ("New Chat", "square.and.pencil", Shortcut("n", [.option, .command]), "")
-        case .stopAnswer: ("Stop AI", "stop.circle", Shortcut("."), "")
-        case .explainSelection: ("Explain Selection with AI", "text.magnifyingglass", nil, "ai selection meaning")
-        case .rewriteSelection: ("Rewrite Selection with AI", "pencil.line", nil, "ai selection improve writing")
-        case .showRoutines: ("Show Routines", "clock.arrow.circlepath", nil, "ai schedule automation repeat past runs")
-        case .newRoutine: ("New Routine…", "clock.badge.checkmark", nil, "ai schedule automation repeat every day watch page")
-        case .routineFromChat: ("Make a Routine of This Chat…", "repeat", nil, "ai schedule automation repeat task")
-        case .showSkills: ("Show Skills", "text.book.closed", nil, "ai prompts instructions saved actions")
-        case .newSkill: ("New Skill…", "text.badge.plus", nil, "ai prompt instructions add")
-        case .skillFromChat: ("Make a Skill of This Chat…", "text.append", nil, "ai prompt instructions save")
-        case .showGallery: ("Show Gallery", "square.grid.2x2", nil, "skills macros connectors add find store")
+            (say("Make AI Panel Narrower"), "arrow.right.to.line.compact", nil, say(search: "resize smaller width chat"))
+        case .toggleFullChat:
+            (say("Switch Between Chat and Page"), "arrow.left.arrow.right", Shortcut("e", [.shift, .command]), "")
+        case .newChat: (say("New Chat"), "square.and.pencil", Shortcut("n", [.option, .command]), "")
+        case .stopAnswer: (say("Stop AI"), "stop.circle", Shortcut("."), "")
+        case .explainSelection:
+            (say("Explain Selection with AI"), "text.magnifyingglass", nil, say(search: "ai selection meaning"))
+        case .rewriteSelection:
+            (say("Rewrite Selection with AI"), "pencil.line", nil, say(search: "ai selection improve writing"))
+        case .showRoutines:
+            (say("Show Routines"), "clock.arrow.circlepath", nil, say(search: "ai schedule automation repeat past runs"))
+        case .newRoutine:
+            (say("New Routine…"), "clock.badge.checkmark", nil, say(search: "ai schedule automation repeat every day watch page"))
+        case .routineFromChat:
+            (say("Make a Routine of This Chat…"), "repeat", nil, say(search: "ai schedule automation repeat task"))
+        case .showSkills: (say("Show Skills"), "text.book.closed", nil, say(search: "ai prompts instructions saved actions"))
+        case .newSkill: (say("New Skill…"), "text.badge.plus", nil, say(search: "ai prompt instructions add"))
+        case .skillFromChat: (say("Make a Skill of This Chat…"), "text.append", nil, say(search: "ai prompt instructions save"))
+        case .showGallery: (say("Show Gallery"), "square.grid.2x2", nil, say(search: "skills macros connectors add find store"))
         case .profile1, .profile2, .profile3, .profile4, .profile5, .profile6, .profile7, .profile8, .profile9:
             (
-                "Switch to Profile \(profileNumber! + 1)", "\(profileNumber! + 1).circle",
+                say("Switch to Profile \(profileNumber! + 1)"), "\(profileNumber! + 1).circle",
                 Shortcut("\(profileNumber! + 1)", .control),
-                "work personal account"
+                say(search: "work personal account")
             )
         }
     }
@@ -167,6 +244,8 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
     public var defaultShortcut: Shortcut? { facts.shortcut }
     /// Other words people type for it.
     public var words: String { facts.words }
+    /// Its name in every language of the app, because people mix them.
+    public var names: [String] { Languages.names(of: title) }
 
     /// The AI it belongs to. With that turned off, the command does not exist.
     public var feature: AIFeature? {
@@ -184,8 +263,19 @@ public enum BrowserCommand: String, CaseIterable, Sendable {
 
     /// For the list of shortcuts in Settings.
     public enum Section: String, CaseIterable, Sendable {
-        case tabs = "Tabs", groups = "Groups", split = "Split view", page = "Page", library = "Library", window = "Window", chat =
-            "Chat"
+        case tabs, groups, split, page, library, window, chat
+
+        public var title: String {
+            switch self {
+            case .tabs: say("Tabs")
+            case .groups: say("Groups")
+            case .split: say("Split view")
+            case .page: say("Page")
+            case .library: say("Library")
+            case .window: say("Window")
+            case .chat: say("Chat")
+            }
+        }
     }
 
     public var section: Section {
@@ -230,13 +320,13 @@ public enum ToolbarButton: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .sidebar: "Sidebar"
-        case .back: "Back"
-        case .forward: "Forward"
-        case .reload: "Reload"
-        case .newTab: "New Tab"
-        case .splitView: "Side by Side"
-        case .copyAddress: "Copy Address"
+        case .sidebar: say("Sidebar")
+        case .back: say("Back")
+        case .forward: say("Forward")
+        case .reload: say("Reload")
+        case .newTab: say("New Tab")
+        case .splitView: say("Side by Side")
+        case .copyAddress: say("Copy Address")
         }
     }
 
@@ -265,63 +355,68 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         importing,
         appearance,
         toolbar,
-        shortcuts, motion, updates, ai
+        shortcuts, motion, updates, language, ai
 
     public var title: String {
         switch self {
-        case .search: "Search Engine"
-        case .quickLinks: "Quick Links"
-        case .macros: "Macros"
-        case .translation: "Translation"
-        case .tabs: "Tabs"
-        case .sidebar: "Sidebar"
-        case .earlier: "Earlier Tabs"
-        case .sleep: "Memory Saving"
-        case .tabUse: "Tabs by Memory and Power"
-        case .defaultBrowser: "Default Browser"
-        case .privacy: "Clear Browsing Data"
-        case .permissions: "Site Permissions"
-        case .passwords: "Passwords"
-        case .extensions: "Extensions"
-        case .profiles: "Profiles"
-        case .start: "When Selancar Starts"
-        case .downloads: "Downloads Folder"
-        case .importing: "Import and Updates from Chrome"
-        case .appearance: "Light and Dark"
-        case .toolbar: "Toolbar Buttons"
-        case .shortcuts: "Shortcuts"
-        case .motion: "Motion"
-        case .updates: "Updates"
-        case .ai: "AI Features"
+        case .search: say("Search Engine")
+        case .quickLinks: say("Quick Links")
+        case .macros: say("Macros")
+        case .translation: say("Translation")
+        case .tabs: say("Tabs")
+        case .sidebar: say("Sidebar")
+        case .earlier: say("Earlier Tabs")
+        case .sleep: say("Memory Saving")
+        case .tabUse: say("Tabs by Memory and Power")
+        case .defaultBrowser: say("Default Browser")
+        case .privacy: say("Clear Browsing Data")
+        case .permissions: say("Site Permissions")
+        case .passwords: say("Passwords")
+        case .extensions: say("Extensions")
+        case .profiles: say("Profiles")
+        case .start: say("When Selancar Starts")
+        case .downloads: say("Downloads Folder")
+        case .importing: say("Import and Updates from Chrome")
+        case .appearance: say("Light and Dark")
+        case .toolbar: say("Toolbar Buttons")
+        case .shortcuts: say("Shortcuts")
+        case .motion: say("Motion")
+        case .updates: say("Updates")
+        case .language: say("Language")
+        case .ai: say("AI Features")
         }
     }
 
+    /// Its name in every language of the app, because people mix them.
+    public var names: [String] { Languages.names(of: title) }
+
     public var words: String {
         switch self {
-        case .translation: "language languages translate foreign read always never"
-        case .quickLinks: "code ticket number short word address"
-        case .macros: "repeat clicks automatic record steps skip cookies newsletter"
-        case .search: "default google duckduckgo bing brave ecosia startpage web"
-        case .tabs: "layout horizontal vertical size compact groups"
-        case .sidebar: "left right hide width"
-        case .earlier: "unused days tidy"
-        case .tabUse: "task manager slow battery energy ram cpu greedy"
-        case .defaultBrowser: "make standard links other apps"
-        case .sleep: "sleeping tabs ram awake unload"
-        case .privacy: "history cookies delete site data"
-        case .permissions: "camera microphone location notifications allow block"
-        case .extensions: "add-ons plugins chrome web store bitwarden side panel"
-        case .passwords: "keychain apple bitwarden login sign in autofill touch id import"
-        case .profiles: "work personal account"
-        case .start: "launch restore session last tabs"
-        case .downloads: "save files ask where"
-        case .importing: "bookmarks history safari firefox arc dia edge brave sync"
-        case .appearance: "theme color appearance"
-        case .toolbar: "customize"
-        case .shortcuts: "keyboard keys hotkeys"
-        case .motion: "animation effects reduce"
-        case .updates: "new version automatic latest"
-        case .ai: "chat assistant turn off"
+        case .translation: say(search: "language languages translate foreign read always never")
+        case .quickLinks: say(search: "code ticket number short word address")
+        case .macros: say(search: "repeat clicks automatic record steps skip cookies newsletter")
+        case .search: say(search: "default google duckduckgo bing brave ecosia startpage web")
+        case .tabs: say(search: "layout horizontal vertical size compact groups")
+        case .sidebar: say(search: "left right hide width")
+        case .earlier: say(search: "unused days tidy")
+        case .tabUse: say(search: "task manager slow battery energy ram cpu greedy")
+        case .defaultBrowser: say(search: "make standard links other apps")
+        case .sleep: say(search: "sleeping tabs ram awake unload")
+        case .privacy: say(search: "history cookies delete site data")
+        case .permissions: say(search: "camera microphone location notifications allow block")
+        case .extensions: say(search: "add-ons plugins chrome web store bitwarden side panel")
+        case .passwords: say(search: "keychain apple bitwarden login sign in autofill touch id import")
+        case .profiles: say(search: "work personal account")
+        case .start: say(search: "launch restore session last tabs")
+        case .downloads: say(search: "save files ask where")
+        case .importing: say(search: "bookmarks history safari firefox arc dia edge brave sync")
+        case .appearance: say(search: "theme color appearance")
+        case .toolbar: say(search: "customize")
+        case .shortcuts: say(search: "keyboard keys hotkeys")
+        case .motion: say(search: "animation effects reduce")
+        case .updates: say(search: "new version automatic latest")
+        case .language: say(search: "language english indonesian translation app words")
+        case .ai: say(search: "chat assistant turn off")
         }
     }
 }

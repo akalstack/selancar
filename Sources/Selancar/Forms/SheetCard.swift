@@ -47,14 +47,14 @@ struct SheetCard: View {
 
     static func detail(_ shown: PageSheet) -> String {
         var lines = [problem(shown), shown.detail].compactMap(\.self).filter { !$0.isEmpty }
-        if shown.staysHere == true { lines.append("This passkey stays on this Mac. It is not on your other devices.") }
+        if shown.staysHere == true { lines.append(say("This passkey stays on this Mac. It is not on your other devices.")) }
         return lines.joined(separator: "\n")
     }
 
     private static func problem(_ shown: PageSheet) -> String? {
         switch shown.problem {
-        case "bluetoothOff": "Bluetooth is off. Turn it on in Control Center or System Settings."
-        case "bluetoothForbidden": "macOS does not let Selancar use Bluetooth. You can change that in System Settings."
+        case "bluetoothOff": say("Bluetooth is off. Turn it on in Control Center or System Settings.")
+        case "bluetoothForbidden": say("macOS does not let Selancar use Bluetooth. You can change that in System Settings.")
         case let words: words
         }
     }
@@ -65,7 +65,7 @@ struct SheetCard: View {
     }
 
     private var accept: String? {
-        shown.kind == .device ? shown.problem == "bluetoothForbidden" ? "Open System Settings" : nil : shown.accept
+        shown.kind == .device ? shown.problem == "bluetoothForbidden" ? say("Open System Settings") : nil : shown.accept
     }
     private var canAccept: Bool {
         guard shown.kind == .passkey else { return true }
@@ -83,11 +83,11 @@ struct SheetCard: View {
             if let field = shown.field { fields(field).padding(.top, 4) }
         } buttons: {
             if let other = shown.other {
-                Button(other == "again" ? "Look Again" : other) { answer(.other) }.buttonStyle(.quiet)
+                Button(other == "again" ? say("Look Again") : other) { answer(.other) }.buttonStyle(.quiet)
             }
             Spacer(minLength: 0)
-            if shown.isBusy == true { ProgressView().controlSize(.small).accessibilityLabel("Working") }
-            Button(shown.cancel ?? "Cancel") { answer(.cancel) }.buttonStyle(.quiet)
+            if shown.isBusy == true { ProgressView().controlSize(.small).accessibilityLabel(say("Working")) }
+            Button(shown.cancel ?? say("Cancel")) { answer(.cancel) }.buttonStyle(.quiet)
             if let accept {
                 Button(accept) { answer(.accept(Secret(text))) }.buttonStyle(.main).disabled(!canAccept)
             }
@@ -109,7 +109,7 @@ struct SheetCard: View {
                                 true)
                             Text(row.title).words(13).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: 0)
-                            Text(row.isConnected == true ? "Connected" : row.detail).words(12).foregroundStyle(Theme.quiet)
+                            Text(row.isConnected == true ? say("Connected") : row.detail).words(12).foregroundStyle(Theme.quiet)
                                 .lineLimit(1)
                         }
                         .padding(.horizontal, 10).frame(height: Self.row)
@@ -125,10 +125,10 @@ struct SheetCard: View {
 
     @ViewBuilder
     private func fields(_ field: PageSheet.Field) -> some View {
-        SecureField(field == .pin ? "PIN" : "New PIN", text: $text).textFieldStyle(.plain).quietField(height: 32)
+        SecureField(field == .pin ? say("PIN") : say("New PIN"), text: $text).textFieldStyle(.plain).quietField(height: 32)
             .frame(height: Self.field).onSubmit { if canAccept { answer(.accept(Secret(text))) } }
         if field == .newPin {
-            SecureField("New PIN again", text: $again).textFieldStyle(.plain).quietField(height: 32)
+            SecureField(say("New PIN again"), text: $again).textFieldStyle(.plain).quietField(height: 32)
                 .frame(height: Self.field).onSubmit { if canAccept { answer(.accept(Secret(text))) } }
         }
     }
@@ -154,7 +154,7 @@ private struct QRCode: View {
     var body: some View {
         if let image = Self.image(text) {
             Image(nsImage: image).interpolation(.none).resizable().scaledToFit()
-                .accessibilityLabel("Code for the camera of your phone")
+                .accessibilityLabel(say("Code for the camera of your phone"))
         }
     }
 

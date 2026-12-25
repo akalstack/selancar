@@ -23,7 +23,7 @@ struct AnswerCardView: View {
         .modifier(FoldsAway(isAnswered: card.chosen != nil, isOn: true) { surface })
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(card.title.isEmpty ? "Card from AI" : "Card from AI: \(card.title)")
+        .accessibilityLabel(card.title.isEmpty ? say("Card from AI") : say("Card from AI: \(card.title)"))
     }
 
     /// What was chosen is one line. A click shows all of it again.
@@ -39,8 +39,8 @@ struct AnswerCardView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.99)).help("Show the card")
-        .accessibilityLabel("\(card.title). You chose \(chosen)").accessibilityValue(showsAll ? "Open" : "Folded")
+        .buttonStyle(PressStyle(scale: 0.99)).help(say("Show the card"))
+        .accessibilityLabel(say("\(card.title). You chose \(chosen)")).accessibilityValue(showsAll ? say("Open") : say("Folded"))
     }
 
     private var surface: some View {
@@ -56,7 +56,7 @@ struct AnswerCardView: View {
             case .trip: trip
             }
             Copying(copy: copy) { isCopied, press in
-                ChoiceButton(title: "Copy", isMain: false, isCopied: isCopied, action: press)
+                ChoiceButton(title: say("Copy"), isMain: false, isCopied: isCopied, action: press)
             }
         }
         .padding(14)
@@ -98,10 +98,10 @@ struct AnswerCardView: View {
 
     /// Prices change, so each says from when it is.
     static func read(_ item: AnswerCard.Item, now: Date = .now, calendar: Calendar = .current) -> String {
-        guard let date = item.priceReadAt else { return "Not from a page AI read" }
+        guard let date = item.priceReadAt else { return say("Not from a page AI read") }
         let time = date.formatted(date: .omitted, time: .shortened)
-        guard !calendar.isDate(date, inSameDayAs: now) else { return "Read at \(time)" }
-        return "Read on \(date.formatted(date: .abbreviated, time: .omitted)) at \(time)"
+        guard !calendar.isDate(date, inSameDayAs: now) else { return say("Read at \(time)") }
+        return say("Read on \(date.formatted(date: .abbreviated, time: .omitted)) at \(time)")
     }
 
     /// The site stands there before anybody clicks.
@@ -112,7 +112,7 @@ struct AnswerCardView: View {
             Text(source.siteName).words(12, .medium).underline(pattern: .dot).foregroundStyle(Theme.quiet).lineLimit(1)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help(source.absoluteString).accessibilityLabel("Open \(source.siteName)")
+        .buttonStyle(.plain).help(source.absoluteString).accessibilityLabel(say("Open \(source.siteName)"))
     }
 
     @ViewBuilder private func value(_ fact: AnswerCard.Fact) -> some View {
@@ -124,9 +124,9 @@ struct AnswerCardView: View {
                 } label: {
                     text.underline(pattern: .dot).multilineTextAlignment(.leading)
                 }
-                .buttonStyle(.plain).help("From \(source.siteName)").accessibilityHint("Opens \(source.siteName)")
+                .buttonStyle(.plain).help(say("From \(source.siteName)")).accessibilityHint(say("Opens \(source.siteName)"))
             } else {
-                text.textSelection(.enabled).help("AI did not say where this is from")
+                text.textSelection(.enabled).help(say("AI did not say where this is from"))
             }
         }
         .foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
@@ -152,7 +152,7 @@ struct AnswerCardView: View {
                     }
                 }
                 if card.items.contains(where: { !$0.price.isEmpty }) {
-                    row("Price") { item in
+                    row(say("Price")) { item in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(item.price.isEmpty ? "–" : item.price).words(14, .semibold).monospacedDigit()
                                 .foregroundStyle(Theme.ink)
@@ -165,7 +165,7 @@ struct AnswerCardView: View {
                         if let fact = item.facts.first(where: { $0.label == label }) {
                             value(fact)
                         } else {
-                            Text("–").words(13).foregroundStyle(Theme.quiet).accessibilityLabel("\(label): not known")
+                            Text("–").words(13).foregroundStyle(Theme.quiet).accessibilityLabel(say("\(label): not known"))
                         }
                     }
                 }
@@ -204,7 +204,7 @@ struct AnswerCardView: View {
                     .buttonStyle(PressStyle(scale: 0.99)).disabled(sent != nil || card.chosen != nil)
                     .onHover { isHovering = $0 ? item.name : nil }
                     .modifier(Placed(name: item.name, places: $places))
-                    .accessibilityHint("Answers AI with this")
+                    .accessibilityHint(say("Answers AI with this"))
                 }
             }
         }

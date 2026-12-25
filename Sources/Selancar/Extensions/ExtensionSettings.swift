@@ -29,19 +29,19 @@ struct ExtensionSettings: View {
                             visit($0)
                         }
                     }
-                    SettingRow(all.list.isEmpty ? "No extensions yet" : "Find more") {
-                        Button("Chrome Web Store") { Self.store.map(visit) }
+                    SettingRow(all.list.isEmpty ? say("No extensions yet") : say("Find more")) {
+                        Button(say("Chrome Web Store")) { Self.store.map(visit) }
                     }
                 } header: {
                     Text(
-                        center.hasSeveralProfiles ? "Extensions of \(shell.space.profile.displayName)" : "Installed")
+                        center.hasSeveralProfiles ? say("Extensions of \(shell.space.profile.displayName)") : say("Installed"))
                 } footer: {
-                    Text("Extensions can read and change the pages you allow them on. AI cannot open, change or use them.")
+                    Text(say("Extensions can read and change the pages you allow them on. AI cannot open, change or use them."))
                         .modifier(SettingsFooter())
                 }
             } else {
                 Section {
-                    Text("This version of Selancar has no extensions. They need the one with Chromium.")
+                    Text(say("This version of Selancar has no extensions. They need the one with Chromium."))
                         .foregroundStyle(Theme.quiet)
                 }
             }
@@ -89,17 +89,17 @@ private struct ExtensionRowView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(item.name).accessibilityValue(isOpen ? "Open" : "Closed")
-                SwitchButton(title: "\(item.name) is on", isOn: item.isOn) { all.set(item.id, isOn: $0) }
+                .accessibilityLabel(item.name).accessibilityValue(isOpen ? say("Open") : say("Closed"))
+                SwitchButton(title: say("\(item.name) is on"), isOn: item.isOn) { all.set(item.id, isOn: $0) }
                     .disabled(!item.canChange).opacity(item.canChange ? 1 : 0.5)
             }
             if isOpen { details.padding(.top, 12).padding(.leading, 38) }
         }
         .padding(.vertical, 2)
-        .confirmationDialog("Remove \(item.name)?", isPresented: $asksToRemove) {
-            Button("Remove", role: .destructive) { all.remove(item.id) }
+        .confirmationDialog(say("Remove \(item.name)?"), isPresented: $asksToRemove) {
+            Button(say("Remove"), role: .destructive) { all.remove(item.id) }
         } message: {
-            Text("Everything it keeps on this Mac is deleted.")
+            Text(say("Everything it keeps on this Mac is deleted."))
         }
     }
 
@@ -114,28 +114,30 @@ private struct ExtensionRowView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.permissions.isEmpty ? "It needs no permission." : "It can").foregroundStyle(Theme.quiet)
+                Text(item.permissions.isEmpty ? say("It needs no permission.") : say("It can")).foregroundStyle(Theme.quiet)
                 ForEach(Array(item.permissions.enumerated()), id: \.offset) { _, permission in
                     Text(permission.text).help(permission.details.joined(separator: "\n"))
                 }
             }
             .words(12.5).fixedSize(horizontal: false, vertical: true)
             SwitchRow(
-                title: "Show in the toolbar", detail: "Else it is in the menu at the end",
+                title: say("Show in the toolbar"), detail: say("Else it is in the menu at the end"),
                 isOn: !all.choices.hidden.contains(item.id)
             ) { all.set(item.id, isInToolbar: $0) }
             SwitchRow(
-                title: "Allow in private windows", detail: "It could remember what you do there", isOn: item.isPrivateAllowed
+                title: say("Allow in private windows"), detail: say("It could remember what you do there"),
+                isOn: item.isPrivateAllowed
             ) { all.set(item.id, isPrivateAllowed: $0) }
             ForEach(item.shortcuts) { shortcut in
                 LabeledContent {
                     ShortcutField(label: shortcut.keys.isEmpty ? nil : shortcut.keys, isRecording: recording == shortcut.id) {
                         recording = recording == shortcut.id ? nil : shortcut.id
-                        message = recording == nil ? nil : "Press the new keys. Delete removes them, Escape keeps the old ones."
+                        message =
+                            recording == nil ? nil : say("Press the new keys. Delete removes them, Escape keeps the old ones.")
                     } press: { event in
                         take(event, for: shortcut)
                     }
-                    .accessibilityLabel("Keys for \(shortcut.title)")
+                    .accessibilityLabel(say("Keys for \(shortcut.title)"))
                 } label: {
                     Text(shortcut.title.isEmpty ? shortcut.command : shortcut.title)
                 }
@@ -144,14 +146,15 @@ private struct ExtensionRowView: View {
                 Text(message).words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
-                Text("Version \(item.version)\(item.isFromStore ? "" : ", not from the store")").words(12)
+                Text(item.isFromStore ? say("Version \(item.version)") : say("Version \(item.version), not from the store"))
+                    .words(12)
                     .foregroundStyle(Theme.quiet)
                 Spacer(minLength: 0)
                 if let options = URL(string: item.options), item.isOn, !item.options.isEmpty {
-                    Button("Options") { show(options) }.accessibilityLabel("Options of \(item.name)")
+                    Button(say("Options")) { show(options) }.accessibilityLabel(say("Options of \(item.name)"))
                 }
-                Button("Remove…") { asksToRemove = true }.disabled(!item.canChange)
-                    .accessibilityLabel("Remove \(item.name)")
+                Button(say("Remove…")) { asksToRemove = true }.disabled(!item.canChange)
+                    .accessibilityLabel(say("Remove \(item.name)"))
             }
         }
     }
@@ -166,12 +169,12 @@ private struct ExtensionRowView: View {
         } else if let pressed = Shortcut(event: event) {
             // Selancar's own always come first, so these would never reach the extension.
             if let taken = look.shortcuts.command(for: pressed) {
-                message = "Selancar uses these keys for “\(taken.title)”."
+                message = say("Selancar uses these keys for “\(taken.title)”.")
             } else if let keys = pressed.extensionKeys, pressed.problem != .reserved {
                 all.set(item.id, keys: keys, for: shortcut.command)
                 stop()
             } else {
-                message = "An extension cannot have these keys."
+                message = say("An extension cannot have these keys.")
             }
         }
     }

@@ -62,7 +62,7 @@ extension ShellModel {
 
     private static func row(_ row: AppleOffer.Row) -> PasswordSuggestions.Row {
         switch row {
-        case .connect: PasswordSuggestions.Row(name: "Connect Apple Passwords…", kind: .connect)
+        case .connect: PasswordSuggestions.Row(name: say("Connect Apple Passwords…"), kind: .connect)
         case .login(let login): PasswordSuggestions.Row(name: login.username)
         case .code(let code): PasswordSuggestions.Row(name: code.username, kind: .code)
         }
@@ -129,11 +129,11 @@ extension ShellModel {
         let apple = applePasswords
         await apple.check()
         guard apple.state != .notAvailable, await !apple.save(sent, for: host) else { return }
-        guard apple.state == .locked else { return notify(Notice(text: "Apple Passwords did not take the password.")) }
+        guard apple.state == .locked else { return notify(Notice(text: say("Apple Passwords did not take the password."))) }
         notify(
             Notice(
-                text: "Nothing was saved. Apple Passwords is not connected.",
-                action: ("Connect…", { [unowned self] in Task { await apple.connect(in: ObjectIdentifier(self)) } })))
+                text: say("Nothing was saved. Apple Passwords is not connected."),
+                action: (say("Connect…"), { [unowned self] in Task { await apple.connect(in: ObjectIdentifier(self)) } })))
     }
 }
 
@@ -147,17 +147,17 @@ struct AppleCodeCard: View {
     }
 
     var body: some View {
-        PageCard(title: "Apple Passwords", detail: AppleCodeField.text(pairing)) {
+        PageCard(title: say("Apple Passwords"), detail: AppleCodeField.text(pairing)) {
             PageCardSign(symbol: "key.fill")
         } content: {
             AppleCodeField(pairing: pairing, isLarge: true) { code in Task { await shell.pairApple(code: code) } }
                 .padding(.top, 12)
         } buttons: {
             Spacer(minLength: 0)
-            Button("Cancel") { withAnimation(shell.motion.morph(.entry)) { shell.applePasswords.cancelPairing() } }
+            Button(say("Cancel")) { withAnimation(shell.motion.morph(.entry)) { shell.applePasswords.cancelPairing() } }
                 .buttonStyle(.quiet)
         }
-        .accessibilityLabel("Connect Apple Passwords")
+        .accessibilityLabel(say("Connect Apple Passwords"))
     }
 }
 
@@ -170,11 +170,11 @@ struct AppleCodeField: View {
     @FocusState private var isFocused: Bool
 
     static func text(_ pairing: ApplePasswords.Pairing) -> String {
-        pairing.problem ?? "Type the six digits that macOS shows to connect Apple Passwords."
+        pairing.problem ?? say("Type the six digits that macOS shows to connect Apple Passwords.")
     }
 
     var body: some View {
-        PromptField("Six digits", text: $code, prompt: "000000").labelsHidden().accessibilityLabel("Six digits")
+        PromptField(say("Six digits"), text: $code, prompt: "000000").labelsHidden().accessibilityLabel(say("Six digits"))
             .textFieldStyle(.plain).font(.system(size: isLarge ? 15 : 13).monospacedDigit()).foregroundStyle(Theme.ink)
             .autocorrectionDisabled().focused($isFocused).disabled(pairing.isWaiting)
             .padding(.horizontal, 10).frame(height: isLarge ? 32 : 28).background { QuietField() }

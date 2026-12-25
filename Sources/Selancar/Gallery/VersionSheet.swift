@@ -11,13 +11,13 @@ struct VersionSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Bring this version back?").words(15, .semibold).foregroundStyle(Theme.ink)
+            Text(say("Bring this version back?")).words(15, .semibold).foregroundStyle(Theme.ink)
             SkillCompare(old: now, new: version.skill.words, maxHeight: 380)
-            Text("The text of now is kept as an earlier version.").words(12).foregroundStyle(Theme.quiet)
+            Text(say("The text of now is kept as an earlier version.")).words(12).foregroundStyle(Theme.quiet)
             HStack {
                 Spacer()
-                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-                Button("Bring Back", action: bringBack).buttonStyle(.main).keyboardShortcut(.defaultAction)
+                Button(say("Cancel"), action: close).keyboardShortcut(.cancelAction)
+                Button(say("Bring Back"), action: bringBack).buttonStyle(.main).keyboardShortcut(.defaultAction)
             }
         }
         .padding(20).frame(width: 640).background(Theme.surface).buttonStyle(.quiet)

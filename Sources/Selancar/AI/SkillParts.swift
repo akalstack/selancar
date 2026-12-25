@@ -14,13 +14,13 @@ struct SkillCompare: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let old {
-                if old.title != new.title { line("Name", old.title, new.title) }
-                if old.about != new.about { line("What it is for", old.about, new.about) }
-                if old.sites != new.sites { line("Sites", Self.sites(old.sites), Self.sites(new.sites)) }
+                if old.title != new.title { line(say("Name"), old.title, new.title) }
+                if old.about != new.about { line(say("What it is for"), old.about, new.about) }
+                if old.sites != new.sites { line(say("Sites"), Self.sites(old.sites), Self.sites(new.sites)) }
                 if old.begins != new.begins {
-                    let none = "The front page, when it is sent"
+                    let none = say("The front page, when it is sent")
                     line(
-                        "Begins", old.begins.isEmpty ? none : old.begins.joined(separator: ", "),
+                        say("Begins"), old.begins.isEmpty ? none : old.begins.joined(separator: ", "),
                         new.begins.isEmpty ? none : new.begins.joined(separator: ", "))
                 }
             }
@@ -38,16 +38,16 @@ struct SkillCompare: View {
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
             }
             .background(Rounded(8).fill(Theme.field))
-            .accessibilityLabel(label ?? (old == nil ? "The text of the skill" : "Old and new text"))
+            .accessibilityLabel(label ?? (old == nil ? say("The text of the skill") : say("Old and new text")))
             if !new.files.isEmpty {
                 let names = new.files.joined(separator: ", ")
-                Text(new.files.count == 1 ? "With 1 more text: \(names)" : "With \(new.files.count) more texts: \(names)")
+                Text(say(new.files.count, "With 1 more text: \(names)", "With \(new.files.count) more texts: \(names)"))
                     .words(12).foregroundStyle(Theme.quiet).lineLimit(3)
             }
         }
     }
 
-    static func sites(_ sites: [String]) -> String { sites.isEmpty ? "Every site" : sites.joined(separator: ", ") }
+    static func sites(_ sites: [String]) -> String { sites.isEmpty ? say("Every site") : sites.joined(separator: ", ") }
 
     private func text(_ text: String) -> some View {
         Text(text).words(13).foregroundStyle(Theme.ink).textSelection(.enabled)
@@ -59,15 +59,15 @@ struct SkillCompare: View {
             Text(name).words(12).foregroundStyle(Theme.quiet)
             Text("\(Text(old).strikethrough().foregroundStyle(Theme.quiet))  \(Text(new).foregroundStyle(Theme.ink))")
                 .words(13).fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel("\(name) was \(old), now \(new)")
+                .accessibilityLabel(say("\(name) was \(old), now \(new)"))
         }
     }
 
     private func sides(_ rows: [TextCompare.Row]) -> some View {
         Grid(alignment: .topLeading, horizontalSpacing: 12, verticalSpacing: 3) {
             GridRow {
-                Text("Before")
-                Text("After")
+                Text(say("Before"))
+                Text(say("After"))
             }
             .words(11, .semibold).foregroundStyle(Theme.quiet)
             ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -99,7 +99,7 @@ struct SkillCompare: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(side == .old ? "−" : side == .new ? "+" : " ").font(.system(size: 12, weight: .semibold).monospaced())
                     .foregroundStyle(side == .new ? Theme.accent : Theme.quiet).frame(width: 9)
-                    .accessibilityLabel(side == .old ? "Removed" : side == .new ? "Added" : "")
+                    .accessibilityLabel(side == .old ? say("Removed") : side == .new ? say("Added") : "")
                     .accessibilityHidden(side == nil)
                 Text(text.isEmpty ? " " : text).words(13)
                     .foregroundStyle(side == .old ? Theme.quiet : Theme.ink).strikethrough(side == .old && !text.isEmpty)
@@ -118,7 +118,7 @@ struct SkillCompare: View {
 /// What a skill can and cannot do, before it is added. The same words for all, because it is the same for all.
 struct SkillPowers: View {
     var body: some View {
-        Text("AI reads it when it is used, and works with what this chat may do. It runs no program and gets no permission.")
+        Text(say("AI reads it when it is used, and works with what this chat may do. It runs no program and gets no permission."))
             .words(12).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
     }
 }
@@ -126,10 +126,10 @@ struct SkillPowers: View {
 /// Things from elsewhere say so until somebody at Selancar has read them.
 struct NotReviewed: View {
     var body: some View {
-        Text("Not reviewed").words(11, .semibold).foregroundStyle(Theme.warning)
+        Text(say("Not reviewed")).words(11, .semibold).foregroundStyle(Theme.warning)
             .padding(.horizontal, 7).frame(height: 20)
             .background(Rounded(5).fill(Theme.warning.opacity(0.13)))
-            .help("Nobody at Selancar has read this one")
+            .help(say("Nobody at Selancar has read this one"))
     }
 }
 

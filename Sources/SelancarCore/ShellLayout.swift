@@ -8,6 +8,12 @@ public enum TabLayout: String, CaseIterable, Sendable, Identifiable {
 public enum SidebarSide: String, CaseIterable, Sendable, Identifiable {
     case left, right
     public var id: Self { self }
+    public var title: String {
+        switch self {
+        case .left: say("Left", meaning: "side")
+        case .right: say("Right", meaning: "side")
+        }
+    }
 }
 
 /// Where the parts of the window rest. Pure geometry: animation happens between two of these.

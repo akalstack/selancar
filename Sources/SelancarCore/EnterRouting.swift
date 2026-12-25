@@ -20,16 +20,16 @@ public enum Destination: Hashable, Sendable {
     /// What Return does. A Quick Link says where it leads.
     public var title: String {
         guard case .link(let match) = self else { return kind.title }
-        return "Open " + (match.title.count > 40 ? match.title.prefix(39) + "…" : match.title)
+        return say("Open \(match.title.count > 40 ? match.title.prefix(39) + "…" : match.title)")
     }
 }
 
 extension Destination.Kind {
     public var title: String {
         switch self {
-        case .open: "Open"
-        case .search: "Search"
-        case .ask: "Ask AI"
+        case .open: say("Open")
+        case .search: say("Search")
+        case .ask: say("Ask AI")
         }
     }
 }

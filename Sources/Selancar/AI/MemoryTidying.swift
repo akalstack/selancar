@@ -38,9 +38,9 @@ extension Memory {
             let answer = try await center.answerOnce(request.question)
             _ = try await engine.tidyMemory(request: request, answer: answer)
             await read(engine)
-            if !isQuiet { say(nil) }
+            if !isQuiet { note(nil) }
         } catch {
-            if !isQuiet { say(error is CancellationError ? "AI did not answer. Try again." : AICenter.words(error)) }
+            if !isQuiet { note(error is CancellationError ? say("AI did not answer. Try again.") : AICenter.words(error)) }
         }
     }
 
@@ -67,22 +67,22 @@ nonisolated extension TidyState {
     /// "13 became 9, and 1 question for you"
     var summary: String {
         let done =
-            changes.isEmpty || !changes.contains { !$0.undone } && !changes.isEmpty
-            ? (changes.isEmpty ? "Nothing had to change" : "Everything is as it was before") : "\(was) became \(became)"
-        let open =
-            questions.isEmpty
-            ? "" : questions.count == 1 ? ", and 1 question for you" : ", and \(questions.count) questions for you"
-        return done + open
+            changes.isEmpty
+            ? say("Nothing had to change")
+            : changes.contains { !$0.undone } ? say("\(was) became \(became)") : say("Everything is as it was before")
+        if questions.isEmpty { return done }
+        return say(
+            questions.count, "\(done), and 1 question for you", "\(done), and \(questions.count) questions for you")
     }
 
     func title(now: Date = .now) -> String? {
         guard let lastAt else { return nil }
         let date = Date(timeIntervalSince1970: TimeInterval(lastAt)), calendar = Calendar.current
-        if calendar.isDate(date, inSameDayAs: now) { return "Tidied today" }
+        if calendar.isDate(date, inSameDayAs: now) { return say("Tidied today") }
         if let day = calendar.date(byAdding: .day, value: -1, to: now), calendar.isDate(date, inSameDayAs: day) {
-            return "Tidied yesterday"
+            return say("Tidied yesterday")
         }
-        return "Tidied on \(date.formatted(.dateTime.day().month(.wide)))"
+        return say("Tidied on \(date.formatted(.dateTime.day().month(.wide)))")
     }
 }
 
@@ -94,34 +94,37 @@ struct MemoryTidyRows: View {
 
     var body: some View {
         let isOn = center.settings?.tidiesMemory != false
-        SwitchRow(title: "Keep memory tidy", detail: "Joins doubles, shortens, and removes what is over", isOn: isOn) { isOn in
+        SwitchRow(title: say("Keep memory tidy"), detail: say("Joins doubles, shortens, and removes what is over"), isOn: isOn) {
+            isOn in
             center.changeSettings { $0.tidiesMemory = isOn }
         }
         // What was tidied can be taken back, also after it was turned off.
         if let title = memory.tidied.title() {
             LabeledContent {
-                Button("Review…") { isOpen = true }
+                Button(say("Review…")) { isOpen = true }
             } label: {
                 Text(title)
                 Text(memory.tidied.summary).words(12).foregroundStyle(Theme.quiet)
             }
-            .setting("Tidied memory review undo")
+            .setting(say(search: "Tidied memory review undo"))
             .sheet(isPresented: $isOpen) { TidyReview(memory: memory) { isOpen = false }.asSheet() }
         }
     }
 
     /// Who does it, and that it is another one than in the chats.
     static func footer(_ center: AICenter) -> String {
-        guard center.settings?.tidiesMemory != false else { return "AI never changes your memories by itself." }
-        if let problem = center.problem(with: .quickJobs) { return "It waits: \(problem)" }
-        guard let choice = center.choice(for: .quickJobs) else { return "It waits until an AI is ready." }
+        guard center.settings?.tidiesMemory != false else { return say("AI never changes your memories by itself.") }
+        if let problem = center.problem(with: .quickJobs) { return say("It waits: \(problem)") }
+        guard let choice = center.choice(for: .quickJobs) else { return say("It waits until an AI is ready.") }
         let isOne = center.settings?.modelsApart != true
         let who =
-            "Now and then, while you are not busy. Done by \(center.name(of: choice)), your model for \(isOne ? "everything" : "quick jobs")."
+            isOne
+            ? say("Now and then, while you are not busy. Done by \(center.name(of: choice)), your model for everything.")
+            : say("Now and then, while you are not busy. Done by \(center.name(of: choice)), your model for quick jobs.")
         guard let chats = center.defaultChoice, chats.kind != choice.kind || chats.connection != choice.connection,
             let service = center.source(of: choice)?.name
         else { return who }
-        return who + " So your memories also go to \(service)."
+        return say("\(who) So your memories also go to \(service).")
     }
 }
 
@@ -134,9 +137,9 @@ struct TidyReview: View {
         let tidied = memory.tidied
         let isAllUndone = !tidied.changes.isEmpty && tidied.changes.allSatisfy(\.undone)
         VStack(alignment: .leading, spacing: 0) {
-            Text("What was tidied").words(15, .semibold).foregroundStyle(Theme.ink)
+            Text(say("What was tidied")).words(15, .semibold).foregroundStyle(Theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text("You can undo each change for 30 days.").words(12).foregroundStyle(Theme.quiet)
+            Text(say("You can undo each change for 30 days.")).words(12).foregroundStyle(Theme.quiet)
                 .padding(.top, 3).padding(.bottom, 10)
             if let problem = memory.problem {
                 Text(problem).words(12).foregroundStyle(Theme.warning).padding(.bottom, 6)
@@ -150,14 +153,14 @@ struct TidyReview: View {
             }
             .overlay {
                 if tidied.questions.isEmpty, tidied.changes.isEmpty {
-                    Text("Nothing had to change.").words(13).foregroundStyle(Theme.quiet)
+                    Text(say("Nothing had to change.")).words(13).foregroundStyle(Theme.quiet)
                 }
             }
             HStack {
-                Button(isAllUndone ? "Redo All" : "Undo All") { Task { await memory.undoTidying(nil, !isAllUndone) } }
+                Button(isAllUndone ? say("Redo All") : say("Undo All")) { Task { await memory.undoTidying(nil, !isAllUndone) } }
                     .disabled(tidied.changes.isEmpty)
                 Spacer()
-                Button("Done", action: close).buttonStyle(.main).keyboardShortcut(.defaultAction)
+                Button(say("Done"), action: close).buttonStyle(.main).keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
@@ -168,11 +171,11 @@ struct TidyReview: View {
 
     private func question(_ question: TidyQuestion) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("These do not fit together. Which is right?").words(13, .medium).foregroundStyle(Theme.ink)
+            Text(say("These do not fit together. Which is right?")).words(13, .medium).foregroundStyle(Theme.ink)
             ForEach(question.memories, id: \.self) { text in
                 Button(text) { Task { await memory.answer(question, text) } }
             }
-            Button("All of them") { Task { await memory.answer(question, nil) } }
+            Button(say("All of them")) { Task { await memory.answer(question, nil) } }
         }
         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
         .background(Rounded(10).fill(Theme.field))
@@ -183,7 +186,7 @@ struct TidyReview: View {
     private func change(_ change: TidyChange) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(change.undone ? "Kept as it was" : change.kind.title).words(11, .medium)
+                Text(change.undone ? say("Kept as it was") : change.kind.title).words(11, .medium)
                     .foregroundStyle(Theme.quiet)
                 ForEach(change.before, id: \.self) { text in
                     Text(text).words(13).foregroundStyle(change.undone ? Theme.ink : Theme.quiet)
@@ -195,8 +198,8 @@ struct TidyReview: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button(change.undone ? "Redo" : "Undo") { Task { await memory.undoTidying(change.id, !change.undone) } }
-                .accessibilityLabel("\(change.undone ? "Redo" : "Undo"): \(change.before.joined(separator: ", "))")
+            Button(change.undone ? say("Redo") : say("Undo")) { Task { await memory.undoTidying(change.id, !change.undone) } }
+                .accessibilityLabel("\(change.undone ? say("Redo") : say("Undo")): \(change.before.joined(separator: ", "))")
         }
         .padding(.vertical, 9)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
@@ -207,9 +210,9 @@ struct TidyReview: View {
 nonisolated extension TidyKind {
     var title: String {
         switch self {
-        case .joined: "Joined"
-        case .shortened: "Shortened"
-        case .over: "Over"
+        case .joined: say("Joined")
+        case .shortened: say("Shortened")
+        case .over: say("Over")
         }
     }
 }

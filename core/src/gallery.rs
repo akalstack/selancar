@@ -5,6 +5,7 @@
 //! there is never half of a list. `scripts/gallery.py` makes it from the folder `gallery/`.
 
 use crate::broker::lock;
+use crate::language::said;
 use crate::say::say;
 use crate::site;
 use crate::skills::{self, SkillText};
@@ -209,6 +210,10 @@ fn read(data: &[u8]) -> Result<Gallery, String> {
 
 /// Only what is really there. An older app may not know every entry.
 fn known(mut discover: Discover, items: &[GalleryItem]) -> Discover {
+    let shown = discover.services.iter_mut().map(|s| &mut s.title);
+    let shown = shown.chain(discover.roles.iter_mut().flat_map(|r| [&mut r.title, &mut r.question]));
+    let shown = shown.chain(discover.packages.iter_mut().flat_map(|p| [&mut p.title, &mut p.line]));
+    shown.chain(discover.lists.iter_mut().flat_map(|l| [&mut l.title, &mut l.note])).for_each(|text| *text = said(text));
     let is_there = |id: &String| items.iter().any(|i| i.id == *id);
     discover.start.retain(is_there);
     for service in &mut discover.services {
@@ -242,8 +247,8 @@ fn known(mut discover: Discover, items: &[GalleryItem]) -> Discover {
 
 fn item(entry: Entry) -> Option<GalleryItem> {
     let words = SkillText {
-        title: entry.title,
-        description: entry.description,
+        title: said(&entry.title),
+        description: said(&entry.description),
         text: if entry.kind == "skill" { entry.text } else { "-".into() },
         sites: entry.sites,
         starts: entry.starts,
@@ -279,7 +284,7 @@ fn item(entry: Entry) -> Option<GalleryItem> {
         category: entry.category,
         sites,
         starter: entry.starter,
-        example: clip(&visible(&entry.example), 90),
+        example: clip(&visible(&said(&entry.example)), 90),
         what,
     })
 }

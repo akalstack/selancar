@@ -3,7 +3,7 @@
 
 use crate::browser::{Page, page, text};
 use crate::server::Say::{Call, Text};
-use crate::world::World;
+use crate::world::{World, said_on};
 use selancar_ai::actions::*;
 use selancar_ai::chat::*;
 use selancar_ai::gate::{Choice, Mode};
@@ -116,7 +116,7 @@ async fn the_card_shows_what_goes_to_the_page_and_a_yes_ends_when_the_page_chang
     world.browser.state().pages.get_mut(PLACE).unwrap().offers = vec![other];
     world.engine.answer(chat.clone(), open.id.clone(), Choice::AllowForThisTask);
     let next = world.until(&chat, |c| c.question.as_ref().is_some_and(|q| q.id != open.id)).await.question.unwrap();
-    assert_eq!(next.title, "Buy or pay on shop.test?");
+    assert_eq!(next.title, said_on("Buy or pay on {site}?", "shop.test"));
     world.engine.answer(chat.clone(), next.id, Choice::DontAllow);
     world.ended(&chat).await;
     assert_eq!(world.browser.log(), Vec::<String>::new());
@@ -134,7 +134,7 @@ async fn a_form_that_nobody_sends_is_like_typing_and_one_that_is_sent_asks() {
 
     let (world, chat) = at_the_shop(Mode::Auto, vec![Offer { sends: true, ..form }]).await;
     asks(&world, &chat, vec![list(), fill()]).await;
-    assert_eq!(card(&world, &chat).await.title, "Send personal data to shop.test?");
+    assert_eq!(card(&world, &chat).await.title, said_on("Send personal data to {site}?", "shop.test"));
     assert_eq!(world.browser.log(), Vec::<String>::new());
 }
 

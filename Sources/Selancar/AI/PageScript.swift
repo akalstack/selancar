@@ -277,7 +277,8 @@ enum PageScript {
             return {
               id: idOf(e), role, label: nameOf(e), inputType: passwords.has(e) ? 'password' : e.matches('input') ? e.type : '',
               autocomplete: e.getAttribute('autocomplete') || '', href, downloads: !!(link && (link.hasAttribute('download') || downloads.test(path))),
-              submits: isSubmit, form, frameURL: frame, context: contextOf(e), isCheck: isOfCheck(e)
+              submits: isSubmit, form, frameURL: frame, context: contextOf(e), isCheck: isOfCheck(e),
+              language: e.closest('[lang]')?.lang || e.ownerDocument.documentElement.lang || ''
             };
           };
 

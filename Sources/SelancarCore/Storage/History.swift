@@ -215,10 +215,20 @@ public enum HistoryRange: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .hour: "Last hour"
-        case .day: "Last 24 hours"
-        case .week: "Last 7 days"
-        case .all: "All time"
+        case .hour: say("Last hour")
+        case .day: say("Last 24 hours")
+        case .week: say("Last 7 days")
+        case .all: say("All time")
+        }
+    }
+
+    /// Before it is cleared.
+    public var question: String {
+        switch self {
+        case .hour: say("Clear the last hour?")
+        case .day: say("Clear the last 24 hours?")
+        case .week: say("Clear the last 7 days?")
+        case .all: say("Clear everything?")
         }
     }
 

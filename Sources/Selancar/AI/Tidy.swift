@@ -39,8 +39,8 @@ extension ShellModel {
         if !isQuiet {
             notify(
                 Notice(
-                    text: "Tidying \(tabs.count) tabs…", kind: "tidy", lasts: .infinity,
-                    action: ("Stop", { [weak self] in self?.stopTidying() })))
+                    text: say("Tidying \(tabs.count) tabs…"), kind: "tidy", lasts: .infinity,
+                    action: (say("Stop"), { [weak self] in self?.stopTidying() })))
         }
         tidy.work = Task { [weak self] in
             let answer = try? await center.answerOnce(TidyPlan.question(for: tabs, wish, last: last?.plan))
@@ -73,23 +73,24 @@ extension ShellModel {
         tidy.last = Tidy.Result(plan: plan, tabs: tabs, groups: groups, before: before, after: store.tabs)
         guard !groups.isEmpty else {
             tidy.last = nil
-            return notify(Notice(text: "These tabs have little in common", kind: "tidy"))
+            return notify(Notice(text: say("These tabs have little in common"), kind: "tidy"))
         }
-        let result = "\(count) tabs in \(groups.count == 1 ? "a group" : "\(groups.count) groups")"
+        let result = say(groups.count, "\(count) tabs in a group", "\(count) tabs in \(groups.count) groups")
         var choices: [Notice.Choice] = []
         if center?.mayAnswer == true {
             if bySite {
-                if !isInstead { choices.append(.init(title: "Group by Topic with AI") { [weak self] in self?.tidy(tabs) }) }
+                if !isInstead { choices.append(.init(title: say("Group by Topic with AI")) { [weak self] in self?.tidy(tabs) }) }
             } else {
-                choices.append(.init(title: "Fewer Groups") { [weak self] in self?.tidy(tabs, .fewer) })
-                choices.append(.init(title: "More Groups") { [weak self] in self?.tidy(tabs, .more) })
-                choices.append(.init(title: "Group by Site") { [weak self] in self?.tidy(tabs, bySite: true) })
+                choices.append(.init(title: say("Fewer Groups")) { [weak self] in self?.tidy(tabs, .fewer) })
+                choices.append(.init(title: say("More Groups")) { [weak self] in self?.tidy(tabs, .more) })
+                choices.append(.init(title: say("Group by Site")) { [weak self] in self?.tidy(tabs, bySite: true) })
             }
         }
         notify(
             Notice(
-                text: isInstead ? "AI did not answer. \(result), by site" : result, kind: "tidy", lasts: 14, choices: choices,
-                action: ("Undo", { [weak self] in self?.undoTidy() })))
+                text: isInstead ? say("AI did not answer. \(result), by site") : result, kind: "tidy", lasts: 14,
+                choices: choices,
+                action: (say("Undo"), { [weak self] in self?.undoTidy() })))
     }
 
     func undoTidy() {
@@ -141,8 +142,8 @@ struct TidyButton: View {
             }
             .buttonStyle(PressStyle(scale: 0.94))
             .onHover { isHovering = $0 }
-            .hoverLabel("Tidy Tabs", keys: shell.keys(.tidyTabs))
-            .accessibilityLabel("Tidy Tabs")
+            .hoverLabel(say("Tidy Tabs"), keys: shell.keys(.tidyTabs))
+            .accessibilityLabel(say("Tidy Tabs"))
             .opacity(isShown ? 1 : 0)
             .allowsHitTesting(isShown)
             .accessibilityHidden(!isShown)

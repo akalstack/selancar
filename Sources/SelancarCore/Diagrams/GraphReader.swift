@@ -26,14 +26,14 @@ struct GraphReader {
             if graph.nodes[index].group == nil { graph.nodes[index].group = open.last }
             return index
         }
-        guard graph.nodes.count < Diagram.mostNodes else { throw Problem("The diagram has too many parts.") }
+        guard graph.nodes.count < Diagram.mostNodes else { throw Problem(say("The diagram has too many parts.")) }
         graph.nodes.append(.init(id: id, label: DiagramReader.label(id), group: open.last))
         nodes[id] = graph.nodes.count - 1
         return graph.nodes.count - 1
     }
 
     private mutating func begin(group id: String, title: String) throws(Problem) {
-        guard graph.groups.count < 20, open.count < 5 else { throw Problem("The diagram has too many groups.") }
+        guard graph.groups.count < 20, open.count < 5 else { throw Problem(say("The diagram has too many groups.")) }
         if let known = groups[id] {
             open.append(known)
             return
@@ -44,7 +44,7 @@ struct GraphReader {
     }
 
     private mutating func connect(_ from: String, _ to: String, _ edge: DiagramGraph.Edge) throws(Problem) {
-        guard edges.count < Diagram.mostEdges else { throw Problem("The diagram has too many lines.") }
+        guard edges.count < Diagram.mostEdges else { throw Problem(say("The diagram has too many lines.")) }
         edges.append((from, to, edge))
     }
 
@@ -60,7 +60,7 @@ struct GraphReader {
             if let group = edge.toGroup, isIn(edge.from, group) { continue }
             graph.edges.append(edge)
         }
-        guard !graph.nodes.isEmpty else { throw Problem("The diagram is empty.") }
+        guard !graph.nodes.isEmpty else { throw Problem(say("The diagram is empty.")) }
         dropEmptyGroups()
         return graph
     }

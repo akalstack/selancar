@@ -5,17 +5,20 @@ import SwiftUI
 /// Where choices are kept.
 enum Preferences {
     private(set) static var store = AppFolders.usesScratch ? emptyScratch() : .standard
+    /// Of the store, for what was chosen in there and does not come from macOS.
+    private(set) static var name = AppFolders.usesScratch ? scratchFile : Bundle.main.bundleIdentifier ?? "Selancar"
+    private static var scratchFile: String { AppFolders.root.appending(path: "Preferences").path }
 
     /// The benchmark and the tests begin with nothing chosen and nothing open, and never touch what the person has.
     static func useScratch() {
         AppFolders.forgetWindows()
-        store = emptyScratch()
+        (store, name) = (emptyScratch(), scratchFile)
     }
 
     private static func emptyScratch() -> UserDefaults {
         try? FileManager.default.createDirectory(at: AppFolders.root, withIntermediateDirectories: true)
         // A path instead of a name keeps the file there. Every run left one behind in the person's Library otherwise.
-        let file = AppFolders.root.appending(path: "Preferences").path
+        let file = scratchFile
         let store = UserDefaults(suiteName: file)!
         store.removePersistentDomain(forName: file)
         return store
@@ -23,7 +26,8 @@ enum Preferences {
 
     /// Choices that belong to a folder of test data. They stay for the next run with it.
     static func use(_ folder: URL) {
-        store = UserDefaults(suiteName: "com.akalstack.selancar.data.\(folder.standardizedFileURL.path.fingerprint)")!
+        name = "com.akalstack.selancar.data.\(folder.standardizedFileURL.path.fingerprint)"
+        store = UserDefaults(suiteName: name)!
     }
 
     /// Small values that are saved as a whole.
@@ -286,6 +290,13 @@ final class LookSettings {
 enum Appearance: String, CaseIterable, Identifiable {
     case automatic, light, dark
     var id: Self { self }
+    var title: String {
+        switch self {
+        case .automatic: say("Automatic")
+        case .light: say("Light")
+        case .dark: say("Dark")
+        }
+    }
 
     /// With Increase Contrast there is a stronger version of both, see `Theme`.
     func apply() {

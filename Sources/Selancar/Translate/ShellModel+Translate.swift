@@ -28,7 +28,7 @@ extension ShellModel {
     /// The name of the AI that could do it. Nil without one.
     var translatingAI: String? {
         guard ai.isOn(.chat), let center, center.mayAnswer else { return nil }
-        return center.choice(for: .quickJobs).map(center.name) ?? "AI"
+        return center.choice(for: .quickJobs).map(center.name) ?? say("AI")
     }
 
     /// The button and the command: the other language, or the page as it was.
@@ -120,7 +120,7 @@ extension ShellModel {
 
     func pageMenu() -> [NSMenuItem] {
         guard canTranslate else { return [] }
-        let title = isTranslated ? "Show Original" : "Translate to \(PageLanguage.name(Translations.shared.goal))"
+        let title = isTranslated ? say("Show Original") : say("Translate to \(PageLanguage.name(Translations.shared.goal))")
         return [.doing(title) { [weak self] in self?.toggleTranslation() }]
     }
 
@@ -129,7 +129,8 @@ extension ShellModel {
             return []
         }
         return [
-            .doing("Translate to \(PageLanguage.name(Translations.shared.goal))") { [weak self] in self?.translateSelection() }
+            .doing(say("Translate to \(PageLanguage.name(Translations.shared.goal))")) { [weak self] in self?.translateSelection()
+            }
         ]
     }
 
@@ -146,12 +147,12 @@ extension ShellModel {
             guard store.activePage === page, !text.isEmpty else { return }
             let goal = Translations.shared.goal
             guard let source = PageLanguage.of(text) ?? page.itself.language ?? PageLanguage.of(text + " " + text), source != goal
-            else { return notify(Notice(text: "This is in \(PageLanguage.name(goal)) already", kind: "translation")) }
+            else { return notify(Notice(text: say("This is in \(PageLanguage.name(goal)) already"), kind: "translation")) }
             withAnimation(motion.fade) {
                 selectedTranslation = SelectedTranslation(text: String(text.prefix(6000)), source: source, target: goal)
             }
             if await Translations.shared.state(source, goal) == .missing {
-                selectedTranslation?.problem = "macOS cannot translate \(PageLanguage.name(source)) on this Mac."
+                selectedTranslation?.problem = say("macOS cannot translate \(PageLanguage.name(source)) on this Mac.")
             } else {
                 await fillSelection(Translations.shared.makeTranslator(source, goal, ownWindow))
             }
@@ -174,7 +175,7 @@ extension ShellModel {
             withAnimation(motion.fade) { selectedTranslation?.result = lines.joined(separator: "\n") }
         } catch {
             guard selectedTranslation?.text == asked.text else { return }
-            selectedTranslation?.problem = (error as? any LocalizedError)?.errorDescription ?? "The translation stopped."
+            selectedTranslation?.problem = (error as? any LocalizedError)?.errorDescription ?? say("The translation stopped.")
         }
     }
 

@@ -30,7 +30,7 @@ public struct BrowserTheme: Identifiable, Equatable, Sendable {
     ) {
         self.id = id
         self.name = Self.clean(name, Self.mostName)
-        if self.name.isEmpty { self.name = "My theme" }
+        if self.name.isEmpty { self.name = say("My theme") }
         (self.maker, self.line) = (Self.clean(maker, 60), Self.clean(line, 160))
         (self.look, self.credits) = (look.asTheme, Array(credits.prefix(12)))
     }
@@ -133,9 +133,9 @@ public struct ThemeFile: Sendable {
 
         public var words: String {
             switch self {
-            case .tooLarge: "This file is too large for a theme."
-            case .notATheme: "This file isn't a theme for Selancar."
-            case .tooNew: "This theme needs a newer version of Selancar."
+            case .tooLarge: say("This file is too large for a theme.")
+            case .notATheme: say("This file isn't a theme for Selancar.")
+            case .tooNew: say("This theme needs a newer version of Selancar.")
             }
         }
     }
@@ -188,23 +188,23 @@ public struct ThemeFile: Sendable {
 extension ThemeScene {
     public var name: String {
         switch self {
-        case .nightCity: "Night City"
-        case .cherryBlossom: "Cherry Blossom"
-        case .rainyDay: "Rainy Day"
-        case .arcade: "Arcade"
-        case .paper: "Paper"
-        case .deepSea: "Deep Sea"
+        case .nightCity: say("Night City")
+        case .cherryBlossom: say("Cherry Blossom")
+        case .rainyDay: say("Rainy Day")
+        case .arcade: say("Arcade")
+        case .paper: say("Paper")
+        case .deepSea: say("Deep Sea")
         }
     }
 
     public var line: String {
         switch self {
-        case .nightCity: "A skyline with a big moon"
-        case .cherryBlossom: "Spring, a mountain and falling petals"
-        case .rainyDay: "City lights behind a wet window"
-        case .arcade: "Pixels, neon and a low sun"
-        case .paper: "Warm paper and quiet lines"
-        case .deepSea: "Coral, small fish and soft light"
+        case .nightCity: say("A skyline with a big moon")
+        case .cherryBlossom: say("Spring, a mountain and falling petals")
+        case .rainyDay: say("City lights behind a wet window")
+        case .arcade: say("Pixels, neon and a low sun")
+        case .paper: say("Warm paper and quiet lines")
+        case .deepSea: say("Coral, small fish and soft light")
         }
     }
 

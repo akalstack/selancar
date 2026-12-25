@@ -66,7 +66,7 @@ final class DownloadCenter: PageDownloadDelegate {
     // MARK: From the engine
 
     func begin(_ download: any PageDownload) {
-        let entry = Download(name: download.source?.lastPathComponent ?? "Download", source: download.source)
+        let entry = Download(name: download.source?.lastPathComponent ?? say("Download"), source: download.source)
         active[ObjectIdentifier(download)] = (download, entry.id)
         isUsed = true
         download.delegate = self
@@ -144,7 +144,7 @@ final class DownloadCenter: PageDownloadDelegate {
         // After a failure it only means that it cannot go on any more.
         case .cancelled: if old.isRunning { entry.state = .cancelled }
         case .failed(let reason, let canResume):
-            entry.state = .failed(reason.isEmpty ? "It could not be downloaded" : reason)
+            entry.state = .failed(reason.isEmpty ? say("It could not be downloaded") : reason)
             entry.canResume = canResume
         }
         // The person stopped it, and Chromium does not know yet.

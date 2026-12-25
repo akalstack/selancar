@@ -362,7 +362,7 @@ extension ShellModel {
     func moveTask(_ id: ChatID, by step: Int) {
         guard let chats, let order = TaskBoard(chats.tasks, order: chats.taskOrder).order(moving: id, by: step) else { return }
         withAnimation(motion.move(.neighbors)) { chats.taskOrder = order }
-        announce(step < 0 ? "Moved up" : "Moved down")
+        announce(step < 0 ? say("Moved up") : say("Moved down"))
     }
 
     /// A page the task has already needs no giving.
@@ -439,7 +439,7 @@ extension ShellModel {
     func stepPanel(by distance: CGFloat) {
         let range = ShellLayout.assistantWidths
         finishPanel(at: min(max(sides.panel + distance, range.lowerBound), range.upperBound))
-        announce("AI panel \(Int(sides.panel)) points wide")
+        announce(say("AI panel \(Int(sides.panel)) points wide"))
     }
 
     func finishPanel(at width: CGFloat? = nil) {

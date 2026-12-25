@@ -47,14 +47,18 @@ extension ShellModel {
         // Beside its open chat the card says it already.
         let isRead = isAssistantOpen && chatID == chat.id
         guard let mark = chats.marks[id] else {
-            return chat.hasNews && !isRead ? ("Done", "See result", { [weak self] in self?.showPagePanel(from: .pointer) }) : nil
+            return chat.hasNews && !isRead
+                ? (say("Done"), say("See result"), { [weak self] in self?.showPagePanel(from: .pointer) }) : nil
         }
         switch mark {
-        case .working: return ("Watching AI", "Stop", { [weak self] in self?.chats?.stop(chat.id) })
+        case .working: return (say("Watching AI"), say("Stop"), { [weak self] in self?.chats?.stop(chat.id) })
         case .paused:
-            return ("Paused. You’re in control", "Let AI continue", { [weak self] in self?.chats?.giveBack(id, of: chat.id) })
+            return (
+                say("Paused. You’re in control"), say("Let AI continue"),
+                { [weak self] in self?.chats?.giveBack(id, of: chat.id) }
+            )
         case .needsAnswer:
-            return isRead ? nil : ("Needs you", "Show me", { [weak self] in self?.showPagePanel(from: .pointer) })
+            return isRead ? nil : (say("Needs you"), say("Show me"), { [weak self] in self?.showPagePanel(from: .pointer) })
         }
     }
 }
@@ -69,7 +73,7 @@ struct CloseOpenedButton: View {
         let opened = chats.core == nil ? [] : chats.closableTabs(of: chat)
         if !opened.isEmpty {
             ChoiceButton(
-                title: opened.count == 1 ? "Close the tab AI opened" : "Close \(opened.count) tabs AI opened", isMain: false
+                title: say(opened.count, "Close the tab AI opened", "Close \(opened.count) tabs AI opened"), isMain: false
             ) { shell.closeTabs(opened, from: .pointer) }
         }
     }
@@ -89,11 +93,11 @@ struct ChatMenuButton: View {
 
     var body: some View {
         Menu {
-            Button("Rename…") {
+            Button(say("Rename…")) {
                 name = chat.title
                 isNaming = true
             }
-            Button("What AI Did…") {
+            Button(say("What AI Did…")) {
                 // It opens at its final size, so what it shows is there first.
                 Task {
                     steps = await chats.core?.activity(chat.id) ?? []
@@ -102,43 +106,44 @@ struct ChatMenuButton: View {
             }
             if chat.isRunning, let core = chats.core {
                 let isOn = core.tellsWhenDone(chat.id)
-                Button(isOn ? "Don’t Tell Me When It Is Done" : "Tell Me When It Is Done") {
+                Button(isOn ? say("Don’t Tell Me When It Is Done") : say("Tell Me When It Is Done")) {
                     core.setTellsWhenDone(!isOn, for: chat.id)
                 }
             }
-            Button("Undo All Changes") {
+            Button(say("Undo All Changes")) {
                 Task {
                     let count = await chats.core?.undoAll(chat.id) ?? 0
                     shell.notify(
-                        Notice(text: count == 0 ? "Nothing to undo" : count == 1 ? "1 change undone" : "\(count) changes undone"))
+                        Notice(
+                            text: count == 0 ? say("Nothing to undo") : say(count, "1 change undone", "\(count) changes undone")))
                 }
             }
             let opened = chats.openedTabs(of: chat.id)
             if !opened.isEmpty {
-                Button(opened.count == 1 ? "Close the Tab AI Opened" : "Close \(opened.count) Tabs AI Opened") {
+                Button(say(opened.count, "Close the Tab AI Opened", "Close \(opened.count) Tabs AI Opened")) {
                     shell.closeTabs(opened, from: .pointer)
                 }
             }
             Divider()
-            Button("Delete Chat…", role: .destructive) { isDeleting = true }
+            Button(say("Delete Chat…"), role: .destructive) { isDeleting = true }
         } label: {
-            Label("More for this chat", sign: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
+            Label(say("More for this chat"), sign: "ellipsis").labelStyle(.iconOnly).words(12, .semibold)
                 .foregroundStyle(Theme.quiet)
                 .frame(width: 24, height: 24).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-        .alert("Rename chat", isPresented: $isNaming) {
-            TextField("Name", text: $name)
-            Button("Rename") {
+        .alert(say("Rename chat"), isPresented: $isNaming) {
+            TextField(say("Name"), text: $name)
+            Button(say("Rename")) {
                 let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !name.isEmpty { chats.core?.rename(chat.id, name) }
             }
-            Button("Cancel", role: .cancel) {}
+            Button(say("Cancel"), role: .cancel) {}
         }
-        .confirmationDialog("Delete this chat?", isPresented: $isDeleting) {
-            Button("Delete Chat", role: .destructive) { shell.deleteChat(chat.id) }
+        .confirmationDialog(say("Delete this chat?"), isPresented: $isDeleting) {
+            Button(say("Delete Chat"), role: .destructive) { shell.deleteChat(chat.id) }
         } message: {
-            Text("Its tabs stay open. This cannot be undone.")
+            Text(say("Its tabs stay open. This cannot be undone."))
         }
         .popover(isPresented: $showsActivity, arrowEdge: .bottom) {
             ActivityList(steps: steps) { step in
@@ -161,7 +166,7 @@ struct ActivityList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("What AI did").words(13, .semibold).foregroundStyle(Theme.ink)
+            Text(say("What AI did")).words(13, .semibold).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 14).padding(.top, 12).padding(.bottom, 6)
             if !steps.isEmpty {
                 FadingScroll(upTo: 380) {
@@ -171,7 +176,7 @@ struct ActivityList: View {
                     .padding(.bottom, 8)
                 }
             } else {
-                Text("Nothing yet. It has only written.").words(12)
+                Text(say("Nothing yet. It has only written.")).words(12)
                     .foregroundStyle(Theme.quiet).padding(.horizontal, 14).padding(.bottom, 14)
             }
         }
@@ -191,7 +196,7 @@ struct ActivityList: View {
             }
             Spacer(minLength: 0)
             if step.canUndo, step.state == .done {
-                NoticeButton(title: "Undo", isMain: true) { undo(step) }
+                NoticeButton(title: say("Undo"), isMain: true) { undo(step) }
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
@@ -202,11 +207,11 @@ struct ActivityList: View {
 
     private func note(_ step: CoreStep) -> String? {
         switch step.state {
-        case .undone: return "Changed back"
-        case .failed: return "Did not work"
-        case .notAllowed: return "Not allowed"
-        case .waitingForPerson: return "Waits for your answer"
-        case .running: return "Now"
+        case .undone: return say("Changed back")
+        case .failed: return say("Did not work")
+        case .notAllowed: return say("Not allowed")
+        case .waitingForPerson: return say("Waits for your answer")
+        case .running: return say("Now")
         case .done:
             guard let after = step.after, !after.isEmpty else { return step.pageTitle }
             return step.before.map { "\($0) → \(after)" } ?? after

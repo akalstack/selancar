@@ -27,14 +27,14 @@ struct FormCard: View {
 
     static func title(_ question: FormQuestion) -> String {
         switch question.kind {
-        case .address: question.isUpdate ? "Update your address?" : "Save your address?"
-        case .card: "Save this card?"
+        case .address: question.isUpdate ? say("Update your address?") : say("Save your address?")
+        case .card: say("Save this card?")
         }
     }
 
     static func detail(_ question: FormQuestion) -> String {
         let text = question.lines.joined(separator: ", ")
-        return question.kind == .card ? "\(text). The code on the back is never saved" : text
+        return question.kind == .card ? say("\(text). The code on the back is never saved") : text
     }
 
     var body: some View {
@@ -43,8 +43,8 @@ struct FormCard: View {
         } content: {
         } buttons: {
             Spacer(minLength: 0)
-            Button("Not Now") { shell.answer(question, of: page, false) }.buttonStyle(.quiet)
-            Button(question.isUpdate ? "Update" : "Save") { shell.answer(question, of: page, true) }.buttonStyle(.main)
+            Button(say("Not Now")) { shell.answer(question, of: page, false) }.buttonStyle(.quiet)
+            Button(question.isUpdate ? say("Update") : say("Save")) { shell.answer(question, of: page, true) }.buttonStyle(.main)
         }
         .accessibilityLabel("\(Self.title(question)) \(Self.detail(question))")
     }

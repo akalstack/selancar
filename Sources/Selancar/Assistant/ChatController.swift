@@ -47,7 +47,7 @@ final class ChatModel: Identifiable {
     /// AI thinks, reads or acts, long enough to say so. Not while it writes: then the answer itself shows that it works.
     private(set) var showsWork = false
     /// What it does then. It stays as it was while its line fades out.
-    private(set) var work = Work(words: "Thinking")
+    private(set) var work = Work(words: say("Thinking"))
 
     struct Work: Equatable {
         var words: String
@@ -369,7 +369,7 @@ final class ChatController {
     private func keepLost(in shell: ShellModel, _ isLost: (String) -> Bool) {
         guard shell.store.tabs.aside.contains(where: { $0.task.map(isLost) ?? true }) else { return }
         shell.store.arrange { list in
-            list.keepAll(where: isLost) { task in self.chat(ofTask: task).map(self.shortName) ?? "From AI" }
+            list.keepAll(where: isLost) { task in self.chat(ofTask: task).map(self.shortName) ?? say("From AI") }
         }
     }
 
@@ -387,7 +387,7 @@ final class ChatController {
 
     /// The groups AI made of tabs have little room for a name.
     func shortName(of id: ChatID) -> String {
-        let title = models[id]?.title ?? "AI"
+        let title = models[id]?.title ?? say("AI")
         guard title.count > 24 else { return title }
         let words = title.prefix(24).split(separator: " ")
         return words.dropLast(words.count > 1 ? 1 : 0).joined(separator: " ")
@@ -463,7 +463,7 @@ final class ChatController {
             } catch is CancellationError {
                 return
             } catch {
-                failure = "Something went wrong. Try again."
+                failure = say("Something went wrong. Try again.")
             }
             guard !Task.isCancelled else { return }
             self.flush(id)
@@ -535,11 +535,11 @@ final class ChatController {
 
     private static func explanation(of error: AssistantToolError) -> String {
         switch error {
-        case .browsingIsOff: "Stopped, because AI browsing was turned off."
-        case .tabIsClosed: "Stopped, because the tab was closed."
-        case .couldNotLoad: "The page could not be opened."
-        case .notFound(let text): "“\(text)” is not on this page."
-        case .needsSignIn(let site): "Stopped, because \(site) wants you to sign in first."
+        case .browsingIsOff: say("Stopped, because AI browsing was turned off.")
+        case .tabIsClosed: say("Stopped, because the tab was closed.")
+        case .couldNotLoad: say("The page could not be opened.")
+        case .notFound(let text): say("“\(text)” is not on this page.")
+        case .needsSignIn(let site): say("Stopped, because \(site) wants you to sign in first.")
         }
     }
 

@@ -25,7 +25,7 @@ struct AIRows: View {
         let picker = shell.picker
         VStack(spacing: 0) {
             if picker.searchesModels {
-                PickerSearch(shell: shell, prompt: "Search models").frame(height: PickerView.search)
+                PickerSearch(shell: shell, prompt: say("Search models")).frame(height: PickerView.search)
             }
             ScrollViewReader { scroll in
                 FadingScroll {
@@ -73,7 +73,7 @@ struct AIRows: View {
                 if let refusal = shell.refusal(model) {
                     note(refusal)
                 } else if let model, !model.canAct {
-                    note("Reads only")
+                    note(say("Reads only"))
                 }
             } trailing: {
                 HStack(spacing: 0) {
@@ -87,7 +87,9 @@ struct AIRows: View {
                     .joined(separator: ", ")
             )
             .accessibilityAddTraits(isChosen ? .isSelected : [])
-            .accessibilityAction(named: isFavorite ? "Remove from Favorites" : "Add to Favorites") { shell.toggleFavorite(row) }
+            .accessibilityAction(named: isFavorite ? say("Remove from Favorites") : say("Add to Favorites")) {
+                shell.toggleFavorite(row)
+            }
             // Beside the row and not in it: a button inside a button gets no clicks.
             .overlay(alignment: .trailing) {
                 Button {
@@ -100,12 +102,12 @@ struct AIRows: View {
                 .buttonStyle(PressStyle(scale: 0.9))
                 .opacity(isFavorite || shell.picker.selection == index ? 1 : 0)
                 .padding(.trailing, 4)
-                .help(isFavorite ? "Remove from Favorites" : "Add to Favorites")
+                .help(isFavorite ? say("Remove from Favorites") : say("Add to Favorites"))
                 .accessibilityHidden(true)
             }
         case .sameAsChats(let name):
             PickerRow(shell: shell, index: index, height: Self.row) {
-                Text("Same as chats").words(13).foregroundStyle(Theme.ink)
+                Text(say("Same as chats")).words(13).foregroundStyle(Theme.ink)
                 note(name)
             } trailing: {
                 if shell.isChosen(row) { PickerCheck() }
@@ -113,11 +115,11 @@ struct AIRows: View {
             .accessibilityAddTraits(shell.isChosen(row) ? .isSelected : [])
         case .more:
             PickerRow(shell: shell, index: index, height: Self.row) {
-                Text("More models").words(13).foregroundStyle(Theme.quiet).padding(.leading, 26)
+                Text(say("More models")).words(13).foregroundStyle(Theme.quiet).padding(.leading, 26)
             } trailing: {
                 Sign("chevron.down").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.symbol)
             }
-            .accessibilityLabel("More models of \(row.source?.name ?? "")")
+            .accessibilityLabel(say("More models of \(row.source?.name ?? "")"))
         case .problem(let text):
             PickerRow(shell: shell, index: index, height: Self.row) {
                 Text(text).words(12).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.tail)
@@ -126,12 +128,12 @@ struct AIRows: View {
             }
             .help(text)
         case .looking:
-            Text("Looking…").words(12).foregroundStyle(Theme.quiet)
+            Text(say("Looking…")).words(12).foregroundStyle(Theme.quiet)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 36).frame(height: Self.row)
         case .addModel:
             PickerRow(shell: shell, index: index, height: Self.row) {
                 Sign("plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.symbol).frame(width: 16)
-                Text("Add a model…").words(13).foregroundStyle(Theme.ink)
+                Text(say("Add a model…")).words(13).foregroundStyle(Theme.ink)
             } trailing: {
             }
         }
@@ -147,7 +149,7 @@ struct AIRows: View {
         if let model = shell.pickedModel {
             if !model.efforts.isEmpty {
                 HStack(spacing: 10) {
-                    Text("Effort").words(12).foregroundStyle(Theme.quiet).fixedSize()
+                    Text(say("Effort")).words(12).foregroundStyle(Theme.quiet).fixedSize()
                     Spacer(minLength: 0)
                     SmallChoice(
                         values: model.efforts.map(Optional.some), chosen: shell.pickedAI?.effort ?? model.defaultEffort,
@@ -159,19 +161,21 @@ struct AIRows: View {
                     }
                 }
                 .padding(.horizontal, 16).frame(height: Self.choices - 1)
-                .accessibilityElement(children: .contain).accessibilityLabel("Effort, how long AI thinks")
+                .accessibilityElement(children: .contain).accessibilityLabel(say("Effort, how long AI thinks"))
             }
             if model.fast {
                 HStack {
-                    Text("Fast mode").words(12).foregroundStyle(Theme.quiet)
+                    Text(say("Fast mode")).words(12).foregroundStyle(Theme.quiet)
                     Spacer(minLength: 0)
-                    SmallChoice(values: [false, true], chosen: shell.pickedAI?.fast ?? false, title: { $0 ? "On" : "Off" }) {
+                    SmallChoice(
+                        values: [false, true], chosen: shell.pickedAI?.fast ?? false, title: { $0 ? say("On") : say("Off") }
+                    ) {
                         isFast in
                         withAnimation(motion.fade) { shell.setFast(isFast) }
                     }
                 }
                 .padding(.horizontal, 16).frame(height: Self.choices - 1)
-                .accessibilityElement(children: .contain).accessibilityLabel("Fast mode")
+                .accessibilityElement(children: .contain).accessibilityLabel(say("Fast mode"))
             }
         }
     }
@@ -181,7 +185,7 @@ private struct FavoritesHeading: View {
     var body: some View {
         HStack(spacing: 10) {
             Sign("star.fill").font(.system(size: 11)).foregroundStyle(Theme.symbol).frame(width: 16)
-            Text("Favorites").words(12, .semibold).foregroundStyle(Theme.ink)
+            Text(say("Favorites")).words(12, .semibold).foregroundStyle(Theme.ink)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10).padding(.top, 8)
@@ -287,9 +291,11 @@ private struct FullAccessForm: View {
         if let draft = shell.picker.fullAccess {
             VStack(alignment: .leading, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Full access for this task").words(13, .semibold).foregroundStyle(Theme.ink)
+                    Text(say("Full access for this task")).words(13, .semibold).foregroundStyle(Theme.ink)
                     Text(
-                        "AI may send, delete, upload and download there without asking. It still asks before it pays, signs in or deletes an account. It ends with the task, or after an hour."
+                        say(
+                            "AI may send, delete, upload and download there without asking. It still asks before it pays, signs in or deletes an account. It ends with the task, or after an hour."
+                        )
                     )
                     .words(11).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 }
@@ -303,11 +309,11 @@ private struct FullAccessForm: View {
                 }
                 .frame(height: CGFloat(min(5, draft.sites.count)) * 30)
                 HStack(spacing: 8) {
-                    PromptField("Add a site", text: typed, prompt: "Add a site, such as example.com")
-                        .accessibilityLabel("Add a site")
+                    PromptField(say("Add a site"), text: typed, prompt: say("Add a site, such as example.com"))
+                        .accessibilityLabel(say("Add a site"))
                         .textFieldStyle(.plain).words(13).focused($isTyping).onSubmit(submit)
                         .padding(.horizontal, 10).frame(height: 30).background { QuietField() }
-                    Button("Allow") { shell.confirmFullAccess() }
+                    Button(say("Allow")) { shell.confirmFullAccess() }
                         .buttonStyle(GoButton()).disabled(draft.chosen.isEmpty)
                 }
             }

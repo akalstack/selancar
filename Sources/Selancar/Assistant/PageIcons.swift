@@ -37,7 +37,7 @@ struct PageIcons: View {
                 }
                 .buttonStyle(PressStyle(scale: 0.94)).focusable(false)
                 .help("\(name): \(doing)")
-                .accessibilityLabel("Page \(index + 1) of \(all.count), \(name), \(doing)")
+                .accessibilityLabel(say("Page \(index + 1) of \(all.count), \(name), \(doing)"))
                 .accessibilityAddTraits(page.id == current ? .isSelected : [])
             }
             if !rest.isEmpty { more(Array(rest), after: shown.count, of: all.count) }
@@ -57,7 +57,7 @@ struct PageIcons: View {
             return .handled
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Pages of this task")
+        .accessibilityLabel(say("Pages of this task"))
     }
 
     private var ring: some View { Rounded(8).strokeBorder(Theme.accent, lineWidth: 2).frame(width: 26, height: 26) }
@@ -73,10 +73,10 @@ struct PageIcons: View {
                 .frame(width: Self.slot, height: PageIcons.height).contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(PressStyle(scale: 0.94)).menuIndicator(.hidden).fixedSize()
-        .help("\(pages.count) more")
+        .help(say("\(pages.count) more"))
         .accessibilityLabel(
             pages.contains { $0.doing == .needsAnswer }
-                ? "\(pages.count) more pages, one needs an answer" : "\(pages.count) more pages")
+                ? say("\(pages.count) more pages, one needs an answer") : say("\(pages.count) more pages"))
     }
 
     private func name(of tab: TabID) -> String { shell.nameOfPage(tab) }
@@ -84,7 +84,7 @@ struct PageIcons: View {
 }
 
 extension ShellModel {
-    func nameOfPage(_ tab: TabID) -> String { profile.model(tab)?.page?.displayTitle ?? "Page" }
+    func nameOfPage(_ tab: TabID) -> String { profile.model(tab)?.page?.displayTitle ?? say("Page") }
     func siteOfPage(_ tab: TabID) -> String { profile.model(tab)?.page?.url?.siteName ?? "" }
 }
 
@@ -156,10 +156,11 @@ struct PageIconsBelowPicture: View {
         let run = { isOpen ? shell.closeAllPages() : shell.showAllPages(of: id, from: .pointer) }
         if isShort {
             IconButton(
-                symbol: isOpen ? "xmark" : "square.grid.2x2", label: isOpen ? "Show one page" : "Show all", iconSize: 12,
+                symbol: isOpen ? "xmark" : "square.grid.2x2", label: isOpen ? say("Show one page") : say("Show all"),
+                iconSize: 12,
                 action: run)
         } else {
-            NoticeButton(title: isOpen ? "Show one" : "Show all", isMain: false, action: run)
+            NoticeButton(title: isOpen ? say("Show one") : say("Show all"), isMain: false, action: run)
         }
     }
 }

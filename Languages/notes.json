@@ -1,0 +1,14 @@
+{
+  "Earlier": "The group of tabs that were not used for some days",
+  "Effort": "How long an AI may think before it answers: low, medium, high",
+  "Full access": "A permission mode: AI does not ask before most things",
+  "Side by Side": "Two or more pages in one window beside each other",
+  "Skill": "A ready way of working for an AI. The word is the same in most AI apps",
+  "Routine": "A task that AI does at set times",
+  "Customize": "Opens the panel with colors, themes and pictures of the new tab",
+  "Keep": "A file that was downloaded, or a theme: do not throw it away",
+  "Discard": "The button that takes back a change that was not kept",
+  "Plan": "A subscription, such as Claude Max. Not something that is planned",
+  "Connectors": "Other services that AI can use, such as GitHub or Notion",
+  "Protected playback": "Films with copy protection (DRM)"
+}

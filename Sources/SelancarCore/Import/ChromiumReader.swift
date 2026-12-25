@@ -50,16 +50,16 @@ public struct ChromiumReader: Sendable {
     public func read(_ kinds: Set<ImportKind>, after cursor: inout ImportCursor) -> ImportedData {
         var data = ImportedData()
         if kinds.contains(.bookmarks) {
-            do { data.bookmarks = try bookmarks(&cursor) } catch { data.problems.append("The bookmarks could not be read.") }
+            do { data.bookmarks = try bookmarks(&cursor) } catch { data.problems.append(say("The bookmarks could not be read.")) }
         }
         if kinds.contains(.history) {
-            do { data.history = try history(&cursor) } catch { data.problems.append("The history could not be read.") }
+            do { data.history = try history(&cursor) } catch { data.problems.append(say("The history could not be read.")) }
         }
         if kinds.contains(.tabs) {
             let session = openTabs()
             data.tabs = session?.tabs ?? []
             data.groups = session?.groups ?? [:]
-            if session == nil { data.problems.append("The open tabs could not be read.") }
+            if session == nil { data.problems.append(say("The open tabs could not be read.")) }
         }
         data.icons = icons(of: data)
         return data
@@ -110,7 +110,7 @@ public struct ChromiumReader: Sendable {
 
         // What is in the bar comes first, as it does there. The rest has a folder of its own.
         var result = (roots.bookmark_bar?.children ?? []).compactMap(convert)
-        for (root, name) in [(roots.other, "Other Bookmarks"), (roots.synced, "Mobile Bookmarks")] {
+        for (root, name) in [(roots.other, say("Other Bookmarks")), (roots.synced, say("Mobile Bookmarks"))] {
             let children = (root?.children ?? []).compactMap(convert)
             if !children.isEmpty { result.append(Bookmark(folder: name, children)) }
         }

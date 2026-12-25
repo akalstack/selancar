@@ -18,7 +18,7 @@ public struct Profile: Identifiable, Equatable, Sendable, Codable {
         self.color = color
     }
 
-    public var displayName: String { name.isEmpty ? "Profile" : name }
+    public var displayName: String { name.isEmpty ? say("Profile") : name }
     public var letter: String { displayName.prefix(1).uppercased() }
 }
 
@@ -32,7 +32,7 @@ public struct ProfileList: Equatable, Sendable, Codable {
     private let original: Profile.ID
 
     public init() {
-        let first = Profile(name: "Personal", color: .blue)
+        let first = Profile(name: say("Personal"), color: .blue)
         all = [first]
         original = first.id
     }

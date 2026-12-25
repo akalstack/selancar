@@ -3,6 +3,12 @@ import CoreGraphics
 public enum TabSize: String, CaseIterable, Sendable, Identifiable {
     case comfortable, compact
     public var id: Self { self }
+    public var title: String {
+        switch self {
+        case .comfortable: say("Comfortable")
+        case .compact: say("Compact")
+        }
+    }
 }
 
 /// Where every tab goes. The tab strip draws whatever an arrangement says, so tabs on top need a second

@@ -64,7 +64,7 @@ final class CustomizePanel: SurfaceView {
         addSubview(content)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Customize")
+        setAccessibilityLabel(say("Customize"))
         shell.customizer.moved = { [weak self] in
             guard let self, let stage = superview as? StageView else { return }
             // Without "self" it is the one given to init, and the shell would hold itself for good.
@@ -122,48 +122,49 @@ private struct CustomizeView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Customize").words(15, .semibold).foregroundStyle(Theme.ink)
+                Text(say("Customize")).words(15, .semibold).foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                IconButton(symbol: "xmark", label: "Close", iconSize: 12) { shell.endCustomizing() }
+                IconButton(symbol: "xmark", label: say("Close"), iconSize: 12) { shell.endCustomizing() }
             }
             .padding(.leading, Self.edge).padding(.trailing, 6).frame(height: 40).padding(.bottom, 4)
             FadingScroll {
                 VStack(alignment: .leading, spacing: 28) {
                     AppearancePicker(look: shell.look)
-                    CustomizePart("Colors") {
+                    CustomizePart(say("Colors")) {
                         ThemeGrid(look: look, width: Self.picture.width, height: Self.picture.height)
                         ColorRow(look: look)
                     }
-                    CustomizePart("Whole themes") { WholeThemeGrid(shell: shell) }
-                    CustomizePart("Make your own") { ThemeMakerView(shell: shell) }
-                    CustomizePart("New tab") {
+                    CustomizePart(say("Whole themes")) { WholeThemeGrid(shell: shell) }
+                    CustomizePart(say("Make your own")) { ThemeMakerView(shell: shell) }
+                    CustomizePart(say("New tab")) {
                         BackgroundChoice(look: look)
                         PartSwitches(look: look)
                         if look.look.newTab.showsSites { SiteChoice(shell: shell, look: look) }
                     }
-                    CustomizePart("Letters, icons and corners") { StyleChoice(look: look) }
-                    CustomizePart("Pictures") { PicturesChoice(look: look, customizer: shell.customizer) }
-                    CustomizePart("Figure") { FigureChoice(look: look, customizer: shell.customizer) }
-                    CustomizePart("App icon") { AppIconChoice(look: look) }
-                    Button("Back to the Original") { look.goBackToOriginal() }.disabled(look.isOriginal)
+                    CustomizePart(say("Letters, icons and corners")) { StyleChoice(look: look) }
+                    CustomizePart(say("Pictures")) { PicturesChoice(look: look, customizer: shell.customizer) }
+                    CustomizePart(say("Figure")) { FigureChoice(look: look, customizer: shell.customizer) }
+                    CustomizePart(say("App icon")) { AppIconChoice(look: look) }
+                    Button(say("Back to the Original")) { look.goBackToOriginal() }.disabled(look.isOriginal)
                 }
                 .padding(.horizontal, Self.edge).padding(.top, 4).padding(.bottom, 20)
             }
             HStack(spacing: 6) {
-                Button("Undo") { look.undo() }.disabled(!look.canUndo)
+                Button(say("Undo")) { look.undo() }.disabled(!look.canUndo)
                 if let before = shell.customizer.before {
-                    Button("Discard") { look.goBack(to: before) }.disabled(before == look.look)
-                        .help("Back to how it was when you opened this")
+                    Button(say("Discard")) { look.goBack(to: before) }.disabled(before == look.look)
+                        .help(say("Back to how it was when you opened this"))
                 }
                 Spacer()
-                Button("Keep…") {
-                    if let name = shell.askThemeName("Keep this as a theme", shell.space.maker.name ?? "My theme", button: "Keep")
+                Button(say("Keep…")) {
+                    if let name = shell.askThemeName(
+                        say("Keep this as a theme"), shell.space.maker.name ?? say("My theme"), button: say("Keep"))
                     {
                         look.keep(as: name)
                     }
                 }
-                .disabled(look.isKept).help("Saves it under Themes in this profile")
+                .disabled(look.isKept).help(say("Saves it under Themes in this profile"))
             }
             .padding(.horizontal, Self.edge - 4).padding(.vertical, 12)
         }
@@ -195,14 +196,14 @@ private struct WholeThemeGrid: View {
     var body: some View {
         let look = shell.space.look
         ThemeGrid.Columns(width: CustomizeView.picture.width) {
-            PictureChoice(name: "Standard", isChosen: look.isOriginal, height: CustomizeView.picture.height) {
+            PictureChoice(name: say("Standard"), isChosen: look.isOriginal, height: CustomizeView.picture.height) {
                 look.goBackToOriginal()
             } picture: {
                 SlantedWindow().environment(\.palette, .selancar).environment(\.style, .standard)
             }
             ForEach(look.themes) { theme in
                 PictureChoice(
-                    name: busy == theme.id ? "Drawing…" : theme.name, isChosen: look.isWearing(theme),
+                    name: busy == theme.id ? say("Drawing…") : theme.name, isChosen: look.isWearing(theme),
                     height: CustomizeView.picture.height
                 ) {
                     busy = theme.id
@@ -215,7 +216,7 @@ private struct WholeThemeGrid: View {
                 }
             }
         }
-        .accessibilityElement(children: .contain).accessibilityLabel("Whole themes")
+        .accessibilityElement(children: .contain).accessibilityLabel(say("Whole themes"))
     }
 }
 
@@ -224,7 +225,7 @@ struct AppearancePicker: View {
     let look: LookSettings
 
     var body: some View {
-        ChoiceRow(name: "Light or dark", all: Appearance.allCases, chosen: look.appearance, title: { $0.rawValue.capitalized }) {
+        ChoiceRow(name: say("Light or dark"), all: Appearance.allCases, chosen: look.appearance, title: { $0.title }) {
             look.set($0)
         }
     }
@@ -273,15 +274,15 @@ private struct BackgroundChoice: View {
 
     var body: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), alignment: .leading, spacing: 8) {
-            choice("Glow", .glow) {
+            choice(say("Glow"), .glow) {
                 Ellipse().fill(Theme.glow).frame(width: 60, height: 22).blur(radius: 8)
             }
-            choice("Plain", .plain) { EmptyView() }
+            choice(say("Plain"), .plain) { EmptyView() }
             ForEach(DrawnBackground.allCases) { drawn in
                 choice(drawn.name, .drawn(drawn)) { DrawnPicture(kind: drawn) }
             }
             if tab.picture != nil {
-                choice("Picture", .picture) {
+                choice(say("Picture"), .picture) {
                     if let picture = look.picture(at: .newTab, Side(isDark: scheme == .dark))?.image {
                         Image(decorative: picture, scale: 1).resizable().scaledToFill()
                     } else {
@@ -347,8 +348,8 @@ private struct PartSwitches: View {
     var body: some View {
         let tab = look.look.newTab
         VStack(spacing: 10) {
-            row("Logo", tab.showsLogo) { isOn in look.change { $0.newTab.showsLogo = isOn } }
-            row("Sites", tab.showsSites) { isOn in look.change { $0.newTab.showsSites = isOn } }
+            row(say("Logo"), tab.showsLogo) { isOn in look.change { $0.newTab.showsLogo = isOn } }
+            row(say("Sites"), tab.showsSites) { isOn in look.change { $0.newTab.showsSites = isOn } }
         }
     }
 
@@ -370,12 +371,12 @@ private struct SiteChoice: View {
     private var tab: NewTabLook { look.look.newTab }
 
     var body: some View {
-        ChoiceRow(name: "Which sites", all: NewTabLook.Sites.allCases, chosen: tab.sites, title: \.title) { sites in
+        ChoiceRow(name: say("Which sites"), all: NewTabLook.Sites.allCases, chosen: tab.sites, title: \.title) { sites in
             look.change { $0.newTab.sites = sites }
         }
         switch tab.sites {
-        case .pinned: hint("The tabs you pinned.")
-        case .visited: hint("The sites you open most, from the history of this profile. It stays on this Mac.")
+        case .pinned: hint(say("The tabs you pinned."))
+        case .visited: hint(say("The sites you open most, from the history of this profile. It stays on this Mac."))
         case .chosen:
             VStack(spacing: 4) {
                 ForEach(Array(tab.chosen.enumerated()), id: \.element.id) { index, site in
@@ -384,13 +385,14 @@ private struct SiteChoice: View {
             }
             if tab.chosen.count < NewTabLook.mostSites {
                 HStack(spacing: 8) {
-                    PromptField("Address", text: $address, prompt: "Add an address").textFieldStyle(.plain).labelsHidden()
+                    PromptField(say("Address"), text: $address, prompt: say("Add an address")).textFieldStyle(.plain)
+                        .labelsHidden()
                         .words(13).foregroundStyle(Theme.ink).autocorrectionDisabled()
-                        .accessibilityLabel("Add an address").onSubmit(add)
-                    Button("Add", action: add).disabled(address.isEmpty)
+                        .accessibilityLabel(say("Add an address")).onSubmit(add)
+                    Button(say("Add"), action: add).disabled(address.isEmpty)
                 }
                 .padding(.leading, 10).padding(.trailing, 3).frame(height: 34).background { QuietField() }
-                if isRefused { hint("This is no address of a website, or it is there already.") }
+                if isRefused { hint(say("This is no address of a website, or it is there already.")) }
             }
         }
     }
@@ -423,12 +425,12 @@ private struct ChosenSite: View {
         HStack(spacing: 8) {
             Sign("line.3.horizontal").font(.system(size: 11)).foregroundStyle(Theme.symbol).accessibilityHidden(true)
             StartSiteIcon(shell: shell, url: site.url, name: site.name, size: 16).frame(width: 18)
-            TextField("Name", text: $name).textFieldStyle(.plain).labelsHidden().words(13).foregroundStyle(
+            TextField(say("Name"), text: $name).textFieldStyle(.plain).labelsHidden().words(13).foregroundStyle(
                 Theme.ink
             )
-            .accessibilityLabel("Name of \(site.name)")
+            .accessibilityLabel(say("Name of \(site.name)"))
             .onSubmit(rename)
-            IconButton(symbol: "minus.circle", label: "Remove \(site.name)", size: 24, iconSize: 12) {
+            IconButton(symbol: "minus.circle", label: say("Remove \(site.name)"), size: 24, iconSize: 12) {
                 look.change { $0.newTab.remove(site.id) }
             }
         }
@@ -446,9 +448,9 @@ private struct ChosenSite: View {
         .accessibilityAction(named: "Move up") { look.change { $0.newTab.move(site.id, to: index - 1) } }
         .accessibilityAction(named: "Move down") { look.change { $0.newTab.move(site.id, to: index + 1) } }
         .contextMenu {
-            Button("Move Up") { look.change { $0.newTab.move(site.id, to: index - 1) } }.disabled(index == 0)
-            Button("Move Down") { look.change { $0.newTab.move(site.id, to: index + 1) } }.disabled(index == count - 1)
-            Button("Remove") { look.change { $0.newTab.remove(site.id) } }
+            Button(say("Move Up")) { look.change { $0.newTab.move(site.id, to: index - 1) } }.disabled(index == 0)
+            Button(say("Move Down")) { look.change { $0.newTab.move(site.id, to: index + 1) } }.disabled(index == count - 1)
+            Button(say("Remove")) { look.change { $0.newTab.remove(site.id) } }
         }
         .onChange(of: site.name, initial: true) { name = site.name }
     }
@@ -462,9 +464,9 @@ private struct ChosenSite: View {
 extension NewTabLook.Sites {
     fileprivate var title: String {
         switch self {
-        case .pinned: "Pinned"
-        case .chosen: "My sites"
-        case .visited: "Most visited"
+        case .pinned: say("Pinned")
+        case .chosen: say("My sites")
+        case .visited: say("Most visited")
         }
     }
 }

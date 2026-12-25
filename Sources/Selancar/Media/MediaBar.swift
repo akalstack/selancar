@@ -48,7 +48,7 @@ final class MediaBarView: SeenView {
         for layer in [rail, fill] { self.layer?.addSublayer(layer) }
         watch = PointerWatch(self) { [unowned self] in if seek != nil { isPointedAt = $0 } }
         setAccessibilityRole(.slider)
-        setAccessibilityLabel("Position")
+        setAccessibilityLabel(say("Position"))
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -184,7 +184,7 @@ final class MediaBarView: SeenView {
     }
 
     override func accessibilityValue() -> Any? {
-        "\(MediaColor.time(position.seconds(at: Date()))) of \(MediaColor.time(position.length))"
+        say("\(MediaColor.time(position.seconds(at: Date()))) of \(MediaColor.time(position.length))")
     }
     override func accessibilityPerformIncrement() -> Bool { step(Self.step); return true }
     override func accessibilityPerformDecrement() -> Bool { step(-Self.step); return true }

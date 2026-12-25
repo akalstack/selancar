@@ -12,7 +12,7 @@ struct AISettingsView: View {
         Section {
             AISwitches(ai: shell.ai)
         } footer: {
-            Text("On means ready, not running. AI starts with the first question.").modifier(SettingsFooter())
+            Text(say("On means ready, not running. AI starts with the first question.")).modifier(SettingsFooter())
         }
         if shell.ai.isOn(.chat) { WritingSettings(look: shell.look) }
         if let center = shell.center {
@@ -33,22 +33,25 @@ private struct WritingSettings: View {
     var body: some View {
         Section {
             SettingPicker(
-                "While AI works, Return", selection: Binding(get: { look.sendsWhenDone }, set: { look.setSendsWhenDone($0) }),
+                say("While AI works, Return"),
+                selection: Binding(get: { look.sendsWhenDone }, set: { look.setSendsWhenDone($0) }),
                 isSideBySide: true
             ) {
-                Text("Sends now").tag(false)
-                Text("Sends when done").tag(true)
+                Text(say("Sends now")).tag(false)
+                Text(say("Sends when done")).tag(true)
             }
-            SwitchRow(title: "Return makes a new line", detail: "", isOn: look.returnMakesNewLine) {
+            SwitchRow(title: say("Return makes a new line"), detail: "", isOn: look.returnMakesNewLine) {
                 look.setReturnMakesNewLine($0)
             }
         } header: {
-            Text("Writing")
+            Text(say("Writing"))
         } footer: {
             Text(
                 look.returnMakesNewLine
-                    ? "In a chat, Command-Return sends, and Shift-Command-Return does the other of the two. In a new tab, Return still opens and asks."
-                    : "Command-Return does the other of the two. Shift-Return and Option-Return make a new line."
+                    ? say(
+                        "In a chat, Command-Return sends, and Shift-Command-Return does the other of the two. In a new tab, Return still opens and asks."
+                    )
+                    : say("Command-Return does the other of the two. Shift-Return and Option-Return make a new line.")
             )
             .modifier(SettingsFooter())
         }
@@ -66,10 +69,10 @@ private struct WhoAnswers: View {
             if let failure = center.failure { Text(failure).foregroundStyle(Theme.warning) }
         } header: {
             HStack {
-                Text("AI apps on this Mac")
+                Text(say("AI apps on this Mac"))
                 Spacer()
                 if center.looking.isEmpty {
-                    WordLink(title: "Look Again") { Task { await center.look() } }
+                    WordLink(title: say("Look Again")) { Task { await center.look() } }
                 } else {
                     ProgressView().controlSize(.small)
                 }
@@ -77,10 +80,12 @@ private struct WhoAnswers: View {
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
                 if !new.isEmpty {
-                    Text("New: \(new.map(\.title).formatted(.list(type: .and).locale(Locale(identifier: "en")))).")
+                    Text(say("New: \(say(all: new.map(\.title)))."))
                 }
                 Text(
-                    "Selancar uses the login and plan these apps already have, unless you give it a key. It never sees their passwords."
+                    say(
+                        "Selancar uses the login and plan these apps already have, unless you give it a key. It never sees their passwords."
+                    )
                 )
             }
             .modifier(SettingsFooter())
@@ -95,7 +100,7 @@ private struct WhoAnswers: View {
             ForEach(center.sources.filter { $0.provider == .other }) { source in
                 LabeledContent {
                     HStack(spacing: 10) {
-                        Button("Remove") { if let id = source.connection { Task { await center.removeAPI(id) } } }
+                        Button(say("Remove")) { if let id = source.connection { Task { await center.removeAPI(id) } } }
                         SwitchButton(title: source.name, isOn: !source.isOff) { isOn in
                             if let id = source.connection { Task { await center.setOn(isOn, api: id) } }
                         }
@@ -107,15 +112,15 @@ private struct WhoAnswers: View {
             }
             if showsOpenCode { OpenCodeRow(helper: center.shared.openCode) }
             LabeledContent {
-                Button("Add a Model…") { isAdding = true }
+                Button(say("Add a Model…")) { isAdding = true }
             } label: {
-                Text("Local model or API")
-                Text("Ollama, LM Studio, OpenAI, Anthropic and others").words(12).foregroundStyle(Theme.quiet)
+                Text(say("Local model or API"))
+                Text(say("Ollama, LM Studio, OpenAI, Anthropic and others")).words(12).foregroundStyle(Theme.quiet)
             }
         } header: {
-            Text("Added models")
+            Text(say("Added models"))
         } footer: {
-            Text("Keys are kept in the Mac's Keychain.").modifier(SettingsFooter())
+            Text(say("Keys are kept in the Mac's Keychain.")).modifier(SettingsFooter())
         }
         .sheet(isPresented: $isAdding) { AddModel(center: center) { isAdding = false }.asSheet() }
     }
@@ -128,9 +133,9 @@ private struct WhoAnswers: View {
     }
 
     private func details(_ source: AISource) -> String {
-        if source.isOff { return "Off" }
-        let models = source.models.count == 1 ? source.models[0].name : "\(source.models.count) models"
-        return [models, source.place, source.models.allSatisfy(\.canAct) ? nil : "some only read"].compactMap { $0 }
+        if source.isOff { return say("Off") }
+        let models = source.models.count == 1 ? source.models[0].name : say("\(source.models.count) models")
+        return [models, source.place, source.models.allSatisfy(\.canAct) ? nil : say("some only read")].compactMap { $0 }
             .joined(separator: ", ")
     }
 }
@@ -144,7 +149,7 @@ private struct Permissions: View {
         let sites = center.rules?.alwaysAllowedSites ?? []
         Section {
             SettingPicker(
-                "What it may do in new chats",
+                say("What it may do in new chats"),
                 selection: Binding(
                     get: { Permission(center.settings?.defaultMode ?? .auto) },
                     set: { choice in if let mode = choice.mode { center.changeSettings { $0.defaultMode = mode } } })
@@ -154,35 +159,37 @@ private struct Permissions: View {
             }
             // Like a site, it is only ever allowed on a card.
             if center.rules?.historyAllowed == true {
-                SettingRow("Search my history") {
-                    Button("Remove") { center.changeRules { $0.historyAllowed = false } }
-                        .accessibilityLabel("Stop AI from searching my history")
+                SettingRow(say("Search my history")) {
+                    Button(say("Remove")) { center.changeRules { $0.historyAllowed = false } }
+                        .accessibilityLabel(say("Stop AI from searching my history"))
                 }
             }
             ForEach(sites, id: \.self) { site in
                 SettingRow(site) {
-                    Button("Remove") { center.changeRules { $0.alwaysAllowedSites.removeAll { $0 == site } } }
-                        .accessibilityLabel("Remove \(site)")
+                    Button(say("Remove")) { center.changeRules { $0.alwaysAllowedSites.removeAll { $0 == site } } }
+                        .accessibilityLabel(say("Remove \(site)"))
                 }
             }
-            if sites.isEmpty { Text("No site is always allowed").foregroundStyle(Theme.quiet) }
+            if sites.isEmpty { Text(say("No site is always allowed")).foregroundStyle(Theme.quiet) }
         } header: {
-            Text("What AI may do without asking")
+            Text(say("What AI may do without asking"))
         } footer: {
             Text(
-                "Sites come here when you choose “Always on this site”, and your history once you allow it. Buying, sending and deleting still ask."
+                say(
+                    "Sites come here when you choose “Always on this site”, and your history once you allow it. Buying, sending and deleting still ask."
+                )
             )
             .modifier(SettingsFooter())
         }
         Section {
-            SettingRow("Chats on this Mac") {
-                Button("Delete All…", role: .destructive) { isDeleting = true }
+            SettingRow(say("Chats on this Mac")) {
+                Button(say("Delete All…"), role: .destructive) { isDeleting = true }
             }
         }
-        .confirmationDialog("Delete all chats?", isPresented: $isDeleting) {
-            Button("Delete All Chats", role: .destructive) { shell.chats?.deleteAll() }
+        .confirmationDialog(say("Delete all chats?"), isPresented: $isDeleting) {
+            Button(say("Delete All Chats"), role: .destructive) { shell.chats?.deleteAll() }
         } message: {
-            Text("This cannot be undone.")
+            Text(say("This cannot be undone."))
         }
     }
 }
@@ -207,24 +214,24 @@ private struct AddModel: View {
     ]
 
     var body: some View {
-        SheetForm(title: "Add a model", width: 460, height: 500) {
+        SheetForm(title: say("Add a model"), width: 460, height: 500) {
             Section {
                 ForEach(local, id: \.address) { app in
                     LabeledContent {
-                        Button("Use") { fill(app.name, app.address, tests: true) }
+                        Button(say("Use")) { fill(app.name, app.address, tests: true) }
                     } label: {
                         Text(app.name)
-                        Text("Running on this Mac").words(12).foregroundStyle(Theme.quiet)
+                        Text(say("Running on this Mac")).words(12).foregroundStyle(Theme.quiet)
                     }
                 }
-                SettingRow("Online service") {
+                SettingRow(say("Online service")) {
                     Menu {
                         ForEach(Self.known, id: \.0) { service in
                             Button(service.0) { fill(service.0, service.1, tests: false) }
                         }
                     } label: {
                         HStack(spacing: 8) {
-                            Text("Choose")
+                            Text(say("Choose"))
                             Sign("chevron.up.chevron.down").font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(Theme.symbol).accessibilityHidden(true)
                         }
@@ -233,22 +240,22 @@ private struct AddModel: View {
                 }
             }
             Section {
-                SettingField("Name", text: $name, prompt: "My model")
-                SettingField("Address", text: $address, prompt: "http://127.0.0.1:11434")
-                SettingField("Key", text: $key, prompt: "Only if it needs one", isSecret: true)
+                SettingField(say("Name"), text: $name, prompt: say("My model"))
+                SettingField(say("Address"), text: $address, prompt: "http://127.0.0.1:11434")
+                SettingField(say("Key"), text: $key, prompt: say("Only if it needs one"), isSecret: true)
             } footer: {
                 Text(destination).modifier(SettingsFooter())
             }
             Section { result }
         } buttons: {
             Spacer()
-            Button("Cancel", role: .cancel) {
+            Button(say("Cancel"), role: .cancel) {
                 work?.cancel(); close()
             }.keyboardShortcut(.cancelAction)
             if report?.problem == nil, report != nil {
-                Button("Add", action: add).buttonStyle(.main).keyboardShortcut(.defaultAction)
+                Button(say("Add"), action: add).buttonStyle(.main).keyboardShortcut(.defaultAction)
             } else {
-                Button("Test", action: test).buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
+                Button(say("Test"), action: test).buttonStyle(.main).keyboardShortcut(.defaultAction).disabled(
                     address.isEmpty || isBusy)
             }
         }
@@ -261,30 +268,31 @@ private struct AddModel: View {
 
     /// Said before anything is sent.
     private var destination: String {
-        guard !address.isEmpty else { return "Your questions and what AI reads go to this address." }
-        return "Your questions and what AI reads go to: \(AICore.place(of: address))."
+        guard !address.isEmpty else { return say("Your questions and what AI reads go to this address.") }
+        return say("Your questions and what AI reads go to: \(AICore.place(of: address)).")
     }
 
     @ViewBuilder private var result: some View {
         if isBusy {
             HStack(spacing: 10) {
                 ProgressView().controlSize(.small)
-                Text("Trying it…").foregroundStyle(Theme.quiet)
+                Text(say("Trying it…")).foregroundStyle(Theme.quiet)
             }
         } else if let problem {
             Label(problem, sign: "exclamationmark.triangle").foregroundStyle(Theme.warning)
         } else if let report {
-            check("It answers", true)
-            check(report.models.count == 1 ? "1 model" : "\(report.models.count) models", true)
+            check(say("It answers"), true)
+            check(say(report.models.count, "1 model", "\(report.models.count) models"), true)
             if let model = report.model {
                 check(
-                    model.canAct == false ? "\(model.id) can only read and chat" : "\(model.id) can use pages",
+                    model.canAct == false ? say("\(model.id) can only read and chat") : say("\(model.id) can use pages"),
                     model.canAct != false)
                 check(
-                    model.readsPictures == true ? "It reads pictures" : "It does not read pictures", model.readsPictures == true)
+                    model.readsPictures == true ? say("It reads pictures") : say("It does not read pictures"),
+                    model.readsPictures == true)
             }
         } else {
-            Text("Test checks the connection, finds the models and tries a small action.").foregroundStyle(Theme.quiet)
+            Text(say("Test checks the connection, finds the models and tries a small action.")).foregroundStyle(Theme.quiet)
         }
     }
 

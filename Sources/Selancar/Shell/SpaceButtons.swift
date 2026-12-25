@@ -14,7 +14,7 @@ struct SpaceBadge: View {
         let space = shell.space
         Menu {
             if space.isPrivate {
-                Text("Private window. It is forgotten when it closes.")
+                Text(say("Private window. It is forgotten when it closes."))
                 Divider()
             }
             let all = shell.windows?.profiles.all ?? []
@@ -22,17 +22,17 @@ struct SpaceBadge: View {
                 let isHere = !space.isPrivate && profile.id == space.profile.id
                 Toggle(
                     !isHere && shell.windows?.needsAnswer(profile.id) == true
-                        ? "\(profile.displayName), a task needs you" : profile.displayName,
+                        ? say("\(profile.displayName), a task needs you") : profile.displayName,
                     isOn: Binding(get: { isHere }, set: { _ in shell.windows?.show(profile.id, from: .pointer) })
                 )
             }
             Divider()
-            Menu("Open in New Window") {
+            Menu(say("Open in New Window")) {
                 ForEach(all.filter { space.isPrivate || $0.id != space.profile.id }) { profile in
                     Button(profile.displayName) { shell.windows?.openApart(profile.id) }
                 }
             }
-            Button("Profiles…") { shell.openSettings(.profiles) }
+            Button(say("Profiles…")) { shell.openSettings(.profiles) }
         } label: {
             mark.overlay(alignment: .topTrailing) {
                 // As on the AI button: something waits, but in another profile.
@@ -49,9 +49,9 @@ struct SpaceBadge: View {
         .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
         .fixedSize()
         .onHover { isHovering = $0 }
-        .hoverLabel(space.isPrivate ? "Private window" : space.profile.displayName)
-        .accessibilityLabel(space.isPrivate ? "Private window" : "Profile: \(space.profile.displayName)")
-        .accessibilityValue(waits ? "A task in another profile needs you" : "")
+        .hoverLabel(space.isPrivate ? say("Private window") : space.profile.displayName)
+        .accessibilityLabel(space.isPrivate ? say("Private window") : say("Profile: \(space.profile.displayName)"))
+        .accessibilityValue(waits ? say("A task in another profile needs you") : "")
     }
 
     /// A private window knows nothing of what goes on elsewhere.
@@ -70,7 +70,7 @@ struct SpaceBadge: View {
         if shell.space.isPrivate {
             HStack(spacing: 6) {
                 Sign("eyeglasses").font(.system(size: 13, weight: .medium))
-                Text("Private").words(12.5, .medium).lineLimit(1)
+                Text(say("Private")).words(12.5, .medium).lineLimit(1)
             }
             .foregroundStyle(Theme.accent).padding(.horizontal, 9).frame(height: 24)
             .background(Capsule().fill(Theme.accent.opacity(0.16)))
@@ -87,9 +87,9 @@ struct ProfileMenu: View {
 
     var body: some View {
         if let windows = shell.windows, windows.hasSeveralProfiles, !shell.space.isPrivate, !urls.isEmpty {
-            Menu("Open in Profile") {
+            Menu(say("Open in Profile")) {
                 ForEach(windows.otherProfiles(than: shell.space)) { profile in
-                    Button("Open in \(profile.displayName)") {
+                    Button(say("Open in \(profile.displayName)")) {
                         for url in urls { windows.open(url, in: profile.id, from: shell) }
                     }
                 }
@@ -97,7 +97,7 @@ struct ProfileMenu: View {
                     Divider()
                     ForEach(windows.profiles.all) { profile in
                         Toggle(
-                            "Always Open \(site) in \(profile.displayName)",
+                            say("Always Open \(site) in \(profile.displayName)"),
                             isOn: Binding(
                                 get: { windows.profiles.sites[site] == profile.id },
                                 set: { windows.setHome(of: site, $0 ? profile.id : nil) }))
@@ -132,7 +132,7 @@ struct DownloadButton: View {
         let list = shell.space.downloads.list
         let isRunning = !list.running.isEmpty
         let isAsking = !list.held.isEmpty
-        IconButton(symbol: isAsking ? "exclamationmark" : "arrow.down", label: "Downloads", iconSize: isRunning ? 10 : 13) {
+        IconButton(symbol: isAsking ? "exclamationmark" : "arrow.down", label: say("Downloads"), iconSize: isRunning ? 10 : 13) {
             shell.showLibrary(.downloads)
         }
         .overlay {
@@ -147,7 +147,7 @@ struct DownloadButton: View {
         }
         .accessibilityValue(
             isAsking
-                ? "A file waits for your answer"
-                : isRunning ? list.progress.map { "\(Int($0 * 100)) percent" } ?? "Downloading" : "")
+                ? say("A file waits for your answer")
+                : isRunning ? list.progress.map { say("\(Int($0 * 100)) percent") } ?? say("Downloading") : "")
     }
 }

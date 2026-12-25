@@ -33,7 +33,7 @@ struct ComposedCardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .onChange(of: card.changes) { changedAt = CACurrentMediaTime() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Card from \(card.maker ?? "AI"): \(card.title)")
+        .accessibilityLabel(say("Card from \(card.maker ?? "AI"): \(card.title)"))
     }
 
     private var line: some View {
@@ -48,18 +48,19 @@ struct ComposedCardView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(PressStyle(scale: 0.99)).help("Show the card")
-        .accessibilityLabel("\(card.title). You answered \(card.said ?? "")").accessibilityValue(showsAll ? "Open" : "Folded")
+        .buttonStyle(PressStyle(scale: 0.99)).help(say("Show the card"))
+        .accessibilityLabel(say("\(card.title). You answered \(card.said ?? "")")).accessibilityValue(
+            showsAll ? say("Open") : say("Folded"))
     }
 
     private var surface: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let maker = card.maker {
-                Text("From \(maker)").words(12, .medium).foregroundStyle(Theme.quiet).lineLimit(1)
+                Text(say("From \(maker)")).words(12, .medium).foregroundStyle(Theme.quiet).lineLimit(1)
             }
             if !card.parts.isEmpty { part(0) }
             Copying(copy: actions.copy) { isCopied, press in
-                ChoiceButton(title: "Copy", isMain: false, isCopied: isCopied, action: press)
+                ChoiceButton(title: say("Copy"), isMain: false, isCopied: isCopied, action: press)
             }
         }
         .padding(14)
@@ -105,7 +106,7 @@ struct ComposedCardView: View {
             // Never the filled one: that belongs to what Selancar asks.
             AnyView(
                 ChoiceButton(title: label, isMain: false) { press(index) }.disabled(isDone)
-                    .accessibilityHint("Answers \(card.maker == nil ? "AI" : "AI about this")"))
+                    .accessibilityHint(card.maker == nil ? say("Answers AI") : say("Answers AI about this")))
         case .link(let text, let url): AnyView(link(text, url))
         case .nothing: AnyView(EmptyView())
         }
@@ -167,7 +168,7 @@ struct ComposedCardView: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help(url.absoluteString).accessibilityLabel("\(text), opens \(url.siteName)")
+        .buttonStyle(.plain).help(url.absoluteString).accessibilityLabel(say("\(text), opens \(url.siteName)"))
         .accessibilityAddTraits(.isLink)
     }
 
@@ -243,7 +244,7 @@ struct ComposedCardView: View {
                     )
                     .labelsHidden().accessibilityLabel(label)
                 } else {
-                    ChoiceButton(title: hasDate ? "Choose a Day" : "Choose a Time", isMain: false) {
+                    ChoiceButton(title: hasDate ? say("Choose a Day") : say("Choose a Time"), isMain: false) {
                         entered[key] = [CardDate.text(.now, hasDate: hasDate, hasTime: hasTime)]
                     }
                 }
@@ -271,7 +272,7 @@ private struct CardPicture: View {
                 }
             }
             .frame(maxWidth: 360).frame(height: 160).clipShape(Rounded(10))
-            .accessibilityElement().accessibilityLabel(about.isEmpty ? "Picture" : about).accessibilityAddTraits(.isImage)
+            .accessibilityElement().accessibilityLabel(about.isEmpty ? say("Picture") : about).accessibilityAddTraits(.isImage)
             .task(id: url) {
                 picture = await load(url)
                 isMissing = picture == nil && !Task.isCancelled && !about.isEmpty

@@ -33,7 +33,7 @@ final class CheckPanel: SurfaceView {
         for view in [lens, edge, top, bottom] { addSubview(view) }
         setAccessibilityElement(false)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Test of a site")
+        setAccessibilityLabel(say("Test of a site"))
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -66,7 +66,7 @@ final class CheckPanel: SurfaceView {
         }
         if let pageView { window?.makeFirstResponder(pageView) }
         if let words = checks.open?.words {
-            shell.announce("\(words.site) wants to know that a person is there. \(checks.count ?? "")")
+            shell.announce(say("\(words.site) wants to know that a person is there") + ". " + (checks.count ?? ""))
         }
     }
 
@@ -187,13 +187,15 @@ private struct CheckHead: View {
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(checks.open?.words.site ?? "The site") wants to know that a person is there").words(13, .semibold)
-                    .foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
+                Text(say("\(checks.open?.words.site ?? say("The site")) wants to know that a person is there")).words(
+                    13, .semibold
+                )
+                .foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.middle)
                 Text(detail).words(12).foregroundStyle(Theme.quiet).lineLimit(1)
             }
             Spacer(minLength: 8)
             if let count = checks.count { Text(count).words(12, .medium).foregroundStyle(Theme.quiet).monospacedDigit() }
-            IconButton(symbol: "xmark", label: "Later") { checks.close() }
+            IconButton(symbol: "xmark", label: say("Later")) { checks.close() }
         }
         .padding(.leading, 16).padding(.trailing, 10).frame(maxHeight: .infinity)
         .accessibilityElement(children: .contain)
@@ -202,7 +204,8 @@ private struct CheckHead: View {
     private var detail: String {
         guard let words = checks.open?.words else { return "" }
         return words.times >= 3
-            ? "It asks again and again. It may help to go on later." : "\(words.maker) checks it. AI sees nothing of this."
+            ? say("It asks again and again. It may help to go on later.")
+            : say("\(words.maker) checks it. AI sees nothing of this.")
     }
 }
 
@@ -211,10 +214,10 @@ private struct CheckFoot: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ChoiceButton(title: "Open Page", isMain: false) { checks.openPage() }
-            ChoiceButton(title: "Skip This Site", isMain: false) { checks.skip() }
+            ChoiceButton(title: say("Open Page"), isMain: false) { checks.openPage() }
+            ChoiceButton(title: say("Skip This Site"), isMain: false) { checks.skip() }
             Spacer(minLength: 0)
-            ChoiceButton(title: "Stop", isMain: false) { checks.stop() }
+            ChoiceButton(title: say("Stop"), isMain: false) { checks.stop() }
         }
         .padding(.horizontal, 12).frame(maxHeight: .infinity)
     }

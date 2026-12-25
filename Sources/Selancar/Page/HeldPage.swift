@@ -161,13 +161,13 @@ final class PageHolder {
             guard !ids.isEmpty, !ids.contains(target) else { return nil }
             held = ids
             layout = store.tabs.splitting(ids, edge, of: target)
-            if layout == nil { say(ShellModel.tooMany) }
+            if layout == nil { tell(ShellModel.tooMany) }
         case (.link, .beside(let target, let edge)):
             held = [Self.linkTab]
             var next = store.tabs.split(of: target) ?? SplitLayout([target])
             let fits = next.insert(Self.linkTab, edge, of: target)
             layout = fits ? next : nil
-            if !fits { say(ShellModel.tooMany) }
+            if !fits { tell(ShellModel.tooMany) }
         case (.pane(let id), .beside(let target, let edge)):
             held = [id]
             guard target != id, var next = store.tabs.split(of: id) else { return nil }
@@ -182,7 +182,7 @@ final class PageHolder {
         }
         guard let layout else { return nil }
         guard layout.fits(in: area.size) else {
-            say(ShellModel.tooNarrow(layout.panes.count))
+            tell(ShellModel.tooNarrow(layout.panes.count))
             return nil
         }
         let fitted = layout.fitted(in: area.size)
@@ -192,7 +192,7 @@ final class PageHolder {
     }
 
     /// Once for each time something is held.
-    private func say(_ text: String) {
+    private func tell(_ text: String) {
         guard !didSay else { return }
         didSay = true
         shell.notify(Notice(text: text))

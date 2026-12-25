@@ -46,19 +46,19 @@ enum Attachments {
         var draft = Draft(name: url.lastPathComponent, content: .file(url), size: size, mime: mime)
         let isKnown = mime.hasPrefix("text/") || mime.hasPrefix("image/") || mime == "application/pdf"
         if values.isDirectory == true {
-            draft.problem = "Folders cannot be added"
+            draft.problem = say("Folders cannot be added")
         } else if size > limit {
-            draft.problem = "Too large. The limit is 20 MB"
+            draft.problem = say("Too large. The limit is 20 MB")
         } else if !isKnown {
             // Code often has an ending the Mac does not know.
             let isText = (try? FileHandle(forReadingFrom: url).read(upToCount: 4096)).map { !$0.contains(0) } ?? false
-            if isText { draft.mime = "text/plain" } else { draft.problem = "AI cannot read this kind of file yet" }
+            if isText { draft.mime = "text/plain" } else { draft.problem = say("AI cannot read this kind of file yet") }
         }
         return draft
     }
 
     static func draft(ofText text: String) -> Draft {
-        let first = text.split(whereSeparator: \.isNewline).first.map { String($0.prefix(32)) } ?? "Text"
+        let first = text.split(whereSeparator: \.isNewline).first.map { String($0.prefix(32)) } ?? say("Text")
         return Draft(name: first, content: .text(text), size: text.utf8.count, mime: "text/plain")
     }
 
@@ -82,9 +82,9 @@ enum Attachments {
             for file in files.prefix(20) { if let draft = await draft(of: file) { drafts.append(draft) } }
             return drafts
         }
-        if let png = pasteboard.data(forType: .png) { return [draft(ofPicture: png, name: "Picture.png")] }
+        if let png = pasteboard.data(forType: .png) { return [draft(ofPicture: png, name: say("Picture.png"))] }
         if let tiff = pasteboard.data(forType: .tiff), let png = await png(from: tiff) {
-            return [draft(ofPicture: png, name: "Picture.png")]
+            return [draft(ofPicture: png, name: say("Picture.png"))]
         }
         return []
     }

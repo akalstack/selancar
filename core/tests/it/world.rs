@@ -88,6 +88,7 @@ impl World {
     }
 
     pub async fn with_open_code(style: ApiStyle) -> Self {
+        crate::in_its_language();
         let folder = tempfile::tempdir().unwrap();
         let (browser, person, keys) = (Arc::new(Pretend::default()), Arc::new(Person::default()), Arc::new(Keys::default()));
         let engine = open_engine(folder.path(), browser.clone(), person.clone(), keys.clone()).await;
@@ -162,4 +163,9 @@ pub async fn eventually(what: &str, is_true: impl AsyncFn() -> bool) {
         assert!(start.elapsed().as_secs() < 30, "it never came: {what}");
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
+}
+
+/// A question about a site, in the language these tests run in.
+pub fn said_on(english: &str, site: &str) -> String {
+    selancar_ai::language::words(english, None, |words| words.replace("{site}", site))
 }

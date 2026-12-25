@@ -71,7 +71,7 @@ final class ChromiumPage: ReaderPage {
     }
 
     func couldNotOpen() {
-        state.failure = .couldNotLoad(state.url, reason: "The data of this profile could not be opened.")
+        state.failure = .couldNotLoad(state.url, reason: say("The data of this profile could not be opened."))
         delegate?.pageDidChange(self)
     }
 

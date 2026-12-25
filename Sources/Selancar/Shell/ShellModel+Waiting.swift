@@ -24,7 +24,7 @@ extension ShellModel {
             // It went out in the meantime. The words are not lost.
             guard let input else { return }
             input.text = [input.text, words].filter { !$0.isEmpty }.joined(separator: "\n\n")
-            self?.notify(Notice(text: "That message was sent already. Your change is in the input"))
+            self?.notify(Notice(text: say("That message was sent already. Your change is in the input")))
         }
     }
 
@@ -36,7 +36,8 @@ extension ShellModel {
         core.deleteWaiting(ids, of: chat.id) { [weak self] undo in
             self?.notify(
                 Notice(
-                    text: ids.count == 1 ? "Message deleted" : "\(ids.count) messages deleted", action: ("Undo", { undo(place) }))
+                    text: say(ids.count, "Message deleted", "\(ids.count) messages deleted"),
+                    action: (say("Undo"), { undo(place) }))
             )
         }
     }
@@ -45,7 +46,7 @@ extension ShellModel {
         guard let (chat, core) = waitingChat else { return }
         chat.moveWaiting(id, to: place)
         core.changeWaiting(chat.id) { try await $0.moveWaiting(chat: $1, message: id, to: UInt32(max(place, 0))) }
-        announce("Now \(place + 1) of \(chat.waiting.messages.count)")
+        announce(say("Now \(place + 1) of \(chat.waiting.messages.count)"))
     }
 
     func sendWaitingNow(_ id: String) {

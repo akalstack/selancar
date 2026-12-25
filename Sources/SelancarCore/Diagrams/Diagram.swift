@@ -65,7 +65,7 @@ public struct DiagramGraph: Equatable, Sendable {
     }
 
     /// What it is called for somebody who cannot see it.
-    public var kind = "Diagram"
+    public var kind = say("Diagram")
     public var direction = Direction.down
     public var nodes: [Node] = []
     public var edges: [Edge] = []
@@ -118,15 +118,19 @@ public struct DiagramTree: Equatable, Sendable {
 extension Diagram {
     /// What VoiceOver says first.
     public var summary: String {
-        let about = title.map { ": \($0)" } ?? ""
+        // The kind, then its title: "Flow: Checkout, 7 parts".
+        func named(_ kind: String) -> String { title.map { "\(kind): \($0)" } ?? kind }
         switch content {
         case .graph(let graph):
             let count = graph.nodes.count { $0.look != .begin && $0.look != .end }
-            return "\(graph.kind)\(about), \(count) \(count == 1 ? "part" : "parts")"
+            let name = named(graph.kind)
+            return say(count, "\(name), 1 part", "\(name), \(count) parts")
         case .sequence(let sequence):
-            return "Who talks to whom\(about), between \(sequence.people.map(\.label.oneLine).formatted(.list(type: .and)))"
-        case .timeline(let timeline): return "Timeline\(about), \(timeline.moments.count) moments"
-        case .tree(let tree): return "Mind map\(about.isEmpty ? ": \(tree.branches.first?.label.oneLine ?? "")" : about)"
+            return say("\(named(say("Who talks to whom"))), between \(say(all: sequence.people.map(\.label.oneLine)))")
+        case .timeline(let timeline):
+            let name = named(say("Timeline")), count = timeline.moments.count
+            return say(count, "\(name), 1 moment", "\(name), \(count) moments")
+        case .tree(let tree): return "\(say("Mind map")): \(title ?? tree.branches.first?.label.oneLine ?? "")"
         }
     }
 
@@ -139,23 +143,25 @@ extension Diagram {
                 if node.look == .end { return nil }
                 let ways = graph.edges.filter { $0.from == index && $0.line != .hidden }.map { edge in
                     let next = graph.nodes[edge.to]
-                    let name = next.look == .end ? "the end" : next.label.oneLine
+                    let name = next.look == .end ? say("the end") : next.label.oneLine
                     return edge.label.isEmpty ? name : "\(name) (\(edge.label.oneLine))"
                 }
                 let name =
-                    node.look == .begin ? "The start" : ([node.label.oneLine] + node.rows.flatMap(\.self)).joined(separator: ", ")
-                let place = node.group.map { ", in \(graph.groups[$0].title.oneLine)" } ?? ""
-                return name + place + (ways.isEmpty ? "" : ", to " + ways.joined(separator: " and "))
+                    node.look == .begin
+                    ? say("The start") : ([node.label.oneLine] + node.rows.flatMap(\.self)).joined(separator: ", ")
+                let placed = node.group.map { say("\(name), in \(graph.groups[$0].title.oneLine)") } ?? name
+                return ways.isEmpty ? placed : say("\(placed), to \(say(all: ways))")
             }
         case .sequence(let sequence):
             func name(_ index: Int) -> String { sequence.people[index].label.oneLine }
             return sequence.steps.compactMap { step in
                 switch step {
                 case .message(let from, let to, let text, _, _):
-                    return "\(name(from)) to \(from == to ? "itself" : name(to)): \(text.oneLine)"
-                case .note(_, _, _, let text): return "Note: \(text.oneLine)"
+                    return from == to
+                        ? say("\(name(from)) to itself: \(text.oneLine)") : say("\(name(from)) to \(name(to)): \(text.oneLine)")
+                case .note(_, _, _, let text): return say("Note: \(text.oneLine)")
                 case .begin(let kind, let text): return text.isEmpty ? kind : "\(kind): \(text.oneLine)"
-                case .otherwise(let text): return text.isEmpty ? "Otherwise" : "Otherwise: \(text.oneLine)"
+                case .otherwise(let text): return text.isEmpty ? say("Otherwise") : say("Otherwise: \(text.oneLine)")
                 case .end: return nil
                 }
             }

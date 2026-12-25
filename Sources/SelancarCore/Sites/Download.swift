@@ -31,9 +31,9 @@ public struct Download: Identifiable, Equatable, Sendable, Codable {
         /// What the person reads before they decide.
         public var warning: String {
             switch self {
-            case .unusual: "A file of this kind can change your Mac. Keep it only if you trust the site."
-            case .insecure: "It came without encryption, so somebody could have changed it on the way."
-            case .harmful: "This file is known to be dangerous."
+            case .unusual: say("A file of this kind can change your Mac. Keep it only if you trust the site.")
+            case .insecure: say("It came without encryption, so somebody could have changed it on the way.")
+            case .harmful: say("This file is known to be dangerous.")
             }
         }
     }
@@ -58,15 +58,15 @@ public struct Download: Identifiable, Equatable, Sendable, Codable {
     public var detail: String {
         let site = source?.siteName
         switch state {
-        case .running where danger != nil: return "Waiting for your answer"
+        case .running where danger != nil: return say("Waiting for your answer")
         case .running:
             let received = received.formatted(.byteCount(style: .file))
-            let amount = total.map { "\(received) of \($0.formatted(.byteCount(style: .file)))" } ?? received
-            return isPaused ? "Paused, \(amount)" : amount
+            let amount = total.map { say("\(received) of \($0.formatted(.byteCount(style: .file)))") } ?? received
+            return isPaused ? say("Paused, \(amount)") : amount
         case .done:
             return [received > 0 ? received.formatted(.byteCount(style: .file)) : nil, site].compactMap { $0 }.joined(
                 separator: ", ")
-        case .cancelled: return "Stopped"
+        case .cancelled: return say("Stopped")
         case .failed(let reason): return reason
         }
     }
@@ -107,7 +107,7 @@ public struct Downloads: Equatable, Sendable, Codable {
 
     /// After a restart nothing is running any more.
     public mutating func endAll() {
-        for index in all.indices where all[index].isRunning { all[index].state = .failed("Stopped when Selancar closed") }
+        for index in all.indices where all[index].isRunning { all[index].state = .failed(say("Stopped when Selancar closed")) }
     }
 
     // MARK: Names
@@ -126,7 +126,7 @@ public struct Downloads: Equatable, Sendable, Codable {
             guard !stem.isEmpty, ending.utf8.count < 20 else { name.removeLast(); continue }
             name = String(stem.dropLast()) + (ending.isEmpty ? "" : "." + ending)
         }
-        return name.isEmpty ? "Download" : name
+        return name.isEmpty ? say("Download") : name
     }
 
     /// They turn text around, so "exe.jpg" can be made of "gpj.exe".

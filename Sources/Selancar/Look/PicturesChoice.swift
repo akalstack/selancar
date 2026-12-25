@@ -13,17 +13,17 @@ struct PicturesChoice: View {
     private var side: Side { Side(isDark: scheme == .dark) }
 
     var body: some View {
-        ChoiceRow(name: "Place", all: PicturePlace.allCases, chosen: place, title: \.name) { place = $0 }
+        ChoiceRow(name: say("Place"), all: PicturePlace.allCases, chosen: place, title: \.name) { place = $0 }
         let picture = look.look.picture(at: place)
         if let picture {
             if let image = look.picture(at: place, side)?.image {
                 PicturePlacer(look: look, place: place, side: side, image: image, placed: picture[side])
                 if max(image.width, image.height) < OwnPictures.small {
-                    note("This picture is small, so it looks soft in a large window.")
+                    note(say("This picture is small, so it looks soft in a large window."))
                 }
             }
             SliderLine(
-                name: "Strength", value: picture.strength, range: ThemePicture.strengths
+                name: say("Strength"), value: picture.strength, range: ThemePicture.strengths
             ) { value in
                 look.change("strength") {
                     var picture = picture
@@ -31,15 +31,16 @@ struct PicturesChoice: View {
                     $0.setPicture(picture, at: place)
                 }
             }
-            if !look.isPictured(place) { note("Your Mac asks for calm surfaces, so this picture isn't shown.") }
+            if !look.isPictured(place) { note(say("Your Mac asks for calm surfaces, so this picture isn't shown.")) }
             if place == .newTab, !look.pictureColors.isEmpty { colors }
         } else if place == .chat {
-            note("Seen until the first message. Long text always has plain ground.")
+            note(say("Seen until the first message. Long text always has plain ground."))
         } else if place == .bar {
-            note("Seen with tabs on top.")
+            note(say("Seen with tabs on top."))
         }
         PictureButton(
-            title: customizer.isReading ? "Reading the picture…" : picture == nil ? "Your picture…" : "Another picture…",
+            title: customizer.isReading
+                ? say("Reading the picture…") : picture == nil ? say("Your picture…") : say("Another picture…"),
             isBusy: customizer.isReading
         ) {
             customizer.use($0, in: look, at: place, isForDark: false)
@@ -47,11 +48,11 @@ struct PicturesChoice: View {
         if let picture {
             HStack {
                 if picture.dark == nil {
-                    Button("Another for Dark…") {
+                    Button(say("Another for Dark…")) {
                         if let file = PictureButton.choose() { customizer.use(file, in: look, at: place, isForDark: true) }
                     }
                 } else {
-                    Button("Same in Dark") {
+                    Button(say("Same in Dark")) {
                         look.change {
                             var picture = picture
                             picture.dark = nil
@@ -60,7 +61,7 @@ struct PicturesChoice: View {
                     }
                 }
                 Spacer()
-                Button("Remove") { look.change { $0.setPicture(nil, at: place) } }
+                Button(say("Remove")) { look.change { $0.setPicture(nil, at: place) } }
             }
             .disabled(customizer.isReading)
         }
@@ -75,7 +76,7 @@ struct PicturesChoice: View {
 
     private var colors: some View {
         HStack(spacing: 8) {
-            Text("Theme from it").words(13).foregroundStyle(Theme.ink)
+            Text(say("Theme from it")).words(13).foregroundStyle(Theme.ink)
             Spacer(minLength: 4)
             ForEach(Array(look.pictureColors.enumerated()), id: \.offset) { index, color in
                 let isChosen = look.look.colors == .own(Blend(color))
@@ -87,7 +88,7 @@ struct PicturesChoice: View {
                         .padding(3).overlay { if isChosen { Circle().strokeBorder(Theme.accent, lineWidth: 2) } }
                 }
                 .buttonStyle(PressStyle(scale: 0.94))
-                .accessibilityLabel("Color \(index + 1) of the picture")
+                .accessibilityLabel(say("Color \(index + 1) of the picture"))
                 .accessibilityAddTraits(isChosen ? .isSelected : [])
             }
         }
@@ -105,20 +106,21 @@ struct FigureChoice: View {
                 Image(decorative: image, scale: 1).resizable().scaledToFit().frame(maxWidth: .infinity).frame(height: 90)
                     .background { QuietField() }
             }
-            SliderLine(name: "Size", value: figure.size, range: ThemeFigure.sizes) { value in
+            SliderLine(name: say("Size"), value: figure.size, range: ThemeFigure.sizes) { value in
                 look.change("figure") { $0.figure?.setSize(value) }
             }
-            line("In the sidebar", figure.isInSidebar) { isOn in look.change { $0.figure?.isInSidebar = isOn } }
-            line("On a new tab", figure.isOnNewTab) { isOn in look.change { $0.figure?.isOnNewTab = isOn } }
+            line(say("In the sidebar"), figure.isInSidebar) { isOn in look.change { $0.figure?.isInSidebar = isOn } }
+            line(say("On a new tab"), figure.isOnNewTab) { isOn in look.change { $0.figure?.isOnNewTab = isOn } }
         } else {
-            Text("A small picture with a clear ground, where there is room for it.").words(12)
+            Text(say("A small picture with a clear ground, where there is room for it.")).words(12)
                 .foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
         }
-        PictureButton(title: look.look.figure == nil ? "Your figure…" : "Another figure…", isBusy: customizer.isReading) {
+        PictureButton(title: look.look.figure == nil ? say("Your figure…") : say("Another figure…"), isBusy: customizer.isReading)
+        {
             customizer.useFigure($0, in: look)
         }
         if look.look.figure != nil {
-            Button("Remove") { look.change { $0.figure = nil } }
+            Button(say("Remove")) { look.change { $0.figure = nil } }
         }
     }
 
@@ -146,7 +148,7 @@ private struct PictureButton: View {
                 Sign("photo.badge.plus").font(.system(size: 13)).foregroundStyle(Theme.accent)
                 Text(title).words(13).foregroundStyle(Theme.ink)
                 Spacer(minLength: 4)
-                Text("or drop one").words(12).foregroundStyle(Theme.quiet)
+                Text(say("or drop one")).words(12).foregroundStyle(Theme.quiet)
             }
             .padding(.horizontal, 10).frame(height: 34)
             .background { if isAimedAt { Rounded(Theme.buttonRadius).fill(Theme.selected) } else { QuietField() } }
@@ -165,8 +167,8 @@ private struct PictureButton: View {
     static func choose() -> URL? {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.image]
-        panel.message = "A copy stays in this profile, on this Mac."
-        panel.prompt = "Use"
+        panel.message = say("A copy stays in this profile, on this Mac.")
+        panel.prompt = say("Use")
         return panel.runModal() == .OK ? panel.url : nil
     }
 }
@@ -222,8 +224,8 @@ private struct PicturePlacer: View {
                 .onEnded { _ in last = .zero }
             )
             .frame(maxWidth: .infinity)
-            .accessibilityElement().accessibilityLabel("Place of the picture")
-            .accessibilityHint("The arrow keys move it")
+            .accessibilityElement().accessibilityLabel(say("Place of the picture"))
+            .accessibilityHint(say("The arrow keys move it"))
             .focusable()
             .onMoveCommand { way in
                 let step = 0.05
@@ -232,7 +234,7 @@ private struct PicturePlacer: View {
                     $0.placePicture(at: place, side) { $0.place(scale: $0.scale, x: $0.x + x, y: $0.y + y) }
                 }
             }
-        SliderLine(name: "Size", value: placed.scale, range: PlacedPicture.scales) { scale in
+        SliderLine(name: say("Size"), value: placed.scale, range: PlacedPicture.scales) { scale in
             look.change("size") { $0.placePicture(at: place, side) { $0.place(scale: scale, x: $0.x, y: $0.y) } }
         }
     }

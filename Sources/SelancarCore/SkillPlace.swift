@@ -21,7 +21,7 @@ public struct SkillService: Identifiable, Hashable, Sendable {
 
     /// Asked once, before anything is sent.
     public static func question(_ services: [SkillService]) -> String {
-        Set(services.map(\.id)).isSubset(of: ["gmail", "outlook"]) ? "Where is your mail?" : "Where should it work?"
+        Set(services.map(\.id)).isSubset(of: ["gmail", "outlook"]) ? say("Where is your mail?") : say("Where should it work?")
     }
 
     public func has(_ url: URL?) -> Bool { !sites.isEmpty && url.map { SiteName.isInside($0, sites) } == true }

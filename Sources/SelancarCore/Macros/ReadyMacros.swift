@@ -8,18 +8,18 @@ public enum ReadyMacro: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .skip: "Press Skip on YouTube"
-        case .stillWatching: "Go on watching"
-        case .cookies: "Refuse optional cookies"
-        case .newsletter: "Close newsletter boxes"
+        case .skip: say("Press Skip on YouTube")
+        case .stillWatching: say("Go on watching")
+        case .cookies: say("Refuse optional cookies")
+        case .newsletter: say("Close newsletter boxes")
         }
     }
     public var about: String {
         switch self {
-        case .skip: "Presses Skip as soon as YouTube shows the button. It does not block or shorten anything."
-        case .stillWatching: "Presses Yes when a video asks whether you are still watching."
-        case .cookies: "Presses the button that refuses, on the sites you choose. It never accepts for you."
-        case .newsletter: "Presses the button that closes a box asking for your address, on the sites you choose."
+        case .skip: say("Presses Skip as soon as YouTube shows the button. It does not block or shorten anything.")
+        case .stillWatching: say("Presses Yes when a video asks whether you are still watching.")
+        case .cookies: say("Presses the button that refuses, on the sites you choose. It never accepts for you.")
+        case .newsletter: say("Presses the button that closes a box asking for your address, on the sites you choose.")
         }
     }
     /// Empty when the person says where it should work.

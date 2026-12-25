@@ -14,7 +14,7 @@ final class ExtensionPanelView: SurfaceView {
         self.shell = shell
         title = HostView.of(PanelTitle(shell: shell), shell.motion, shell.space.look)
         super.init(fill: Theme.surface, border: Theme.hairline, radius: Theme.buttonRadius, clips: true)
-        setAccessibilityLabel("Side panel")
+        setAccessibilityLabel(say("Side panel"))
         addSubview(title)
         isHidden = true
     }
@@ -64,7 +64,7 @@ private struct PanelTitle: View {
                 Text(panel.name).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
             }
             Spacer(minLength: 0)
-            IconButton(symbol: "xmark", label: "Close Side Panel", iconSize: 11) { shell.extensions.closePanel() }
+            IconButton(symbol: "xmark", label: say("Close Side Panel"), iconSize: 11) { shell.extensions.closePanel() }
         }
         .padding(.leading, 14).padding(.trailing, Corner.gap - ShellLayout.buttonReach)
         .frame(maxHeight: .infinity)

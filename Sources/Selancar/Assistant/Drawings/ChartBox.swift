@@ -21,14 +21,15 @@ final class ChartBox: AnswerBox {
     init(motion: MotionSettings, look: ProfileLook?, showsTable: Bool) {
         (self.motion, self.look, self.showsTable) = (motion, look, showsTable)
         host = HostView(
-            rootView: AnyView(DrawingLine(words: "Drawing a chart", symbol: "chart.xyaxis.line").environment(motion).themed(look))
+            rootView: AnyView(
+                DrawingLine(words: say("Drawing a chart"), symbol: "chart.xyaxis.line").environment(motion).themed(look))
         )
         super.init(frame: .zero)
         wantsLayer = true
         addSubview(host)
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
-        setAccessibilityLabel("Drawing a chart")
+        setAccessibilityLabel(say("Drawing a chart"))
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -105,7 +106,7 @@ private struct ChartFigure: View {
                             .accessibilityAddTraits(.isHeader)
                     }
                     if !chart.unit.isEmpty, chart.kind != .parts {
-                        Text("In \(chart.unit)").words(12).foregroundStyle(Theme.quiet)
+                        Text(say("In \(chart.unit)")).words(12).foregroundStyle(Theme.quiet)
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
@@ -113,7 +114,7 @@ private struct ChartFigure: View {
             if showsTable { ChartTable(chart: chart) } else { ChartView(chart: chart) }
             HStack(spacing: 12) {
                 Button(action: toggle) {
-                    Label(showsTable ? "Show as chart" : "Show as table", sign: showsTable ? "chart.bar" : "tablecells")
+                    Label(showsTable ? say("Show as chart") : say("Show as table"), sign: showsTable ? "chart.bar" : "tablecells")
                         .words(12).foregroundStyle(Theme.quiet).frame(height: 24).contentShape(Rectangle())
                 }
                 .buttonStyle(PressStyle(scale: 0.97))
@@ -121,7 +122,7 @@ private struct ChartFigure: View {
                     Button {
                         follow(source)
                     } label: {
-                        Text("From \(source.siteName)").words(12).foregroundStyle(Theme.accent).lineLimit(1)
+                        Text(say("From \(source.siteName)")).words(12).foregroundStyle(Theme.accent).lineLimit(1)
                             .frame(height: 24).contentShape(Rectangle())
                     }
                     .buttonStyle(PressStyle(scale: 0.97)).help(source.absoluteString)
@@ -142,7 +143,8 @@ private struct ChartTable: View {
                 GridRow {
                     Text(chart.about)
                     ForEach(chart.series.indices, id: \.self) { index in
-                        Text(chart.series[index].name.isEmpty ? "Value" : chart.series[index].name).gridColumnAlignment(.trailing)
+                        Text(chart.series[index].name.isEmpty ? say("Value") : chart.series[index].name).gridColumnAlignment(
+                            .trailing)
                     }
                 }
                 .words(12, .semibold).foregroundStyle(Theme.quiet).padding(.vertical, 6)

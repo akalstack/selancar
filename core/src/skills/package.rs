@@ -206,7 +206,7 @@ fn command(name: &str, file: &str, source: SkillSource) -> Result<SkillDraft> {
         head.description = line.unwrap_or(name).to_owned();
     }
     let runs = body.contains("!`");
-    let body = body.replace("$ARGUMENTS", &say!("what I say"));
+    let body = body.replace("$ARGUMENTS", "what I say");
     let mut draft = import::draft(&format::write(&head, &body), vec![], vec![], source)?;
     if runs {
         draft.warnings.push(say!("It wants to run commands on this Mac first. Selancar never does that, so parts of it may not work."));

@@ -9,7 +9,7 @@ struct AllTasksButton: View {
     var body: some View {
         let others = AssistantSign(chats.tasks.filter { $0.id != shell.chatID })
         let calls = if case .needsAnswer = others { true } else { others == .news }
-        IconButton(symbol: "list.bullet", label: calls ? "All tasks. Another one has news" : "All tasks") {
+        IconButton(symbol: "list.bullet", label: calls ? say("All tasks. Another one has news") : say("All tasks")) {
             shell.openList(from: .pointer)
         }
         .overlay(alignment: .topTrailing) {
@@ -45,12 +45,12 @@ struct TaskTabs: View {
                         Button {
                             shell.showOwnPage(from: .pointer)
                         } label: {
-                            Label("Back to my page", sign: "arrow.uturn.backward").words(12, .medium)
+                            Label(say("Back to my page"), sign: "arrow.uturn.backward").words(12, .medium)
                                 .foregroundStyle(Theme.accent).padding(.horizontal, 8).frame(height: 26)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(PressStyle(scale: 0.97))
-                        .help("The task goes on beside it")
+                        .help(say("The task goes on beside it"))
                     }
                 }
                 if isOpen {
@@ -68,12 +68,12 @@ struct TaskTabs: View {
             Button {
                 shell.reopenPage(of: chat.id, from: .pointer)
             } label: {
-                Label("Open page again", sign: "arrow.clockwise").words(12, .medium)
+                Label(say("Open page again"), sign: "arrow.clockwise").words(12, .medium)
                     .foregroundStyle(Theme.accent).padding(.horizontal, 8).frame(height: 26)
                     .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.97))
-            .help("Open \(page.siteName) again")
+            .help(say("Open \(page.siteName) again"))
             .frame(maxWidth: shell.view == .page ? .infinity : TranscriptView.columnWidth + 32, alignment: .leading)
             .padding(.horizontal, 8).padding(.bottom, 4)
         }
@@ -89,7 +89,7 @@ struct TaskTabs: View {
                         SiteIcon(site: shell.profile.tab(id)?.url?.siteName ?? "", size: 15, store: shell.store)
                     }
                 }
-                Text(tabs.count == 1 ? "1 tab" : "\(tabs.count) tabs").words(12, .medium)
+                Text(say(tabs.count, "1 tab", "\(tabs.count) tabs")).words(12, .medium)
                     .foregroundStyle(Theme.quiet)
                 Sign("chevron.right").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.symbol)
                     .rotationEffect(.degrees(isOpen ? 90 : 0))
@@ -100,8 +100,8 @@ struct TaskTabs: View {
         }
         .buttonStyle(PressStyle(scale: 0.98))
         .onHover { isHovering = $0 }
-        .accessibilityLabel(tabs.count == 1 ? "1 tab of this task" : "\(tabs.count) tabs of this task")
-        .accessibilityValue(isOpen ? "Open" : "Closed")
+        .accessibilityLabel(say(tabs.count, "1 tab of this task", "\(tabs.count) tabs of this task"))
+        .accessibilityValue(isOpen ? say("Open") : say("Closed"))
     }
 }
 
@@ -130,19 +130,19 @@ private struct TaskTabRow: View {
                 }
                 .buttonStyle(PressStyle(scale: 0.985))
                 .accessibilityLabel(tab.displayTitle)
-                .accessibilityHint("Shows the page")
+                .accessibilityHint(say("Shows the page"))
                 .accessibilityActions { menu }
                 if isMuted {
                     RowButton(
-                        symbol: "speaker.slash.fill", label: "Muted. Turn on the sound", reach: .around(2)
+                        symbol: "speaker.slash.fill", label: say("Muted. Turn on the sound"), reach: .around(2)
                     ) { setMuted(false) }
                 }
                 // Their room is always there, so the marks beside them stay where they are.
                 HStack(spacing: 0) {
-                    RowButton(symbol: "plus.square.on.square", label: "Keep as tab", reach: .around(2)) {
+                    RowButton(symbol: "plus.square.on.square", label: say("Keep as tab"), reach: .around(2)) {
                         keepTab()
                     }
-                    RowButton(symbol: "xmark", label: "Close tab", reach: .around(2)) { close() }
+                    RowButton(symbol: "xmark", label: say("Close tab"), reach: .around(2)) { close() }
                 }
                 .opacity(isHovering ? 1 : 0).allowsHitTesting(isHovering).accessibilityHidden(!isHovering)
             }
@@ -159,22 +159,22 @@ private struct TaskTabRow: View {
     }
 
     @ViewBuilder private var menu: some View {
-        Button("Show Page") { shell.showPage(ofTask: id, from: .pointer) }
-        Button("Keep as Tab") { keepTab() }
-        Button(isMuted ? "Turn On Sound" : "Mute") { setMuted(!isMuted) }
+        Button(say("Show Page")) { shell.showPage(ofTask: id, from: .pointer) }
+        Button(say("Keep as Tab")) { keepTab() }
+        Button(isMuted ? say("Turn On Sound") : say("Mute")) { setMuted(!isMuted) }
         Divider()
-        Button("Close Tab") { close() }
+        Button(say("Close Tab")) { close() }
     }
 
     private var isMuted: Bool { shell.profile.shell(of: id)?.store.isMuted(id) == true }
     private func setMuted(_ mutes: Bool) {
         shell.profile.shell(of: id)?.store.setMuted(mutes, id)
-        shell.announce(mutes ? "Muted" : "Sound is on")
+        shell.announce(mutes ? say("Muted") : say("Sound is on"))
     }
 
     private func keepTab() {
         chats.keepTabs([id], from: .pointer)
-        shell.announce("Kept as a tab")
+        shell.announce(say("Kept as a tab"))
     }
 
     private func close() { shell.profile.shell(of: id)?.closeTabs([id], from: .pointer) }

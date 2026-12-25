@@ -73,7 +73,8 @@ public struct SkillItem: Identifiable, Hashable, Sendable {
         let rest = all.filter { !first.contains($0.id) }.sorted {
             $0.title.localizedStandardCompare($1.title) == .orderedAscending
         }
-        return [("For this page", here), ("Used recently", Array(used)), ("All skills", rest)].flatMap { heading, skills in
+        return [(say("For this page"), here), (say("Used recently"), Array(used)), (say("All skills"), rest)].flatMap {
+            heading, skills in
             skills.enumerated().map { Row(skill: $1, heading: $0 == 0 ? heading : nil) }
         }
     }

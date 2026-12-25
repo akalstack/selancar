@@ -75,7 +75,7 @@ extension AppTests {
 
         @Test func `the last row says what was found`() {
             #expect(AppsStep.found([], added: []).contains("Settings"))
-            #expect(AppsStep.found(["Ollama"], added: ["Work", "Ollama"]) == "Found: Work, Ollama. Add more in Settings")
+            #expect(AppsStep.found(["Ollama"], added: ["Work", "Ollama"]) == "Work, Ollama. More in Settings")
         }
 
         @Test func `new ones are told once`() {

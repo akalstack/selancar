@@ -349,17 +349,17 @@ public struct QuickLinkBook: Equatable, Sendable, Codable {
 extension QuickLink {
     /// The row that offers it.
     public var offer: String {
-        let what = blanks.count > 1 ? "Open \(name.lowercased()) with two words?" : question(about: blanks[0].kind)
-        return "\(what) Type “\(usage)” next time"
+        let what = blanks.count > 1 ? say("Open \(name.lowercased()) with two words?") : question(about: blanks[0].kind)
+        return say("\(what) Type “\(usage)” next time")
     }
 
     private func question(about kind: Kind) -> String {
         switch kind {
-        case .number: "Open \(name.lowercased()) by number?"
-        case .code: "Open \(name.lowercased()) by code?"
-        case .name: "Open \(name.lowercased()) by name?"
-        case .date: "Open \(name.lowercased()) by date?"
-        case .search: "Search \(host) from here?"
+        case .number: say("Open \(name.lowercased()) by number?")
+        case .code: say("Open \(name.lowercased()) by code?")
+        case .name: say("Open \(name.lowercased()) by name?")
+        case .date: say("Open \(name.lowercased()) by date?")
+        case .search: say("Search \(host) from here?")
         }
     }
 }

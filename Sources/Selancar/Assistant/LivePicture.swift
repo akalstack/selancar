@@ -96,8 +96,8 @@ final class LivePicture: SurfaceView, ShapesPointer {
         }
         fit()
         let title = page.displayTitle
-        setAccessibilityLabel("Watch: \(title)")
-        toolTip = "Show \(title)"
+        setAccessibilityLabel(say("Watch: \(title)"))
+        toolTip = say("Show \(title)")
     }
 
     /// The page goes back behind the window, where AI goes on with it.

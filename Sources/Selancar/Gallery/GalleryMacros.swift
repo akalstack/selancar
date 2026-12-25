@@ -10,9 +10,11 @@ struct GalleryMacros: View {
         VStack(alignment: .leading, spacing: 30) {
             VStack(alignment: .leading, spacing: 18) {
                 GalleryTitle(
-                    title: "Macros",
+                    title: say("Macros"),
                     note:
-                        "Steps that Selancar repeats on a site, without AI. These press what you could press yourself, and none of them blocks, hides or speeds up ads."
+                        say(
+                            "Steps that Selancar repeats on a site, without AI. These press what you could press yourself, and none of them blocks, hides or speeds up ads."
+                        )
                 )
                 let column = GridItem(.flexible(), spacing: 16, alignment: .top)
                 LazyVGrid(
@@ -23,10 +25,10 @@ struct GalleryMacros: View {
                 .padding(.horizontal, -10)
             }
             if shell.canMakeMacros {
-                GallerySection(title: "Yours", note: "Record what you do, or write the steps yourself.") {
+                GallerySection(title: say("Yours"), note: say("Record what you do, or write the steps yourself.")) {
                     HStack(spacing: 8) {
-                        Button("New Macro…") { shell.newMacro() }
-                        Button("All Macros…") { shell.openSettings(.macros) }
+                        Button(say("New Macro…")) { shell.newMacro() }
+                        Button(say("All Macros…")) { shell.openSettings(.macros) }
                     }
                 }
             }
@@ -51,10 +53,11 @@ private struct ReadyMacroRow: View {
             }
             Spacer(minLength: 8)
             if let mine {
-                Button(isOn ? "Turn Off" : "Turn On") { macros.change { $0.turn(mine.id, on: !isOn) } }
-                    .accessibilityLabel("\(isOn ? "Turn off" : "Turn on") \(ready.title)")
+                Button(isOn ? say("Turn Off") : say("Turn On")) { macros.change { $0.turn(mine.id, on: !isOn) } }
+                    .accessibilityLabel(isOn ? say("Turn off \(ready.title)") : say("Turn on \(ready.title)"))
             } else {
-                Button("Add") { shell.add(ready) }.accessibilityLabel("Add \(ready.title)").disabled(!shell.canMakeMacros)
+                Button(say("Add")) { shell.add(ready) }.accessibilityLabel(say("Add \(ready.title)")).disabled(
+                    !shell.canMakeMacros)
             }
         }
         .padding(.vertical, 8).padding(.horizontal, 10)

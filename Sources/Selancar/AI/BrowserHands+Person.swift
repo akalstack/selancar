@@ -46,7 +46,7 @@ final class PersonsTurn {
 extension BrowserHands {
     func mayLook(_ tab: TabID) throws {
         guard turns[tab]?.isOpen == true else { return }
-        throw BrowserError.NotPossible(reason: "The person is doing something in this tab. Wait until they are done.")
+        throw BrowserError.NotPossible(reason: say("The person is doing something in this tab. Wait until they are done."))
     }
 
     func handOver(_ tab: TabID, _ chat: String) async throws -> Outcome {
@@ -96,7 +96,7 @@ extension BrowserHands {
         }
         turn.listening?.cancel()
         guard isHidden || host.model(tab)?.page?.engine.state.failure != nil else {
-            throw BrowserError.NotPossible(reason: "This page does not say when it is ready.")
+            throw BrowserError.NotPossible(reason: say("This page does not say when it is ready."))
         }
         turn.endedAt = .now
         turn.isOpen = false
@@ -149,7 +149,7 @@ extension BrowserHands {
             ["ids": PageReader.list([element]), "expected": try await PageReader.expected(expected), "text": text])
         guard let answer, answer != "changed" else { throw BrowserError.PageChanged }
         guard !["no option", "disabled"].contains(answer) else {
-            throw BrowserError.NotPossible(reason: "This field cannot be filled in right now.")
+            throw BrowserError.NotPossible(reason: say("This field cannot be filled in right now."))
         }
     }
 

@@ -12,13 +12,13 @@ struct MacroMark: View {
             IconButton(
                 symbol: isPaused ? "pause.circle" : BrowserCommand.showMacros.symbol,
                 label: isPaused
-                    ? "Macros are paused on this site"
-                    : count == 1 ? "1 macro is on for this page" : "\(count) macros are on for this page",
+                    ? say("Macros are paused on this site")
+                    : say(count, "1 macro is on for this page", "\(count) macros are on for this page"),
                 keys: shell.keys(.showMacros), size: 28, iconSize: 12
             ) { shell.openMacros(!shell.macroDesk.isOpen) }
             .contextMenu {
-                Button(isPaused ? "Go On on This Site" : "Pause on This Site") { shell.pauseMacrosHere(!isPaused) }
-                Button("All Macros…") { shell.openSettings(.macros) }
+                Button(isPaused ? say("Go On on This Site") : say("Pause on This Site")) { shell.pauseMacrosHere(!isPaused) }
+                Button(say("All Macros…")) { shell.openSettings(.macros) }
             }
         }
     }
@@ -92,15 +92,17 @@ private struct MacroCard: View {
         let macros = shell.macros, site = shell.store.activePage?.url?.siteName ?? ""
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("Macros on \(site)").words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.head)
+                Text(say("Macros on \(site)")).words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1).truncationMode(.head)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                IconButton(symbol: "xmark", label: "Close", iconSize: 11) { shell.openMacros(false) }
+                IconButton(symbol: "xmark", label: say("Close"), iconSize: 11) { shell.openMacros(false) }
             }
             .frame(height: 38)
             if shell.macrosHere.isEmpty {
-                Text("None yet. Record what you do, or right-click a button on the page.").words(12).foregroundStyle(Theme.quiet)
-                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: Self.row)
+                Text(say("None yet. Record what you do, or right-click a button on the page.")).words(12).foregroundStyle(
+                    Theme.quiet
+                )
+                .frame(maxWidth: .infinity, alignment: .leading).frame(height: Self.row)
             } else {
                 ScrollView {
                     VStack(spacing: 0) {
@@ -110,11 +112,13 @@ private struct MacroCard: View {
                                     isOn in
                                     macros.change { $0.turn(macro.id, on: isOn) }
                                 }
-                                IconButton(symbol: "play", label: "Run \(macro.name)", iconSize: 11) {
+                                IconButton(symbol: "play", label: say("Run \(macro.name)"), iconSize: 11) {
                                     shell.openMacros(false)
                                     shell.runMacro(macro)
                                 }
-                                IconButton(symbol: "pencil", label: "Edit \(macro.name)", iconSize: 11) { shell.editMacro(macro) }
+                                IconButton(symbol: "pencil", label: say("Edit \(macro.name)"), iconSize: 11) {
+                                    shell.editMacro(macro)
+                                }
                             }
                             .frame(height: Self.row)
                         }
@@ -125,18 +129,18 @@ private struct MacroCard: View {
             }
             let ready = shell.canMakeMacros ? Self.ready(shell) : []
             if !ready.isEmpty {
-                Text("Ready to use").words(12, .medium).foregroundStyle(Theme.quiet).frame(height: 28, alignment: .bottom)
+                Text(say("Ready to use")).words(12, .medium).foregroundStyle(Theme.quiet).frame(height: 28, alignment: .bottom)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(ready) { one in
                     SwitchRow(title: one.title, detail: one.about, isOn: false) { _ in shell.useReady(one, on: site) }
                         .help(one.about).frame(height: Self.row)
                 }
             }
-            SwitchRow(title: "Pause on this site", detail: "", isOn: shell.areMacrosPaused) { shell.pauseMacrosHere($0) }
+            SwitchRow(title: say("Pause on this site"), detail: "", isOn: shell.areMacrosPaused) { shell.pauseMacrosHere($0) }
                 .frame(height: 40)
             HStack(spacing: 8) {
-                if shell.canRecord { ChoiceButton(title: "Record", isMain: true) { shell.startRecording() } }
-                ChoiceButton(title: "All Macros…", isMain: false) { shell.openSettings(.macros) }
+                if shell.canRecord { ChoiceButton(title: say("Record"), isMain: true) { shell.startRecording() } }
+                ChoiceButton(title: say("All Macros…"), isMain: false) { shell.openSettings(.macros) }
             }
             .frame(height: 44)
         }
@@ -144,7 +148,7 @@ private struct MacroCard: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
         .onExitCommand { shell.openMacros(false) }
-        .accessibilityElement(children: .contain).accessibilityLabel("Macros on this page")
+        .accessibilityElement(children: .contain).accessibilityLabel(say("Macros on this page"))
     }
 }
 
@@ -165,9 +169,9 @@ extension ShellModel {
 extension Macro.Trigger {
     var words: String {
         switch self {
-        case .byHand: "When you start it"
-        case .appears: "By itself, when it appears"
-        case .opens: "By itself, when a page opens"
+        case .byHand: say("When you start it")
+        case .appears: say("By itself, when it appears")
+        case .opens: say("By itself, when a page opens")
         }
     }
 }
@@ -178,7 +182,7 @@ private struct MacroQuestionCard: View {
     let asked: MacroDesk.Asked
 
     private static func detail(_ question: MacroQuestion) -> String {
-        (question.details + ["The macro “\(question.macro)” wants to do this."]).joined(separator: "\n")
+        (question.details + [say("The macro “\(question.macro)” wants to do this.")]).joined(separator: "\n")
     }
     static func height(_ question: MacroQuestion) -> CGFloat {
         PageCardSize.height(detail: detail(question)) + PageCardSize.text(question.text, width: PageCardSize.width - 80) - 14
@@ -202,12 +206,12 @@ private struct MacroQuestionCard: View {
                 Button {
                     shell.answerMacro(asked.id, false)
                 } label: {
-                    Text("Don’t").frame(maxWidth: .infinity)
+                    Text(say("Don’t")).frame(maxWidth: .infinity)
                 }
                 Button {
                     shell.answerMacro(asked.id, true)
                 } label: {
-                    Text("Do It Once").frame(maxWidth: .infinity)
+                    Text(say("Do It Once")).frame(maxWidth: .infinity)
                 }
             }
             .buttonStyle(.quiet)
@@ -216,7 +220,7 @@ private struct MacroQuestionCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .environment(\.isFloating, true)
         .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
-        .accessibilityElement(children: .contain).accessibilityLabel("Selancar asks. \(asked.question.text)")
+        .accessibilityElement(children: .contain).accessibilityLabel(say("Selancar asks. \(asked.question.text)"))
     }
 }
 
@@ -225,8 +229,10 @@ private struct MacroRepairCard: View {
     let shell: ShellModel
     let repair: MacroRepair
 
-    private static let about = "The new step was tried on the page and found what it means."
-    private static func lines(_ repair: MacroRepair) -> [(String, String)] { [("Before", repair.before), ("Now", repair.after)] }
+    private static let about = say("The new step was tried on the page and found what it means.")
+    private static func lines(_ repair: MacroRepair) -> [(String, String)] {
+        [(say("Before"), repair.before), (say("Now"), repair.after)]
+    }
     private static let width = PageCardSize.width - 28
     static func height(_ repair: MacroRepair) -> CGFloat {
         12 + 38 + lines(repair).reduce(0) { $0 + 18 + PageCardSize.text($1.1, width: width) + 8 }
@@ -235,7 +241,7 @@ private struct MacroRepairCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Repair step \(repair.index + 1) of “\(repair.old.name)”?").words(13, .semibold).foregroundStyle(Theme.ink)
+            Text(say("Repair step \(repair.index + 1) of “\(repair.old.name)”?")).words(13, .semibold).foregroundStyle(Theme.ink)
                 .lineLimit(1).frame(height: 38).accessibilityAddTraits(.isHeader)
             ForEach(Self.lines(repair), id: \.0) { title, words in
                 Text(title).words(12, .medium).foregroundStyle(Theme.quiet).frame(height: 18, alignment: .top)
@@ -246,12 +252,12 @@ private struct MacroRepairCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             HStack(spacing: 8) {
-                ChoiceButton(title: "Save the Repair", isMain: true) { shell.answer(repair, saves: true) }
-                ChoiceButton(title: "Edit…", isMain: false) {
+                ChoiceButton(title: say("Save the Repair"), isMain: true) { shell.answer(repair, saves: true) }
+                ChoiceButton(title: say("Edit…"), isMain: false) {
                     shell.answer(repair, saves: false)
                     shell.editMacro(repair.new)
                 }
-                ChoiceButton(title: "Don’t", isMain: false) { shell.answer(repair, saves: false) }
+                ChoiceButton(title: say("Don’t"), isMain: false) { shell.answer(repair, saves: false) }
             }
             .frame(height: 44)
         }
@@ -259,7 +265,7 @@ private struct MacroRepairCard: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
         .onExitCommand { shell.answer(repair, saves: false) }
-        .accessibilityElement(children: .contain).accessibilityLabel("A repair of the macro \(repair.old.name)")
+        .accessibilityElement(children: .contain).accessibilityLabel(say("A repair of the macro \(repair.old.name)"))
     }
 }
 
@@ -291,8 +297,8 @@ private struct MacroBlanksCard: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             HStack(spacing: 8) {
-                ChoiceButton(title: "Run", isMain: true) { shell.answerBlanks(true) }
-                ChoiceButton(title: "Cancel", isMain: false) { shell.answerBlanks(false) }
+                ChoiceButton(title: say("Run"), isMain: true) { shell.answerBlanks(true) }
+                ChoiceButton(title: say("Cancel"), isMain: false) { shell.answerBlanks(false) }
             }
             .frame(height: 46)
         }
@@ -301,7 +307,7 @@ private struct MacroBlanksCard: View {
         .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
         .onExitCommand { shell.answerBlanks(false) }
         .onAppear { focus = filling.macro.blanks.first?.name }
-        .accessibilityElement(children: .contain).accessibilityLabel("What \(filling.macro.name) needs to know")
+        .accessibilityElement(children: .contain).accessibilityLabel(say("What \(filling.macro.name) needs to know"))
     }
 
     private func text(_ name: String) -> Binding<String> {
@@ -321,31 +327,31 @@ private struct MacroRecorderCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
                 Circle().fill(Theme.warning).frame(width: 9, height: 9).accessibilityHidden(true)
-                Text("Recording").words(13, .semibold).foregroundStyle(Theme.ink)
+                Text(say("Recording")).words(13, .semibold).foregroundStyle(Theme.ink)
                 Spacer(minLength: 8)
-                Text(steps.count == 1 ? "1 step" : "\(steps.count) steps").words(12).monospacedDigit().foregroundStyle(
+                Text(say(steps.count, "1 step", "\(steps.count) steps")).words(12).monospacedDigit().foregroundStyle(
                     Theme.quiet)
             }
             .frame(height: 34).accessibilityElement(children: .combine)
             HStack(spacing: 6) {
-                Text(steps.last?.words() ?? "Do the steps on the page. Passwords and cards are left out.").words(12)
+                Text(steps.last?.words() ?? say("Do the steps on the page. Passwords and cards are left out.")).words(12)
                     .foregroundStyle(Theme.quiet).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
                 if !steps.isEmpty {
-                    IconButton(symbol: "arrow.uturn.backward", label: "Take Back the Last Step", iconSize: 11) {
+                    IconButton(symbol: "arrow.uturn.backward", label: say("Take Back the Last Step"), iconSize: 11) {
                         recorder.removeLast()
                     }
                 }
             }
             .frame(height: 34)
             HStack(spacing: 8) {
-                ChoiceButton(title: "Stop", isMain: true) { shell.stopRecording(keeps: true) }
-                ChoiceButton(title: "Discard", isMain: false) { shell.stopRecording(keeps: false) }
+                ChoiceButton(title: say("Stop"), isMain: true) { shell.stopRecording(keeps: true) }
+                ChoiceButton(title: say("Discard"), isMain: false) { shell.stopRecording(keeps: false) }
             }
             .frame(height: 42)
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
         .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
-        .accessibilityElement(children: .contain).accessibilityLabel("Recording a macro")
+        .accessibilityElement(children: .contain).accessibilityLabel(say("Recording a macro"))
     }
 }
 
@@ -355,8 +361,8 @@ private struct MacroTrialCard: View {
     let trial: MacroTrial
 
     private static func words(_ trial: MacroTrial, _ shell: ShellModel) -> String {
-        if let problem = trial.problem { return "Step \(trial.step + 1) does not work here. \(problem)" }
-        if trial.isDone { return "Every step works." }
+        if let problem = trial.problem { return say("Step \(trial.step + 1) does not work here. \(problem)") }
+        if trial.isDone { return say("Every step works.") }
         return trial.macro.steps.indices.contains(trial.step) ? trial.macro.steps[trial.step].words(names: shell.macros.name) : ""
     }
     static func height(_ trial: MacroTrial, _ shell: ShellModel) -> CGFloat {
@@ -365,21 +371,21 @@ private struct MacroTrialCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(trial.isDone ? "Done" : "Step \(trial.step + 1) of \(trial.macro.steps.count)").words(13, .semibold)
+            Text(trial.isDone ? say("Done") : say("Step \(trial.step + 1) of \(trial.macro.steps.count)")).words(13, .semibold)
                 .foregroundStyle(Theme.ink).frame(height: 36).accessibilityAddTraits(.isHeader)
             Text(Self.words(trial, shell)).font(Font(PageCardSize.font))
                 .foregroundStyle(trial.problem == nil ? Theme.quiet : Theme.warning).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             HStack(spacing: 8) {
                 if trial.problem == nil, !trial.isDone {
-                    ChoiceButton(title: "Do It", isMain: true) { trial.next() }.disabled(trial.isWorking)
+                    ChoiceButton(title: say("Do It"), isMain: true) { trial.next() }.disabled(trial.isWorking)
                 }
-                ChoiceButton(title: "Back to the Macro", isMain: trial.isDone || trial.problem != nil) {
+                ChoiceButton(title: say("Back to the Macro"), isMain: trial.isDone || trial.problem != nil) {
                     shell.closeTrial(trial)
                     shell.editMacro(trial.macro)
                 }
                 if !trial.isDone, trial.problem == nil {
-                    ChoiceButton(title: "End", isMain: false) { shell.closeTrial(trial) }
+                    ChoiceButton(title: say("End"), isMain: false) { shell.closeTrial(trial) }
                 }
             }
             .frame(height: 44)
@@ -387,6 +393,6 @@ private struct MacroTrialCard: View {
         .padding(.horizontal, 14).padding(.vertical, 6)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
-        .accessibilityElement(children: .contain).accessibilityLabel("Trying \(trial.macro.name)")
+        .accessibilityElement(children: .contain).accessibilityLabel(say("Trying \(trial.macro.name)"))
     }
 }

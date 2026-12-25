@@ -41,9 +41,11 @@ final class SitePanelModel {
     var keptText: String {
         guard let kept else { return "…" }
         guard !kept.isEmpty, let host = site?.url.host()?.lowercased(), reach != host else { return kept.text }
-        return "\(kept.text) in \(host)"
+        return say("\(kept.text) in \(host)")
     }
-    var question: String { "You will be signed out of \(reach ?? "every part of this site")." }
+    var question: String {
+        reach.map { say("You will be signed out of \($0).") } ?? say("You will be signed out of every part of this site.")
+    }
     /// Nil where nothing can be chosen.
     fileprivate(set) var playback: PlaybackState?
     /// Nil while the page uses none.
@@ -152,7 +154,7 @@ extension ShellModel {
         Task {
             await space.engine.clearData(ofSite: host)
             page.engine.reload()
-            announce("Cleared")
+            announce(say("Cleared"))
             guard sitePanel.site?.url.host()?.lowercased() == host else { return }
             withAnimation(motion.fade) {
                 sitePanel.isClearing = false
@@ -230,8 +232,16 @@ extension ShellModel {
 }
 
 /// What the person decided for one thing a site can use.
-enum SiteAnswer: String, CaseIterable {
-    case allow = "Allow", ask = "Ask", block = "Block"
+enum SiteAnswer: CaseIterable {
+    case allow, ask, block
+
+    var title: String {
+        switch self {
+        case .allow: say("Allow")
+        case .ask: say("Ask")
+        case .block: say("Block")
+        }
+    }
 
     init(_ isAllowed: Bool?) { self = isAllowed.map { $0 ? .allow : .block } ?? .ask }
     var isAllowed: Bool? { self == .ask ? nil : self == .allow }
@@ -308,7 +318,7 @@ struct SitePanelView: View {
         .onAppear { Task { hasKeys = true } }
         .task { await shell.lookAtDevices() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("About \(site.name)")
+        .accessibilityLabel(say("About \(site.name)"))
     }
 
     // MARK: Parts
@@ -350,11 +360,11 @@ struct SitePanelView: View {
     private func permission(_ kind: SitePermission, _ site: SitePanelModel.Site) -> some View {
         let answer = SiteAnswer(site.origin.flatMap { shell.space.sites.permissions[$0]?[kind] })
         return row(kind.symbol, kind.title, isMarked: panel.marked == .permission(kind)) {
-            SmallChoice(values: SiteAnswer.allCases, chosen: answer, title: \.rawValue) {
+            SmallChoice(values: SiteAnswer.allCases, chosen: answer, title: \.title) {
                 shell.setPermission(kind, $0.isAllowed)
             }
         }
-        .accessibilityElement(children: .contain).accessibilityLabel(kind.title).accessibilityValue(answer.rawValue)
+        .accessibilityElement(children: .contain).accessibilityLabel(kind.title).accessibilityValue(answer.title)
     }
 
     @ViewBuilder
@@ -363,32 +373,33 @@ struct SitePanelView: View {
             if !panel.kinds.isEmpty { gap }
             row(PlaybackMark.symbol, PlaybackMark.title, isMarked: false) {}
             PlaybackRows(shell: shell, site: site)
-            row("", "Always for this site", isMarked: panel.marked == .always) {
+            row("", say("Always for this site"), isMarked: panel.marked == .always) {
                 Toggle(
-                    "Always for this site",
+                    say("Always for this site"),
                     isOn: Binding(get: { shell.alwaysProtectsSite }, set: { shell.setAlwaysProtected($0) })
                 )
                 .toggleStyle(.switch).controlSize(.small).labelsHidden()
             }
-            row("", "Open normally", detail: "Video or music may not play", isMarked: panel.marked == .engine) {
-                Button("Open") { shell.switchPlayback() }.buttonStyle(.quiet).accessibilityLabel("Open normally")
+            row("", say("Open normally"), detail: say("Video or music may not play"), isMarked: panel.marked == .engine) {
+                Button(say("Open")) { shell.switchPlayback() }.buttonStyle(.quiet).accessibilityLabel(say("Open normally"))
             }
             gap
         } else {
             row(
-                PlaybackMark.symbol, PlaybackMark.title, detail: "For video or music that does not play",
+                PlaybackMark.symbol, PlaybackMark.title, detail: say("For video or music that does not play"),
                 isMarked: panel.marked == .engine
             ) {
-                Button("Open") { shell.switchPlayback() }.buttonStyle(.quiet).accessibilityLabel("Open with Protected playback")
+                Button(say("Open")) { shell.switchPlayback() }.buttonStyle(.quiet).accessibilityLabel(
+                    say("Open with Protected playback"))
             }
         }
     }
 
     private var reload: some View {
         HStack(spacing: 8) {
-            Text("Reload to use the change.").words(12).foregroundStyle(Theme.quiet)
+            Text(say("Reload to use the change.")).words(12).foregroundStyle(Theme.quiet)
             Spacer(minLength: 0)
-            Button("Reload") { shell.reloadSite() }.buttonStyle(.quiet)
+            Button(say("Reload")) { shell.reloadSite() }.buttonStyle(.quiet)
         }
         .padding(.leading, 40).padding(.trailing, 6).frame(height: Self.row)
     }
@@ -400,8 +411,8 @@ struct SitePanelView: View {
                     Text(panel.question).words(12).foregroundStyle(Theme.ink)
                         .lineLimit(2).truncationMode(.middle).minimumScaleFactor(0.9).help(panel.question)
                     Spacer(minLength: 0)
-                    Button("Cancel") { panel.isAsking = false }.focused($button, equals: .cancel)
-                    Button("Clear", role: .destructive) { shell.clearSite() }.focused($button, equals: .clear)
+                    Button(say("Cancel")) { panel.isAsking = false }.focused($button, equals: .cancel)
+                    Button(say("Clear"), role: .destructive) { shell.clearSite() }.focused($button, equals: .clear)
                         .disabled(panel.isClearing)
                 }
                 .buttonStyle(.quiet)
@@ -410,12 +421,12 @@ struct SitePanelView: View {
                 .onDisappear { hasKeys = true }
             } else {
                 row(
-                    "internaldrive", "Cookies and data", detail: panel.keptText,
+                    "internaldrive", say("Cookies and data"), detail: panel.keptText,
                     isMarked: panel.marked == .data
                 ) {
                     if panel.kept?.isEmpty == false {
-                        Button("Clear…") { panel.isAsking = true }.buttonStyle(.quiet)
-                            .accessibilityLabel("Clear cookies and data")
+                        Button(say("Clear…")) { panel.isAsking = true }.buttonStyle(.quiet)
+                            .accessibilityLabel(say("Clear cookies and data"))
                     }
                 }
             }
@@ -455,13 +466,13 @@ final class SiteButton: SurfaceView {
     init(shell: ShellModel) {
         self.shell = shell
         super.init(fill: .clear, radius: 7)
-        let spot = SpotView(HoverLabels.Label(text: "About this site"))
+        let spot = SpotView(HoverLabels.Label(text: say("About this site")))
         spot.autoresizingMask = [.width, .height]
         addSubview(spot)
         watch = PointerWatch(self) { [unowned self] in isHovering = $0 }
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("About this site")
+        setAccessibilityLabel(say("About this site"))
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }

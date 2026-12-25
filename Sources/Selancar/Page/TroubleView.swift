@@ -19,7 +19,7 @@ extension PageState.Failure {
     private var site: String {
         switch self {
         case .couldNotLoad(let url?, _), .stopped(let url?, _): url.siteName
-        default: "this page"
+        default: say("this page")
         }
     }
 
@@ -30,58 +30,62 @@ extension PageState.Failure {
     var title: String {
         if let warning { return title(of: warning.kind) }
         return switch trouble {
-        case .crashed: "This page stopped working"
-        case .notPrivate: "This connection is not private"
-        default: "Could not open \(site)"
+        case .crashed: say("This page stopped working")
+        case .notPrivate: say("This connection is not private")
+        default: say("Could not open \(site)")
         }
     }
 
     var words: String {
         if let warning { return words(of: warning.kind) }
         return switch trouble {
-        case .offline: "This Mac is not connected to the internet."
-        case .notFound: "No site has this name. Look for a typo in the address."
-        case .silent: "The site does not answer. It may be busy or down."
+        case .offline: say("This Mac is not connected to the internet.")
+        case .notFound: say("No site has this name. Look for a typo in the address.")
+        case .silent: say("The site does not answer. It may be busy or down.")
         case .notPrivate: words(of: .notPrivate)
-        case .proxy: "The proxy of this profile does not let the page through. Nothing was loaded around it."
-        case .crashed: "Load it again to go on."
+        case .proxy: say("The proxy of this profile does not let the page through. Nothing was loaded around it.")
+        case .crashed: say("Load it again to go on.")
         case .other:
             if case .couldNotLoad(_, let reason) = self, !reason.isEmpty, name == nil {
                 reason
             } else {
-                "Something went wrong on the way."
+                say("Something went wrong on the way.")
             }
         }
     }
 
     private func title(of warning: PageWarning.Kind) -> String {
         switch warning {
-        case .phishing: "This site may be a trap"
-        case .harmful: "This site can harm your Mac"
-        case .billing: "This site may charge you without saying so"
-        case .lookalike: "This may not be the site you mean"
-        case .notPrivate: "This connection is not private"
-        case .notEncrypted: "\(site) has no secure connection"
-        case .clock: "The clock of this Mac is wrong"
-        case .networkSignIn: "This network wants you to sign in first"
+        case .phishing: say("This site may be a trap")
+        case .harmful: say("This site can harm your Mac")
+        case .billing: say("This site may charge you without saying so")
+        case .lookalike: say("This may not be the site you mean")
+        case .notPrivate: say("This connection is not private")
+        case .notEncrypted: say("\(site) has no secure connection")
+        case .clock: say("The clock of this Mac is wrong")
+        case .networkSignIn: say("This network wants you to sign in first")
         }
     }
 
     private func words(of warning: PageWarning.Kind) -> String {
         switch warning {
         case .phishing:
-            "\(site) is known for pretending to be another site, to get passwords, cards or codes. Nothing of it was opened."
+            say("\(site) is known for pretending to be another site, to get passwords, cards or codes. Nothing of it was opened.")
         case .harmful:
-            "\(site) is known for programs that harm computers or change them without asking. Nothing of it was opened."
-        case .billing: "\(site) is known for costs that people only see later. Nothing of it was opened."
-        case .lookalike: "\(site) is almost the name of a well-known site, but it is another one. Look at the address again."
+            say("\(site) is known for programs that harm computers or change them without asking. Nothing of it was opened.")
+        case .billing: say("\(site) is known for costs that people only see later. Nothing of it was opened.")
+        case .lookalike: say("\(site) is almost the name of a well-known site, but it is another one. Look at the address again.")
         case .notPrivate:
-            "Selancar could not make sure that this is really \(site). Somebody may be in between, so do not enter a password or a card here."
+            say(
+                "Selancar could not make sure that this is really \(site). Somebody may be in between, so do not enter a password or a card here."
+            )
         case .notEncrypted:
-            "Others on the way can read and change what you see and send there. Do not enter a password or a card."
+            say("Others on the way can read and change what you see and send there. Do not enter a password or a card.")
         case .clock:
-            "It is needed to make sure that a site is real. Set it in System Settings, under General and Date & Time, then try again."
-        case .networkSignIn: "It has a page of its own that comes before every other. After that, try again."
+            say(
+                "It is needed to make sure that a site is real. Set it in System Settings, under General and Date & Time, then try again."
+            )
+        case .networkSignIn: say("It has a page of its own that comes before every other. After that, try again.")
         }
     }
 
@@ -120,8 +124,8 @@ struct TroubleView: View {
     private var words: String {
         guard let blamed else { return failure.words }
         return failure.trouble == .proxy
-            ? "The proxy \(blamed.name) did not let the page through, or did not answer. Nothing was loaded around it."
-            : failure.words + " This profile goes through the proxy \(blamed.name), so it can also be that one."
+            ? say("The proxy \(blamed.name) did not let the page through, or did not answer. Nothing was loaded around it.")
+            : say("\(failure.words) This profile goes through the proxy \(blamed.name), so it can also be that one.")
     }
 
     private var symbol: String {
@@ -145,9 +149,10 @@ struct TroubleView: View {
             if let warning = failure.warning {
                 buttons(for: warning)
             } else {
-                if failure.trouble == .crashed, let close { Button("Close Tab", action: close).buttonStyle(.quiet) }
-                if let proxy = blamed { Button("Proxy Settings", action: proxy.show).buttonStyle(.quiet) }
-                Button(failure.trouble == .crashed ? "Reload" : "Try Again", action: retry).buttonStyle(.quiet).disabled(isTrying)
+                if failure.trouble == .crashed, let close { Button(say("Close Tab"), action: close).buttonStyle(.quiet) }
+                if let proxy = blamed { Button(say("Proxy Settings"), action: proxy.show).buttonStyle(.quiet) }
+                Button(failure.trouble == .crashed ? say("Reload") : say("Try Again"), action: retry).buttonStyle(.quiet)
+                    .disabled(isTrying)
             }
         }
         // A page that drew nothing is white in every theme.
@@ -160,12 +165,12 @@ struct TroubleView: View {
     private func buttons(for warning: PageWarning) -> some View {
         switch warning.kind {
         case .networkSignIn:
-            Button("Try Again", action: retry).buttonStyle(.quiet).disabled(isTrying)
-            Button("Open Its Page", action: openAnyway).buttonStyle(.main)
+            Button(say("Try Again"), action: retry).buttonStyle(.quiet).disabled(isTrying)
+            Button(say("Open Its Page"), action: openAnyway).buttonStyle(.main)
         case .clock:
-            Button("Try Again", action: retry).buttonStyle(.main).disabled(isTrying)
+            Button(say("Try Again"), action: retry).buttonStyle(.main).disabled(isTrying)
         default:
-            if warning.canOpen { Button("Open Anyway", action: openAnyway).buttonStyle(.quiet).disabled(isTrying) }
+            if warning.canOpen { Button(say("Open Anyway"), action: openAnyway).buttonStyle(.quiet).disabled(isTrying) }
             if let leave { Button(leave.name, action: leave.act).buttonStyle(.main).keyboardShortcut(.defaultAction) }
         }
     }

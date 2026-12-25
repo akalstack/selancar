@@ -228,9 +228,9 @@ final class Skills {
     func choose() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
-        panel.prompt = "Read"
+        panel.prompt = say("Read")
         panel.message =
-            "Choose a skill, a folder with skills, or a package for Claude. You can read all of it before it is added."
+            say("Choose a skill, a folder with skills, or a package for Claude. You can read all of it before it is added.")
         panel.begin { [self] in if $0 == .OK, let place = panel.url { open(place) } }
     }
 
@@ -309,7 +309,7 @@ final class Skills {
                 draft: SkillDraft(
                     skill: SkillText(old.title, text: old.text, sites: old.sites),
                     source: .file(name: file.lastPathComponent), leftOut: [], warnings: []))
-        } catch { problem = (error as? SavedPrompt.FileProblem)?.words ?? "This file could not be opened." }
+        } catch { problem = (error as? SavedPrompt.FileProblem)?.words ?? say("This file could not be opened.") }
     }
 
     /// Read and checked by Selancar, so it is there with one click. Its page has the whole text.
@@ -317,13 +317,13 @@ final class Skills {
     func addFromGallery(_ item: GalleryItem, in shell: ShellModel) async -> Skill? {
         let added = await change { try await $0.addFromGallery(item: item.id, version: item.version) }
         guard let added else {
-            shell.notify(Notice(text: problem ?? "It could not be added"))
+            shell.notify(Notice(text: problem ?? say("It could not be added")))
             return nil
         }
         shell.notify(
             Notice(
-                text: "\(added.skill.title) added",
-                action: ("Undo", { [self] in remove(added.id) })))
+                text: say("\(added.skill.title) added"),
+                action: (say("Undo"), { [self] in remove(added.id) })))
         return added
     }
 
@@ -398,11 +398,11 @@ extension Skill {
     /// Where it came from, in a few words.
     var origin: String {
         switch source {
-        case .own: "Made by you"
-        case .ai: "Suggested by AI"
-        case .gallery: "From the Gallery"
-        case .file(let name): "Not reviewed, from \(name)"
-        case .address(let url): "Not reviewed, from \(URL(string: url)?.host() ?? url)"
+        case .own: say("Made by you")
+        case .ai: say("Suggested by AI")
+        case .gallery: say("From the Gallery")
+        case .file(let name): say("Not reviewed, from \(name)")
+        case .address(let url): say("Not reviewed, from \(URL(string: url)?.host() ?? url)")
         }
     }
 }
@@ -418,8 +418,8 @@ extension SkillText {
     nonisolated var words: SkillWords {
         SkillWords(
             title: title, about: description, text: text, sites: sites,
-            begins: connectors.map { "Connector: \($0)" } + roles.map { "Works with your \($0)" } + starts
-                + (opensAll ? ["Opens all of its sites"] : []) + (atOnce ? ["Starts as soon as it is chosen"] : []),
+            begins: connectors.map { say("Connector: \($0)") } + roles.map { say("Works with your \($0)") } + starts
+                + (opensAll ? [say("Opens all of its sites")] : []) + (atOnce ? [say("Starts as soon as it is chosen")] : []),
             maker: maker, files: files.map(\.path))
     }
 }
@@ -587,7 +587,7 @@ extension ShellModel {
 
     /// A file from the Finder. It is only shown.
     func read(action file: URL) {
-        guard let skills else { return notify(Notice(text: "Skills need AI, which is off")) }
+        guard let skills else { return notify(Notice(text: say("Skills need AI, which is off"))) }
         openGallery(.part(.added))
         skills.open(file)
     }

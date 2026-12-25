@@ -31,10 +31,10 @@ public enum ThemeFont: Hashable, Sendable {
     /// For the file of a theme. A family is only named, never copied.
     public var name: String {
         switch self {
-        case .system: "System"
-        case .rounded: "Rounded"
-        case .serif: "Serif"
-        case .typewriter: "Typewriter"
+        case .system: say("System")
+        case .rounded: say("Rounded")
+        case .serif: say("Serif")
+        case .typewriter: say("Typewriter")
         case .family(let name): name
         }
     }
@@ -54,5 +54,13 @@ public enum ThemeFont: Hashable, Sendable {
 public enum IconSet: String, CaseIterable, Identifiable, Sendable, Codable {
     case standard, thin, bold, filled, pixel
     public var id: Self { self }
-    public var name: String { rawValue.capitalized }
+    public var name: String {
+        switch self {
+        case .standard: say("Standard")
+        case .thin: say("Thin")
+        case .bold: say("Bold")
+        case .filled: say("Filled")
+        case .pixel: say("Pixel")
+        }
+    }
 }

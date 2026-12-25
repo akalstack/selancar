@@ -7,17 +7,17 @@ import SwiftUI
 nonisolated extension AiWork {
     var title: String {
         switch self {
-        case .chats: "Chats"
-        case .routines: "Routines"
-        case .quickJobs: "Quick jobs"
+        case .chats: say("Chats")
+        case .routines: say("Routines")
+        case .quickJobs: say("Quick jobs")
         }
     }
 
     var summary: String {
         switch self {
-        case .chats: "Chats and tasks you start"
-        case .routines: "Work that runs by itself"
-        case .quickJobs: "Tidy tabs, tidy memory, skill texts"
+        case .chats: say("Chats and tasks you start")
+        case .routines: say("Work that runs by itself")
+        case .quickJobs: say("Tidy tabs, tidy memory, skill texts")
         }
     }
 }
@@ -66,9 +66,9 @@ extension AICore {
     /// Why work of this kind cannot be done now, in one line. Nil when it can, or when nobody has looked yet.
     func problem(with work: AiWork) -> String? {
         guard hasLooked, let choice = choice(for: work), !isReady(choice) else { return nil }
-        guard let source = source(of: choice) else { return "\(name(of: choice)) is no longer there. Choose another model." }
-        if source.isOff { return "\(source.name) is off. Turn it on or choose another model." }
-        return "\(source.name) is not ready. \(source.problem ?? "")".trimmingCharacters(in: .whitespaces)
+        guard let source = source(of: choice) else { return say("\(name(of: choice)) is no longer there. Choose another model.") }
+        if source.isOff { return say("\(source.name) is off. Turn it on or choose another model.") }
+        return say("\(source.name) is not ready. \(source.problem ?? "")").trimmingCharacters(in: .whitespaces)
     }
 
     /// The model of a choice is gone from the list of its AI, so its default does the work again.
@@ -80,8 +80,8 @@ extension AICore {
                 !source.models.contains(where: { $0.id == picked })
             else { continue }
             let gone = self.source(of: choice)?.models.first { $0.id == picked }?.name ?? AIModels.readable(picked)
-            let who = work == .chats ? "New chats" : work.title
-            lost = lost ?? "\(gone) is no longer offered. \(who) use \(source.name) · \(source.title(of: model))."
+            let who = work == .chats ? say("New chats") : work.title
+            lost = lost ?? say("\(gone) is no longer offered. \(who) use \(source.name) · \(source.title(of: model)).")
             changeSettings { if $0[work]?.model == picked { $0[work]?.model = nil } }
         }
         return lost
@@ -134,7 +134,7 @@ extension ShellModel {
 
     /// Why a model cannot be chosen for the work the list is about.
     func refusal(_ model: AISource.Model?) -> String? {
-        picker.setting?.work == .routines && model?.canAct == false ? "Cannot use pages" : nil
+        picker.setting?.work == .routines && model?.canAct == false ? say("Cannot use pages") : nil
     }
 }
 
@@ -147,7 +147,8 @@ struct ModelSettings: View {
     var body: some View {
         let isApart = center.settings?.modelsApart == true
         Section {
-            SwitchRow(title: "Use one model for everything", detail: "Chats, routines and quick jobs", isOn: !isApart) { isOne in
+            SwitchRow(title: say("Use one model for everything"), detail: say("Chats, routines and quick jobs"), isOn: !isApart) {
+                isOne in
                 center.changeSettings { $0.modelsApart = !isOne }
             }
             if isApart {
@@ -155,15 +156,15 @@ struct ModelSettings: View {
                     ModelRow(shell: shell, center: center, title: work.title, detail: work.summary, work: work)
                 }
             } else {
-                ModelRow(shell: shell, center: center, title: "Model", detail: "", work: .chats)
+                ModelRow(shell: shell, center: center, title: say("Model"), detail: "", work: .chats)
             }
         } header: {
-            Text("Models")
+            Text(say("Models"))
         } footer: {
             Text(
                 isApart
-                    ? "Choosing a model in a chat no longer changes your background work. A routine can still have its own."
-                    : "Choosing a model in a new chat changes it here too."
+                    ? say("Choosing a model in a chat no longer changes your background work. A routine can still have its own.")
+                    : say("Choosing a model in a new chat changes it here too.")
             )
             .modifier(SettingsFooter())
         }
@@ -183,9 +184,9 @@ private struct ModelRow: View {
     private var choice: AIChoice? { work == .chats ? center.defaultChoice : center.settings?[work] }
     private var name: String {
         if let choice { return center.name(of: choice) }
-        return work == .chats ? "Nobody is ready" : "Same as chats"
+        return work == .chats ? say("Nobody is ready") : say("Same as chats")
     }
-    private var effort: String? { choice?.effort.map { "\(AIModels.effortTitle($0)) effort" } }
+    private var effort: String? { choice?.effort.map { say("\(AIModels.effortTitle($0)) effort") } }
 
     var body: some View {
         let problem = center.problem(with: work)
@@ -212,14 +213,14 @@ private struct ModelRow: View {
             .buttonStyle(PressStyle(scale: 0.98))
             .onHover { isHovering = $0 }
             .background(ButtonPlaceView(place: place))
-            .accessibilityLabel(work == .chats && title == "Model" ? "Model for everything" : "Model for \(title.lowercased())")
+            .accessibilityLabel(work == .chats && title == say("Model") ? say("Model for everything") : say("Model: \(title)"))
             .accessibilityValue([name, effort].compactMap { $0 }.joined(separator: ", "))
         } label: {
             Text(title)
             let line = problem ?? [detail, effort].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
             if !line.isEmpty { Text(line).words(12).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning) }
         }
-        .setting("\(title) \(detail) model AI Claude Codex OpenCode Grok Build Antigravity Muse effort default")
+        .setting("\(title) \(detail) " + say(search: "model AI Claude Codex OpenCode Grok Build Antigravity Muse effort default"))
     }
 }
 

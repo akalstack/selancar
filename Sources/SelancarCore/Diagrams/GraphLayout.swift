@@ -384,7 +384,7 @@ struct GraphLayout {
             }
             at += 1
         }
-        guard sorted.count == total else { throw Problem("The groups of the diagram cannot be put beside each other.") }
+        guard sorted.count == total else { throw Problem(say("The groups of the diagram cannot be put beside each other.")) }
 
         /// The nearest places that follow all rules: once pushed to the right, once to the left, and the middle of both.
         func settled(_ wish: [CGFloat]) -> [CGFloat] {

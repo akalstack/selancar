@@ -147,7 +147,7 @@ struct ExtensionButtons: View {
                 .disabled(!button.isEnabled)
             }
             Divider()
-            Button("Extension Settings…") { shell.openSettings(.extensions) }
+            Button(say("Extension Settings…")) { shell.openSettings(.extensions) }
         } label: {
             Sign("puzzlepiece.extension").font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.symbol)
                 .frame(width: ShellLayout.button, height: ShellLayout.button)
@@ -155,7 +155,7 @@ struct ExtensionButtons: View {
                 .contentShape(Rectangle())
         }
         .menuStyle(.button).buttonStyle(PressStyle()).menuIndicator(.hidden)
-        .hoverLabel("More extensions").accessibilityLabel("More extensions")
+        .hoverLabel(say("More extensions")).accessibilityLabel(say("More extensions"))
     }
 
     private func icon(_ button: ExtensionButton) -> some View {

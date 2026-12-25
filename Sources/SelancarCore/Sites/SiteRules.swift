@@ -11,17 +11,22 @@ public enum SitePermission: String, CaseIterable, Sendable, Codable, Identifiabl
 
     public var title: String {
         switch self {
-        case .camera, .microphone, .location, .notifications, .clipboard, .fonts: rawValue.capitalized
-        case .cameraMovement: "Moving the camera"
-        case .downloads: "Several downloads"
-        case .localNetwork: "Your network"
-        case .thisMac: "Apps on this Mac"
-        case .screens: "Screens"
-        case .music: "Music devices"
-        case .presence: "Whether you are here"
-        case .pointer: "Holding the pointer"
-        case .keyboard: "All keys"
-        case .embedded: "Inside other sites"
+        case .camera: say("Camera")
+        case .microphone: say("Microphone")
+        case .location: say("Location")
+        case .notifications: say("Notifications")
+        case .clipboard: say("Clipboard")
+        case .fonts: say("Fonts")
+        case .cameraMovement: say("Moving the camera")
+        case .downloads: say("Several downloads")
+        case .localNetwork: say("Your network")
+        case .thisMac: say("Apps on this Mac")
+        case .screens: say("Screens")
+        case .music: say("Music devices")
+        case .presence: say("Whether you are here")
+        case .pointer: say("Holding the pointer")
+        case .keyboard: say("All keys")
+        case .embedded: say("Inside other sites")
         }
     }
     public var symbol: String {
@@ -47,19 +52,24 @@ public enum SitePermission: String, CaseIterable, Sendable, Codable, Identifiabl
 
     /// "use your camera and microphone"
     public static func phrase(_ kinds: [SitePermission]) -> String {
-        let used = kinds.filter { $0 == .camera || $0 == .microphone }.map(\.rawValue)
-        var parts = used.isEmpty ? [] : ["use your " + used.joined(separator: " and ")]
+        var parts: [String] =
+            switch (kinds.contains(.camera), kinds.contains(.microphone)) {
+            case (true, true): [say("use your camera and microphone")]
+            case (true, false): [say("use your camera")]
+            case (false, true): [say("use your microphone")]
+            case (false, false): []
+            }
         let others: [(SitePermission, String)] = [
-            (.location, "know where you are"), (.notifications, "send you notifications"),
-            (.cameraMovement, "move and zoom your camera"), (.clipboard, "read what you copied"),
-            (.downloads, "download several files"), (.localNetwork, "reach devices in your network"),
-            (.thisMac, "reach other apps on this Mac"), (.screens, "place windows on all your screens"),
-            (.music, "use your music devices"), (.fonts, "see which fonts you have"),
-            (.presence, "know when you are away"), (.pointer, "hold your pointer"),
-            (.keyboard, "take every key you press"), (.embedded, "know you while you are on another site"),
+            (.location, say("know where you are")), (.notifications, say("send you notifications")),
+            (.cameraMovement, say("move and zoom your camera")), (.clipboard, say("read what you copied")),
+            (.downloads, say("download several files")), (.localNetwork, say("reach devices in your network")),
+            (.thisMac, say("reach other apps on this Mac")), (.screens, say("place windows on all your screens")),
+            (.music, say("use your music devices")), (.fonts, say("see which fonts you have")),
+            (.presence, say("know when you are away")), (.pointer, say("hold your pointer")),
+            (.keyboard, say("take every key you press")), (.embedded, say("know you while you are on another site")),
         ]
         parts += others.filter { kinds.contains($0.0) }.map(\.1)
-        return parts.joined(separator: " and ")
+        return say(all: parts)
     }
 }
 

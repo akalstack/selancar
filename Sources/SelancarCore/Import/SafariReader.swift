@@ -9,18 +9,18 @@ struct SafariReader {
     func read(_ kinds: Set<ImportKind>) -> ImportedData {
         var data = ImportedData()
         if kinds.contains(.bookmarks) {
-            do { data.bookmarks = try bookmarks() } catch { data.problems.append("The bookmarks could not be read.") }
+            do { data.bookmarks = try bookmarks() } catch { data.problems.append(say("The bookmarks could not be read.")) }
         }
         if kinds.contains(.history) {
             do {
                 data.history = try Database.withCopy(of: folder.appending(path: "History.db"), history) ?? []
-            } catch { data.problems.append("The history could not be read.") }
+            } catch { data.problems.append(say("The history could not be read.")) }
         }
         if kinds.contains(.tabs) {
             let file = library.appending(path: "Containers/com.apple.Safari/Data/Library/Safari/SafariTabs.db")
             do {
                 if let found = try Database.withCopy(of: file, tabs) { (data.tabs, data.groups) = found }
-            } catch { data.problems.append("The open tabs could not be read.") }
+            } catch { data.problems.append(say("The open tabs could not be read.")) }
         }
         return data
     }
@@ -53,8 +53,8 @@ struct SafariReader {
             + parts.filter { $0.Title != "BookmarksBar" }.compactMap { part in
                 var part = part
                 switch part.Title {
-                case "BookmarksMenu": part.Title = "Bookmarks Menu"
-                case "com.apple.ReadingList": part.Title = "Reading List"
+                case "BookmarksMenu": part.Title = say("Bookmarks Menu")
+                case "com.apple.ReadingList": part.Title = say("Reading List")
                 default: break
                 }
                 return convert(part)

@@ -53,8 +53,11 @@ struct GroupHeading: View {
         .contentShape(Reaching(reach))
         .onHover { isHovering = $0 }
         .accessibilityElement(children: shell.store.renamedGroup == id ? .contain : .ignore)
-        .accessibilityLabel("Group \(name)")
-        .accessibilityValue("\(count) tabs, \(isFolded ? "folded" : "open")" + (mark.map { ", \($0.label)" } ?? ""))
+        .accessibilityLabel(say("Group \(name)"))
+        .accessibilityValue(
+            (isFolded ? say(count, "1 tab, folded", "\(count) tabs, folded") : say(count, "1 tab, open", "\(count) tabs, open"))
+                + (mark.map { ", \($0.label)" } ?? "")
+        )
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(.default) { shell.toggleFold(id, from: .keyboard) }
         .accessibilityAction(named: "Rename") { shell.store.renamedGroup = id }
@@ -76,14 +79,14 @@ private struct NameField: View {
     }
 
     var body: some View {
-        TextField("Name", text: $name)
+        TextField(say("Name"), text: $name)
             .textFieldStyle(.plain).words(12.5, .semibold).foregroundStyle(Theme.ink)
             .focused($isFocused)
             .onAppear { isFocused = true }
             .onSubmit { end(name) }
             .onExitCommand { end(nil) }
             .onChange(of: isFocused) { _, isFocused in if !isFocused { end(name) } }
-            .accessibilityLabel("Name of the group")
+            .accessibilityLabel(say("Name of the group"))
     }
 
     private func end(_ name: String?) {
@@ -110,7 +113,7 @@ struct EarlierHeading: View {
         Button(action: toggle) {
             HStack(spacing: 8) {
                 Sign("clock").font(.system(size: 12, weight: .medium)).frame(width: isRow ? 20 : 14)
-                Text("Earlier").words(13).lineLimit(1).fixedSize()
+                Text(say("Earlier")).words(13).lineLimit(1).fixedSize()
                 if isRow { Spacer(minLength: 0) }
                 Text("\(count)").words(11, .medium).monospacedDigit()
                 if isRow {
@@ -129,8 +132,9 @@ struct EarlierHeading: View {
         }
         .buttonStyle(PressStyle(scale: 0.98))
         .onHover { isHovering = $0 }
-        .accessibilityLabel("Earlier")
-        .accessibilityValue("\(count) tabs, \(isOpen ? "open" : "folded")")
+        .accessibilityLabel(say("Earlier"))
+        .accessibilityValue(
+            isOpen ? say(count, "1 tab, open", "\(count) tabs, open") : say(count, "1 tab, folded", "\(count) tabs, folded"))
     }
 }
 
@@ -183,54 +187,60 @@ struct TabMenu: View {
         let tabs = ids.compactMap { store.tabs[$0] }
         let hasPages = tabs.contains { $0.url != nil }
         if isOne, let page = store.models[id]?.page {
-            Button("Reload") { page.engine.reload() }
-            Button("Copy Address") { shell.copyAddress(of: id) }
-            Button(store.isMuted(id) ? "Turn On Sound" : "Mute Tab") { store.setMuted(!store.isMuted(id), id) }
+            Button(say("Reload")) { page.engine.reload() }
+            Button(say("Copy Address")) { shell.copyAddress(of: id) }
+            Button(store.isMuted(id) ? say("Turn On Sound") : say("Mute Tab")) { store.setMuted(!store.isMuted(id), id) }
             Divider()
         }
         if hasPages {
             let isPinned = tabs.allSatisfy(\.isPinned)
-            Button(isPinned ? "Unpin" : isOne ? "Pin Tab" : "Pin \(ids.count) Tabs") {
+            Button(isPinned ? say("Unpin") : isOne ? say("Pin Tab") : say("Pin \(ids.count) Tabs")) {
                 store.setPinned(!isPinned, ids, from: .pointer)
             }
             if isOne, let tab = tabs.first {
-                Button(tab.isApp ? "Stop Keeping as App" : "Keep Site as App") { shell.toggleApp(id, from: .pointer) }
+                Button(tab.isApp ? say("Stop Keeping as App") : say("Keep Site as App")) { shell.toggleApp(id, from: .pointer) }
             }
             Divider()
-            Button(isOne ? "New Group with Tab" : "New Group with \(ids.count) Tabs") { shell.group(ids, from: .pointer) }
+            Button(isOne ? say("New Group with Tab") : say("New Group with \(ids.count) Tabs")) {
+                shell.group(ids, from: .pointer)
+            }
             let groups = store.tabs.groups.filter { group in !tabs.allSatisfy { $0.groupID == group.id } }
             if !groups.isEmpty {
-                Menu("Move to Group") {
+                Menu(say("Move to Group")) {
                     ForEach(groups) { group in Button(group.displayName) { store.arrange { $0.add(ids, to: group.id) } } }
                 }
             }
             if tabs.contains(where: { $0.groupID != nil }) {
-                Button("Remove from Group") { store.arrange { $0.removeFromGroup(ids) } }
+                Button(say("Remove from Group")) { store.arrange { $0.removeFromGroup(ids) } }
             }
             Divider()
         }
         if store.tabs.split(of: id) != nil {
-            Button("Take Out of Split View") { shell.takeOut(id, from: .pointer) }
-            Button("Separate Pages") { store.arrange { $0.separate(id) } }
+            Button(say("Take Out of Split View")) { shell.takeOut(id, from: .pointer) }
+            Button(say("Separate Pages")) { store.arrange { $0.separate(id) } }
             Divider()
         } else if let pages = pagesForSplit(ids) {
-            Button(isOne ? "Open Side by Side" : "Open \(ids.count) Side by Side") { shell.openSideBySide(pages, from: .pointer) }
+            Button(isOne ? say("Open Side by Side") : say("Open \(ids.count) Side by Side")) {
+                shell.openSideBySide(pages, from: .pointer)
+            }
             Divider()
         }
         if shell.ai.isOn(.chat), hasPages {
-            Button(isOne ? "Ask AI About This Tab" : "Ask AI About \(ids.count) Tabs") { shell.askAbout(ids) }
+            Button(isOne ? say("Ask AI About This Tab") : say("Ask AI About \(ids.count) Tabs")) { shell.askAbout(ids) }
             Divider()
         }
         if let center = shell.windows, hasPages {
             let others = center.windows(beside: shell).filter { center.canMove(ids, from: shell, to: $0) }
             if center.canMove(ids, from: shell) {
-                Button(isOne ? "Move to New Window" : "Move \(ids.count) Tabs to New Window") { center.move(ids, from: shell) }
+                Button(isOne ? say("Move to New Window") : say("Move \(ids.count) Tabs to New Window")) {
+                    center.move(ids, from: shell)
+                }
             }
             if !others.isEmpty {
-                Menu("Move to Window") {
+                Menu(say("Move to Window")) {
                     ForEach(others, id: \.window.windowNumber) { open in
                         let store = open.shell.store
-                        Button(store.tabs.activeID.flatMap { store.tabs[$0]?.displayTitle } ?? "New Tab") {
+                        Button(store.tabs.activeID.flatMap { store.tabs[$0]?.displayTitle } ?? say("New Tab")) {
                             center.move(ids, from: shell, to: open)
                         }
                     }
@@ -243,14 +253,14 @@ struct TabMenu: View {
             Divider()
         }
         if hasPages {
-            Button(isOne ? "Bookmark Page" : "Bookmark \(ids.count) Pages") { shell.bookmark(ids) }
+            Button(isOne ? say("Bookmark Page") : say("Bookmark \(ids.count) Pages")) { shell.bookmark(ids) }
             if ids.contains(where: shell.canSleep) {
-                Button(isOne ? "Sleep Tab" : "Sleep \(ids.count) Tabs") { shell.sleep(ids) }
+                Button(isOne ? say("Sleep Tab") : say("Sleep \(ids.count) Tabs")) { shell.sleep(ids) }
             }
             Divider()
         }
-        Button(isOne ? "Close Tab" : "Close \(ids.count) Tabs") { shell.closeTabs(ids, from: .pointer) }
-        if isOne, id == store.tabs.activeID { Button("Close Other Tabs") { shell.perform(.closeOtherTabs, from: .pointer) } }
+        Button(isOne ? say("Close Tab") : say("Close \(ids.count) Tabs")) { shell.closeTabs(ids, from: .pointer) }
+        if isOne, id == store.tabs.activeID { Button(say("Close Other Tabs")) { shell.perform(.closeOtherTabs, from: .pointer) } }
     }
 
     /// Several selected tabs, or this one beside the page in view.
@@ -269,26 +279,26 @@ struct GroupMenu: View {
 
     var body: some View {
         if let group = shell.store.tabs[group: id] {
-            Button("Rename") { shell.store.renamedGroup = id }
+            Button(say("Rename")) { shell.store.renamedGroup = id }
             Picker(
-                "Color",
+                say("Color"),
                 selection: Binding(get: { group.color }, set: { color in shell.store.arrange { $0.setColor(color, id) } })
             ) {
-                ForEach(TabGroup.Color.allCases) { Text($0.rawValue.capitalized).tag($0) }
+                ForEach(TabGroup.Color.allCases) { Text($0.title).tag($0) }
             }
             if let chats = shell.chats, let tab = shell.store.tabs.tabs(in: id).first(where: { chats.marks[$0] != nil }),
                 let chat = chats.owners[tab]
             {
-                Button("Watch AI") { chats.watch(chat) }
+                Button(say("Watch AI")) { chats.watch(chat) }
             }
-            Button(group.isFolded ? "Open Group" : "Fold Group") { shell.toggleFold(id, from: .pointer) }
+            Button(group.isFolded ? say("Open Group") : say("Fold Group")) { shell.toggleFold(id, from: .pointer) }
             Divider()
             if shell.ai.isOn(.chat) {
-                Button("Ask AI About This Group") { shell.askAbout(shell.store.tabs.tabs(in: id)) }
+                Button(say("Ask AI About This Group")) { shell.askAbout(shell.store.tabs.tabs(in: id)) }
                 Divider()
             }
-            Button("Ungroup") { shell.store.arrange { $0.ungroup(id) } }
-            Button("Close Group") { shell.closeGroup(id, from: .pointer) }
+            Button(say("Ungroup")) { shell.store.arrange { $0.ungroup(id) } }
+            Button(say("Close Group")) { shell.closeGroup(id, from: .pointer) }
         }
     }
 }

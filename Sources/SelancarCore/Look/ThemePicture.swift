@@ -13,10 +13,10 @@ public enum PicturePlace: String, CaseIterable, Identifiable, Sendable, Codable 
 
     public var name: String {
         switch self {
-        case .sidebar: "Sidebar"
-        case .chat: "Empty chat"
-        case .bar: "Bar on top"
-        case .newTab: "New tab"
+        case .sidebar: say("Sidebar")
+        case .chat: say("Empty chat")
+        case .bar: say("Bar on top")
+        case .newTab: say("New tab")
         }
     }
 

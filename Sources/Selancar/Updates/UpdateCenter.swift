@@ -110,14 +110,14 @@ final class UpdateCenter: NSObject {
             if error.domain == SUSparkleErrorDomain,
                 [SUError.runningFromDiskImageError, .runningTranslocated].contains(where: { Int($0.rawValue) == error.code })
             {
-                return "Move Selancar to the Applications folder first"
+                return say("Move Selancar to the Applications folder first")
             }
             if error.domain == SUSparkleErrorDomain, wrong.contains(where: { Int($0.rawValue) == error.code }) {
-                return "The update was damaged or not genuine, so it was not installed"
+                return say("The update was damaged or not genuine, so it was not installed")
             }
             next = error.userInfo[NSUnderlyingErrorKey] as? NSError
         }
-        return "Could not get the update. Selancar tries again later"
+        return say("Could not get the update. Selancar tries again later")
     }
 }
 

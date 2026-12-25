@@ -69,20 +69,20 @@ struct ChartView: View {
             let color = Theme.chart(mark.series)
             switch chart.kind {
             case .line:
-                LineMark(x: x(mark.row), y: .value("Value", mark.value), series: .value("Name", mark.series))
+                LineMark(x: x(mark.row), y: .value(say("Value"), mark.value), series: .value(say("Name"), mark.series))
                     .foregroundStyle(color).lineStyle(Self.line(mark.series)).interpolationMethod(.linear)
                     .accessibilityLabel(label(mark.row, name)).accessibilityValue(chart.written(mark.value))
                 if mark.row == chosen || chart.labels.count == 1 {
-                    PointMark(x: x(mark.row), y: .value("Value", mark.value)).foregroundStyle(color).symbolSize(60)
+                    PointMark(x: x(mark.row), y: .value(say("Value"), mark.value)).foregroundStyle(color).symbolSize(60)
                         .accessibilityHidden(true)
                 }
             case .points:
-                PointMark(x: x(mark.row), y: .value("Value", mark.value)).foregroundStyle(color.opacity(0.85))
+                PointMark(x: x(mark.row), y: .value(say("Value"), mark.value)).foregroundStyle(color.opacity(0.85))
                     .symbol(Self.symbol(mark.series)).symbolSize(mark.row == chosen ? 110 : 60)
                     .accessibilityLabel(label(mark.row, name)).accessibilityValue(chart.written(mark.value))
             case .bar, .parts:
-                BarMark(x: .value(chart.about, "\(mark.row)"), y: .value("Value", mark.value), width: .automatic)
-                    .position(by: .value("Name", mark.series)).cornerRadius(4)
+                BarMark(x: .value(chart.about, "\(mark.row)"), y: .value(say("Value"), mark.value), width: .automatic)
+                    .position(by: .value(say("Name"), mark.series)).cornerRadius(4)
                     .foregroundStyle(color.opacity(chosen == nil || chosen == mark.row ? 1 : 0.55))
                     .accessibilityLabel(label(mark.row, name)).accessibilityValue(chart.written(mark.value))
             }
@@ -122,12 +122,14 @@ struct ChartView: View {
 
     private var lying: some View {
         Chart(marks) { mark in
-            BarMark(x: .value("Value", mark.value), y: .value(chart.about, "\(mark.row)"), height: .fixed(14)).cornerRadius(4)
-                .foregroundStyle(Theme.chart(0))
-                .annotation(position: mark.value < 0 ? .leading : .trailing, spacing: 6) {
-                    Text(chart.written(mark.value)).words(11).monospacedDigit().foregroundStyle(Theme.quiet)
-                }
-                .accessibilityLabel(label(mark.row, "")).accessibilityValue(chart.written(mark.value))
+            BarMark(x: .value(say("Value"), mark.value), y: .value(chart.about, "\(mark.row)"), height: .fixed(14)).cornerRadius(
+                4
+            )
+            .foregroundStyle(Theme.chart(0))
+            .annotation(position: mark.value < 0 ? .leading : .trailing, spacing: 6) {
+                Text(chart.written(mark.value)).words(11).monospacedDigit().foregroundStyle(Theme.quiet)
+            }
+            .accessibilityLabel(label(mark.row, "")).accessibilityValue(chart.written(mark.value))
         }
         .chartXAxis(.hidden)
         .chartYAxis {
@@ -189,7 +191,7 @@ struct ChartView: View {
 
     private static func short(_ value: Double) -> String {
         abs(value) < 10_000
-            ? NumberChart.written(value) : value.formatted(.number.notation(.compactName).locale(Locale(identifier: "en")))
+            ? NumberChart.written(value) : value.formatted(.number.notation(.compactName).locale(Language.current.locale))
     }
 
     /// Lines also differ in how they are drawn.
@@ -208,7 +210,7 @@ struct ChartView: View {
         HStack(alignment: .center, spacing: 22) {
             Chart(chart.labels.indices, id: \.self) { index in
                 SectorMark(
-                    angle: .value("Value", chart.series[0].values[index] ?? 0), innerRadius: .ratio(0.62), angularInset: 1
+                    angle: .value(say("Value"), chart.series[0].values[index] ?? 0), innerRadius: .ratio(0.62), angularInset: 1
                 )
                 .cornerRadius(3).foregroundStyle(Theme.chart(index).opacity(chosen == nil || chosen == index ? 1 : 0.45))
                 .accessibilityLabel(chart.labels[index]).accessibilityValue(partWords(index))
@@ -233,7 +235,7 @@ struct ChartView: View {
 
     private func partWords(_ index: Int) -> String {
         let share =
-            (chart.share(index) * 100).formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "en"))) + "%"
+            (chart.share(index) * 100).formatted(.number.precision(.fractionLength(0...1)).locale(Language.current.locale)) + "%"
         guard chart.unit != "%", let value = chart.series[0].values[index] else { return share }
         return chart.unit.isEmpty ? share : "\(share), \(chart.written(value))"
     }

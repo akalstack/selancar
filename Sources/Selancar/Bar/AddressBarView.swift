@@ -34,7 +34,7 @@ final class AddressBarView: SurfaceView {
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.button)
-        setAccessibilityLabel("Address and commands")
+        setAccessibilityLabel(say("Address and commands"))
         followName()
     }
 
@@ -274,7 +274,7 @@ private struct UseMark: View {
 
 /// The icon of the site and its name.
 struct AddressSite: View {
-    static let placeholder = "Search or enter address"
+    static let placeholder = say("Search or enter address")
     let shell: ShellModel
 
     var body: some View {
@@ -310,8 +310,8 @@ struct AddressSite: View {
     /// The site. The address of an extension is only a long row of letters, so its name stands there.
     static func name(of page: PageModel, in shell: ShellModel) -> String {
         if page.url?.isOwnPage == true { return page.displayTitle }
-        guard let url = page.url, url.scheme == "chrome-extension" else { return page.url?.siteName ?? "Untitled" }
-        return shell.extensions.buttons.first { $0.id == url.host() }?.name ?? "Extension"
+        guard let url = page.url, url.scheme == "chrome-extension" else { return page.url?.siteName ?? say("Untitled") }
+        return shell.extensions.buttons.first { $0.id == url.host() }?.name ?? say("Extension")
     }
 
     private static var measured = (name: "", width: CGFloat(0))
@@ -326,7 +326,7 @@ struct AddressSite: View {
 
 /// Said also while nobody uses the bar.
 struct NotSecure: View {
-    static let help = "This site sends everything without protection. Others on the network can read and change it."
+    static let help = say("This site sends everything without protection. Others on the network can read and change it.")
     /// The width of the address bar.
     let bar: CGFloat
 
@@ -336,12 +336,12 @@ struct NotSecure: View {
     var body: some View {
         HStack(spacing: 4) {
             Sign("lock.slash").font(.system(size: 11, weight: .semibold))
-            if Self.hasRoom(in: bar) { Text("Not secure").words(12, .medium).fixedSize() }
+            if Self.hasRoom(in: bar) { Text(say("Not secure")).words(12, .medium).fixedSize() }
         }
         .frame(width: Self.width(in: bar), alignment: .leading)
         .foregroundStyle(Theme.warning)
         .help(Self.help)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Not secure")
+        .accessibilityLabel(say("Not secure"))
     }
 }

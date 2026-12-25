@@ -90,7 +90,7 @@ final class AnswerTextView: NSTextView, NSTextViewDelegate {
         view.selectedTextAttributes = [.backgroundColor: Theme.selection.ns(view.colors)]
         view.wantsLayer = true
         view.delegate = view
-        view.setAccessibilityLabel("Answer")
+        view.setAccessibilityLabel(say("Answer"))
         return view
     }
 

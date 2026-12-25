@@ -74,7 +74,7 @@ struct RequestCard: View {
             }
             .modifier(FoldsAway(isAnswered: request.answer != nil, isOn: request.draft != nil) { card })
             .accessibilityElement(children: .contain)
-            .accessibilityLabel("Selancar asks: \(request.text)")
+            .accessibilityLabel(say("Selancar asks: \(request.text)"))
             // The same in every theme, so nobody has to wonder who asks.
             .themed(nil).environment(\.look, look)
         }
@@ -91,8 +91,8 @@ struct RequestCard: View {
             }
             Spacer(minLength: 0)
             if request.waiting > 0 {
-                Text("1 of \(request.waiting + 1)").words(12, .medium).monospacedDigit().foregroundStyle(Theme.quiet)
-                    .accessibilityLabel("Question 1 of \(request.waiting + 1)")
+                Text(say("1 of \(request.waiting + 1)")).words(12, .medium).monospacedDigit().foregroundStyle(Theme.quiet)
+                    .accessibilityLabel(say("Question 1 of \(request.waiting + 1)"))
             }
         }
     }
@@ -111,7 +111,7 @@ struct RequestCard: View {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     if isOpen, page != nil || request.waiting > 0 { place.padding(.bottom, 4) }
-                    Text("Selancar asks").words(12, .semibold).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                    Text(say("Selancar asks")).words(12, .semibold).foregroundStyle(Theme.accent).accessibilityHidden(true)
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         if let id = request.connector {
                             ConnectorIcon(connectors: connectors, id: id, size: 16).alignmentGuide(.firstTextBaseline) {
@@ -121,7 +121,7 @@ struct RequestCard: View {
                         Text(request.text).words(14, .semibold).foregroundStyle(Theme.ink)
                     }
                     if !request.detail.isEmpty {
-                        Text(isTask ? "AI says: “\(request.detail)”" : request.detail).words(13)
+                        Text(isTask ? say("AI says: “\(request.detail)”") : request.detail).words(13)
                             .foregroundStyle(Theme.quiet)
                     }
                 }
@@ -158,8 +158,8 @@ struct RequestCard: View {
         }
         .buttonStyle(PressStyle(scale: 0.985))
         .help(request.detail.isEmpty ? request.text : "\(request.text)\n\(request.detail)")
-        .accessibilityLabel("You answered: \(answer)")
-        .accessibilityValue(showsAll ? "Open" : "Folded")
+        .accessibilityLabel(say("You answered: \(answer)"))
+        .accessibilityValue(showsAll ? say("Open") : say("Folded"))
     }
 
     private var isTask: Bool { request.kind == .yourTurn }
@@ -177,7 +177,7 @@ struct RequestCard: View {
         case .words(let old, let new):
             SkillCompare(
                 old: old.map { SkillWords(title: "", about: "", text: $0) }, new: SkillWords(title: "", about: "", text: new),
-                label: old == nil ? "What is saved" : "Old and new text")
+                label: old == nil ? say("What is saved") : say("Old and new text"))
             choices
         case .yourTurn: YourTurnContent(actions: actions)
         case .personCheck(let words): PersonCheckContent(words: words, actions: actions)
@@ -196,7 +196,7 @@ struct RequestCard: View {
     @ViewBuilder private var choices: some View {
         if let answer = request.answer {
             Label(answer, sign: "checkmark").words(13, .medium).foregroundStyle(Theme.accent)
-                .accessibilityLabel("You answered: \(answer)")
+                .accessibilityLabel(say("You answered: \(answer)"))
         } else {
             CardButtons {
                 ForEach(Array(request.options.enumerated()), id: \.offset) { index, option in
@@ -262,11 +262,11 @@ private struct AskCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("AI asks: \(request.text)")
+        .accessibilityLabel(say("AI asks: \(request.text)"))
     }
 
     @ViewBuilder private func answered(_ said: String) -> some View {
-        let bubble = BubbleText(text: said).textSelection(.enabled).accessibilityLabel("You answered: \(said)")
+        let bubble = BubbleText(text: said).textSelection(.enabled).accessibilityLabel(say("You answered: \(said)"))
         if let landing {
             bubble.landing(landing.key, said, landing.flights).padding(.leading, BubbleText.room)
         } else {
@@ -278,7 +278,7 @@ private struct AskCard: View {
     private func card(isOpen: Bool, without said: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Group {
-                Label("AI asks", sign: "bubble.left").words(12, .medium).foregroundStyle(Theme.quiet)
+                Label(say("AI asks"), sign: "bubble.left").words(12, .medium).foregroundStyle(Theme.quiet)
                     .accessibilityHidden(true)
                 Text(request.text).words(14, .semibold).foregroundStyle(Theme.ink)
                     .fixedSize(horizontal: false, vertical: true)
@@ -300,17 +300,18 @@ private struct AskCard: View {
     private var ownWords: some View {
         HStack(spacing: 8) {
             PromptField(
-                "Your answer", text: $own, prompt: request.options.isEmpty ? "Your answer" : "Something else", axis: .vertical
+                say("Your answer"), text: $own, prompt: request.options.isEmpty ? say("Your answer") : say("Something else"),
+                axis: .vertical
             )
             .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).lineLimit(1...6).onSubmit(send)
-            .accessibilityLabel("Your answer")
+            .accessibilityLabel(say("Your answer"))
             .padding(.horizontal, 12).padding(.vertical, 9)
             .background(
                 Rounded(8).fill(Theme.highlight)
             )
             .modifier(Placed(name: "", places: $places))
             if many || !own.trimmed.isEmpty {
-                ChoiceButton(title: "Send", isMain: true, action: send).disabled(words.isEmpty)
+                ChoiceButton(title: say("Send"), isMain: true, action: send).disabled(words.isEmpty)
                     .opacity(words.isEmpty ? 0.5 : 1)
             }
         }
@@ -387,11 +388,11 @@ private struct YourTurnContent: View {
     let actions: CardActions
 
     var body: some View {
-        CardNote(text: "AI does not see this tab until you press Done, and never what you type there.")
+        CardNote(text: say("AI does not see this tab until you press Done, and never what you type there."))
         CardButtons {
-            ChoiceButton(title: "Done", isMain: true) { actions.turnDone(true) }
-            ChoiceButton(title: "I Can’t", isMain: false) { actions.turnDone(false) }
-            ChoiceButton(title: "Show the Page", isMain: false, action: actions.showTab)
+            ChoiceButton(title: say("Done"), isMain: true) { actions.turnDone(true) }
+            ChoiceButton(title: say("I Can’t"), isMain: false) { actions.turnDone(false) }
+            ChoiceButton(title: say("Show the Page"), isMain: false, action: actions.showTab)
         }
     }
 }
@@ -402,11 +403,11 @@ private struct PersonCheckContent: View {
     let actions: CardActions
 
     var body: some View {
-        CardNote(text: "\(words.maker) checks this. AI cannot do it, and goes on by itself when you have done it.")
+        CardNote(text: say("\(words.maker) checks this. AI cannot do it, and goes on by itself when you have done it."))
         CardButtons {
-            ChoiceButton(title: "Solve", isMain: true, action: actions.solve)
-            ChoiceButton(title: "Open Page", isMain: false, action: actions.showTab)
-            ChoiceButton(title: "Skip This Site", isMain: false) { actions.turnDone(false) }
+            ChoiceButton(title: say("Solve"), isMain: true, action: actions.solve)
+            ChoiceButton(title: say("Open Page"), isMain: false, action: actions.showTab)
+            ChoiceButton(title: say("Skip This Site"), isMain: false) { actions.turnDone(false) }
         }
     }
 }
@@ -420,22 +421,22 @@ private struct PrivateContent: View {
 
     var body: some View {
         if !field.isKnown {
-            CardNote(text: "You did not bring this site into the chat. Check that it is the right one.", isWarning: true)
+            CardNote(text: say("You did not bring this site into the chat. Check that it is the right one."), isWarning: true)
         }
         VStack(alignment: .leading, spacing: 4) {
-            if !field.label.isEmpty { CardNote(text: "The page calls it “\(field.label)”") }
-            PromptField("Private", text: $text, prompt: "Only the page gets it", isSecret: true, inset: 10)
+            if !field.label.isEmpty { CardNote(text: say("The page calls it “\(field.label)”")) }
+            PromptField(say("Private"), text: $text, prompt: say("Only the page gets it"), isSecret: true, inset: 10)
                 .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).onSubmit(fill)
                 .padding(.horizontal, 10).frame(height: 32)
                 .background(Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline))
-                .accessibilityLabel("Private: \(field.label)")
+                .accessibilityLabel(say("Private: \(field.label)"))
         }
-        CardNote(text: problem ?? "AI does not see it, and Selancar does not keep it.", isWarning: problem != nil)
+        CardNote(text: problem ?? say("AI does not see it, and Selancar does not keep it."), isWarning: problem != nil)
         CardButtons {
-            ChoiceButton(title: "Fill In", isMain: true, action: fill).disabled(text.isEmpty || isBusy)
+            ChoiceButton(title: say("Fill In"), isMain: true, action: fill).disabled(text.isEmpty || isBusy)
                 .opacity(text.isEmpty ? 0.5 : 1)
-            ChoiceButton(title: "Cancel", isMain: false) { actions.turnDone(false) }
-            ChoiceButton(title: "Show the Page", isMain: false, action: actions.showTab)
+            ChoiceButton(title: say("Cancel"), isMain: false) { actions.turnDone(false) }
+            ChoiceButton(title: say("Show the Page"), isMain: false, action: actions.showTab)
         }
     }
 
@@ -469,12 +470,12 @@ private struct ConnectorContent: View {
             }
             Text(words.address).font(.system(size: 11, design: .monospaced)).foregroundStyle(Theme.ink).textSelection(.enabled)
                 .lineLimit(3)
-            if !words.about.isEmpty { CardNote(text: words.isReviewed ? words.about : "AI says: “\(words.about)”") }
+            if !words.about.isEmpty { CardNote(text: words.isReviewed ? words.about : say("AI says: “\(words.about)”")) }
         }
         if words.needsKey {
-            PromptField("Key", text: $key, prompt: "Key from the service", isSecret: true, inset: 10)
+            PromptField(say("Key"), text: $key, prompt: say("Key from the service"), isSecret: true, inset: 10)
                 .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).onSubmit(setUp).accessibilityLabel(
-                    "Key"
+                    say("Key")
                 )
                 .padding(.horizontal, 10).frame(height: 32)
                 .background(Rounded(8).fill(Theme.input).strokeBorder(Theme.hairline))
@@ -482,15 +483,15 @@ private struct ConnectorContent: View {
         CardNote(
             text: problem
                 ?? (isBusy
-                    ? "Setting it up. If it asks you to sign in, that is in a tab of its own."
+                    ? say("Setting it up. If it asks you to sign in, that is in a tab of its own.")
                     : words.needsKey
-                        ? "The key goes to the Mac’s Keychain. AI does not see it."
-                        : "If it needs a sign-in, its own page opens in a tab."),
+                        ? say("The key goes to the Mac’s Keychain. AI does not see it.")
+                        : say("If it needs a sign-in, its own page opens in a tab.")),
             isWarning: problem != nil)
         CardButtons {
-            ChoiceButton(title: "Set Up", isMain: true, action: setUp).disabled(isBusy || words.needsKey && key.isEmpty)
+            ChoiceButton(title: say("Set Up"), isMain: true, action: setUp).disabled(isBusy || words.needsKey && key.isEmpty)
                 .opacity(isBusy || words.needsKey && key.isEmpty ? 0.5 : 1)
-            ChoiceButton(title: "Not Now", isMain: false) { actions.turnDone(false) }
+            ChoiceButton(title: say("Not Now"), isMain: false) { actions.turnDone(false) }
         }
     }
 

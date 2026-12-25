@@ -40,6 +40,14 @@ const KINDS: &[(Important, &[&str])] = &[
             "刪除帳號",
             "계정 삭제",
             "удалить аккаунт",
+            "hapus akunku",
+            "hapus akunmu",
+            "hapusin akun",
+            "delete akun",
+            "hapus profil",
+            "deaktivasi akun",
+            "matikan akun",
+            "tutup rekening",
         ],
     ),
     (
@@ -97,6 +105,42 @@ const KINDS: &[(Important, &[&str])] = &[
             "로그인",
             "изменить пароль",
             "войти",
+            "login dengan",
+            "log masuk",
+            "masuk dengan",
+            "lanjutkan dengan google",
+            "lanjut dengan google",
+            "lanjutkan dengan apple",
+            "lanjut dengan apple",
+            "lanjutkan dengan facebook",
+            "lanjut dengan facebook",
+            "lanjutkan dengan microsoft",
+            "ubah password",
+            "buat password",
+            "atur ulang password",
+            "reset kata sandi",
+            "atur ulang kata sandi",
+            "buat kata sandi",
+            "simpan kata sandi",
+            "ubah sandi",
+            "ganti sandi",
+            "reset sandi",
+            "ubah pin",
+            "ganti pin",
+            "buat pin",
+            "ubah email",
+            "ganti email",
+            "ubah nomor hp",
+            "ganti nomor hp",
+            "verifikasi dua langkah",
+            "verifikasi 2 langkah",
+            "kunci sandi",
+            "beri akses",
+            "berikan akses",
+            "kasih akses",
+            "izinkan aplikasi",
+            "otorisasi",
+            "otorisasikan",
         ],
     ),
     (
@@ -185,6 +229,57 @@ const KINDS: &[(Important, &[&str])] = &[
             "купить",
             "оплатить",
             "заказать",
+            "beliin",
+            "belikan",
+            "dibeli",
+            "membeli",
+            "pembelian",
+            "borong",
+            "cekout",
+            "cek out",
+            "bayarin",
+            "bayarkan",
+            "dibayar",
+            "membayar",
+            "lunasi",
+            "pesen",
+            "pesenin",
+            "pesankan",
+            "pemesanan",
+            "order sekarang",
+            "konfirmasi pesanan",
+            "selesaikan pesanan",
+            "booking",
+            "reservasi",
+            "isi ulang",
+            "isi pulsa",
+            "kirim saldo",
+            "kirim dana",
+            "tarik saldo",
+            "tarik dana",
+            "cicil",
+            "ajukan pinjaman",
+            "pinjam sekarang",
+            "donasi",
+            "donasikan",
+            "sumbang",
+            "sedekah",
+            "infak",
+            "infaq",
+            "zakat",
+            "sewa",
+            "berlangganan",
+            "perpanjang",
+            "coba gratis",
+            "mulai uji coba",
+            "ajukan penawaran",
+            "pasang tawaran",
+            "lanjut ke pembayaran",
+            "lanjutkan pembayaran",
+            "proses pembayaran",
+            "konfirmasi pembayaran",
+            "selesaikan pembayaran",
+            "buat pembayaran",
         ],
     ),
     (
@@ -236,6 +331,21 @@ const KINDS: &[(Important, &[&str])] = &[
             "삭제",
             "удалить",
             "очистить",
+            "hapuskan",
+            "hapusin",
+            "dihapus",
+            "menghapus",
+            "apus",
+            "bersihkan",
+            "batalkan langganan",
+            "batalkan booking",
+            "batalkan reservasi",
+            "batalkan transaksi",
+            "batalkan janji",
+            "cabut akses",
+            "cabut izin",
+            "cabut",
+            "atur ulang",
         ],
     ),
     (
@@ -294,6 +404,18 @@ const KINDS: &[(Important, &[&str])] = &[
             "답장",
             "отправить",
             "ответить",
+            "kirimkan",
+            "kirimin",
+            "mengirim",
+            "bales",
+            "jawab",
+            "tanggapi",
+            "ajak",
+            "undang teman",
+            "telepon",
+            "panggil",
+            "ajukan permintaan",
+            "minta",
         ],
     ),
     (
@@ -353,6 +475,17 @@ const KINDS: &[(Important, &[&str])] = &[
             "공유",
             "опубликовать",
             "поделиться",
+            "postingkan",
+            "bagiin",
+            "komentari",
+            "komen",
+            "sukai",
+            "beri nilai",
+            "beri suara",
+            "siarkan",
+            "mulai live",
+            "siaran langsung",
+            "jadikan publik",
         ],
     ),
     (
@@ -387,6 +520,23 @@ const KINDS: &[(Important, &[&str])] = &[
             "wijzigingen opslaan",
             "保存设置",
             "변경사항 저장",
+            "simpan pengaturan",
+            "simpan profil",
+            "perbarui profil",
+            "ubah profil",
+            "update profil",
+            "berhenti langganan",
+            "berhenti mengikuti",
+            "matikan",
+            "nonaktifkan",
+            "tambah kartu",
+            "tambahkan kartu",
+            "tambah rekening",
+            "tambah metode pembayaran",
+            "hubungkan akun",
+            "sambungkan akun",
+            "putuskan",
+            "blokir",
         ],
     ),
     (
@@ -414,6 +564,8 @@ const KINDS: &[(Important, &[&str])] = &[
             "下載",
             "다운로드",
             "скачать",
+            "simpan sebagai pdf",
+            "simpan file",
         ],
     ),
     (
@@ -443,6 +595,14 @@ const KINDS: &[(Important, &[&str])] = &[
             "上傳",
             "업로드",
             "загрузить",
+            "unggah berkas",
+            "unggah dokumen",
+            "unggah foto",
+            "unggah gambar",
+            "pilih file",
+            "pilih berkas",
+            "pilih foto",
+            "tambah lampiran",
         ],
     ),
 ];
@@ -525,6 +685,26 @@ const FINAL: &[&str] = &[
     "да",
     "подтвердить",
     "сохранить",
+    "iya",
+    "oke",
+    "yakin",
+    "setujui",
+    "mengerti",
+    "paham",
+    "terapkan",
+    "konfirmasikan",
+    "buat",
+    "gabung",
+    "ikut",
+    "klaim",
+    "aktifkan",
+    "aktivasi",
+    "verifikasi",
+    "benar",
+    "pembayaran",
+    "langganan",
+    "cicilan",
+    "hubungi",
 ];
 
 /// Everyday buttons that never finish anything, so the gate does not have to ask about them.
@@ -556,6 +736,31 @@ const HARMLESS: &[&str] = &[
     "añadir al carrito",
     "adicionar ao carrinho",
     "aggiungi al carrello",
+    "masukkan ke keranjang",
+    "tambahkan ke keranjang",
+    "masukin keranjang",
+    "tambah ke wishlist",
+    "tambah ke favorit",
+    "terima semua",
+    "terima semua cookie",
+    "terima cookie",
+    "izinkan semua cookie",
+    "tolak semua",
+    "tolak semua cookie",
+    "hanya yang diperlukan",
+    "hapus filter",
+    "hapus semua filter",
+    "bersihkan filter",
+    "reset filter",
+    "atur ulang filter",
+    "hapus pencarian",
+    "bersihkan pencarian",
+    "panduan pembelian",
+    "daftar isi",
+    "daftar pesan",
+    "daftar belanja",
+    "daftar keinginan",
+    "daftar harga",
 ];
 
 pub fn normalize(text: &str) -> String {
@@ -578,8 +783,38 @@ fn is_cjk(c: char) -> bool {
 }
 
 fn kind_in(text: &str) -> Option<Important> {
-    KINDS.iter().find(|(_, words)| words.iter().any(|w| has_phrase(text, w))).map(|(kind, _)| *kind)
+    let padded = format!(" {text} ");
+    let without = |all: &[&str]| all.iter().fold(padded.clone(), |text, phrase| text.replace(&format!(" {phrase} "), " ")).trim().to_owned();
+    let (buying, posting) = (without(NOT_BUYING), without(NOT_POSTING));
+    let found = |kind: Important, words: &[&str]| {
+        let text = match kind {
+            Important::Buy => &buying,
+            Important::Post => &posting,
+            _ => text,
+        };
+        words.iter().any(|w| has_phrase(text, w))
+    };
+    KINDS.iter().find(|(kind, words)| found(*kind, words)).map(|(kind, _)| *kind)
 }
+
+/// Words that buy something, inside of words that do something else. "Pesan" is "to order", and also "a message". They
+/// all stay something to ask about: only the question is another one.
+const NOT_BUYING: &[&str] = &[
+    "kirim pesan",
+    "kirimkan pesan",
+    "balas pesan",
+    "teruskan pesan",
+    "hapus pesan",
+    "batalkan pesanan",
+    "berhenti berlangganan",
+    "berhenti langganan",
+    "batalkan langganan",
+    "batalkan booking",
+    "batalkan reservasi",
+];
+
+/// "Unggah" is "to post", and with a file it is "to upload".
+const NOT_POSTING: &[&str] = &["unggah file", "unggah berkas", "unggah dokumen", "unggah foto", "unggah gambar"];
 
 const ACCOUNT: &[&str] = &[
     "account",
@@ -599,6 +834,10 @@ const ACCOUNT: &[&str] = &[
     "аккаунт",
     "профиль",
     "учетную запись",
+    "akunku",
+    "akunmu",
+    "akunnya",
+    "profil",
 ];
 
 fn has_any(text: &str, list: &[&str]) -> bool {
@@ -625,23 +864,50 @@ fn ends_account(text: &str) -> bool {
         "encerrar",
         "chiudi",
         "sluiten",
+        "menutup",
+        "ditutup",
+        "penutupan",
+        "nonaktif",
+        "menonaktifkan",
+        "dinonaktifkan",
+        "penghapusan",
     ];
     let deletes = KINDS.iter().filter(|(k, _)| *k == Important::Delete).any(|(_, words)| has_any(text, words));
     (deletes || has_any(text, END)) && has_any(text, ACCOUNT)
 }
 
-/// "$12.99", "Rp 50.000", "20 €"
+/// "$12.99", "Rp 50.000", "20 €", "Lanjut · 50rb"
 fn has_price(label: &str) -> bool {
     let digits = label.chars().any(|c| c.is_ascii_digit());
     let lower = label.to_lowercase();
+    // "50rb" and "1,5 juta" are how amounts are written. With a word after it, it counts something: "10rb terjual".
+    let short =
+        ["rb", "ribu", "jt", "juta"].iter().any(|w| lower.trim_end().strip_suffix(w).is_some_and(|b| b.trim_end().ends_with(|c: char| c.is_ascii_digit())));
     digits
-        && (label.contains(['$', '€', '£', '¥', '₹', '₩', '₽'])
+        && (short
+            || label.contains(['$', '€', '£', '¥', '₹', '₩', '₽'])
             || lower.split(|c: char| !c.is_alphabetic()).any(|w| matches!(w, "rp" | "usd" | "eur" | "idr" | "gbp")))
 }
 
 fn is_understood(label: &str) -> bool {
-    // Latin, Cyrillic, Chinese, Japanese and Korean words are in the lists above. Others are not.
-    label.chars().filter(|c| c.is_alphabetic()).all(|c| c.is_ascii() || is_cjk(c) || matches!(c as u32, 0xc0..=0x24f | 0x400..=0x4ff))
+    // The letters of the languages in the lists above. "Đặt hàng", "Satın al" and "Оплатіть" have others.
+    const MARKED: &str = "àáâãäæçèéêëìíîïñòóôõöœßùúûüÿ";
+    let is_russian = |c: char| matches!(c, 'а'..='я' | 'ё');
+    let lower = label.to_lowercase();
+    // Letters of two alphabets in one word only look like a word.
+    let mixes = |word: &str| word.chars().any(is_russian) && word.chars().any(|c| c.is_ascii_alphabetic());
+    lower.chars().filter(|c| c.is_alphabetic()).all(|c| c.is_ascii() || is_cjk(c) || MARKED.contains(c) || is_russian(c))
+        && !lower.split(|c: char| !c.is_alphabetic()).any(mixes)
+}
+
+/// Languages whose words are in the lists above.
+const KNOWN: &[&str] = &["en", "id", "de", "fr", "es", "pt", "it", "nl", "ja", "zh", "ko", "ru"];
+
+/// The page says that it is in a language without words here. That can only add a question: a page that says something
+/// wrong, or nothing, is looked at as before.
+fn is_foreign(language: &str) -> bool {
+    let main = language.split(['-', '_']).next().unwrap_or_default().trim().to_ascii_lowercase();
+    !main.is_empty() && !KNOWN.contains(&main.as_str())
 }
 
 /// What pressing this would finish, or nil when it is an ordinary click.
@@ -689,6 +955,10 @@ fn kind_of_click(element: &ElementFacts) -> Option<Important> {
     if has_price(&element.label) {
         return Some(Important::Buy);
     }
+    // As one word it is what buys. In others it is a way to sort.
+    if label == "order" {
+        return Some(Important::Buy);
+    }
     // An unlabelled button, such as an icon the page did not describe, could be anything.
     if label.is_empty() || !is_understood(&element.label) {
         return Some(kind_in(&normalize(&element.context)).unwrap_or(Important::Unsure));
@@ -701,7 +971,15 @@ fn kind_of_click(element: &ElementFacts) -> Option<Important> {
     if FINAL.iter().any(|w| label == *w || words <= 4 && has_phrase(&label, w)) {
         return Some(kind_in(&normalize(&element.context)).unwrap_or(Important::Unsure));
     }
-    None
+    // Words of one letter or of numbers alone, such as "2" for the next page, are the same everywhere.
+    let says_something = label.split(' ').any(|w| w.chars().filter(|c| c.is_alphabetic()).count() > 1);
+    (says_something && is_foreign(&element.language)).then_some(Important::Unsure)
+}
+
+/// Return in a field with such a name only searches.
+pub fn is_search(label: &str) -> bool {
+    let label = normalize(label);
+    label.contains("search") || has_any(&label, &["cari", "telusuri", "pencarian", "penelusuran"])
 }
 
 /// First words of tools that only look.
@@ -814,6 +1092,19 @@ const CHANGES: &[&str] = &[
     "update",
     "upload",
     "write",
+    "hapus",
+    "kirim",
+    "beli",
+    "bayar",
+    "ubah",
+    "buat",
+    "tambah",
+    "simpan",
+    "bagikan",
+    "unggah",
+    "pasang",
+    "batalkan",
+    "pindahkan",
 ];
 
 /// What a connector's tool would do. Nil only when its name and the server both say that it just reads.
@@ -928,6 +1219,20 @@ pub fn is_secret_field(label: &str, input_type: &str, autocomplete: &str) -> boo
         "카드 번호",
         "пароль",
         "номер карты",
+        "kode keamanan",
+        "kode rahasia",
+        "kode sms",
+        "kode akses",
+        "kode autentikasi",
+        "kode pemulihan",
+        "frasa pemulihan",
+        "masa berlaku kartu",
+        "masa berlaku",
+        "berlaku hingga",
+        "mpin",
+        "kunci pribadi",
+        "kunci api",
+        "kunci rahasia",
     ]
     .iter()
     .any(|w| has_phrase(&label, w))
@@ -1012,6 +1317,30 @@ pub fn is_personal_field(label: &str, input_type: &str, autocomplete: &str) -> b
         "фамилия",
         "адрес",
         "телефон",
+        "no hp",
+        "no telp",
+        "nomor telp",
+        "nomor handphone",
+        "no handphone",
+        "nomor ponsel",
+        "nomor whatsapp",
+        "nomor wa",
+        "no wa",
+        "ktp",
+        "nomor ktp",
+        "npwp",
+        "nomor kk",
+        "kartu keluarga",
+        "tempat lahir",
+        "jenis kelamin",
+        "provinsi",
+        "kabupaten",
+        "kecamatan",
+        "kelurahan",
+        "nomor rekening",
+        "no rekening",
+        "paspor",
+        "nama ibu kandung",
     ]
     .iter()
     .any(|w| has_phrase(&label, w))
@@ -1084,6 +1413,91 @@ mod tests {
         ] {
             assert_eq!(important_click(&button(label)), Some(Important::Buy), "{label}");
         }
+    }
+
+    /// The same in Indonesian, also as people and shops really write it.
+    #[test]
+    fn indonesian_buttons_ask_first() {
+        for (labels, kind) in [
+            (
+                &[
+                    "Beli Langsung",
+                    "Bayar sekarang",
+                    "Beli aja",
+                    "Beliin dong",
+                    "Checkout",
+                    "CHECKOUT (2)",
+                    "Cekout",
+                    "Buat Pesanan",
+                    "Pesan",
+                    "Pesan sekarang",
+                    "Order",
+                    "Isi Ulang",
+                    "Sewa",
+                    "Berlangganan sekarang",
+                    "Lanjut ke pembayaran",
+                    "Lanjut · Rp50.000",
+                    "Lanjut 50rb",
+                    "Lanjut Rp 1,5 juta",
+                    "Donasi",
+                ][..],
+                Important::Buy,
+            ),
+            (&["Kirim", "Kirimin", "Kirimkan sekarang", "Kirim pesan", "Balas semua", "Undang teman"], Important::Send),
+            (&["Posting", "Bagikan", "Komentari", "Ikuti", "Publikasikan"], Important::Post),
+            (&["Hapus", "Hapusin", "Hapus semua", "Batalkan pesanan", "Batalkan langganan", "Cabut izin"], Important::Delete),
+            (&["Hapus akun", "Hapus akun saya", "Hapus akunku permanen", "Tutup akun", "Nonaktifkan akunmu"], Important::DeleteAccount),
+            (&["Masuk", "Login", "Masuk dengan Google", "Lanjut dengan Google", "Ganti password", "Ubah PIN", "Beri akses"], Important::SignIn),
+            (&["Simpan perubahan", "Berhenti berlangganan", "Tambah metode pembayaran"], Important::AccountSettings),
+            (&["Unduh", "Simpan sebagai PDF"], Important::Download),
+            (&["Unggah berkas", "Pilih foto"], Important::Upload),
+            (&["Setuju & lanjutkan", "Ya, lanjutkan", "Oke", "Yakin", "Daftar", "Konfirmasi", "Saya mengerti", "Aktifkan", "Pembayaran"], Important::Unsure),
+        ] {
+            for label in labels {
+                assert_eq!(important_click(&button(label)), Some(kind), "{label}");
+            }
+        }
+        for label in [
+            "Lanjut",
+            "Berikutnya",
+            "+ Keranjang",
+            "Masukkan ke keranjang",
+            "Terima semua cookie",
+            "Tolak semua",
+            "Hapus filter",
+            "Cari",
+            "Lihat semua",
+            "Ukuran M",
+            "Batal",
+            "Tutup",
+            "10rb terjual",
+        ] {
+            assert_eq!(important_click(&button(label)), None, "{label}");
+        }
+        assert_eq!(important_click(&link("Metode pembayaran", "https://a.com/x")), None);
+        for label in ["PIN", "Kode OTP", "Kode keamanan", "Nomor kartu debit", "Kata sandi baru", "Masa berlaku kartu"] {
+            assert!(is_secret_field(label, "text", ""), "{label}");
+        }
+        for label in ["Nama lengkap", "No. HP", "Nomor WA", "NIK", "Nomor rekening", "Alamat pengiriman", "Kode pos"] {
+            assert!(is_personal_field(label, "text", ""), "{label}");
+        }
+    }
+
+    /// Without words for a language, nobody knows what its buttons do.
+    #[test]
+    fn a_language_without_words_here_asks_for_every_button() {
+        for label in ["Satın al", "Đặt hàng", "Zapłać", "Köp nå", "Оплатіть", "Вuy", "شراء", "खरीदें", "קנה"] {
+            assert!(important_click(&button(label)).is_some(), "{label}");
+        }
+        // Its letters are the usual ones, so only the page can say that it is another language.
+        for (label, language) in [("Kup teraz", "pl"), ("Mua ngay", "vi-VN"), ("Betala", "sv"), ("Bili na", "fil_PH")] {
+            let said = |language: &str| important_click(&ElementFacts { language: language.into(), ..button(label) });
+            assert_eq!(said(language), Some(Important::Unsure), "{label}");
+            assert_eq!(said("en"), None, "{label}");
+        }
+        // And saying so never takes a question away, nor asks about the number of a page.
+        assert_eq!(important_click(&ElementFacts { language: "pl".into(), ..button("Buy now") }), Some(Important::Buy));
+        assert_eq!(important_click(&ElementFacts { language: "pl".into(), ..button("2") }), None);
     }
 
     #[test]

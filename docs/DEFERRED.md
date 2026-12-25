@@ -215,6 +215,11 @@ How they work is in [testing.md](testing.md).
 - [ ] Turn on **Refuse optional cookies** on two or three sites you visit. The words of their buttons differ, and one that is missing can be added under Edit
 - [ ] Record one macro of your own work, and let AI run it once with a real plan
 
+## Stage 4F
+- [ ] Use Selancar in Indonesian for a day (Settings, General, Language) and say which words sound wrong. The least sure ones stand at the end of [languages.md](languages.md)
+- [ ] Look at it once: the checks measure that no word is cut in a large and in the smallest window, but not whether a line that wraps looks good
+- [ ] The website in Indonesian, when you want it. [languages.md](languages.md) says what it needs
+
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
 - [ ] Make Selancar the default browser of this Mac and click a link in another app, such as a chat: it should open in a small window. The checks hand Selancar the same event of macOS without changing your default browser

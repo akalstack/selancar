@@ -138,9 +138,17 @@ final class Space {
 
     // MARK: Clearing
 
-    enum Clearing: String, CaseIterable, Identifiable {
-        case history = "History", siteData = "Cookies and site data", downloads = "List of downloads"
+    enum Clearing: CaseIterable, Identifiable {
+        case history, siteData, downloads
         var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .history: say("History")
+            case .siteData: say("Cookies and site data")
+            case .downloads: say("List of downloads")
+            }
+        }
     }
 
     func clear(_ kinds: Set<Clearing>, _ range: HistoryRange) async {

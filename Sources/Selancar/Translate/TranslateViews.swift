@@ -8,7 +8,7 @@ struct TranslateButtons: View {
 
     var body: some View {
         if shell.isTranslated {
-            IconButton(symbol: "slider.horizontal.3", label: "About the Translation", size: 28, iconSize: 12) {
+            IconButton(symbol: "slider.horizontal.3", label: say("About the Translation"), size: 28, iconSize: 12) {
                 shell.openTranslation(!shell.isTranslationOpen)
             }
         }
@@ -16,15 +16,15 @@ struct TranslateButtons: View {
             IconButton(
                 symbol: shell.isTranslated ? "character.bubble.fill" : "character.bubble",
                 label: shell.isTranslated
-                    ? "Show the Page in \(PageLanguage.name(language))"
-                    : "Translate from \(PageLanguage.name(language)) to \(PageLanguage.name(Translations.shared.goal))",
+                    ? say("Show the Page in \(PageLanguage.name(language))")
+                    : say("Translate from \(PageLanguage.name(language)) to \(PageLanguage.name(Translations.shared.goal))"),
                 keys: shell.keys(.translatePage), size: 28, iconSize: 12
             ) { shell.toggleTranslation() }
             .accessibilityAddTraits(shell.isTranslated ? .isSelected : [])
             .contextMenu {
-                Button("Never for This Site") { shell.setNeverTranslatesHere(true) }
-                Button("I Read \(PageLanguage.name(language))") { shell.readsPageLanguage() }
-                Button("More…") { shell.openTranslation(true) }
+                Button(say("Never for This Site")) { shell.setNeverTranslatesHere(true) }
+                Button(say("I Read \(PageLanguage.name(language))")) { shell.readsPageLanguage() }
+                Button(say("More…")) { shell.openTranslation(true) }
             }
         }
     }
@@ -47,20 +47,20 @@ struct TranslationCard: View {
             name = PageLanguage.name(language)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("This page is in \(name)").words(13, .semibold).foregroundStyle(Theme.ink)
+                Text(say("This page is in \(name)")).words(13, .semibold).foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                IconButton(symbol: "xmark", label: "Close", iconSize: 11) { shell.openTranslation(false) }
+                IconButton(symbol: "xmark", label: say("Close"), iconSize: 11) { shell.openTranslation(false) }
             }
             .frame(height: Self.row)
             HStack {
-                Text("Translate into").words(13).foregroundStyle(Theme.ink)
+                Text(say("Translate into")).words(13).foregroundStyle(Theme.ink)
                 Spacer(minLength: 8)
                 Picker(
-                    "Translate into", selection: Binding(get: { all.goal }, set: { shell.translate(into: $0) })
+                    say("Translate into"), selection: Binding(get: { all.goal }, set: { shell.translate(into: $0) })
                 ) {
                     ForEach(languages.contains(all.goal) ? languages : [all.goal] + languages, id: \.self) {
-                        Text(PageLanguage.name($0) + ($0 == "zh-TW" ? " (Traditional)" : "")).tag($0)
+                        Text($0 == "zh-TW" ? say("\(PageLanguage.name($0)) (Traditional)") : PageLanguage.name($0)).tag($0)
                     }
                 }
                 .labelsHidden().fixedSize()
@@ -68,25 +68,25 @@ struct TranslationCard: View {
             .frame(height: Self.row)
             Text(about(name)).words(12).foregroundStyle(Theme.quiet).lineLimit(2)
                 .frame(maxWidth: .infinity, alignment: .topLeading).frame(height: 40, alignment: .top)
-            SwitchRow(title: "Always translate \(name)", detail: "", isOn: all.choices.isAlways(language)) {
+            SwitchRow(title: say("Always translate \(name)"), detail: "", isOn: all.choices.isAlways(language)) {
                 shell.setAlwaysTranslates($0)
             }
             .frame(height: Self.row)
-            SwitchRow(title: "Never for this site", detail: "", isOn: shell.neverTranslatesHere) {
+            SwitchRow(title: say("Never for this site"), detail: "", isOn: shell.neverTranslatesHere) {
                 shell.setNeverTranslatesHere($0)
             }
             .frame(height: Self.row)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     if shell.isTranslated {
-                        ChoiceButton(title: "Show Original", isMain: true) { shell.showOriginal() }
+                        ChoiceButton(title: say("Show Original"), isMain: true) { shell.showOriginal() }
                     } else if state != .missing {
-                        ChoiceButton(title: "Translate", isMain: true) { shell.toggleTranslation() }
+                        ChoiceButton(title: say("Translate"), isMain: true) { shell.toggleTranslation() }
                     }
-                    ChoiceButton(title: "I Read \(name)", isMain: false) { shell.readsPageLanguage() }
+                    ChoiceButton(title: say("I Read \(name)"), isMain: false) { shell.readsPageLanguage() }
                 }
                 if let ai = shell.translatingAI, !isByAI {
-                    ChoiceButton(title: "Send to \(ai) to Translate", isMain: false) { shell.translateWithAI() }
+                    ChoiceButton(title: say("Send to \(ai) to Translate"), isMain: false) { shell.translateWithAI() }
                 }
             }
             .padding(.top, 6)
@@ -100,17 +100,17 @@ struct TranslationCard: View {
             state = await all.state(language, all.goal)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Translation of this page")
+        .accessibilityLabel(say("Translation of this page"))
     }
 
     private var isByAI: Bool { if case .ai = shell.translation?.means { true } else { false } }
 
     private func about(_ name: String) -> String {
-        if case .ai(let ai) = shell.translation?.means { return "The text of this page goes to \(ai) as you read it." }
+        if case .ai(let ai) = shell.translation?.means { return say("The text of this page goes to \(ai) as you read it.") }
         return switch state {
-        case .missing: "macOS cannot translate \(name) on this Mac. An AI can, and gets the text of the page for it."
-        case .needsDownload: "Translated on this Mac. macOS asks before it loads \(name)."
-        default: "Translated on this Mac. Nothing of the page leaves it."
+        case .missing: say("macOS cannot translate \(name) on this Mac. An AI can, and gets the text of the page for it.")
+        case .needsDownload: say("Translated on this Mac. macOS asks before it loads \(name).")
+        default: say("Translated on this Mac. Nothing of the page leaves it.")
         }
     }
 }
@@ -129,10 +129,10 @@ struct SelectedTranslationCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text("\(PageLanguage.name(asked.source)) to \(PageLanguage.name(asked.target))").words(13, .semibold)
+                Text(say("\(PageLanguage.name(asked.source)) to \(PageLanguage.name(asked.target))")).words(13, .semibold)
                     .foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
-                IconButton(symbol: "xmark", label: "Close", iconSize: 11) { shell.closeSelectedTranslation() }
+                IconButton(symbol: "xmark", label: say("Close"), iconSize: 11) { shell.closeSelectedTranslation() }
             }
             .frame(height: 38)
             if let result = asked.result {
@@ -141,16 +141,16 @@ struct SelectedTranslationCard: View {
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 Copying(copy: { Clipboard.take(result) }) { isCopied, press in
-                    ChoiceButton(title: "Copy", isMain: false, isCopied: isCopied, action: press)
+                    ChoiceButton(title: say("Copy"), isMain: false, isCopied: isCopied, action: press)
                 }
                 .padding(.vertical, 8)
             } else if let problem = asked.problem {
                 Text(problem).words(12).foregroundStyle(Theme.quiet).frame(height: 40, alignment: .top)
                 if let ai = shell.translatingAI {
-                    ChoiceButton(title: "Send to \(ai) to Translate", isMain: true) { shell.translateSelectionWithAI() }
+                    ChoiceButton(title: say("Send to \(ai) to Translate"), isMain: true) { shell.translateSelectionWithAI() }
                 }
             } else {
-                Text("Translating…").words(13).foregroundStyle(Theme.quiet)
+                Text(say("Translating…")).words(13).foregroundStyle(Theme.quiet)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
@@ -158,7 +158,7 @@ struct SelectedTranslationCard: View {
         .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
         .onExitCommand { shell.closeSelectedTranslation() }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Translation of the selected text")
+        .accessibilityLabel(say("Translation of the selected text"))
     }
 }
 
@@ -169,22 +169,22 @@ struct TranslationSettings: View {
 
     var body: some View {
         let all = Translations.shared
-        Section("Translation") {
+        Section(say("Translation")) {
             SettingPicker(
-                "Translate pages into",
+                say("Translate pages into"),
                 selection: Binding(get: { all.choices.target }, set: { new in all.change { $0.target = new } })
             ) {
-                Text("The language of this Mac").tag(String?.none)
+                Text(say("The language of this Mac")).tag(String?.none)
                 ForEach(languages, id: \.self) { Text(PageLanguage.name($0)).tag(String?.some($0)) }
             }
             ForEach(all.choices.always, id: \.self) { language in
-                row("Always translate \(PageLanguage.name(language))") { all.change { $0.setAlways(false, language) } }
+                row(say("Always translate \(PageLanguage.name(language))")) { all.change { $0.setAlways(false, language) } }
             }
             ForEach(all.choices.reads, id: \.self) { language in
-                row("You read \(PageLanguage.name(language))") { all.change { $0.setReads(false, language) } }
+                row(say("You read \(PageLanguage.name(language))")) { all.change { $0.setReads(false, language) } }
             }
             ForEach(sites.rules.neverTranslated, id: \.self) { host in
-                row("Never translate \(host)") {
+                row(say("Never translate \(host)")) {
                     if let url = URL(string: "https://\(host)") { sites.change { $0.setNeverTranslates(false, url) } }
                 }
             }
@@ -194,6 +194,6 @@ struct TranslationSettings: View {
     }
 
     private func row(_ title: String, _ remove: @escaping () -> Void) -> some View {
-        SettingRow(title) { Button("Remove", action: remove).accessibilityLabel("Remove: \(title)") }
+        SettingRow(title) { Button(say("Remove"), action: remove).accessibilityLabel(say("Remove: \(title)")) }
     }
 }

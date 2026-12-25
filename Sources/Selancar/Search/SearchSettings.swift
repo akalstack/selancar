@@ -55,6 +55,6 @@ extension ShellModel {
         let search = space.search, before = search.engine
         search.change { $0.choose(id) }
         guard search.engine != before else { return }
-        notify(Notice(text: "You now search with \(search.engine.name)", action: ("Undo", { search.choose(before) })))
+        notify(Notice(text: say("You now search with \(search.engine.name)"), action: (say("Undo"), { search.choose(before) })))
     }
 }

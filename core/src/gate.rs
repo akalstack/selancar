@@ -597,9 +597,7 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
                 match element.role {
                     ElementRole::TextArea => needs.push(Need::Important(Important::Send, place.clone())),
                     ElementRole::SearchField => {}
-                    _ if element.form.is_none() && !words::normalize(&element.label).contains("search") => {
-                        needs.push(Need::Important(Important::Unsure, place.clone()))
-                    }
+                    _ if element.form.is_none() && !words::is_search(&element.label) => needs.push(Need::Important(Important::Unsure, place.clone())),
                     _ => {}
                 }
                 submit(element, &place, facts, gate, needs);
@@ -831,6 +829,15 @@ const FORM_STEPS: &[&str] = &[
     "cari",
     "lanjut",
     "berikutnya",
+    "selanjutnya",
+    "kembali",
+    "tampilkan",
+    "telusuri",
+    "hitung",
+    "urutkan",
+    "terapkan filter",
+    "lihat hasil",
+    "muat lagi",
     "weiter",
     "suchen",
     "suivant",

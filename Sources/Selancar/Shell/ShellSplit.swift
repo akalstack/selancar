@@ -3,8 +3,8 @@ import SelancarCore
 
 /// Pages side by side: what the lines, the handles and the shortcuts do.
 extension ShellModel {
-    static let tooMany = "Up to four pages fit side by side"
-    static func tooNarrow(_ count: Int) -> String { "The window is too small for \(count) pages side by side" }
+    static let tooMany = say("Up to four pages fit side by side")
+    static func tooNarrow(_ count: Int) -> String { say("The window is too small for \(count) pages side by side") }
 
     /// The pages next to each other right now. Nil for one page alone, also when the others do not fit.
     func splitInView(in size: CGSize) -> SplitLayout? {
@@ -104,9 +104,9 @@ extension ShellModel {
         showSplit(activating: store.tabs.activeID.flatMap { ids.contains($0) ? $0 : nil } ?? ids[0])
         notify(
             Notice(
-                text: "\(count) pages side by side",
+                text: say("\(count) pages side by side"),
                 action: (
-                    "Undo",
+                    say("Undo"),
                     { [weak self] in
                         self?.store.arrange { tabs in
                             // Once the person has moved things, only these leave again.
@@ -146,7 +146,7 @@ extension ShellModel {
         guard let next = movedPage(edge), let id = store.tabs.activeID else { return }
         store.arrange(from: origin) { $0.setLayout(next) }
         stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
-        announce("\(store.tabs[id]?.displayTitle ?? "Page") moved")
+        announce(say("\(store.tabs[id]?.displayTitle ?? say("Page")) moved"))
     }
 
     // MARK: Lines between pages

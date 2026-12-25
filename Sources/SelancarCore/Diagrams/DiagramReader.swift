@@ -6,7 +6,7 @@ struct DiagramReader {
     typealias Problem = Diagram.Problem
 
     static func read(_ text: String) throws(Problem) -> Diagram {
-        guard text.utf8.count <= Diagram.mostText else { throw Problem("The diagram is too long.") }
+        guard text.utf8.count <= Diagram.mostText else { throw Problem(say("The diagram is too long.")) }
         var title: String?
         var lines: [(number: Int, text: String)] = []
         var isInFront = false, isInSetup = false, isInDescription = false
@@ -33,7 +33,7 @@ struct DiagramReader {
             if let comment = line.range(of: " %%") { line = String(line[..<comment.lowerBound]) }
             lines.append((index + 1, line))
         }
-        guard let first = lines.first else { throw Problem("The diagram is empty.") }
+        guard let first = lines.first else { throw Problem(say("The diagram is empty.")) }
         let head = first.text.trimmingCharacters(in: .whitespaces)
         let kind = String(head.prefix { !$0.isWhitespace && $0 != ";" })
         lines.removeFirst()
@@ -42,7 +42,7 @@ struct DiagramReader {
         var diagram: Diagram
         switch kind {
         case "graph", "flowchart", "flowchart-elk":
-            var reader = GraphReader(kind: "Flow")
+            var reader = GraphReader(kind: say("Flow"))
             let direction = String(rest.prefix { $0.isLetter })
             var statements = lines
             if let known = GraphReader.direction(direction) {
@@ -55,15 +55,15 @@ struct DiagramReader {
             try reader.readFlow(statements)
             diagram = Diagram(content: .graph(try reader.finished()))
         case "stateDiagram", "stateDiagram-v2":
-            var reader = GraphReader(kind: "States")
+            var reader = GraphReader(kind: say("States"))
             try reader.readStates(lines)
             diagram = Diagram(content: .graph(try reader.finished()))
         case "classDiagram", "classDiagram-v2":
-            var reader = GraphReader(kind: "Structure")
+            var reader = GraphReader(kind: say("Structure"))
             try reader.readClasses(lines)
             diagram = Diagram(content: .graph(try reader.finished()))
         case "erDiagram":
-            var reader = GraphReader(kind: "Data")
+            var reader = GraphReader(kind: say("Data"))
             try reader.readTables(lines)
             diagram = Diagram(content: .graph(try reader.finished()))
         case "sequenceDiagram":
@@ -73,14 +73,14 @@ struct DiagramReader {
         case "mindmap":
             diagram = Diagram(content: .tree(try Self.tree(lines)))
         default:
-            throw Problem("\(kind.prefix(30)) is a kind of diagram that cannot be drawn here.")
+            throw Problem(say("\(kind.prefix(30)) is a kind of diagram that cannot be drawn here."))
         }
         diagram.title = title.flatMap { $0.isEmpty ? nil : $0 }
         return diagram
     }
 
     static func unreadable(_ number: Int, _ line: some StringProtocol) -> Problem {
-        Problem("Line \(number) could not be read: \(line.trimmingCharacters(in: .whitespaces).prefix(80))")
+        Problem(say("Line \(number) could not be read: \(line.trimmingCharacters(in: .whitespaces).prefix(80))"))
     }
 
     // MARK: Words
@@ -142,7 +142,8 @@ struct DiagramReader {
         ("--)", true, .arrow), ("-->", true, .none), ("-x", false, .cross), ("-)", false, .arrow), ("->", false, .none),
     ]
     private static let frames: [String: String] = [
-        "loop": "Repeats", "alt": "If", "opt": "Maybe", "par": "At the same time", "critical": "Must happen", "break": "Stops",
+        "loop": say("Repeats"), "alt": say("If"), "opt": say("Maybe"), "par": say("At the same time"),
+        "critical": say("Must happen"), "break": say("Stops"),
         "rect": "",
     ]
 
@@ -154,7 +155,7 @@ struct DiagramReader {
         var open: [Bool] = []
         func person(_ id: Substring) throws(Problem) -> Int {
             let id = label(id)
-            guard !id.isEmpty else { throw Problem("A message has no sender or receiver.") }
+            guard !id.isEmpty else { throw Problem(say("A message has no sender or receiver.")) }
             if let index = sequence.people.firstIndex(where: { $0.id == id }) { return index }
             sequence.people.append(.init(id: id, label: id))
             return sequence.people.count - 1
@@ -216,11 +217,11 @@ struct DiagramReader {
                 sequence.steps.append(.message(from: from, to: target, text: text, isDashed: found.isDashed, head: found.head))
             }
             guard sequence.people.count <= 20, sequence.steps.count <= Diagram.mostEdges else {
-                throw Problem("The diagram has too many parts.")
+                throw Problem(say("The diagram has too many parts."))
             }
         }
         while let last = open.popLast() { if last { sequence.steps.append(.end) } }
-        guard !sequence.people.isEmpty else { throw Problem("The diagram is empty.") }
+        guard !sequence.people.isEmpty else { throw Problem(say("The diagram is empty.")) }
         return sequence
     }
 
@@ -248,9 +249,9 @@ struct DiagramReader {
                     timeline.moments.append(.init(section: section, time: label(parts.first ?? ""), events: events))
                 }
             }
-            guard timeline.moments.count <= Diagram.mostNodes else { throw Problem("The diagram has too many parts.") }
+            guard timeline.moments.count <= Diagram.mostNodes else { throw Problem(say("The diagram has too many parts.")) }
         }
-        guard !timeline.moments.isEmpty else { throw Problem("The diagram is empty.") }
+        guard !timeline.moments.isEmpty else { throw Problem(say("The diagram is empty.")) }
         return timeline
     }
 
@@ -297,9 +298,9 @@ struct DiagramReader {
             }
             tree.branches.append(.init(label: label(words), parent: parent, tint: tint))
             open.append((indent, tree.branches.count - 1))
-            guard tree.branches.count <= Diagram.mostNodes else { throw Problem("The diagram has too many parts.") }
+            guard tree.branches.count <= Diagram.mostNodes else { throw Problem(say("The diagram has too many parts.")) }
         }
-        guard !tree.branches.isEmpty else { throw Problem("The diagram is empty.") }
+        guard !tree.branches.isEmpty else { throw Problem(say("The diagram is empty.")) }
         return tree
     }
 }

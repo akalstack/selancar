@@ -278,14 +278,14 @@ final class AICenter {
 
     static func words(_ error: any Error) -> String {
         switch error {
-        case EngineError.AiIsOff: "AI is off in Settings."
-        case EngineError.NoSuchChat: "This chat is no longer there."
-        case EngineError.Busy: "AI is still working. Wait, or stop it first."
-        case EngineError.CouldNotSave(let reason): "The chat could not be saved: \(reason)"
+        case EngineError.AiIsOff: say("AI is off in Settings.")
+        case EngineError.NoSuchChat: say("This chat is no longer there.")
+        case EngineError.Busy: say("AI is still working. Wait, or stop it first.")
+        case EngineError.CouldNotSave(let reason): say("The chat could not be saved: \(reason)")
         case EngineError.Problem(let problem): problem.text
         case BrowserError.NotPossible(let reason): reason
         case let missing as ModelMissing: missing.text
-        default: "Something went wrong. Try again."
+        default: say("Something went wrong. Try again.")
         }
     }
 }

@@ -23,7 +23,7 @@ final class ProgramHelper {
     var size: String { "\(state?.megabytes ?? downloadSize(kind: kind) ?? 0) MB" }
 
     /// What a button says that fetches it.
-    var action: String { progress.map { "Getting \(name)… \(Int($0 * 100))%" } ?? "Get \(name) (\(size))" }
+    var action: String { progress.map { say("Getting \(name)… \(Int($0 * 100))%") } ?? say("Get \(name) (\(size))") }
 
     func look() async { if let now = try? await shared.core?.programState(kind: kind) { state = now } }
 
@@ -80,28 +80,29 @@ struct OpenCodeRow: View {
     var body: some View {
         LabeledContent {
             if helper.progress != nil {
-                Button("Stop", action: helper.stop).accessibilityLabel("Stop getting OpenCode")
+                Button(say("Stop"), action: helper.stop).accessibilityLabel(say("Stop getting OpenCode"))
             } else if helper.isHere {
-                Button("Remove") { Task { await helper.remove() } }.accessibilityLabel("Remove OpenCode")
+                Button(say("Remove")) { Task { await helper.remove() } }.accessibilityLabel(say("Remove OpenCode"))
             } else if helper.state?.isInstalled == false {
-                Button("Download (\(helper.size))") { Task { await helper.get() } }.accessibilityLabel("Download OpenCode")
+                Button(say("Download (\(helper.size))")) { Task { await helper.get() } }.accessibilityLabel(
+                    say("Download OpenCode"))
             }
         } label: {
             Text("OpenCode")
             Text(line).words(10).foregroundStyle(helper.problem == nil ? Theme.quiet : Theme.warning).monospacedDigit()
             if let progress = helper.progress {
                 ProgressView(value: progress).progressViewStyle(.linear).frame(maxWidth: 260)
-                    .accessibilityLabel("Getting OpenCode")
+                    .accessibilityLabel(say("Getting OpenCode"))
             }
         }
-        .setting("OpenCode download added models API local agent program")
+        .setting(say(search: "OpenCode download added models API local agent program"))
     }
 
     private var line: String {
-        if let progress = helper.progress { return "On its way, \(Int(progress * 100))% of \(helper.size)" }
+        if let progress = helper.progress { return say("On its way, \(Int(progress * 100))% of \(helper.size)") }
         if let problem = helper.problem { return problem }
-        if helper.isHere { return "Version \(helper.state?.version ?? ""), only used by Selancar" }
-        if helper.state?.isInstalled == true { return "The one on this Mac does the work for these models" }
-        return "Large added models need this free program (MIT license)"
+        if helper.isHere { return say("Version \(helper.state?.version ?? ""), only used by Selancar") }
+        if helper.state?.isInstalled == true { return say("The one on this Mac does the work for these models") }
+        return say("Large added models need this free program (MIT license)")
     }
 }

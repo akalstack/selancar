@@ -38,19 +38,19 @@ struct NameSettings: View {
     var body: some View {
         if engine.choices != nil {
             Section {
-                SettingPicker("Secure DNS", selection: $choice.kind) {
-                    Text("Automatic").tag(NameChoice.Kind.automatic)
+                SettingPicker(say("Secure DNS"), selection: $choice.kind) {
+                    Text(say("Automatic")).tag(NameChoice.Kind.automatic)
                     Divider()
                     Text("Cloudflare").tag(NameChoice.Kind.cloudflare)
                     Text("Quad9").tag(NameChoice.Kind.quad9)
                     Text("Google").tag(NameChoice.Kind.google)
-                    Text("Another one").tag(NameChoice.Kind.own)
+                    Text(say("Another one")).tag(NameChoice.Kind.own)
                     Divider()
-                    Text("Off").tag(NameChoice.Kind.off)
+                    Text(say("Off")).tag(NameChoice.Kind.off)
                 }
                 .onChange(of: choice.kind) { save() }
                 if choice.kind == .own {
-                    SettingField("Its address", text: $address, prompt: "https://dns.example/dns-query")
+                    SettingField(say("Its address"), text: $address, prompt: "https://dns.example/dns-query")
                         .autocorrectionDisabled().onSubmit(save)
                         .onChange(of: address) { if NameChoice.isServer(address) { save() } }
                 }
@@ -62,11 +62,13 @@ struct NameSettings: View {
 
     private var words: String {
         switch choice.kind {
-        case .automatic: "Looks up the names of sites encrypted when the DNS of your network can do it."
-        case .off: "Others in your network can see which sites you open."
-        case .own where !NameChoice.isServer(address): "Until there is an address that begins with https, nothing changes."
+        case .automatic: say("Looks up the names of sites encrypted when the DNS of your network can do it.")
+        case .off: say("Others in your network can see which sites you open.")
+        case .own where !NameChoice.isServer(address): say("Until there is an address that begins with https, nothing changes.")
         case .cloudflare, .quad9, .google, .own:
-            "Names are looked up there, or not at all. A network with a page to sign in, such as in a hotel, may need Automatic for a moment."
+            say(
+                "Names are looked up there, or not at all. A network with a page to sign in, such as in a hotel, may need Automatic for a moment."
+            )
         }
     }
 

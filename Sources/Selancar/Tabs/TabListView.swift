@@ -19,7 +19,7 @@ final class TabListView: NSView, StandsOnPicture {
         setAccessibilityElement(true)
         setAccessibilityEnabled(true)
         setAccessibilityRole(.list)
-        setAccessibilityLabel("Tabs")
+        setAccessibilityLabel(say("Tabs"))
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -124,7 +124,7 @@ final class TabListView: NSView, StandsOnPicture {
     private func toggle() {
         guard let row = store.selection.cursor else { return }
         store.selection.toggle(row, in: store.outline, active: store.tabs.activeID)
-        shell.announce("\(store.selection.ids.count) selected")
+        shell.announce(say("\(store.selection.ids.count) selected"))
     }
 
     private func closeChosen() {
@@ -183,11 +183,14 @@ extension ShellModel {
         switch store.selection.cursor {
         case .unit(let id):
             store.outline.tabs(of: .unit(id)).compactMap { store.tabs[$0]?.displayTitle }.joined(
-                separator: ", side by side with ")
-                + (store.selection.ids.count > 1 ? ", \(store.selection.ids.count) selected" : "")
-        case .group(let id): store.tabs[group: id].map { "Group \($0.displayName), \($0.isFolded ? "folded" : "open")" }
-        case .newTab: "New Tab"
-        case .earlier: "Earlier"
+                separator: say(", side by side with "))
+                + (store.selection.ids.count > 1 ? ", " + say("\(store.selection.ids.count) selected") : "")
+        case .group(let id):
+            store.tabs[group: id].map {
+                $0.isFolded ? say("Group \($0.displayName), folded") : say("Group \($0.displayName), open")
+            }
+        case .newTab: say("New Tab")
+        case .earlier: say("Earlier")
         case nil: nil
         }
     }

@@ -171,9 +171,9 @@ extension ShellModel {
             else { return }
             notify(
                 Notice(
-                    text: "The Quick Link \(link.name) may have changed",
+                    text: say("The Quick Link \(link.name) may have changed"),
                     action: (
-                        "Edit",
+                        say("Edit"),
                         { [weak self] in
                             self?.openSettings(.quickLinks)
                             self?.space.quickLinks.draft = .init(link: link)
@@ -186,6 +186,7 @@ extension ShellModel {
         let links = space.quickLinks
         links.change { adds ? $0.add(link) : $0.refuse(link) }
         guard adds else { return }
-        notify(Notice(text: "Type “\(link.usage)” to open it", action: ("Undo", { links.change { $0.remove(link.id) } })))
+        notify(
+            Notice(text: say("Type “\(link.usage)” to open it"), action: (say("Undo"), { links.change { $0.remove(link.id) } })))
     }
 }

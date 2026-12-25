@@ -14,32 +14,36 @@ struct MacroSettings: View {
                 HStack(spacing: 8) {
                     SiteIcon(site: macro.sites.first ?? "", size: 16, store: shell.store)
                     SwitchRow(
-                        title: macro.name, detail: "\(macro.trigger.words), on \(macro.sites.formatted(.list(type: .and)))",
+                        title: macro.name, detail: say("\(macro.trigger.words), on \(say(all: macro.sites))"),
                         isOn: macros.choices.isOn(macro.id)
                     ) { isOn in macros.change { $0.turn(macro.id, on: isOn) } }
-                    Button("Edit…") { macros.draft = .init(macro: macro, isNew: false) }.accessibilityLabel("Edit \(macro.name)")
+                    Button(say("Edit…")) { macros.draft = .init(macro: macro, isNew: false) }.accessibilityLabel(
+                        say("Edit \(macro.name)"))
                     Menu {
-                        Button("Save as a File…") { shell.export(macro) }
-                        if shell.ai.isOn(.browsing) { Button("Make a Routine…") { shell.makeRoutine(of: macro) } }
-                        Button("Remove") { shell.remove(macro) }
+                        Button(say("Save as a File…")) { shell.export(macro) }
+                        if shell.ai.isOn(.browsing) { Button(say("Make a Routine…")) { shell.makeRoutine(of: macro) } }
+                        Button(say("Remove")) { shell.remove(macro) }
                     } label: {
                         Sign("ellipsis")
                     }
-                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel("More for \(macro.name)")
+                    .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(
+                        say("More for \(macro.name)"))
                 }
                 .setting(macro.name)
             }
-            SettingRow(macros.all.isEmpty ? "None yet" : "") {
+            SettingRow(macros.all.isEmpty ? say("None yet") : "") {
                 HStack(spacing: 8) {
-                    Button("From a File…") { shell.openMacroFile() }
-                    Button("New Macro…") { macros.draft = .init(macro: Macro(name: "", sites: []), isNew: true) }
+                    Button(say("From a File…")) { shell.openMacroFile() }
+                    Button(say("New Macro…")) { macros.draft = .init(macro: Macro(name: "", sites: []), isNew: true) }
                 }
             }
         } header: {
-            Text("Macros")
+            Text(say("Macros"))
         } footer: {
             Text(
-                "A macro repeats clicks on a site, without AI. One that starts by itself can never buy, send, post, delete or sign in, and in any other such a step asks you first."
+                say(
+                    "A macro repeats clicks on a site, without AI. One that starts by itself can never buy, send, post, delete or sign in, and in any other such a step asks you first."
+                )
             )
             .modifier(SettingsFooter())
         }
@@ -56,18 +60,18 @@ struct MacroSettings: View {
                     }
                     Spacer(minLength: 8)
                     if mine == nil {
-                        Button("Add") { shell.add(ready) }
-                            .accessibilityLabel("Add \(ready.title)")
+                        Button(say("Add")) { shell.add(ready) }
+                            .accessibilityLabel(say("Add \(ready.title)"))
                     } else {
-                        Text("Added").words(12).foregroundStyle(Theme.quiet)
+                        Text(say("Added")).words(12).foregroundStyle(Theme.quiet)
                     }
                 }
                 .setting(ready.title)
             }
         } header: {
-            Text("Ready to Use")
+            Text(say("Ready to Use"))
         } footer: {
-            Text("They press what you could press yourself. None of them blocks, hides or speeds up ads.").modifier(
+            Text(say("They press what you could press yourself. None of them blocks, hides or speeds up ads.")).modifier(
                 SettingsFooter())
         }
         .disabled(shell.space.isPrivate)
@@ -77,7 +81,7 @@ struct MacroSettings: View {
 extension ShellModel {
     func remove(_ macro: Macro) {
         let undo = macros.remove(macro)
-        notify(Notice(text: "“\(macro.name)” was removed", kind: "macro", action: ("Undo", undo)))
+        notify(Notice(text: say("“\(macro.name)” was removed"), kind: "macro", action: (say("Undo"), undo)))
     }
 
     func export(_ macro: Macro) {
@@ -86,7 +90,7 @@ extension ShellModel {
         panel.allowedContentTypes = [.json]
         panel.nameFieldStringValue = macro.name.replacing("/", with: "-") + ".json"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try data.write(to: url) } catch { notify(Notice(text: "The file could not be saved", kind: "macro")) }
+        do { try data.write(to: url) } catch { notify(Notice(text: say("The file could not be saved"), kind: "macro")) }
     }
 
     /// It opens in the editor, so nobody adds one without having seen its steps and sites.
@@ -96,10 +100,10 @@ extension ShellModel {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? .max
         guard size <= MacroFile.mostBytes, let data = try? Data(contentsOf: url), let macro = MacroFile.read(data) else {
-            return notify(Notice(text: "This file is no macro that Selancar can use", kind: "macro"))
+            return notify(Notice(text: say("This file is no macro that Selancar can use"), kind: "macro"))
         }
         macros.draft = .init(
-            macro: macro, isNew: true, note: "This macro is from a file. Look at its sites and steps before you save it.")
+            macro: macro, isNew: true, note: say("This macro is from a file. Look at its sites and steps before you save it."))
     }
 }
 
@@ -128,64 +132,65 @@ struct MacroForm: View {
     private var macros: Macros { shell.macros }
 
     var body: some View {
-        SheetForm(title: draft.isNew ? "New Macro" : "Change the Macro", width: 600, height: 560) {
+        SheetForm(title: draft.isNew ? say("New Macro") : say("Change the Macro"), width: 600, height: 560) {
             Section {
-                SettingField("Name", text: $macro.name, prompt: "Download the report", width: 320)
-                SettingField("Works on", text: $sites, prompt: "example.com, shop.example.com", width: 320)
+                SettingField(say("Name"), text: $macro.name, prompt: say("Download the report"), width: 320)
+                SettingField(say("Works on"), text: $sites, prompt: "example.com, shop.example.com", width: 320)
                     .autocorrectionDisabled()
-                SettingRow("Starts") {
-                    ChoiceMenu("Starts", selection: $macro.trigger) {
+                SettingRow(say("Starts")) {
+                    ChoiceMenu(say("Starts"), selection: $macro.trigger) {
                         ForEach(Macro.Trigger.allCases, id: \.self) { Text($0.words).tag($0) }
                     }
                 }
                 if macro.trigger == .opens {
-                    SettingField("Only on pages that begin with", text: $macro.path, prompt: "/watch", width: 220)
+                    SettingField(say("Only on pages that begin with"), text: $macro.path, prompt: "/watch", width: 220)
                         .autocorrectionDisabled()
                 }
-                SettingRow("Keys") {
+                SettingRow(say("Keys")) {
                     ShortcutField(
                         label: macro.keys.flatMap(Shortcut.init(text:))?.label, isRecording: recordsKeys,
                         toggle: { recordsKeys.toggle() },
                         press: take
                     )
-                    .accessibilityLabel("Keys that start it")
+                    .accessibilityLabel(say("Keys that start it"))
                 }
             } footer: {
                 if let note = draft.note { Text(note).modifier(SettingsFooter()) }
             }
             Section {
                 ForEach(Array(macro.steps.enumerated()), id: \.element.id) { index, step in row(index, step) }
-                SettingRow(macro.steps.isEmpty ? "No steps yet" : "") { add }
+                SettingRow(macro.steps.isEmpty ? say("No steps yet") : "") { add }
             } header: {
-                Text("Steps")
+                Text(say("Steps"))
             }
             if !macro.blanks.isEmpty || macro.steps.contains(where: { !$0.act.blanksUsed.isEmpty }) {
                 Section {
                     ForEach($macro.blanks, id: \.name) { $blank in
                         HStack(spacing: 8) {
-                            SettingField("{\(blank.name)}", text: $blank.usual, prompt: "What stands in it at first", width: 260)
-                            Button("Remove") { macro.blanks.removeAll { $0.name == blank.name } }
-                                .accessibilityLabel("Remove \(blank.name)")
+                            SettingField(
+                                "{\(blank.name)}", text: $blank.usual, prompt: say("What stands in it at first"), width: 260)
+                            Button(say("Remove")) { macro.blanks.removeAll { $0.name == blank.name } }
+                                .accessibilityLabel(say("Remove \(blank.name)"))
                         }
                     }
                     ForEach(missing, id: \.self) { name in
-                        SettingRow("{\(name)}") { Button("Ask for It") { macro.blanks.append(.init(name: name)) } }
+                        SettingRow("{\(name)}") { Button(say("Ask for It")) { macro.blanks.append(.init(name: name)) } }
                     }
                 } header: {
-                    Text("Asked before it begins")
+                    Text(say("Asked before it begins"))
                 }
             }
             Section {
-                SwitchRow(title: "On in this profile", detail: "", isOn: isOn) { isOn = $0 }
-                SwitchRow(title: "Also in private windows", detail: "", isOn: inPrivate) { inPrivate = $0 }
+                SwitchRow(title: say("On in this profile"), detail: "", isOn: isOn) { isOn = $0 }
+                SwitchRow(title: say("Also in private windows"), detail: "", isOn: inPrivate) { inPrivate = $0 }
             } footer: {
                 Text(problem ?? "").modifier(SettingsFooter()).foregroundStyle(Theme.warning)
             }
         } buttons: {
-            Button("Try It…", action: tryIt).disabled(macro.steps.isEmpty)
+            Button(say("Try It…"), action: tryIt).disabled(macro.steps.isEmpty)
             Spacer()
-            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-            Button("Save", action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
+            Button(say("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button(say("Save"), action: save).buttonStyle(.main).keyboardShortcut(.defaultAction)
         }
         .onChange(of: macro) { problem = nil }
         .onChange(of: sites) { problem = nil }
@@ -214,16 +219,18 @@ struct MacroForm: View {
                     Text(step.words(names: macros.name)).words(13).foregroundStyle(Theme.ink).lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).accessibilityHint("Changes this step")
-                IconButton(symbol: "chevron.up", label: "Move Step \(index + 1) Up", iconSize: 10) {
+                .buttonStyle(.plain).accessibilityHint(say("Changes this step"))
+                IconButton(symbol: "chevron.up", label: say("Move Step \(index + 1) Up"), iconSize: 10) {
                     macro.steps.swapAt(index, index - 1)
                 }
                 .disabled(index == 0)
-                IconButton(symbol: "chevron.down", label: "Move Step \(index + 1) Down", iconSize: 10) {
+                IconButton(symbol: "chevron.down", label: say("Move Step \(index + 1) Down"), iconSize: 10) {
                     macro.steps.swapAt(index, index + 1)
                 }
                 .disabled(index == macro.steps.count - 1)
-                IconButton(symbol: "xmark", label: "Remove Step \(index + 1)", iconSize: 10) { macro.steps.remove(at: index) }
+                IconButton(symbol: "xmark", label: say("Remove Step \(index + 1)"), iconSize: 10) {
+                    macro.steps.remove(at: index)
+                }
             }
             .frame(minHeight: 34)
             if isOpen { MacroStepFields(act: act(step.id), others: others).padding(.leading, 28).padding(.vertical, 6) }
@@ -239,25 +246,25 @@ struct MacroForm: View {
     }
 
     private var add: some View {
-        Menu("Add Step") {
+        Menu(say("Add Step")) {
             let button = MacroTarget(role: "button", names: [""]), field = MacroTarget(role: "textField", names: [""])
-            choice("Press a button or link", .click(button))
-            choice("Type into a field", .type(field, text: "", sends: false))
-            choice("Choose from a list", .choose(MacroTarget(role: "select", names: [""]), option: ""))
-            choice("Press Return", .key(.enter))
-            choice("Press Escape", .key(.escape))
+            choice(say("Press a button or link"), .click(button))
+            choice(say("Type into a field"), .type(field, text: "", sends: false))
+            choice(say("Choose from a list"), .choose(MacroTarget(role: "select", names: [""]), option: ""))
+            choice(say("Press Return"), .key(.enter))
+            choice(say("Press Escape"), .key(.escape))
             Divider()
-            choice("Wait for something", .wait(button))
-            choice("Wait a moment", .pause(seconds: 1))
-            choice("Scroll down", .scroll(.down))
-            choice("Open a page", .open("https://\(sites.split(separator: ",").first.map(String.init) ?? "")/"))
-            choice("Close the page it opened", .close)
+            choice(say("Wait for something"), .wait(button))
+            choice(say("Wait a moment"), .pause(seconds: 1))
+            choice(say("Scroll down"), .scroll(.down))
+            choice(say("Open a page"), .open("https://\(sites.split(separator: ",").first.map(String.init) ?? "")/"))
+            choice(say("Close the page it opened"), .close)
             Divider()
-            choice("Copy text", .copy(MacroTarget(role: "other", names: [""]), into: "Text"))
-            choice("Hide something", .hide(MacroTarget(role: "other", names: [""])))
-            choice("Give something back", .give("{Text}"))
-            if shell.ai.isOn(.chat) { choice("Ask AI", .ask("", into: "Answer")) }
-            if let other = others.first { choice("Run another macro", .run(other.id, values: [:])) }
+            choice(say("Copy text"), .copy(MacroTarget(role: "other", names: [""]), into: say("Text")))
+            choice(say("Hide something"), .hide(MacroTarget(role: "other", names: [""])))
+            choice(say("Give something back"), .give("{Text}"))
+            if shell.ai.isOn(.chat) { choice(say("Ask AI"), .ask("", into: say("Answer"))) }
+            if let other = others.first { choice(say("Run another macro"), .run(other.id, values: [:])) }
         }
         .fixedSize()
     }
@@ -282,10 +289,10 @@ struct MacroForm: View {
         } else if let shortcut = Shortcut(event: event) {
             if let wrong = shortcut.problem { return problem = wrong.text }
             if let command = shell.look.shortcuts.command(for: shortcut) {
-                return problem = "These keys belong to “\(command.title)”."
+                return problem = say("These keys belong to “\(command.title)”.")
             }
             if let other = others.first(where: { $0.keys == shortcut.text }) {
-                return problem = "These keys belong to “\(other.name)”."
+                return problem = say("These keys belong to “\(other.name)”.")
             }
             (macro.keys, recordsKeys) = (shortcut.text, false)
         }
@@ -325,7 +332,10 @@ extension ShellModel {
         let open = store.recentIDs + store.tabs.all.map(\.id)
         guard let tab = open.first(where: { macro.covers(store.tabs[$0]?.url) }) else {
             macros.draft = .init(macro: macro, isNew: macros[macro.id] == nil)
-            return notify(Notice(text: "Open a page of \(macro.sites.first ?? "its site") first, then try it", kind: "macro"))
+            return notify(
+                Notice(
+                    text: macro.sites.first.map { say("Open a page of \($0) first, then try it") }
+                        ?? say("Open a page of its site first, then try it"), kind: "macro"))
         }
         store.select(tab, from: .keyboard)
         Task {
@@ -343,42 +353,46 @@ private struct MacroStepFields: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if act.target != nil {
-                SettingField("Is called", text: names, prompt: "Next; Weiter; Lanjut", width: 300)
-                SettingField("Stands near", text: near, prompt: "Words around it, if several are called the same", width: 300)
+                SettingField(say("Is called"), text: names, prompt: "Next; Weiter; Lanjut", width: 300)
+                SettingField(
+                    say("Stands near"), text: near, prompt: say("Words around it, if several are called the same"), width: 300)
             }
             switch act {
             case .type(let target, let text, let sends):
                 SettingField(
-                    "Text", text: Binding(get: { text }, set: { act = .type(target, text: $0, sends: sends) }),
-                    prompt: "Words, or a blank such as {Date}", width: 300)
+                    say("Text"), text: Binding(get: { text }, set: { act = .type(target, text: $0, sends: sends) }),
+                    prompt: say("Words, or a blank such as {Date}"), width: 300)
                 Toggle(
-                    "Press Return after it", isOn: Binding(get: { sends }, set: { act = .type(target, text: text, sends: $0) })
+                    say("Press Return after it"),
+                    isOn: Binding(get: { sends }, set: { act = .type(target, text: text, sends: $0) })
                 )
                 .toggleStyle(.tick)
             case .choose(let target, let option):
-                SettingField("Choice", text: Binding(get: { option }, set: { act = .choose(target, option: $0) }), width: 300)
+                SettingField(
+                    say("Choice"), text: Binding(get: { option }, set: { act = .choose(target, option: $0) }), width: 300)
             case .pause(let seconds):
                 Stepper(value: Binding(get: { seconds }, set: { act = .pause(seconds: $0) }), in: 1...60) {
-                    Text(seconds == 1 ? "1 second" : "\(seconds.formatted()) seconds").words(13)
+                    Text(say(Int(seconds.rounded(.up)), "1 second", "\(seconds.formatted()) seconds")).words(13)
                 }
             case .open(let address):
-                SettingField("Address", text: Binding(get: { address }, set: { act = .open($0) }), width: 300)
+                SettingField(say("Address"), text: Binding(get: { address }, set: { act = .open($0) }), width: 300)
                     .autocorrectionDisabled()
             case .copy(let target, let name):
                 SettingField(
-                    "Keep it as", text: Binding(get: { name }, set: { act = .copy(target, into: MacroMaker.blank($0)) }),
+                    say("Keep it as"), text: Binding(get: { name }, set: { act = .copy(target, into: MacroMaker.blank($0)) }),
                     width: 200)
             case .ask(let question, let name):
                 SettingField(
-                    "Question", text: Binding(get: { question }, set: { act = .ask($0, into: name) }),
-                    prompt: "Say in one sentence what this is about: {Text}", width: 300, lines: 2...5)
+                    say("Question"), text: Binding(get: { question }, set: { act = .ask($0, into: name) }),
+                    prompt: say("Say in one sentence what this is about: {Text}"), width: 300, lines: 2...5)
                 SettingField(
-                    "Keep the answer as", text: Binding(get: { name }, set: { act = .ask(question, into: MacroMaker.blank($0)) }),
+                    say("Keep the answer as"),
+                    text: Binding(get: { name }, set: { act = .ask(question, into: MacroMaker.blank($0)) }),
                     width: 200)
             case .give(let text):
-                SettingField("Text", text: Binding(get: { text }, set: { act = .give($0) }), width: 300)
+                SettingField(say("Text"), text: Binding(get: { text }, set: { act = .give($0) }), width: 300)
             case .run(let id, let values):
-                ChoiceMenu("Macro", selection: Binding(get: { id }, set: { act = .run($0, values: [:]) })) {
+                ChoiceMenu(say("Macro"), selection: Binding(get: { id }, set: { act = .run($0, values: [:]) })) {
                     ForEach(others) { Text($0.name).tag($0.id) }
                 }
                 ForEach(others.first { $0.id == id }?.blanks ?? [], id: \.name) { blank in

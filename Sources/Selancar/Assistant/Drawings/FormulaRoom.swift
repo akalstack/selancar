@@ -121,9 +121,9 @@ final class FormulaBox: AnswerBox {
         addSubview(scroll)
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
-        setAccessibilityLabel("Formula")
+        setAccessibilityLabel(say("Formula"))
         let menu = NSMenu()
-        menu.addItem(withTitle: "Copy Formula", action: #selector(copyFormula), keyEquivalent: "").target = self
+        menu.addItem(withTitle: say("Copy Formula"), action: #selector(copyFormula), keyEquivalent: "").target = self
         self.menu = menu
     }
 
@@ -174,7 +174,7 @@ final class FormulaBox: AnswerBox {
 
     @objc private func copyFormula() {
         guard Clipboard.take(source) else { return }
-        (window as? BrowserWindow)?.shell.notify(Notice(text: "Copied"))
+        (window as? BrowserWindow)?.shell.notify(Notice(text: say("Copied")))
     }
 
     private final class Canvas: NSView {

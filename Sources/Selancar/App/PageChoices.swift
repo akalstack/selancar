@@ -59,14 +59,14 @@ struct PageSettings: View {
 
     var body: some View {
         if engine.choices != nil {
-            Section("Pages") {
-                SwitchRow(title: "Check spelling", detail: "Marks wrong words while you type", isOn: checksSpelling) {
+            Section(say("Pages")) {
+                SwitchRow(title: say("Check spelling"), detail: say("Marks wrong words while you type"), isOn: checksSpelling) {
                     checksSpelling = $0
                     PageChoices.checksSpelling = $0
                 }
-                SettingPicker("Smallest text", selection: $smallest) {
-                    Text("As the site wants").tag(0)
-                    ForEach([10, 12, 14, 16, 18, 20], id: \.self) { Text("\($0) points").tag($0) }
+                SettingPicker(say("Smallest text"), selection: $smallest) {
+                    Text(say("As the site wants")).tag(0)
+                    ForEach([10, 12, 14, 16, 18, 20], id: \.self) { Text(say("\($0) points")).tag($0) }
                 }
                 .onChange(of: smallest) { PageChoices.smallestText = smallest }
             }
@@ -82,19 +82,19 @@ struct WarningSettings: View {
     var body: some View {
         if engine.choices != nil {
             Section {
-                SettingPicker("Before a page without encryption", selection: $first) {
-                    Text("Ask when it is unusual").tag(SecureFirst.unusual)
-                    Text("Always ask").tag(SecureFirst.always)
-                    Text("Do not ask").tag(SecureFirst.never)
+                SettingPicker(say("Before a page without encryption"), selection: $first) {
+                    Text(say("Ask when it is unusual")).tag(SecureFirst.unusual)
+                    Text(say("Always ask")).tag(SecureFirst.always)
+                    Text(say("Do not ask")).tag(SecureFirst.never)
                 }
                 .onChange(of: first) { PageChoices.secureFirst = first }
                 SettingRow(
-                    "Dangerous sites and files",
+                    say("Dangerous sites and files"),
                     SafeBrowsing.hasKey
-                        ? "Compared on this Mac with Google's list. Addresses are not sent"
-                        : "This build of Selancar has no list, so it cannot warn of them"
+                        ? say("Compared on this Mac with Google's list. Addresses are not sent")
+                        : say("This build of Selancar has no list, so it cannot warn of them")
                 ) {
-                    Text(SafeBrowsing.hasKey ? "Stopped" : "Off").foregroundStyle(Theme.quiet)
+                    Text(SafeBrowsing.hasKey ? say("Stopped") : say("Off")).foregroundStyle(Theme.quiet)
                 }
             }
         }
@@ -108,8 +108,8 @@ struct DeviceSettings: View {
 
     var body: some View {
         Section {
-            picker("Camera", \.cameras)
-            picker("Microphone", \.microphones)
+            picker(say("Camera"), \.cameras)
+            picker(say("Microphone"), \.microphones)
         }
         .task(id: ObjectIdentifier(engine)) {
             // One can be plugged in while this is open.

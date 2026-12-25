@@ -14,11 +14,13 @@ struct ProblemsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(problems.isEmpty ? "Nothing Is Wrong with This Page" : "What Is Wrong with This Page")
+            Text(problems.isEmpty ? say("Nothing Is Wrong with This Page") : say("What Is Wrong with This Page"))
                 .words(15, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
             Text(
                 problems.isEmpty
-                    ? "Selancar found no errors, and nothing that failed to load. If the page still does not work, loading it again or clearing what \(site) has saved often helps."
+                    ? say(
+                        "Selancar found no errors, and nothing that failed to load. If the page still does not work, loading it again or clearing what \(site) has saved often helps."
+                    )
                     : site
             )
             .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true).padding(.top, 3)
@@ -26,10 +28,10 @@ struct ProblemsSheet: View {
                 FadingScroll(upTo: 320) { list }
             }
             HStack(spacing: 8) {
-                Button("Clear Data of This Site…", action: clear)
+                Button(say("Clear Data of This Site…"), action: clear)
                 Spacer(minLength: 0)
-                Button("Close", action: close).keyboardShortcut(.cancelAction)
-                Button("Reload Page", action: reload).buttonStyle(.main).keyboardShortcut(.defaultAction)
+                Button(say("Close"), action: close).keyboardShortcut(.cancelAction)
+                Button(say("Reload Page"), action: reload).buttonStyle(.main).keyboardShortcut(.defaultAction)
             }
             .padding(.top, 16)
         }
@@ -70,7 +72,7 @@ extension ShellModel {
             let sheet = NSWindow(contentViewController: NSViewController())
             let close = { window.endSheet(sheet) }
             let view = ProblemsSheet(
-                site: page.url?.siteName ?? "This page", problems: found,
+                site: page.url?.siteName ?? say("This page"), problems: found,
                 reload: {
                     close()
                     page.engine.reload()
@@ -92,11 +94,11 @@ extension ShellModel {
     func save(_ table: ResultTable) {
         let downloads = space.downloads
         Task {
-            let name = (table.title.isEmpty ? "Table" : table.title) + ".csv"
+            let name = (table.title.isEmpty ? say("Table") : table.title) + ".csv"
             guard let saved = await downloads.keep(Data(tableAsCsv(table: table.core).utf8), as: name) else {
-                return notify(Notice(text: "The Downloads folder cannot be written to"))
+                return notify(Notice(text: say("The Downloads folder cannot be written to")))
             }
-            notify(Notice(text: "Saved \(saved.name)", action: ("Show", { downloads.show(saved) })))
+            notify(Notice(text: say("Saved \(saved.name)"), action: (say("Show"), { downloads.show(saved) })))
         }
     }
 }

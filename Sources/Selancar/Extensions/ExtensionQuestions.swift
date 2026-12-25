@@ -32,7 +32,8 @@ extension ShellModel {
             guard isFirstOfExtensions else { return }
             switch all.news {
             case .installed(let id, let name): tellInstalled(id, name)
-            case .failed(let message): notify(Notice(text: message.isEmpty ? "The extension could not be installed." : message))
+            case .failed(let message):
+                notify(Notice(text: message.isEmpty ? say("The extension could not be installed.") : message))
             case nil: break
             }
         }
@@ -41,13 +42,15 @@ extension ShellModel {
     private func tellInstalled(_ id: String, _ name: String) {
         guard PasswordExtensions.contains(id), space.passwords.offersToLeave(to: id) else {
             return notify(
-                Notice(text: "\(name) is installed.", action: ("Settings", { [unowned self] in openSettings(.extensions) })))
+                Notice(
+                    text: say("\(name) is installed."), action: (say("Settings"), { [unowned self] in openSettings(.extensions) })
+                ))
         }
         // Two places that both ask to save would only confuse.
         notify(
             Notice(
-                text: "\(name) is installed. Let it keep your passwords, and turn off Selancar’s?", lasts: 20,
-                action: ("Turn Off", { [unowned self] in space.passwords.choose(.off) })))
+                text: say("\(name) is installed. Let it keep your passwords, and turn off Selancar’s?"), lasts: 20,
+                action: (say("Turn Off"), { [unowned self] in space.passwords.choose(.off) })))
     }
 }
 
@@ -70,9 +73,9 @@ struct ExtensionCard: View {
 
     static func title(_ question: ExtensionQuestion) -> String {
         switch question.kind {
-        case .install: "Add \(question.name)?"
-        case .turnOn: "Turn on \(question.name)?"
-        case .allowMore: "Allow \(question.name) more?"
+        case .install: say("Add \(question.name)?")
+        case .turnOn: say("Turn on \(question.name)?")
+        case .allowMore: say("Allow \(question.name) more?")
         }
     }
 
@@ -85,7 +88,7 @@ struct ExtensionCard: View {
     var body: some View {
         let lines = Self.lines(question)
         PageCard(
-            title: Self.title(question), detail: question.permissions.isEmpty ? "It needs no permission" : "It can",
+            title: Self.title(question), detail: question.permissions.isEmpty ? say("It needs no permission") : say("It can"),
             help: question.name, cutsTitle: .middle
         ) {
             if let icon = question.icon {
@@ -97,7 +100,7 @@ struct ExtensionCard: View {
             if !lines.isEmpty { list(lines).padding(.leading, 12).padding(.top, 12) }
         } buttons: {
             Spacer(minLength: 0)
-            Button("Cancel") { answer(false) }.buttonStyle(.quiet)
+            Button(say("Cancel")) { answer(false) }.buttonStyle(.quiet)
             Button(yes) { answer(true) }.buttonStyle(.main).disabled(!isReady)
         }
         .accessibilityLabel(Self.title(question))
@@ -126,9 +129,9 @@ struct ExtensionCard: View {
 
     private var yes: String {
         switch question.kind {
-        case .install: "Add Extension"
-        case .turnOn: "Turn On"
-        case .allowMore: "Allow"
+        case .install: say("Add Extension")
+        case .turnOn: say("Turn On")
+        case .allowMore: say("Allow")
         }
     }
 }

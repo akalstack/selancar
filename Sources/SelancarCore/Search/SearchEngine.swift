@@ -25,12 +25,12 @@ public struct SearchEngine: Hashable, Sendable, Identifiable, Codable {
     /// One plain line, true and without a judgement.
     public var line: String {
         switch id {
-        case "google": "The one most people use"
-        case "duckduckgo": "Does not keep who searched for what"
-        case "bing": "By Microsoft"
-        case "brave": "Its own index of the web, without a profile of you"
-        case "ecosia": "Plants trees with what it earns"
-        case "startpage": "Asks other engines for you, without saying who you are"
+        case "google": say("The one most people use")
+        case "duckduckgo": say("Keeps no record of who searched")
+        case "bing": say("By Microsoft")
+        case "brave": say("Its own index, no profile of you")
+        case "ecosia": say("Plants trees with what it earns")
+        case "startpage": say("Asks others without naming you")
         default: host
         }
     }
@@ -52,10 +52,10 @@ public struct SearchEngine: Hashable, Sendable, Identifiable, Codable {
 
         public var words: String {
             switch self {
-            case .name: "Give it a name."
-            case .address: "This is no address of a search page."
-            case .blank: "Write %s where the words go, such as https://example.com/search?q=%s."
-            case .insecure: "The address has to begin with https://, so nobody on the way can read what you search for."
+            case .name: say("Give it a name.")
+            case .address: say("This is no address of a search page.")
+            case .blank: say("Write %s where the words go, such as https://example.com/search?q=%s.")
+            case .insecure: say("The address has to begin with https://, so nobody on the way can read what you search for.")
             }
         }
     }

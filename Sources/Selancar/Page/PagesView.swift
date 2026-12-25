@@ -250,7 +250,7 @@ final class DividerView: NSView, ShapesPointer {
     override var isFlipped: Bool { true }
 
     override func accessibilityLabel() -> String? {
-        divider.isVertical ? "Line between pages, left and right" : "Line between pages, above and below"
+        divider.isVertical ? say("Line between pages, left and right") : say("Line between pages, above and below")
     }
     override func accessibilityPerformIncrement() -> Bool { shell.nudge(divider, by: 40); return true }
     override func accessibilityPerformDecrement() -> Bool { shell.nudge(divider, by: -40); return true }
@@ -402,7 +402,7 @@ final class PaneHandle: NSView, ShapesPointer {
     }
 
     override func accessibilityLabel() -> String? {
-        "Move page: \(pane.tab.flatMap { shell.store.tabs[$0]?.displayTitle } ?? "")"
+        say("Move page: \(pane.tab.flatMap { shell.store.tabs[$0]?.displayTitle } ?? "")")
     }
     override func accessibilityPerformPress() -> Bool { showMenu(); return true }
 
@@ -451,10 +451,10 @@ final class PaneHandle: NSView, ShapesPointer {
             menu.add(command.title) { [shell] in shell.perform(command, from: .pointer) }
         }
         menu.addItem(.separator())
-        menu.add("Take Out of Split View") { [shell] in shell.takeOut(tab, from: .pointer) }
+        menu.add(say("Take Out of Split View")) { [shell] in shell.takeOut(tab, from: .pointer) }
         menu.add(BrowserCommand.separatePages.title) { [shell] in shell.perform(.separatePages, from: .pointer) }
         menu.addItem(.separator())
-        menu.add("Close Page") { [shell] in shell.closeTabs([tab], from: .pointer) }
+        menu.add(say("Close Page")) { [shell] in shell.closeTabs([tab], from: .pointer) }
         return menu
     }
 }

@@ -20,7 +20,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
             case .extensions: .extensions
             case .profiles: .profiles
             case .appearance, .toolbar, .motion: .appearance
-            case .search, .quickLinks, .translation, .start, .downloads, .importing, .updates, .defaultBrowser: .general
+            case .search, .quickLinks, .translation, .start, .downloads, .importing, .updates, .language, .defaultBrowser:
+                .general
             case .shortcuts: .shortcuts
             case .macros: .macros
             case .ai: .ai
@@ -40,7 +41,20 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         set { Preferences.store.set(newValue.rawValue, forKey: "settingsPage") }
     }
 
-    var title: String { self == .ai ? "AI" : rawValue.capitalized }
+    var title: String {
+        switch self {
+        case .general: say("General")
+        case .appearance: say("Appearance")
+        case .tabs: say("Tabs")
+        case .privacy: say("Privacy")
+        case .passwords: say("Passwords")
+        case .extensions: say("Extensions")
+        case .ai: say("AI")
+        case .macros: say("Macros")
+        case .profiles: say("Profiles")
+        case .shortcuts: say("Shortcuts")
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -94,7 +108,7 @@ struct SettingsView: View {
                 ScrollViewReader { scroll in
                     FadingScroll {
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(query.isEmpty ? model.page.title : "Search").words(20, .semibold)
+                            Text(query.isEmpty ? model.page.title : say("Search")).words(20, .semibold)
                                 .foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
                                 .padding(.leading, 14).padding(.top, isNarrow ? 16 : 22)
                             if query.isEmpty {
@@ -104,7 +118,7 @@ struct SettingsView: View {
                                     SettingsForm(page: page, query: query) { content(of: page, isSearch: true) }
                                 }
                                 if found == 0 {
-                                    Text("Nothing found for “\(query)”. Try another word.").words(13)
+                                    Text(say("Nothing found for “\(query)”. Try another word.")).words(13)
                                         .foregroundStyle(Theme.quiet).padding(.leading, 14).padding(.top, 18)
                                 }
                             }
@@ -167,16 +181,16 @@ private struct SettingsList: View {
             HStack(spacing: 7) {
                 Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
                     .accessibilityHidden(true)
-                PromptField("Search settings", text: $model.query, prompt: "Search")
+                PromptField(say("Search settings"), text: $model.query, prompt: say("Search"))
                     .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).autocorrectionDisabled()
-                    .labelsHidden().accessibilityLabel("Search settings")
+                    .labelsHidden().accessibilityLabel(say("Search settings"))
                     .focused($isSearching)
                     .onExitCommand { model.query = "" }
             }
             .padding(.horizontal, 10).frame(height: 32)
             .background(Rounded(Theme.buttonRadius).fill(Theme.field))
             if isNarrow {
-                ChoiceMenu("Part of Settings", selection: Binding(get: { model.page }, set: { model.open($0) })) {
+                ChoiceMenu(say("Part of Settings"), selection: Binding(get: { model.page }, set: { model.open($0) })) {
                     ForEach(SettingsPage.allCases) { Text($0.title).tag($0) }
                 }
             } else {
@@ -190,7 +204,7 @@ private struct SettingsList: View {
 
     private var pages: some View {
         SideList(
-            label: "Parts of Settings", items: SettingsPage.allCases, chosen: { model.page }, open: model.open
+            label: say("Parts of Settings"), items: SettingsPage.allCases, chosen: { model.page }, open: model.open
         ) { hasRing in
             ForEach(Array(SettingsPage.groups.enumerated()), id: \.offset) { index, group in
                 if index > 0 { Color.clear.frame(height: 11).accessibilityHidden(true) }
@@ -213,11 +227,12 @@ private struct GeneralSettings: View {
         DefaultBrowserSettings(look: shell.look)
         SearchEngineSettings(shell: shell)
         QuickLinkSettings(shell: shell)
+        LanguageSettings(center: center)
         EverydaySettings(shell: shell, center: center)
         PageSettings(engine: shell.space.engine)
         TranslationSettings(sites: shell.space.sites)
         UpdateSettings(updates: center.updates)
-        Section { SettingRow("Setup") { Button("Show Setup Again") { shell.openSetup() } } }
+        Section { SettingRow(say("Setup")) { Button(say("Show Setup Again")) { shell.openSetup() } } }
     }
 }
 
@@ -227,10 +242,10 @@ private struct AppearanceSettings: View {
     var body: some View {
         @Bindable var motion = shell.motion
         let look = shell.look
-        Section("Look") {
+        Section(say("Look")) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 180), spacing: 14)], alignment: .leading, spacing: 14) {
                 ForEach(Appearance.allCases) { choice in
-                    PictureChoice(name: choice.rawValue.capitalized, isChosen: look.appearance == choice) {
+                    PictureChoice(name: choice.title, isChosen: look.appearance == choice) {
                         look.set(choice)
                     } picture: {
                         SlantedWindow(sides: choice)
@@ -238,32 +253,32 @@ private struct AppearanceSettings: View {
                 }
             }
             .padding(.vertical, 8)
-            .accessibilityElement(children: .contain).accessibilityLabel("Light or dark")
-            .setting("Automatic Light Dark")
+            .accessibilityElement(children: .contain).accessibilityLabel(say("Light or dark"))
+            .setting(say(search: "Automatic Light Dark"))
         }
         .settings(.appearance)
         Section {
             if shell.space.look.isFixed {
-                Text("A private window always has the same dark look.").words(13).foregroundStyle(Theme.quiet)
+                Text(say("A private window always has the same dark look.")).words(13).foregroundStyle(Theme.quiet)
             } else {
                 ThemeGrid(look: shell.space.look).padding(.vertical, 8)
-                    .setting("Theme Color " + ReadyTheme.allCases.map(\.name).joined(separator: " "))
-                ColorRow(look: shell.space.look).setting("Your colors gradient direction")
-                SettingRow("New tab") { Button("Customize…") { shell.customize(from: .pointer) } }
+                    .setting(say(search: "Theme Color") + " " + ReadyTheme.allCases.map(\.name).joined(separator: " "))
+                ColorRow(look: shell.space.look).setting(say(search: "Your colors gradient direction"))
+                SettingRow(say("New tab")) { Button(say("Customize…")) { shell.customize(from: .pointer) } }
             }
         } header: {
-            Text("Theme")
+            Text(say("Theme"))
         } footer: {
-            Text("For \(shell.space.profile.displayName) only. Each profile has its own.").modifier(SettingsFooter())
+            Text(say("For \(shell.space.profile.displayName) only. Each profile has its own.")).modifier(SettingsFooter())
         }
         .settings(.appearance)
-        Section("App icon") {
+        Section(say("App icon")) {
             AppIconChoice(look: shell.space.look).padding(.vertical, 8)
-                .setting("App icon Dock " + IconChoice.allCases.map(\.name).joined(separator: " "))
+                .setting(say(search: "App icon Dock") + " " + IconChoice.allCases.map(\.name).joined(separator: " "))
         }
         .settings(.appearance)
-        Section("Toolbar") {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 8)], alignment: .leading, spacing: 8) {
+        Section(say("Toolbar")) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 152), spacing: 8)], alignment: .leading, spacing: 8) {
                 ForEach(ToolbarButton.allCases) { button in
                     ToolbarChoice(button: button, isOn: look.toolbar.contains(button)) { look.set(button, $0) }
                 }
@@ -273,19 +288,19 @@ private struct AppearanceSettings: View {
         }
         .settings(.toolbar)
         Section {
-            SettingPicker("Movement", selection: $motion.choice) {
-                ForEach(MotionSettings.Choice.allCases) { Text($0.rawValue.capitalized).tag($0) }
+            SettingPicker(say("Movement"), selection: $motion.choice) {
+                ForEach(MotionSettings.Choice.allCases) { Text($0.title).tag($0) }
             }
-            SwitchRow(title: "Slow motion", detail: "Plays every movement six times slower", isOn: motion.isSlow) {
+            SwitchRow(title: say("Slow motion"), detail: say("Plays every movement six times slower"), isOn: motion.isSlow) {
                 motion.isSlow = $0
             }
         } header: {
-            Text("Motion")
+            Text(say("Motion"))
         } footer: {
             Text(
                 DisplayNeeds.shared.reducesMotion
-                    ? "Reduce Motion is on in System Settings, so Selancar fades instead of moving."
-                    : "Automatic uses full motion, and lighter effects on Intel Macs."
+                    ? say("Reduce Motion is on in System Settings, so Selancar fades instead of moving.")
+                    : say("Automatic uses full motion, and lighter effects on Intel Macs.")
             )
             .modifier(SettingsFooter())
         }
@@ -331,58 +346,61 @@ private struct TabSettings: View {
 
     var body: some View {
         Section {
-            SettingPicker("Tabs", selection: Binding(get: { look.tabs }, set: { look.set($0) }), isSideBySide: true) {
-                Text("In the sidebar").tag(TabLayout.vertical)
-                Text("On top").tag(TabLayout.horizontal)
+            SettingPicker(say("Tabs"), selection: Binding(get: { look.tabs }, set: { look.set($0) }), isSideBySide: true) {
+                Text(say("In the sidebar")).tag(TabLayout.vertical)
+                Text(say("On top")).tag(TabLayout.horizontal)
             }
-            SettingPicker("Size", selection: Binding(get: { look.tabSize }, set: { look.set($0) }), isSideBySide: true) {
-                ForEach(TabSize.allCases) { Text($0.rawValue.capitalized).tag($0) }
+            SettingPicker(say("Size"), selection: Binding(get: { look.tabSize }, set: { look.set($0) }), isSideBySide: true) {
+                ForEach(TabSize.allCases) { Text($0.title).tag($0) }
             }
         }
         .settings(.tabs)
         if look.tabs == .vertical {
             Section {
-                SettingPicker("Side", selection: Binding(get: { look.side }, set: { look.set($0) }), isSideBySide: true) {
-                    ForEach(SidebarSide.allCases) { Text($0.rawValue.capitalized).tag($0) }
+                SettingPicker(say("Side"), selection: Binding(get: { look.side }, set: { look.set($0) }), isSideBySide: true) {
+                    ForEach(SidebarSide.allCases) { Text($0.title).tag($0) }
                 }
                 SwitchRow(
-                    title: "Hide the sidebar", detail: "It slides out when the pointer reaches the edge", isOn: look.hidesSidebar
+                    title: say("Hide the sidebar"), detail: say("It slides out when the pointer reaches the edge"),
+                    isOn: look.hidesSidebar
                 ) { look.changeHidesSidebar($0) }
             } header: {
-                Text("Sidebar")
+                Text(say("Sidebar"))
             } footer: {
-                Text("Drag its edge to change the width. A double click brings back the usual one.").modifier(SettingsFooter())
+                Text(say("Drag its edge to change the width. A double click brings back the usual one.")).modifier(
+                    SettingsFooter())
             }
             .settings(.sidebar)
         }
         Section {
             SettingPicker(
-                "Move unused tabs to Earlier", selection: Binding(get: { look.earlierDays }, set: { look.setEarlierDays($0) })
+                say("Move unused tabs to Earlier"),
+                selection: Binding(get: { look.earlierDays }, set: { look.setEarlierDays($0) })
             ) {
                 ForEach(LookSettings.earlierChoices, id: \.self) { days in
-                    Text(days == 0 ? "Never" : days == 1 ? "After 1 day" : "After \(days) days").tag(days)
+                    Text(days == 0 ? say("Never") : say(days, "After 1 day", "After \(days) days")).tag(days)
                 }
             }
             SwitchRow(
-                title: "Float videos when their tab is left",
-                detail: "A video that plays with sound goes on in a small window, and back into its page when you return",
+                title: say("Float videos when their tab is left"),
+                detail: say("A video that plays with sound goes on in a small window, and back into its page when you return"),
                 isOn: look.floatsVideos
             ) { look.setFloatsVideos($0) }
             SwitchRow(
-                title: "Suggest groups", detail: "Offers to group tabs that came from one search or page",
+                title: say("Suggest groups"), detail: say("Offers to group tabs that came from one search or page"),
                 isOn: look.suggestsGroups
             ) { look.setSuggestsGroups($0) }
-            AIItem(.tidy, "automatic tidy", shell.ai) {
+            AIItem(.tidy, say(search: "automatic tidy"), shell.ai) {
                 SwitchRow(
-                    title: "Tidy new tabs automatically",
-                    detail: "AI groups them by topic, from their titles and sites",
+                    title: say("Tidy new tabs automatically"),
+                    detail: say("AI groups them by topic, from their titles and sites"),
                     isOn: look.tidiesItself
                 ) { look.setTidiesItself($0) }
             }
         } header: {
-            Text("Tidying")
+            Text(say("Tidying"))
         } footer: {
-            Text("Nothing is closed. Pinned tabs, groups you have open and pages that play sound stay where they are.")
+            Text(say("Nothing is closed. Pinned tabs, groups you have open and pages that play sound stay where they are."))
                 .modifier(SettingsFooter())
         }
         .settings(.earlier)
@@ -402,18 +420,18 @@ private struct ShortcutSettings: View {
     var body: some View {
         Section {
             LabeledContent {
-                Button("Reset All") {
+                Button(say("Reset All")) {
                     look.changeShortcuts { $0.resetAll() }
                     message = nil
                 }
                 .disabled(!look.shortcuts.hasChanges)
             } label: {
-                Text(message ?? "Click the keys of a command to change them.").words(12).foregroundStyle(Theme.quiet)
+                Text(message ?? say("Click the keys of a command to change them.")).words(12).foregroundStyle(Theme.quiet)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         ForEach(sections, id: \.self) { section in
-            Section(section.rawValue) { ForEach(commands(section), id: \.self) { row($0) } }
+            Section(section.title) { ForEach(commands(section), id: \.self) { row($0) } }
         }
     }
 
@@ -436,15 +454,16 @@ private struct ShortcutSettings: View {
                     } label: {
                         Sign("arrow.counterclockwise")
                     }
-                    .buttonStyle(.borderless).help("Back to the usual keys").accessibilityLabel("Back to the usual keys")
+                    .buttonStyle(.borderless).help(say("Back to the usual keys")).accessibilityLabel(
+                        say("Back to the usual keys"))
                 }
                 ShortcutField(label: look.shortcuts[command]?.label, isRecording: recording == command) {
                     recording = recording == command ? nil : command
-                    message = recording == nil ? nil : "Press the new keys. Delete removes them, Escape keeps the old ones."
+                    message = recording == nil ? nil : say("Press the new keys. Delete removes them, Escape keeps the old ones.")
                 } press: { event in
                     take(event, for: command)
                 }
-                .accessibilityLabel("Keys for \(command.title)")
+                .accessibilityLabel(say("Keys for \(command.title)"))
             }
         }
     }
@@ -452,7 +471,7 @@ private struct ShortcutSettings: View {
     private func change(_ command: BrowserCommand, _ body: @escaping (inout ShortcutMap) -> BrowserCommand?) {
         var previous: BrowserCommand?
         look.changeShortcuts { previous = body(&$0) }
-        message = previous.map { "“\($0.title)” has no keys now, because “\(command.title)” took them." }
+        message = previous.map { say("“\($0.title)” has no keys now, because “\(command.title)” took them.") }
     }
 
     private func change(_ command: BrowserCommand, _ body: @escaping (inout ShortcutMap) -> Void) {
@@ -490,7 +509,7 @@ struct ShortcutField: View {
                 if let label, !isRecording {
                     KeyCaps(keys: label)
                 } else {
-                    Text(isRecording ? "Press keys" : "None").words(12, isRecording ? .medium : .regular)
+                    Text(isRecording ? say("Press keys") : say("None")).words(12, isRecording ? .medium : .regular)
                         .foregroundStyle(isRecording ? Theme.accent : Theme.quiet)
                 }
             }
@@ -501,7 +520,7 @@ struct ShortcutField: View {
         .buttonStyle(PressStyle(scale: 0.98))
         .onHover { isHovering = $0 }
         .background { if isRecording { KeyCatcher(press: press) } }
-        .accessibilityValue(isRecording ? "Waiting for keys" : label ?? "None")
+        .accessibilityValue(isRecording ? say("Waiting for keys") : label ?? say("None"))
     }
 }
 

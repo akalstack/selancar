@@ -13,16 +13,16 @@ extension SavedPrompt {
     public static let fileType = "selancaraction"
     /// More than anyone reads through before adding it.
     public static let longestFile = 20_000
-    private static let firstLine = "Selancar App action", everywhere = "everywhere"
+    private static let firstLine = say("Selancar App action"), everywhere = "everywhere"
 
     public enum FileProblem: Error, Equatable {
         case noAction, tooLong, badSite(String)
 
         public var words: String {
             switch self {
-            case .noAction: "This file is not an App action."
-            case .tooLong: "This file is too long to read through, so it was not opened."
-            case .badSite(let site): "“\(site)” in this file is not the name of a site."
+            case .noAction: say("This file is not an App action.")
+            case .tooLong: say("This file is too long to read through, so it was not opened.")
+            case .badSite(let site): say("“\(site)” in this file is not the name of a site.")
             }
         }
     }

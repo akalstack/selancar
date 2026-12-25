@@ -86,7 +86,7 @@ public struct DiagramPicture: Equatable, Sendable {
                 Text(lines: text.lines, frame: CGRect(x: 0, y: 0, width: width, height: text.size.height), words: .title))
         }
         guard picture.size.width < 12_000, picture.size.height < 12_000 else {
-            throw Diagram.Problem("The diagram is too large to be read.")
+            throw Diagram.Problem(say("The diagram is too large to be read."))
         }
         return picture
     }
@@ -177,7 +177,8 @@ public struct DiagramPicture: Equatable, Sendable {
             case .note(_, _, _, let text): return writer.wrap(text, .note, to: widest)
             case .begin(let kind, let text):
                 return writer.wrap([kind, text].filter { !$0.isEmpty }.joined(separator: ": "), .group, to: 320)
-            case .otherwise(let text): return writer.wrap(text.isEmpty ? "Otherwise" : "Otherwise: \(text)", .group, to: 320)
+            case .otherwise(let text):
+                return writer.wrap(text.isEmpty ? say("Otherwise") : say("Otherwise: \(text)"), .group, to: 320)
             case .end: return ([], .zero)
             }
         }

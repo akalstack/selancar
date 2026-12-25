@@ -5,7 +5,18 @@ public enum ReadyTheme: String, CaseIterable, Identifiable, Sendable, Codable {
     case selancar, graphite, teal, forest, sand, copper, rose, violet
 
     public var id: Self { self }
-    public var name: String { rawValue.capitalized }
+    public var name: String {
+        switch self {
+        case .selancar: say("Selancar")
+        case .graphite: say("Graphite")
+        case .teal: say("Teal")
+        case .forest: say("Forest")
+        case .sand: say("Sand")
+        case .copper: say("Copper")
+        case .rose: say("Rose")
+        case .violet: say("Violet")
+        }
+    }
 
     /// What it is made from. The standard look is made by hand.
     public var blend: Blend? {

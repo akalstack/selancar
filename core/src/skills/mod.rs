@@ -725,8 +725,11 @@ fn first_words(text: &str) -> String {
 }
 
 fn slug(title: &str) -> String {
+    // "Résumé" is "resume" and not "r-sum".
+    const PLAIN: [(&str, char); 8] =
+        [("àáâãäåā", 'a'), ("èéêëēę", 'e'), ("ìíîïī", 'i'), ("òóôõöøō", 'o'), ("ùúûüū", 'u'), ("çćč", 'c'), ("ñń", 'n'), ("ýÿ", 'y')];
     let mut out = String::new();
-    for c in title.to_lowercase().chars() {
+    for c in title.to_lowercase().chars().map(|c| PLAIN.iter().find(|(marked, _)| marked.contains(c)).map_or(c, |(_, plain)| *plain)) {
         if c.is_ascii_alphanumeric() {
             out.push(c);
         } else if !out.ends_with('-') && !out.is_empty() {

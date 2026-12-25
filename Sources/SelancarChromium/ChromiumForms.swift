@@ -38,7 +38,7 @@ extension ChromiumEngine: FormEngine {
 
     private func send(_ row: some Encodable) async throws(PageControlError) {
         await ready()
-        guard let json = try? JSONEncoder().encode(row) else { throw PageControlError(reason: "It could not be saved.") }
+        guard let json = try? JSONEncoder().encode(row) else { throw PageControlError(reason: say("It could not be saved.")) }
         let text = String(decoding: json, as: UTF8.self)
         _ = try await answer { bridge.form_save(id, text, $0, $1) }
     }

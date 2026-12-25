@@ -25,24 +25,24 @@ struct RoutineEditor: View {
     private var plan: RoutinePlan { draft.plan }
 
     var body: some View {
-        SheetForm(title: draft.routine == nil ? "New routine" : "Change the routine", width: 560, height: 640) {
+        SheetForm(title: draft.routine == nil ? say("New routine") : say("Change the routine"), width: 560, height: 640) {
             Group {
                 if draft.routine == nil { sentence }
                 Section {
-                    SettingField("Name", text: $draft.plan.title, prompt: "Morning news", width: 330)
+                    SettingField(say("Name"), text: $draft.plan.title, prompt: say("Morning news"), width: 330)
                     SettingField(
-                        "Task", text: $draft.plan.task,
+                        say("Task"), text: $draft.plan.task,
                         prompt: plan.justRemind
-                            ? "What you want to be reminded of"
-                            : plan.skill == nil ? "What AI should do each time" : "Anything else, if you like",
+                            ? say("What you want to be reminded of")
+                            : plan.skill == nil ? say("What AI should do each time") : say("Anything else, if you like"),
                         width: 330, lines: 2...8
                     )
                     if !plan.justRemind, !routines.skills.isEmpty || plan.skill != nil {
-                        SettingPicker("Skill", selection: skill) {
-                            Text("None").tag(nil as String?)
+                        SettingPicker(say("Skill"), selection: skill) {
+                            Text(say("None")).tag(nil as String?)
                             ForEach(routines.skills, id: \.id) { Text($0.skill.title).tag($0.id as String?) }
                             if let id = plan.skill, !routines.skills.contains(where: { $0.id == id }) {
-                                Text(routines.skill(of: plan)?.skill.title ?? "A skill that was removed").tag(id as String?)
+                                Text(routines.skill(of: plan)?.skill.title ?? say("A skill that was removed")).tag(id as String?)
                             }
                         }
                     }
@@ -64,8 +64,8 @@ struct RoutineEditor: View {
                 .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
                 .accessibilityIdentifier("routine.note")
             Spacer(minLength: 8)
-            Button("Cancel", action: close).keyboardShortcut(.cancelAction)
-            Button(draft.routine == nil ? "Add Routine" : "Save", action: save).buttonStyle(.main).keyboardShortcut(
+            Button(say("Cancel"), action: close).keyboardShortcut(.cancelAction)
+            Button(draft.routine == nil ? say("Add Routine") : say("Save"), action: save).buttonStyle(.main).keyboardShortcut(
                 .defaultAction
             )
             .disabled(isSaving || isReading || plan.skill == nil && plan.task.trimmed.isEmpty)
@@ -82,18 +82,20 @@ struct RoutineEditor: View {
         Section {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 PromptField(
-                    "Describe it", text: $draft.sentence, prompt: "Every weekday at 9, tell me what is new on…",
+                    say("Describe it"), text: $draft.sentence, prompt: say("Every weekday at 9, tell me what is new on…"),
                     axis: .vertical
                 )
                 .labelsHidden().multilineTextAlignment(.leading).lineLimit(1...4).accessibilityIdentifier("routine.sentence")
-                Button("Fill In") { Task { await read() } }
+                Button(say("Fill In")) { Task { await read() } }
                     .disabled(isReading || draft.sentence.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         } header: {
-            Text("Describe it")
+            Text(say("Describe it"))
         } footer: {
-            Text(isReading ? "Reading your words…" : note ?? "Or fill in the fields yourself.").modifier(SettingsFooter())
-                .contentTransition(.opacity)
+            Text(isReading ? say("Reading your words…") : note ?? say("Or fill in the fields yourself.")).modifier(
+                SettingsFooter()
+            )
+            .contentTransition(.opacity)
         }
     }
 
@@ -107,7 +109,7 @@ struct RoutineEditor: View {
         (draft.plan.connectors, draft.plan.ai, draft.plan.mayAct, draft.plan.skill) = (
             old.connectors, old.ai, old.mayAct, old.skill
         )
-        note = isByAI ? "Check what was filled in below." : "Filled in without AI. Check what is below."
+        note = isByAI ? say("Check what was filled in below.") : say("Filled in without AI. Check what is below.")
     }
 
     /// Its sites are added, since it cannot work without them. The person sees them below, and may take them out.
@@ -128,11 +130,11 @@ struct RoutineEditor: View {
         case click, once, days, every, pageChange
         var title: String {
             switch self {
-            case .click: "Only when I start it"
-            case .once: "Once"
-            case .days: "At a time"
-            case .every: "Again and again"
-            case .pageChange: "When a page changes"
+            case .click: say("Only when I start it")
+            case .once: say("Once")
+            case .days: say("At a time")
+            case .every: say("Again and again")
+            case .pageChange: say("When a page changes")
             }
         }
     }
@@ -162,13 +164,13 @@ struct RoutineEditor: View {
 
     private var when: some View {
         Section {
-            SettingPicker("Runs", selection: kind) { ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) } }
+            SettingPicker(say("Runs"), selection: kind) { ForEach(Kind.allCases, id: \.self) { Text($0.title).tag($0) } }
             switch plan.when {
             case .click: EmptyView()
             case .once(let at):
-                LabeledContent("Time") {
+                LabeledContent(say("Time")) {
                     DatePicker(
-                        "Time",
+                        say("Time"),
                         selection: Binding {
                             Date(timeIntervalSince1970: TimeInterval(at))
                         } set: {
@@ -177,13 +179,14 @@ struct RoutineEditor: View {
                     ).labelsHidden()
                 }
                 SwitchRow(
-                    title: "Only remind me", detail: "You get a notification, and AI does nothing", isOn: plan.justRemind
+                    title: say("Only remind me"), detail: say("You get a notification, and AI does nothing"),
+                    isOn: plan.justRemind
                 ) { draft.plan.justRemind = $0 }
             case .days(let days, let at):
-                LabeledContent("Days") { DayPicker(days: days) { draft.plan.when = .days(days: $0, at: at) } }
-                LabeledContent("Time") {
+                LabeledContent(say("Days")) { DayPicker(days: days) { draft.plan.when = .days(days: $0, at: at) } }
+                LabeledContent(say("Time")) {
                     DatePicker(
-                        "Time",
+                        say("Time"),
                         selection: Binding {
                             Calendar.current.date(bySettingHour: Int(at) / 60, minute: Int(at) % 60, second: 0, of: Self.someDay)
                                 ?? Self.someDay
@@ -193,10 +196,10 @@ struct RoutineEditor: View {
                         }, displayedComponents: .hourAndMinute
                     ).labelsHidden()
                 }
-            case .every(let minutes): pause("Every", minutes) { draft.plan.when = .every(minutes: $0) }
+            case .every(let minutes): pause(say("Every"), minutes) { draft.plan.when = .every(minutes: $0) }
             case .pageChange(let url, let minutes, let words):
                 SettingField(
-                    "Page",
+                    say("Page"),
                     text: Binding {
                         url
                     } set: {
@@ -204,18 +207,18 @@ struct RoutineEditor: View {
                     },
                     prompt: "https://…", width: 330)
                 SettingField(
-                    "Only with these words",
+                    say("Only with these words"),
                     text: Binding {
                         words
                     } set: {
                         draft.plan.when = .pageChange(url: url, minutes: minutes, words: $0)
                     },
-                    prompt: "Any change")
-                pause("Looks every", minutes) { draft.plan.when = .pageChange(url: url, minutes: $0, words: words) }
+                    prompt: say("Any change"))
+                pause(say("Looks every"), minutes) { draft.plan.when = .pageChange(url: url, minutes: $0, words: words) }
             }
         } footer: {
             if case .pageChange = plan.when {
-                Text("Looking does not use AI. It only starts when something changed.").modifier(SettingsFooter())
+                Text(say("Looking does not use AI. It only starts when something changed.")).modifier(SettingsFooter())
             }
         }
     }
@@ -246,9 +249,9 @@ struct RoutineEditor: View {
 
     static func length(_ minutes: UInt32) -> String {
         let (days, hours) = (minutes / 1440, minutes / 60)
-        if minutes % 1440 == 0 { return days == 1 ? "day" : "\(days) days" }
-        if minutes % 60 == 0 { return hours == 1 ? "hour" : "\(hours) hours" }
-        return "\(minutes) minutes"
+        if minutes % 1440 == 0 { return say(Int(days), "day", "\(days) days") }
+        if minutes % 60 == 0 { return say(Int(hours), "hour", "\(hours) hours") }
+        return say("\(minutes) minutes")
     }
 
     // MARK: After quitting
@@ -259,17 +262,18 @@ struct RoutineEditor: View {
     private var question: some View {
         Section {
             SwitchRow(
-                title: "Also when Selancar is closed",
-                detail: "It stays as a small icon in the menu bar, and opens there at login", isOn: goesOn
+                title: say("Also when Selancar is closed"),
+                detail: say("It stays as a small icon in the menu bar, and opens there at login"), isOn: goesOn
             ) { goesOn = $0 }
         } footer: {
-            Text("Otherwise it only runs while Selancar is open. You can change this in Settings.").modifier(SettingsFooter())
+            Text(say("Otherwise it only runs while Selancar is open. You can change this in Settings.")).modifier(
+                SettingsFooter())
         }
     }
 
     private var notes: some View {
         Section {
-            SwitchRow(title: "May read your notes", detail: "From the folder you chose in Settings", isOn: plan.notes) {
+            SwitchRow(title: say("May read your notes"), detail: say("From the folder you chose in Settings"), isOn: plan.notes) {
                 draft.plan.notes = $0
             }
         }
@@ -281,7 +285,7 @@ struct RoutineEditor: View {
         Section {
             ForEach(plan.sites, id: \.self) { site in
                 LabeledContent {
-                    RowButton(symbol: "xmark", label: "Remove \(site)", reach: .around(4)) {
+                    RowButton(symbol: "xmark", label: say("Remove \(site)"), reach: .around(4)) {
                         draft.plan.sites.removeAll { $0 == site }
                     }
                 } label: {
@@ -289,23 +293,24 @@ struct RoutineEditor: View {
                 }
             }
             HStack(spacing: 8) {
-                PromptField("Add a site", text: $newSite, prompt: "Add a site, such as example.com").quietField()
+                PromptField(say("Add a site"), text: $newSite, prompt: say("Add a site, such as example.com")).quietField()
                     .onSubmit(addSite)
-                Button("Add", action: addSite).disabled(newSite.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button(say("Add"), action: addSite).disabled(newSite.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             SwitchRow(
-                title: "May press and type there", detail: "Without this it only opens and reads pages.", isOn: plan.mayAct
+                title: say("May press and type there"), detail: say("Without this it only opens and reads pages."),
+                isOn: plan.mayAct
             ) { draft.plan.mayAct = $0 }
         } header: {
-            Text("Sites it may open")
+            Text(say("Sites it may open"))
         } footer: {
-            Text("It cannot open any other site. Buying, sending, posting and deleting always wait for you.")
+            Text(say("It cannot open any other site. Buying, sending, posting and deleting always wait for you."))
                 .modifier(SettingsFooter())
         }
     }
 
     private func addSite() {
-        guard let name = SiteName.of(newSite) else { return problem = "“\(newSite)” is not the name of a site." }
+        guard let name = SiteName.of(newSite) else { return problem = say("“\(newSite)” is not the name of a site.") }
         problem = nil
         if !plan.sites.contains(name) { draft.plan.sites.append(name) }
         newSite = ""
@@ -320,9 +325,9 @@ struct RoutineEditor: View {
                 }
             }
         } header: {
-            Text("Connectors it may use")
+            Text(say("Connectors it may use"))
         } footer: {
-            Text("It may look things up. Everything else waits for you.").modifier(SettingsFooter())
+            Text(say("It may look things up. Everything else waits for you.")).modifier(SettingsFooter())
         }
     }
 
@@ -330,27 +335,27 @@ struct RoutineEditor: View {
 
     private var limits: some View {
         Section {
-            SettingPicker("AI", selection: $draft.plan.ai) {
-                Text("The one for routines · \(routines.name(of: nil))").tag(nil as AiChoice?)
+            SettingPicker(say("AI"), selection: $draft.plan.ai) {
+                Text(say("The one for routines · \(routines.name(of: nil))")).tag(nil as AiChoice?)
                 let ready = routines.sources.filter(\.isReady).map(routines.choice(for:))
                 ForEach(ready, id: \.self) { Text(routines.name(of: $0)).tag($0 as AiChoice?) }
                 // One that is not ready now, or with a model of its own.
                 if let ai = plan.ai, !ready.contains(ai) { Text(routines.name(of: ai)).tag(ai as AiChoice?) }
             }
-            SettingPicker("Stops after", selection: $draft.plan.minutes) {
+            SettingPicker(say("Stops after"), selection: $draft.plan.minutes) {
                 ForEach(Self.with(plan.minutes, [2, 5, 10, 20, 30, 60]), id: \.self) {
-                    Text($0 == 1 ? "1 minute" : "\($0) minutes").tag($0)
+                    Text(say(Int($0), "1 minute", "\($0) minutes")).tag($0)
                 }
             }
-            SettingPicker("At most", selection: $draft.plan.runsADay) {
+            SettingPicker(say("At most"), selection: $draft.plan.runsADay) {
                 ForEach(Self.with(plan.runsADay, [1, 2, 4, 8, 12, 24, 48]), id: \.self) {
-                    Text($0 == 1 ? "1 run a day" : "\($0) runs a day").tag($0)
+                    Text(say(Int($0), "1 run a day", "\($0) runs a day")).tag($0)
                 }
             }
         } header: {
-            Text("Limits")
+            Text(say("Limits"))
         } footer: {
-            Text("After three failures in a row it is turned off, and you are told.").modifier(SettingsFooter())
+            Text(say("After three failures in a row it is turned off, and you are told.")).modifier(SettingsFooter())
         }
     }
 
@@ -364,12 +369,16 @@ struct RoutineEditor: View {
 
     /// Runs use up the plan of an AI, so this is said before it happens.
     static func often(_ plan: RoutinePlan, aWeek: Int, countsForPlan: String?) -> String? {
-        let counts = countsForPlan.map { " They count toward your \($0) plan." } ?? ""
+        let counts = countsForPlan.map { " " + say("They count toward your \($0) plan.") } ?? ""
         switch plan.when {
-        case .once: return plan.justRemind ? "It does not use AI." : countsForPlan.map { "It counts toward your \($0) plan." }
-        case .click: return countsForPlan.map { "Each run counts toward your \($0) plan." }
-        case .pageChange: return "At most \(aWeek) runs a week, only when the page changed.\(counts)"
-        default: return (aWeek == 1 ? "1 run a week." : "Up to \(aWeek) runs a week.") + counts
+        case .once:
+            return plan.justRemind ? say("It does not use AI.") : countsForPlan.map { say("It counts toward your \($0) plan.") }
+        case .click: return countsForPlan.map { say("Each run counts toward your \($0) plan.") }
+        case .pageChange:
+            return say(
+                aWeek, "At most 1 run a week, only when the page changed.",
+                "At most \(aWeek) runs a week, only when the page changed.") + counts
+        default: return say(aWeek, "1 run a week.", "Up to \(aWeek) runs a week.") + counts
         }
     }
 

@@ -25,12 +25,14 @@ struct GalleryEntry: Identifiable {
     var about: String { skill?.skill.description ?? item?.description ?? "" }
     /// What it does. When AI should use it is for the AI, and stands on its page.
     var line: String {
-        let line = about.components(separatedBy: " Use ").first ?? about
-        return line.isEmpty && isConnector ? "Added by you" : line
+        let when = [" Use ", " \(say("Use", meaning: "before when to use a skill")) "]
+        let line = when.reduce(about) { $0.components(separatedBy: $1).first ?? $0 }
+        return line.isEmpty && isConnector ? say("Added by you") : line
     }
     var sites: [String] { skill?.skill.sites ?? item?.sites ?? [] }
+    /// As the list writes it, in English.
     var category: String { item?.category ?? "Yours" }
-    var maker: String { [item?.maker, skill?.skill.maker].compactMap { $0 }.first { !$0.isEmpty } ?? "You" }
+    var maker: String { [item?.maker, skill?.skill.maker].compactMap { $0 }.first { !$0.isEmpty } ?? say("You") }
     /// The name of the service it belongs to.
     var service: String? {
         isConnector ? item.flatMap { ServiceMark.service(ofItem: $0.id) } : ServiceMark.service(ofSites: sites)
@@ -121,7 +123,8 @@ struct GalleryShelf {
         let named = SkillItem.search(all, query: query).compactMap { byID[$0.id] }, ids = Set(named.map(\.id))
         return named
             + entries.filter {
-                !ids.contains($0.id) && "\($0.about) \($0.maker) \($0.category)".localizedCaseInsensitiveContains(query)
+                !ids.contains($0.id)
+                    && "\($0.about) \($0.maker) \(GalleryCategory.title($0.category))".localizedCaseInsensitiveContains(query)
             }
     }
 }
@@ -189,7 +192,7 @@ extension ShellModel {
     /// Says what AI will be able to do, before anything opens.
     func connect(_ item: GalleryItem, at address: String, key: String = "") {
         guard let connectors = center?.connectors, ai.isOn(.connectors) else { return }
-        notify(Notice(text: "AI will look things up in \(item.title), and ask before it changes anything", kind: "connect"))
+        notify(Notice(text: say("AI will look things up in \(item.title), and ask before it changes anything"), kind: "connect"))
         Task {
             if let problem = await connectors.connect(name: item.title, address: address, key: key) {
                 notify(Notice(text: problem))
@@ -199,4 +202,21 @@ extension ShellModel {
 
     /// The skills are the same in all windows. Their sheets open only where the person was last.
     func claimGallery(_ model: GalleryModel?) { if let model { gallerySkills?.shownIn = model } }
+}
+
+/// The kinds of skills and connectors, which the list names in English.
+enum GalleryCategory {
+    static func title(_ name: String) -> String {
+        switch name {
+        case "Reading": say("Reading", meaning: "a kind of skill")
+        case "Writing": say("Writing")
+        case "Shopping": say("Shopping")
+        case "Daily life": say("Daily life")
+        case "Learning": say("Learning")
+        case "Work": say("Work")
+        case "Mail": say("Mail")
+        case "Yours": say("Yours")
+        default: name
+        }
+    }
 }
