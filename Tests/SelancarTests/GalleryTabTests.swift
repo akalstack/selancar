@@ -16,6 +16,8 @@ extension AppTests {
 
         init() {
             Preferences.useScratch()
+            // Nothing of what Selancar brings along is added yet. What packages add is what these are about.
+            Preferences.save(false, "readyPrompts")
             // The pictures of a theme are files.
             let folder = FileManager.default.temporaryDirectory.appending(path: "selancar-gallery-\(UUID().uuidString)")
             (shell, window) = testWindow(ai: .temporary(api: PretendAI.shared.api), folder: folder)
@@ -171,7 +173,7 @@ extension AppTests {
             #expect(shell.center?.connectors.all.isEmpty == true, "its key is typed by the person")
             shell.skip("github", in: package)
             #expect(shell.state(of: package) == .ready)
-            let skill = try #require(shell.usableSkills.first { $0.name == "github-waiting" })
+            let skill = try #require(shell.usableSkills.first { $0.id == shell.skill(ofGallery: "github-waiting")?.id })
             shell.input?.follow(skill)
             guard case .uses(let routes)? = shell.place(of: skill) else { throw Missing() }
             #expect(routes.map(\.way) == [.page], "it works on the page")
@@ -198,7 +200,7 @@ extension AppTests {
             shell.choose(linear, for: "tickets", in: work)
             #expect(shell.services(of: product).contains { $0.id == "linear" })
             await shell.setUp(work, wanted: [.skill("ticket-write")])
-            let skill = try #require(shell.usableSkills.first { $0.name == "ticket-write" })
+            let skill = try #require(shell.usableSkills.first { $0.id == shell.skill(ofGallery: "ticket-write")?.id })
             shell.input?.follow(skill)
             guard case .uses(let routes)? = shell.place(of: skill) else { throw Missing() }
             #expect(routes.first?.service?.id == "linear")
@@ -225,7 +227,7 @@ extension AppTests {
             let work = try #require(shell.package("office"))
             await shell.setUp(work, wanted: Set(work.skills.map(PackagePart.skill)))
             #expect(shell.space.packages.shelf.roles.isEmpty)
-            let skill = try #require(shell.usableSkills.first { $0.name == "my-morning" })
+            let skill = try #require(shell.usableSkills.first { $0.id == shell.skill(ofGallery: "my-morning")?.id })
             shell.input?.follow(skill)
             guard case .asks(let need)? = shell.place(of: skill) else { throw Missing() }
             #expect(need.id == "calendar")
