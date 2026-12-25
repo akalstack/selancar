@@ -112,13 +112,13 @@ extension ShellModel {
         guard hasPanel else { return }
         if isListOpen, view != .page {
             panel = .page
-            stage?.arrange(motion.layerSpring(.slide, from: origin))
+            stage?.arrange(motion.panelSpring(from: origin))
             return focusForView()
         }
         if ownPage != nil { return showOwnPage(keepsPanel: false, from: origin) }
         panel = .page
         tab?.isPanelOpen = false
-        stage?.arrange(motion.layerSpring(.slide, from: origin))
+        stage?.arrange(motion.panelSpring(from: origin))
         stage?.focusPage()
     }
 
@@ -145,7 +145,7 @@ extension ShellModel {
 
     func arrangePanel(from origin: ActionOrigin) {
         chats?.viewChanged(in: self)
-        stage?.arrange(motion.layerSpring(.slide, from: origin))
+        stage?.arrange(motion.panelSpring(from: origin))
         stage?.focusInput(selectingAll: false)
     }
 
@@ -160,7 +160,7 @@ extension ShellModel {
         readyList()
         panel = .list
         listInput.includesPage = !isShowingTask
-        stage?.arrange(motion.layerSpring(.slide, from: origin))
+        stage?.arrange(motion.panelSpring(from: origin))
         if view == .page { stage?.focusInput(selectingAll: false) } else { searchTasks() }
     }
 
@@ -188,7 +188,7 @@ extension ShellModel {
         panel = beneathList
         // It may have been closed beside a page of AI, and stays so.
         if !isShowingTask || panel != .page { settlePanel() }
-        stage?.arrange(motion.layerSpring(.slide, from: origin))
+        stage?.arrange(motion.panelSpring(from: origin))
         if hasPanel { stage?.focusInput(selectingAll: false) } else { focusForView() }
     }
 
@@ -229,7 +229,7 @@ extension ShellModel {
             let own = store.tabs.lastOwn.flatMap { store.models[$0]?.place.view == .page ? $0 : nil }
             guard let next = its ?? own else { return openInFull(id, from: origin) }
             panel = .task(id)
-            arrival = motion.layerSpring(.slide, from: origin)
+            arrival = motion.panelSpring(from: origin)
             store.select(next, from: origin)
             arrival = nil
         } else {
@@ -314,7 +314,7 @@ extension ShellModel {
         tab.input.clear()
         bringTyped(for: id, to: tab.input)
         chats.returnUnsent(of: id, to: tab.input)
-        if view == .start { beginChat(in: tab) } else { stage?.arrange(motion.layerSpring(.slide, from: origin)) }
+        if view == .start { beginChat(in: tab) } else { stage?.arrange(motion.panelSpring(from: origin)) }
         markOpenTask()
         if !taskSearch.isBrowsing { stage?.focusInput(selectingAll: false) }
     }
@@ -418,7 +418,7 @@ extension ShellModel {
         guard panel == .task(id) else { return }
         beneathList = .page
         panel = .list
-        stage?.arrange(motion.layerSpring(.slide))
+        stage?.arrange(motion.panelSpring())
     }
 
     /// AI chat was turned off.
@@ -534,6 +534,6 @@ extension ShellModel {
         let next = width ?? sides.panel
         change(sides: { $0.panel = next })
         look.setPanelWidth(next)
-        if width == nil { stage?.finishResizing() } else { stage?.arrange(motion.layerSpring(.slide)) }
+        if width == nil { stage?.finishResizing() } else { stage?.arrange(motion.panelSpring()) }
     }
 }

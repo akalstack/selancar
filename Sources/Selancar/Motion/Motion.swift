@@ -22,7 +22,7 @@ struct MotionToken {
     static let drop = MotionToken(response: 0.36, damping: 0.74)
 
     // Surfaces
-    /// Pages make room for another one, trade places and close up again.
+    /// Pages show where another one would be that is held over them, and buttons make room for one more.
     static let makeRoom = MotionToken(response: 0.34, damping: 0.94)
     /// The sidebar from the left and the AI panel from the right, always alike. About 0.2 seconds as it is seen.
     static let slide = MotionToken(response: 0.20, damping: 1)
@@ -32,7 +32,7 @@ struct MotionToken {
     static let page = MotionToken(response: 0.42, damping: 0.94)
     /// Between a page and the full chat one edge moves and all else stands still. A quarter of a second until it is over.
     static let edge = MotionToken(response: 0.18, damping: 1)
-    /// Tabs move between the sidebar and the top.
+    /// The sidebar leaves when the tabs move to the top, and comes back with them.
     static let tabLayout = MotionToken(response: 0.40, damping: 0.92)
     /// Setup opens into the window, and its steps follow each other.
     static let opening = MotionToken(response: 0.62, damping: 0.95)
@@ -61,7 +61,7 @@ struct MotionToken {
     static let ink = 0.12
     /// Buttons and names that change while a large surface moves.
     static let dissolve = 0.18
-    /// Hides the one moment where the web page changes its layout.
+    /// The picture of a tab that slept gives way to its page.
     static let pageCrossfade = 0.2
     /// Softens the one moment where a transcript wraps its lines for a new width.
     static let rewrap = 0.18
@@ -142,6 +142,9 @@ final class MotionSettings {
         let token = origin == .keyboard ? .keyboard : token
         return LayerSpring(response: token.response * (isSlow ? MotionToken.slowMotionFactor : 1), damping: token.damping)
     }
+
+    /// The sidebar, the AI panel and what is in it. By keyboard they are there at once.
+    func panelSpring(from origin: ActionOrigin = .pointer) -> LayerSpring? { origin == .keyboard ? nil : layerSpring(.slide) }
 
     /// Between a page and the full chat. By keyboard it is there at once.
     func edgeSpring(from origin: ActionOrigin) -> LayerSpring? { origin == .keyboard ? nil : layerSpring(.edge) }

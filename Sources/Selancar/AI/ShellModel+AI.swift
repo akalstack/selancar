@@ -185,7 +185,7 @@ extension ShellModel {
                 store.models[tab]?.place.removeChat()
             }
         }
-        stage?.arrange(motion.layerSpring(.slide))
+        stage?.arrange(motion.panelSpring())
     }
 
     /// The tab whose page this view belongs to.

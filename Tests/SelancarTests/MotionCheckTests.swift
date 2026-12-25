@@ -35,7 +35,7 @@ extension AppTests {
 
         /// Nothing is left lying on the page.
         private func expectRest(at place: SourceLocation = #_sourceLocation) async throws {
-            try await until("the page to have its size", at: place) { !host.isBlending }
+            try await until("the page to have its size", at: place) { !host.isFitting }
             await window.rest()
             #expect(store.activePage?.engine.view.frame.size == layout.pageRest, sourceLocation: place)
             #expect(all(SnapshotView.self, in: host).filter { !$0.isHidden }.isEmpty, sourceLocation: place)
@@ -51,13 +51,69 @@ extension AppTests {
             try await expectRest()
         }
 
+        /// The owner: "the resizing of page should be immediately like Dia do". Only what comes or goes is on its way.
+        @Test(arguments: TabLayout.allCases) func `the page has its new size at the click, and only the panel slides`(
+            _ tabs: TabLayout
+        ) async throws {
+            shell.look.set(tabs)
+            await pageAndChat()
+            let layouts = PageHostView.layoutCount
+            var steps: [(String, () -> Void)] = [
+                ("the panel closes", { shell.toggleAssistant(from: .pointer) }),
+                ("the panel opens", { shell.toggleAssistant(from: .pointer) }),
+            ]
+            if tabs == .vertical {
+                steps += [
+                    ("the sidebar closes", { shell.toggleSidebar(from: .pointer) }),
+                    ("the sidebar opens", { shell.toggleSidebar(from: .pointer) }),
+                ]
+            }
+            for (name, step) in steps {
+                let before = layout
+                step()
+                #expect(layout.page != before.page, "\(name)")
+                #expect(host.frame == layout.page && !host.isMovingOnScreen, "\(name)")
+                #expect(!window.stage.address.isMovingOnScreen, "\(name): the toolbar is one with the page")
+                let slides: NSView = try name.contains("panel") ? #require(window.stage.chat) : window.stage.sidebar
+                #expect(slides.isMovingOnScreen, "\(name)")
+                try await expectRest()
+            }
+            #expect(PageHostView.layoutCount == layouts + steps.count, "laid out once for each")
+        }
+
+        @Test func `by keyboard the panel is there at once too`() async throws {
+            await pageAndChat()
+            for _ in 0..<2 {
+                shell.toggleAssistant(from: .keyboard)
+                #expect(try !#require(window.stage.chat).isMovingOnScreen)
+                #expect(host.frame == layout.page)
+                await window.rest()
+            }
+        }
+
+        /// It needs a moment to draw itself. Until then the room beside its old picture has its own color, and not white.
+        @Test func `a slow page has its own color where it is new`() async throws {
+            await pageAndChat()
+            let engine = try #require(store.activePage?.engine as? PaintedPage)
+            let old = engine.view.frame.width
+            engine.pause = 0.3
+            shell.toggleAssistant(from: .pointer)
+            try await until("the new size") { engine.view.frame.width > old }
+            let beside = try #require(
+                engine.view.superview?.subviews.first { $0 !== engine.view && !$0.isHidden && $0.frame.minX == old })
+            #expect(beside.frame.maxX == engine.view.frame.width)
+            #expect(beside.layer?.backgroundColor == engine.ground?.cgColor)
+            try await expectRest()
+            #expect(beside.superview == nil)
+        }
+
         @Test func `going to another tab in the middle leaves nothing behind`() async throws {
             let bay = await page("bay")
             await pageAndChat()
             shell.toggleAssistant(from: .pointer)
-            try await until("the blend") { host.isBlending }
+            try await until("the new size") { host.isFitting }
             store.select(bay, from: .keyboard)
-            #expect(!host.isBlending)
+            #expect(!host.isFitting)
             try await expectRest()
         }
 
@@ -67,7 +123,7 @@ extension AppTests {
             (store.activePage?.engine as? PaintedPage)?.activityNow.isPlayingMedia = true
             shell.toggleAssistant(from: .pointer)
             var covered = 0
-            while host.isBlending {
+            while host.isFitting {
                 covered += all(SnapshotView.self, in: host).filter { !$0.isHidden }.count
                 try await Task.sleep(for: .milliseconds(2))
             }
@@ -83,11 +139,11 @@ extension AppTests {
                     step(width)
                     #expect(animations().filter { $0.name.contains("selancar") }.map(\.name) == [], "\(name) at \(width)")
                     #expect(all(SnapshotView.self).filter { !$0.isHidden }.isEmpty, "\(name) at \(width)")
-                    #expect(all(PageHostView.self).filter { !$0.isHidden && $0.isBlending }.isEmpty, "\(name) at \(width)")
+                    #expect(all(PageHostView.self).filter { !$0.isHidden && $0.isFitting }.isEmpty, "\(name) at \(width)")
                     try await Task.sleep(for: .milliseconds(8))
                 }
                 end()
-                try await until("the pages to have their size") { !all(PageHostView.self).contains { $0.isBlending } }
+                try await until("the pages to have their size") { !all(PageHostView.self).contains { $0.isFitting } }
                 await window.rest()
                 #expect(all(SnapshotView.self).filter { !$0.isHidden }.isEmpty, "\(name)")
                 for host in all(PageHostView.self) where !host.isHidden {
@@ -113,7 +169,7 @@ extension AppTests {
             shell.toggleAssistant(from: .pointer)
             window.close()
             try await until("nothing to run on") {
-                page.window == nil || !page.isDescendant(of: window.contentView!) || !host.isBlending
+                page.window == nil || !page.isDescendant(of: window.contentView!) || !host.isFitting
             }
         }
 

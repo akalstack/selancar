@@ -607,10 +607,9 @@ public struct ShellLayout: Equatable, Sendable {
     }
 }
 
-/// Decides when the web page is laid out while its area moves.
+/// Decides when the web page is laid out while its area changes.
 ///
-/// The page is laid out once per change, never on every frame: at the start when it grows, so there is
-/// something to reveal, and at the end when it shrinks, so nothing moves under the moving edge.
+/// The page is laid out once per change, at the click. Only under a hand it follows in steps.
 public struct PageSizing: Equatable, Sendable {
     public private(set) var size: CGSize = .zero
     private var target: CGSize = .zero
@@ -620,16 +619,17 @@ public struct PageSizing: Equatable, Sendable {
     public enum Step: Equatable, Sendable {
         case keep
         case resize(CGSize)
-        /// Laid out once at this size, while the page as it was gives way to it.
-        case blend(CGSize)
+        /// The same, and what is read stays at its height.
+        case fit(CGSize)
     }
 
-    /// The area sets off for a new size. Without a movement it is already there.
-    public mutating func begin(target: CGSize, isMoving: Bool) -> Step {
+    /// The area has a new size.
+    /// - Parameter keepsPlace: Something beside the page came or went, and somebody goes on reading.
+    public mutating func begin(target: CGSize, keepsPlace: Bool) -> Step {
         self.target = target
         guard target != size else { return .keep }
         defer { size = target }
-        return isMoving && size != .zero ? .blend(target) : .resize(target)
+        return keepsPlace && size != .zero ? .fit(target) : .resize(target)
     }
 
     /// A hand moves the edge. The page may be larger than its area for a while, and grows in steps: a page that
@@ -648,6 +648,6 @@ public struct PageSizing: Equatable, Sendable {
     public mutating func end() -> Step {
         guard size != target else { return .keep }
         size = target
-        return .blend(target)
+        return .fit(target)
     }
 }

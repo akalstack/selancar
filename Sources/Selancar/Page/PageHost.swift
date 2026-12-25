@@ -23,12 +23,12 @@ final class PaneModel {
     var limit: CGFloat = .infinity
 }
 
-/// The part of the window that shows one web page. Its layer moves; the page inside is laid out once per
-/// change, see `PageSizing`.
+/// The part of the window that shows one web page. It has its place and size at once, and the page inside is laid out once
+/// per change, see `PageSizing`. Only while a page is held over it does its layer move.
 final class PageHostView: SurfaceView {
     private let shell: ShellModel
     let pane = PaneModel()
-    /// The page and what lies on it. This slides when a chat makes room.
+    /// The page and what lies on it.
     private let content = SurfaceView()
     private let overlay: NSView
     /// Above it in a split view. It lies beside this view, not in it.
@@ -86,28 +86,15 @@ final class PageHostView: SurfaceView {
     // MARK: Moving
 
     enum Movement {
-        case spring(LayerSpring)
+        /// Something beside it came or went. The page has its new size at once, and what is read stays at its height.
+        case fit
         /// Something is held, and the pages only show how it would be. They are not laid out for that.
         case preview(LayerSpring?)
-        /// Reduce Motion: everything has its place at once, and the page gives way to how it is there.
-        case fade
         /// A hand moves an edge.
         case live
         case none
 
-        var spring: LayerSpring? {
-            switch self {
-            case .spring(let spring): spring
-            case .preview(let spring): spring
-            case .fade, .live, .none: nil
-            }
-        }
-        var isSeen: Bool {
-            switch self {
-            case .spring, .fade: true
-            case .preview, .live, .none: false
-            }
-        }
+        var spring: LayerSpring? { if case .preview(let spring) = self { spring } else { nil } }
     }
 
     /// - Parameters:
@@ -120,7 +107,6 @@ final class PageHostView: SurfaceView {
         let isNew = model?.engine !== page
         // Behind a full chat or a new tab the old page is still here, but nobody saw it last.
         let wasSeen = !isHiddenOrHasHiddenAncestor && !isHeld && bounds.intersects(content.frame)
-        isLeaving = false
         if pane.tab != tab { pane.tab = tab }
         show(model, after: wasSeen)
         isHidden = model == nil || hides
@@ -135,10 +121,8 @@ final class PageHostView: SurfaceView {
         case .preview where !isNew: break
         case .live where !isNew: apply(sizing.follow(rest))
         default:
-            // Nobody waits for a picture where only the keyboard moved something.
-            let isQuick = movement.spring.map { $0.duration < 0.3 } ?? false
-            apply(
-                sizing.begin(target: rest, isMoving: !isNew && movement.isSeen), over: isQuick ? 0.12 : MotionToken.pageCrossfade)
+            let keepsPlace = if case .fit = movement { !isNew } else { false }
+            apply(sizing.begin(target: rest, keepsPlace: keepsPlace))
         }
         content.move(to: CGRect(origin: CGPoint(x: offset, y: 0), size: sizing.size), with: movement.spring)
         overlay.fill(CGRect(origin: .zero, size: rest))
@@ -186,14 +170,9 @@ final class PageHostView: SurfaceView {
         didSet { if isHeld != oldValue { for view in [self, bar] { view.alphaValue = isHeld ? 0 : 1 } } }
     }
 
-    /// Its page is not in view any more, but another one still has to grow over it. Nobody can use it.
-    var isLeaving = false
-    override func hitTest(_ point: NSPoint) -> NSView? { isLeaving ? nil : super.hitTest(point) }
-
     /// Another tab takes this place, or none.
     func leave() {
         isHeld = false
-        isLeaving = false
         isHidden = true
         bar.leave()
         pane.tab = nil
@@ -212,7 +191,7 @@ final class PageHostView: SurfaceView {
         page = model?.engine
         generation += 1
         cover.isHidden = true
-        blend.stop()
+        fit.stop()
         if let view = page?.view {
             view.autoresizingMask = []
             view.setFrameOrigin(.zero)
@@ -257,31 +236,31 @@ final class PageHostView: SurfaceView {
 
     // MARK: Laying out the page
 
-    private func apply(_ step: PageSizing.Step, over duration: Double = MotionToken.pageCrossfade) {
+    private func apply(_ step: PageSizing.Step) {
         switch step {
         case .keep:
             break
         case .resize(let size):
             generation += 1
             cover.isHidden = true
-            blend.stop()
+            fit.stop()
             setPageSize(size)
-        case .blend(let size):
+        case .fit(let size):
             generation += 1
             cover.isHidden = true
             guard let page, !page.view.isHidden, !isHiddenOrHasHiddenAncestor, window != nil else {
-                blend.stop()
+                fit.stop()
                 return setPageSize(size)
             }
-            blend.change(page, to: size, over: duration)
+            fit.change(page, to: size)
         }
     }
-    private lazy var blend = PageBlend(in: content) { [weak self] page, size in
+    private lazy var fit = PageFit(in: content) { [weak self] page, size in
         if self?.page === page { self?.setPageSize(size) }
     }
 
-    /// For tests: the page is still on its way to its size.
-    var isBlending: Bool { blend.isBusy }
+    /// For tests: the page has not drawn itself at its size yet.
+    var isFitting: Bool { fit.isBusy }
 
     /// A tab that wakes up shows how it was, until its page has something to show.
     private func showPicture(of tab: TabID, until model: PageModel) {

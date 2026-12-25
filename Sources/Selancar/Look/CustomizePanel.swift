@@ -68,7 +68,7 @@ final class CustomizePanel: SurfaceView {
         shell.customizer.moved = { [weak self] in
             guard let self, let stage = superview as? StageView else { return }
             // Without "self" it is the one given to init, and the shell would hold itself for good.
-            stage.arrange(self.shell.motion.layerSpring(.slide))
+            stage.arrange(self.shell.motion.panelSpring())
             if self.shell.customizer.isOpen { window?.makeFirstResponder(content) }
         }
         isHidden = true

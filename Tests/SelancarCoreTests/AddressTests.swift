@@ -570,7 +570,7 @@ struct SidebarLayoutTests {
 struct PageSizingTests {
     @Test func `a page grows in steps while its edge is held, and fits at the end`() {
         var sizing = PageSizing()
-        _ = sizing.begin(target: CGSize(width: 500, height: 700), isMoving: false)
+        _ = sizing.begin(target: CGSize(width: 500, height: 700), keepsPlace: false)
         var layouts = 0
         for width in stride(from: 501.0, through: 800, by: 3) {
             if case .resize(let size) = sizing.follow(CGSize(width: width, height: 700)) {
@@ -582,24 +582,24 @@ struct PageSizingTests {
         for width in stride(from: 800.0, through: 300, by: -3) {
             #expect(sizing.follow(CGSize(width: width, height: 700)) == .keep)
         }
-        #expect(sizing.end() == .blend(CGSize(width: 302, height: 700)))
+        #expect(sizing.end() == .fit(CGSize(width: 302, height: 700)))
     }
 
     private let wide = CGSize(width: 1000, height: 700), narrow = CGSize(width: 650, height: 700)
 
-    @Test func `growing and shrinking lay out once, with the movement`() {
+    @Test func `growing and shrinking lay out once, at the click`() {
         var sizing = PageSizing()
-        #expect(sizing.begin(target: wide, isMoving: true) == .resize(wide), "nothing was there before")
-        #expect(sizing.begin(target: narrow, isMoving: true) == .blend(narrow))
+        #expect(sizing.begin(target: wide, keepsPlace: true) == .resize(wide), "nothing was there before")
+        #expect(sizing.begin(target: narrow, keepsPlace: true) == .fit(narrow))
         #expect(sizing.end() == .keep)
-        #expect(sizing.begin(target: wide, isMoving: true) == .blend(wide))
+        #expect(sizing.begin(target: wide, keepsPlace: true) == .fit(wide))
         #expect(sizing.end() == .keep)
     }
 
     @Test func `the page follows a window resize`() {
         var sizing = PageSizing()
-        _ = sizing.begin(target: wide, isMoving: false)
-        #expect(sizing.begin(target: narrow, isMoving: false) == .resize(narrow))
+        _ = sizing.begin(target: wide, keepsPlace: false)
+        #expect(sizing.begin(target: narrow, keepsPlace: false) == .resize(narrow))
         #expect(sizing.end() == .keep)
     }
 }

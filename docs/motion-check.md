@@ -25,8 +25,8 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | The sidebar looks in from the edge | `StageView.peek` | measured | None | |
 | A pinned tab, or pages side by side, is chosen in the list | `TabStrip.field` | measured | The highlight of the list traveled to it and lay on its background. There is no such highlight since 2026-12-25 | 803be8f |
 | The tabs move to the top and back | `StageView.fitTabs` | measured | They lay over the address on their way | 18fa15d |
-| A page changes its size | `PageBlend`, `PageHost` | measured | A dark strip beside it, and new words cut at once at the right | 18fa15d |
-| A real page with a bar at its top, or wider than the window, grows | `PageBlend` | measured | The new strip was white for 40 to 80 ms | 9c68f19 |
+| A page changes its size | `PageFit`, `PageHost` | tests written, not measured yet | It moved and blended together with the panel. Since 2026-12-25 it has its new size at the click, and only the panel slides, into a room that has its color already (the owner) | |
+| A real page with a bar at its top, or wider than the window, grows | `PageFit` | not measured anew yet, also not with our Chromium | The new strip was white for 40 to 80 ms, see 9c68f19. Now it has the color of the page until the page has drawn itself | |
 | Pages come beside each other | `PagesView` | measured | The new one faded in over dark ground | 18fa15d |
 | A page beside another one closes | `PagesView` | measured | It left a hole | 18fa15d |
 | The line between pages, the edge of the sidebar and of the panel follow the hand | `SurfaceEdge`, `PageDivider` | measured | None. Nothing glides behind the hand and no picture covers the page | |
@@ -42,7 +42,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | Another profile, with two fingers | `ProfileSwipe` | read only | None found. Needs a real trackpad | |
 | Setup opens into the window | `BrowserWindow` | measured | Its words shone through the window | c785fc4 |
 | The steps of setup, and its small window | `SetupView`, `WindowPicture` | read only | None found | |
-| A window closes in the middle of a movement | `PageBlend` | measured | None | |
+| A window closes in the middle of a movement | `PageFit` | measured | None | |
 
 ## Switching
 

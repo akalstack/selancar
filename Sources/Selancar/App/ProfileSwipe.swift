@@ -157,7 +157,7 @@ final class ProfileSwipe {
         guard case .slides = state, let stage else { return }
         let step = isCancelled ? 0 : chosen ?? target, from = shown, width = width
         let (share, beside, own) = (strip == nil ? 0 : share, colorBeside, stage.shell.profileColor)
-        let spring = stage.shell.motion.layerSpring(.slide)
+        let spring = stage.shell.motion.panelSpring()
         // What the fingers still send after this belongs to the swipe that is over.
         defer { (offset, speed, self.stage) = (0, 0, nil) }
         guard step != 0, let next = neighbor(step) else {

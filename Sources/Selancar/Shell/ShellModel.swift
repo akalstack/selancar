@@ -298,7 +298,7 @@ final class ShellModel {
             chats?.model(of: id)?.isRunning == true || chats?.presences[id] != nil || center?.hands.chat(using: id) != nil
                 || macroDesk.runs.contains { $0.tab == id || $0.home == id }
         }
-        space.downloads.began.listen(self) { [unowned self] in stage?.arrange(motion.layerSpring(.slide)) }
+        space.downloads.began.listen(self) { [unowned self] in stage?.arrange(motion.panelSpring()) }
         space.downloads.ended.listen(self) { [unowned self] in downloadEnded() }
         space.downloads.asked.listen(self) { [unowned self] in downloadAsks() }
         store.openBeside = { [unowned self] in openBeside($0, $1) }
@@ -309,7 +309,7 @@ final class ShellModel {
             stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
         }
         extensions.didChange = { [unowned self] in stage?.arrange(nil) }
-        extensions.panelChanged = { [unowned self] in stage?.arrange(motion.layerSpring(.slide)) }
+        extensions.panelChanged = { [unowned self] in stage?.arrange(motion.panelSpring()) }
         followExtensions()
         look.didChangeTabs.listen(self) { [unowned self] in
             isPeeking = false
@@ -531,14 +531,14 @@ final class ShellModel {
         let hides = isSidebarOpen
         change(sides: { $0.hidesSidebar = hides })
         look.setHidesSidebar(hides)
-        stage?.arrange(motion.layerSpring(.slide, from: origin))
+        stage?.arrange(motion.panelSpring(from: origin))
     }
 
     /// The hidden sidebar comes out over the page, or goes back.
     func setPeeking(_ peeks: Bool, from origin: ActionOrigin) {
         guard peeks != isPeeking, !peeks || (look.tabs == .vertical && look.hidesSidebar && !isInSetup) else { return }
         isPeeking = peeks
-        stage?.arrange(motion.layerSpring(.slide, from: origin))
+        stage?.arrange(motion.panelSpring(from: origin))
     }
 
     func resizeSidebar(to width: CGFloat) {
@@ -559,7 +559,7 @@ final class ShellModel {
         let next = width ?? sides.sidebar
         change(sides: { $0.sidebar = next })
         look.setSidebarWidth(next)
-        if width == nil { stage?.finishResizing() } else { stage?.arrange(motion.layerSpring(.slide)) }
+        if width == nil { stage?.finishResizing() } else { stage?.arrange(motion.panelSpring()) }
     }
 
     /// The window is closing for good, and an AI that only it had with it.
@@ -569,7 +569,7 @@ final class ShellModel {
 
     /// AI was turned on or off, or one of its parts.
     func aiChanged() {
-        stage?.arrange(motion.layerSpring(.slide))
+        stage?.arrange(motion.panelSpring())
         bar.rowsAtRest = [:]
         rowsKnown = nil
         lookAgain()
@@ -669,7 +669,7 @@ final class ShellModel {
         chats.core?.open(id)
         tab.input.clear()
         chats.returnUnsent(of: id, to: tab.input)
-        stage?.arrange(motion.layerSpring(.slide, from: origin))
+        stage?.arrange(motion.panelSpring(from: origin))
         stage?.focusInput(selectingAll: false)
     }
 

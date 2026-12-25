@@ -168,6 +168,8 @@ A button that copies turns its symbol into a check for two seconds (`CopyButton`
 
 The names are in `Motion.swift`, see [motion-check.md](motion-check.md). Going to another tab, chat or profile is instant. What opens, closes or makes room uses a spring. A change of color takes 0.12 s or less.
 
+A page never moves, stretches or fades when something opens or closes beside it (`PageFit`). It has its size at the click, and so has the toolbar on the same sheet. The panel or the sidebar slides into its room, which has the same color from the first moment (`StageView.arrangeRooms`). By keyboard it is there at once.
+
 Between a page and the full chat one edge moves and all else stands still (`MotionToken.edge`, `ChatSurface.cross`). What changes in place there does it as one picture: views that belong together lie in a `StillView`, which never moves, and that dissolves.
 
 ## What never changes

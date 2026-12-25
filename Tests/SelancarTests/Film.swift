@@ -31,7 +31,9 @@ final class PaintedPage: BlankPage {
         return (view as? Paper)?.painted()
     }
     override var ground: NSColor? { (view as? Paper)?.ground }
-    override func didRenderCurrentSize() async { try? await Task.sleep(for: .seconds(engine?.delay ?? 0)) }
+    /// For one page alone.
+    var pause: Double?
+    override func didRenderCurrentSize() async { try? await Task.sleep(for: .seconds(pause ?? engine?.delay ?? 0)) }
 
     /// A picture in a layer, as engines do it. What a view draws itself is only kept where it can be seen, and would be cut
     /// off while an edge is on its way.

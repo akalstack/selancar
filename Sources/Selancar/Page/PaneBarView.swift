@@ -20,7 +20,6 @@ final class PaneBarView: SurfaceView {
     private let tint = TintView(radius: Theme.buttonRadius + 3, corners: .all)
     private let drag: PaneDrag
     private(set) var bar: PaneBar?
-    private var isLeaving = false
 
     init(shell: ShellModel, pane: PaneModel) {
         self.shell = shell
@@ -51,12 +50,9 @@ final class PaneBarView: SurfaceView {
 
     // MARK: Arranging
 
-    /// - Parameter start: Where the address was until now, when this page was the only one.
-    func arrange(_ bar: PaneBar, isActive: Bool, from start: CGRect? = nil, with spring: LayerSpring?) {
-        let isNew = isHidden || isLeaving, addressSpring = spring, spring = isNew ? nil : spring
+    func arrange(_ bar: PaneBar, isActive: Bool, with spring: LayerSpring?) {
+        let isNew = isHidden, spring = isNew ? nil : spring
         self.bar = bar
-        if isLeaving { fade(to: 1, over: nil) }
-        isLeaving = false
         isHidden = false
         if pane.isOnTop != bar.isOnTop { pane.isOnTop = bar.isOnTop }
         if pane.buttons != bar.buttons { pane.buttons = bar.buttons }
@@ -71,9 +67,7 @@ final class PaneBarView: SurfaceView {
         end.move(to: Self.reach(bar.end), with: spring)
         navigation.isHidden = bar.buttons.isEmpty
         end.isHidden = bar.end.width == 0
-        let old = start.map { $0.offsetBy(dx: -bar.frame.minX, dy: -bar.frame.minY) }
-        if let old { address.arrange(old, with: nil) }
-        address.arrange(bar.address, with: old == nil ? spring : addressSpring)
+        address.arrange(bar.address, with: spring)
         address.isHidden = isActive && shell.isAddressOut
         line.fill(CGRect(x: 0, y: bar.isOnTop ? bar.frame.height - 3 : bar.frame.height - 2, width: bar.frame.width, height: 2))
         let height = ShellLayout.addressHeight + 4, middle = bar.address.midY
@@ -91,30 +85,12 @@ final class PaneBarView: SurfaceView {
         address.tint = tint.color
     }
 
-    /// The page is new here. Its address may be on its way already, from where the only one was.
-    func come(isActive: Bool) {
-        if isActive {
-            for view in [grip, navigation, end] { view.fadeIn(over: MotionToken.fade) }
-        } else {
-            fadeIn(over: MotionToken.fade)
-        }
-    }
-
     private static func reach(_ frame: CGRect) -> CGRect {
         frame.width > 0 ? frame.insetBy(dx: -ShellLayout.buttonReach, dy: -ShellLayout.buttonReach) : .zero
     }
 
     /// Its page gives way to another one, or is the only one now and has the whole toolbar.
-    func leave(over duration: Double? = nil) {
-        guard !isHidden else { return }
-        guard let duration else {
-            isLeaving = false
-            isHidden = true
-            return fade(to: 1, over: nil)
-        }
-        isLeaving = true
-        fade(to: 0, over: duration)
-    }
+    func leave() { isHidden = true }
 
     /// Increase Contrast was turned on or off.
     override func updateLayer() {
@@ -129,7 +105,7 @@ final class PaneBarView: SurfaceView {
     /// The empty space of the toolbar moves the window, and between two pages it moves the lower one. A right click finds
     /// the menu on both.
     override func hitTest(_ point: NSPoint) -> NSView? {
-        guard !isHidden, !isLeaving else { return nil }
+        guard !isHidden else { return nil }
         if let hit = super.hitTest(point) { return hit }
         let isInside = bounds.contains(convert(point, from: superview))
         return isInside && (bar?.isOnTop == false || NSApp.currentEvent?.asksForMenu == true) ? self : nil

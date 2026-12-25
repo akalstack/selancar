@@ -676,7 +676,7 @@ final class WindowCenter {
     }
 
     /// The badge of the profile comes or goes.
-    private func arrangeAll() { for open in windows { open.shell.stage?.arrange(motion.layerSpring(.slide)) } }
+    private func arrangeAll() { for open in windows { open.shell.stage?.arrange(motion.panelSpring()) } }
 
     // MARK: Session
 
