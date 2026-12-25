@@ -2,6 +2,7 @@
 
 mod apps;
 mod browser;
+mod cards;
 mod connectors;
 mod encryption;
 mod hostile;

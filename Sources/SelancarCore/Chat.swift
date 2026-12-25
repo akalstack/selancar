@@ -31,6 +31,7 @@ public struct ChatEntry: Equatable, Sendable, Identifiable {
         /// AI read a note of the person. A click opens it.
         case usedNote(path: String)
         case table(ResultTable)
+        case card(AnswerCard)
     }
 
     /// A way on, below something that ended early.

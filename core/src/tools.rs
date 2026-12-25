@@ -50,7 +50,10 @@ pub const GROUPS: [(&str, &str); 5] = [
         "group, close, pin, move and split tabs, bookmarks, Quick Links, Selancar's settings, a theme for how the browser looks, remove things, extensions",
     ),
     ("make", "reminders, routines, skills, set up a connector"),
-    ("results", "tables with sources, save a file, read a download, tell the person when it is done"),
+    (
+        "results",
+        "show_card for a product, a comparison, choices, a place or a trip, tables with sources, save a file, read a download, tell the person when it is done",
+    ),
     ("memory", "remember things about the person, past chats, the person's notes"),
     ("page", "actions that a page itself offers, a field that only the person fills in, such as a password, and what is wrong with a page"),
 ];
@@ -59,7 +62,7 @@ fn group_of(tool: &str) -> Option<&'static str> {
     Some(match tool {
         "organize_tabs" | "save_bookmark" | "save_quick_link" | "change_setting" | "make_theme" | "remove" | "install_extension" => "browser",
         "make_routine" | "remind" | "save_skill" | "change_skill" | "set_up_connector" => "make",
-        "collect" | "save_result" | "read_download" | "tell_when_done" => "results",
+        "show_card" | "collect" | "save_result" | "read_download" | "tell_when_done" => "results",
         "remember" | "find_chats" | "find_notes" | "read_note" | "save_note" => "memory",
         "private_entry" | "page_problems" | "page_actions" | "use_page_action" => "page",
         _ => return None,
@@ -75,7 +78,7 @@ pub fn same_step(name: &str, args: &Value, reply: &str) -> String {
 
 /// What an AI gets from the start.
 pub fn tools(set: ToolSet) -> Vec<Tool> {
-    let (later, mut now): (Vec<_>, Vec<_>) = all_tools(set).into_iter().partition(|t| group_of(t.name).is_some());
+    let (later, mut now): (Vec<_>, Vec<_>) = all_tools(set).into_iter().partition(|t| !set.small && group_of(t.name).is_some());
     let groups: Vec<_> = GROUPS.iter().filter(|(name, _)| later.iter().any(|t| group_of(t.name) == Some(name))).collect();
     if !groups.is_empty() {
         let names: Vec<_> = groups.iter().map(|(name, _)| *name).collect();
@@ -332,6 +335,12 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
                 json!({"text": text("What to say then."), "minutes": {"type": "integer", "description": "From now."}, "at": text("Or a time on their clock, such as 2027-03-01 09:00.")}),
                 &["text"],
             ),
+        ),
+        (
+            (false, false, true),
+            "show_card",
+            "Shows a card: one product, 2 to 4 things to compare, a list to choose from, a place, or a trip. Only facts you read.",
+            crate::cards::schema(),
         ),
         (
             (false, false, false),
@@ -594,6 +603,9 @@ pub enum Request {
     FindChats {
         query: String,
     },
+    ShowCard {
+        card: Value,
+    },
     Collect {
         title: String,
         columns: Vec<Value>,
@@ -743,6 +755,7 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
         }
         "remember" => return Ok(Request::Remember { text: string(args, "text")?, instead_of: optional("instead_of") }),
         "find_chats" => return Ok(Request::FindChats { query: string(args, "query")? }),
+        "show_card" => return Ok(Request::ShowCard { card: args.clone() }),
         "collect" => return Ok(Request::Collect { title: optional("title").unwrap_or_default(), columns: list("columns")?, rows: list("rows")? }),
         "save_result" => {
             let format = match string(args, "format")?.to_lowercase().as_str() {
@@ -1103,6 +1116,7 @@ mod tests {
             "page_problems",
             "set_up_connector",
             "remind",
+            "show_card",
             "collect",
             "save_result",
             "read_download",
@@ -1179,7 +1193,7 @@ mod tests {
             names(ToolSet { acting: false, ..ToolSet::ALL }),
             ["list_tabs", "read_page", "take_picture", "find_in_page", "scroll", "ask_person", "your_turn", "use_skill", "more_tools", "use_tool"]
         );
-        assert!(names(ToolSet { small: true, connectors: false, ..ToolSet::ALL }).len() <= 11);
+        assert!(names(ToolSet { small: true, connectors: false, ..ToolSet::ALL }).len() <= 12);
         assert!(!names(ToolSet { browsing: false, ..ToolSet::ALL }).contains(&"click"));
         // Nothing here can touch permissions, files or commands.
         for name in names(ToolSet::ALL) {

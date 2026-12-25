@@ -59,8 +59,11 @@ nonisolated struct Transcript: Sendable {
                 isWorking = true
                 if status == nil { status = .thinking }
             }
-            // The message before may have looked unfinished.
+            // The message before may have looked unfinished, and one with a card may have its answer now.
             if messages.count > 1 { rebuild(messages.count - 2) }
+            if let card = message.card, let place = messages.firstIndex(where: { $0.has(card) }), place < messages.count - 2 {
+                rebuild(place)
+            }
             rebuild(messages.count - 1)
             showQuestion()
         case .status(let next):
@@ -356,6 +359,10 @@ nonisolated struct Transcript: Sendable {
             case .table(let table):
                 close(true)
                 result.append(ChatEntry(id: id("table " + table.id), content: .table(table.shown)))
+            case .card(let card):
+                close(true)
+                let chosen = messages[index...].first { $0.author == .person && $0.card == card.id }?.text
+                result.append(ChatEntry(id: id("card " + card.id), content: .card(card.shown(chosen: chosen))))
             case .notice(let notice):
                 close(true)
                 result.append(ChatEntry(id: id(name), content: .notice(Self.words(notice))))
@@ -592,6 +599,38 @@ nonisolated struct Transcript: Sendable {
 extension CoreMessage {
     nonisolated var text: String {
         parts.compactMap { if case .text(let text) = $0 { text } else { nil } }.joined(separator: "\n\n")
+    }
+}
+
+extension CoreMessage {
+    nonisolated func has(_ card: String) -> Bool {
+        parts.contains { if case .card(let own) = $0 { own.id == card } else { false } }
+    }
+}
+
+extension ResultCard {
+    /// Only addresses of the web can be opened from it.
+    nonisolated func shown(chosen: String?) -> AnswerCard {
+        func page(_ text: String?) -> URL? {
+            let url = text.flatMap(URL.init(string:))
+            return ["https", "http"].contains(url?.scheme) ? url : nil
+        }
+        let kind: AnswerCard.Kind =
+            switch self.kind {
+            case .product: .product
+            case .compare: .compare
+            case .choose: .choose
+            case .place: .place
+            case .trip: .trip
+            }
+        return AnswerCard(
+            id: id, kind: kind, title: title,
+            items: items.map { item in
+                AnswerCard.Item(
+                    item.name, source: page(item.source), price: item.price,
+                    priceReadAt: item.priceReadAt.map { Date(timeIntervalSince1970: Double($0)) }, when: item.when,
+                    note: item.note, facts: item.facts.map { .init($0.label, $0.value, source: page($0.source)) })
+            }, text: cardAsText(card: self), chosen: chosen)
     }
 }
 

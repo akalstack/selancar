@@ -1,6 +1,7 @@
 //! What a chat is, as the app and the disk see it.
 
 use crate::actions::{Step, TabFacts};
+use crate::cards::ResultCard;
 use crate::gallery::ConnectorSignIn;
 use crate::gate::{Choice, Mode};
 use crate::routines::RoutineNews;
@@ -80,6 +81,9 @@ pub enum MessagePart {
     Table {
         table: Table,
     },
+    Card {
+        card: ResultCard,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]
@@ -150,6 +154,10 @@ pub struct Message {
     #[serde(default)]
     #[uniffi(default)]
     pub unread: bool,
+    /// The card the person chose this in. The words are the card's then, and give no permission.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub card: Option<String>,
 }
 
 /// A message that goes out when the AI is done, with all it was written with.
@@ -165,6 +173,10 @@ pub struct WaitingMessage {
     /// A stricter one that the chat has by then wins.
     pub mode: Mode,
     pub why: WaitReason,
+    /// See `Message::card`.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub card: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, uniffi::Enum)]

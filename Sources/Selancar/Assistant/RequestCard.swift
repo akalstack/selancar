@@ -368,7 +368,7 @@ private struct AskCard: View {
 }
 
 /// Remembers where something is in the chat.
-private struct Placed: ViewModifier {
+struct Placed: ViewModifier {
     let name: String
     @Binding var places: [String: CGRect]
 
@@ -530,7 +530,7 @@ private struct Unrolls: ViewModifier {
 }
 
 /// The answered card is one line at once, and what follows comes up. The card folds into that line over it.
-private struct FoldsAway<Card: View>: ViewModifier {
+struct FoldsAway<Card: View>: ViewModifier {
     let isAnswered: Bool
     let isOn: Bool
     @ViewBuilder let card: Card

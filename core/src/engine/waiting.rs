@@ -4,13 +4,22 @@ use super::*;
 
 /// What a message comes with, as it waits.
 fn as_waiting(new: Outgoing, ai: AiChoice, mode: Mode, why: WaitReason) -> WaitingMessage {
-    let Outgoing { text, attachments, only_sites, skill, tabs, ai: own_ai, mode: own_mode } = new;
-    WaitingMessage { id: random_id(16), text, attachments, tabs, skill, only_sites, ai: own_ai.unwrap_or(ai), mode: own_mode.unwrap_or(mode), why }
+    let Outgoing { text, attachments, only_sites, skill, tabs, ai: own_ai, mode: own_mode, card } = new;
+    WaitingMessage { id: random_id(16), text, attachments, tabs, skill, only_sites, ai: own_ai.unwrap_or(ai), mode: own_mode.unwrap_or(mode), why, card }
 }
 
 impl From<WaitingMessage> for Outgoing {
     fn from(m: WaitingMessage) -> Self {
-        Self { text: m.text, attachments: m.attachments, only_sites: m.only_sites, skill: m.skill, tabs: m.tabs, ai: Some(m.ai), mode: Some(m.mode) }
+        Self {
+            text: m.text,
+            attachments: m.attachments,
+            only_sites: m.only_sites,
+            skill: m.skill,
+            tabs: m.tabs,
+            ai: Some(m.ai),
+            mode: Some(m.mode),
+            card: m.card,
+        }
     }
 }
 
@@ -47,7 +56,7 @@ impl Inner {
         }
         let why = if delivery == Delivery::WhenDone {
             Some(WaitReason::Chosen)
-        } else if new.skill.is_some() || !new.only_sites.is_empty() {
+        } else if new.card.is_some() || new.skill.is_some() || !new.only_sites.is_empty() {
             Some(WaitReason::Skill)
         } else if !new.attachments.is_empty() && !state.takes_files.load(Ordering::SeqCst) {
             Some(WaitReason::Files)
@@ -71,7 +80,7 @@ impl Inner {
             state.save();
             return Ok(Ok(()));
         }
-        comes_with(state, &new.text, &new.attachments, &new.tabs);
+        comes_with(state, if new.card.is_none() { &new.text } else { "" }, &new.attachments, &new.tabs);
         if let Some(mode) = new.mode {
             lock(&state.gate).keep_to(mode);
         }

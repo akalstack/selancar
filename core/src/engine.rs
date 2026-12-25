@@ -405,6 +405,27 @@ impl Engine {
         .await
     }
 
+    /// The person chose something in a card of this chat. It is a message like any other, but it opens nothing: what the
+    /// last task had to keep to still holds, and a site named in it is not one the person brought in.
+    pub async fn choose_in_card(&self, chat: String, card: String, answer: String) -> Result<()> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            let session = inner.session(&chat)?;
+            let (is_offered, last) = {
+                let record = lock(&session.state.record);
+                let mut parts = record.messages.iter().flat_map(|m| &m.parts);
+                let is_offered = parts.any(|p| matches!(p, MessagePart::Card { card: c } if c.id == card && c.offers(&answer)));
+                (is_offered, record.messages.iter().rfind(|m| m.author == Author::Person).map(|m| (m.only_sites.clone(), m.skill.clone())))
+            };
+            if !is_offered {
+                return Err(other(say!("This card does not offer that.")));
+            }
+            let (only_sites, skill) = last.unwrap_or_default();
+            inner.send(&chat, Outgoing { text: answer, card: Some(card), only_sites, skill, ..Default::default() }, Delivery::WhenDone)
+        })
+        .await
+    }
+
     /// Goes on after a stop, a step limit or a broken answer.
     pub async fn go_on(&self, chat: String) -> Result<()> {
         let inner = self.inner.clone();
@@ -886,7 +907,7 @@ fn read_files(store: &Store, chat: &str, attachments: &[Attachment]) -> std::res
 
 fn message(author: Author, text: Option<String>, attachments: Vec<Attachment>, ai: Option<AiChoice>) -> Message {
     let parts = text.into_iter().map(|text| MessagePart::Text { text }).collect();
-    Message { id: random_id(16), author, parts, attachments, at: now(), ai, ending: None, only_sites: vec![], skill: None, unread: false }
+    Message { id: random_id(16), author, parts, attachments, at: now(), ai, ending: None, only_sites: vec![], skill: None, unread: false, card: None }
 }
 
 impl Inner {
@@ -995,16 +1016,17 @@ impl Inner {
         let extra = [words, extra].into_iter().flatten().reduce(|all, more| format!("{all}\n\n{more}"));
         let (steer, steered) = mpsc::unbounded_channel();
         let stop = Stop::default();
-        let Outgoing { text, attachments, only_sites, skill, tabs, ai, mode } = new;
+        let Outgoing { text, attachments, only_sites, skill, tabs, ai, mode, card } = new;
         let mut question = message(Author::Person, Some(text.clone()), attachments.clone(), None);
-        (question.only_sites, question.skill) = (only_sites.clone(), skill.clone());
+        (question.only_sites, question.skill, question.card) = (only_sites.clone(), skill.clone(), card.clone());
         let (answer, chosen);
         {
             let mut running = lock(&state.running);
             if running.is_some() {
                 return Err(EngineError::Busy);
             }
-            comes_with(state, &text, &attachments, &tabs);
+            // Words of a card are not the person's, so a site named there is not one the person brought in.
+            comes_with(state, if card.is_none() { &text } else { "" }, &attachments, &tabs);
             let mut record = lock(&state.record);
             chosen = ai.unwrap_or_else(|| record.ai.clone());
             state.takes_files.store(chosen.kind != AiKind::Api, Ordering::SeqCst);
@@ -1035,6 +1057,7 @@ impl Inner {
 
         let (inner, session) = (self.me.upgrade().ok_or(EngineError::AiIsOff)?, session.clone());
         let work = Work { chat: state.clone(), stop, steer: steered };
+        let text = if card.is_some() { crate::cards::told(&text) } else { text };
         let text = extra.map(|extra| format!("{text}\n\n{extra}")).unwrap_or(text);
         self.handle.spawn(async move {
             let kept = session.clone();
@@ -1317,21 +1340,23 @@ impl Inner {
         }
         // The AI app remembers the old answer, so it starts fresh and reads the chat without it.
         self.close(&session).await;
-        let (old_text, attachments, only_sites) = {
+        let (old_text, attachments, only_sites, card) = {
             let mut record = lock(&session.state.record);
             let at = record.messages.iter().rposition(|m| m.author == Author::Person).ok_or(EngineError::NoSuchChat)?;
             let old = record.messages.split_off(at);
             if record.summary.as_ref().is_some_and(|s| s.covers > at) {
                 record.summary = None;
             }
-            (old[0].text(), old[0].attachments.clone(), old[0].only_sites.clone())
+            (old[0].text(), old[0].attachments.clone(), old[0].only_sites.clone(), old[0].card.clone())
         };
         if let Some(ai) = ai {
             self.change_ai(&session, ai);
         }
         session.state.emit(ChatEvent::Changed);
-        let text = text.unwrap_or(old_text);
-        self.start(&session, Outgoing { text, attachments, only_sites, skill, ..Default::default() }, None)
+        let text = text.unwrap_or_else(|| old_text.clone());
+        // Words the person wrote anew are their own.
+        let card = card.filter(|_| text == old_text);
+        self.start(&session, Outgoing { text, attachments, only_sites, skill, card, ..Default::default() }, None)
     }
 
     fn skill(&self, id: &str) -> Result<crate::skills::Skill> {

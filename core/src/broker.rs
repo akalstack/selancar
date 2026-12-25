@@ -177,6 +177,8 @@ pub struct Outgoing {
     /// From when it was written. Nil for what the chat has now.
     pub ai: Option<AiChoice>,
     pub mode: Option<Mode>,
+    /// The card it was chosen in.
+    pub card: Option<String>,
 }
 
 /// What goes back to the AI.
@@ -538,6 +540,7 @@ impl ChatState {
             Ok(Request::Remember { text, instead_of }) => return self.remember(&text, instead_of.as_deref()).await,
             Ok(Request::FindChats { query }) => return self.find_chats(&query).await,
             Ok(Request::Collect { title, columns, rows }) => return self.collect(&title, &columns, &rows),
+            Ok(Request::ShowCard { card }) => return self.show_card(&card),
             Ok(Request::Remind { text, when }) => return self.remind(&text, when).await,
             Ok(Request::TellWhenDone) => return self.tell_when_done().await,
             Ok(Request::FindNotes { query }) => return self.find_notes(&query).await,

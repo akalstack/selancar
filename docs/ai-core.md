@@ -195,6 +195,7 @@ Nobody may be watching, so the gate is stricter: only the routine's own sites, n
 - **Notes have a rule of their own:** after one was read, typing into a site and opening an address with a path asks once for each site and task, in every mode.
 - **Rare tools wait in groups.** `more_tools` describes a group and `use_tool` calls one of it. The way through the gate is the same.
 - **Cards of the AI** (`QuestionKind::Ask`) are not permissions. Their answer is only text for the AI.
+- **Cards for results** (`cards.rs`) are not either. What the person chooses in one is a message with `Message::card`, and a site named in it is not one the person brought in, since its words are the card's.
 
 `tests/it/tricks.rs` has the hostile tests for this. More is in [the findings](stage-4d-findings.md).
 

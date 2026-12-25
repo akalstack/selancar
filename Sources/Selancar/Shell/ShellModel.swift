@@ -49,6 +49,8 @@ protocol ShellStage: AnyObject {
     /// The person chose this answer in a card.
     /// - Parameter place: Of its button, in the chat.
     func sendChosen(_ text: String, from place: CGRect, entry: Int)
+    /// The person chose this in a card, and it travels to its own place below.
+    func sendFromCard(_ text: String, from place: CGRect)
     /// Whether text in the transcript is selected, or being selected.
     var isSelectingTranscript: Bool { get }
     /// Someone could see the window.
@@ -821,6 +823,17 @@ final class ShellModel {
         } else {
             chats.ask(question, in: tab.id)
         }
+    }
+
+    /// What the person takes from a card becomes their message. It is no answer to anything Selancar asks, so it waits then.
+    func choose(_ answer: String, in card: AnswerCard, of id: ChatID, from place: CGRect) {
+        guard let core = chats?.core else { return }
+        let isWorking = chats?.models[id]?.isRunning == true
+        stage?.willSend()
+        if !isWorking { stage?.sendFromCard(answer, from: place) }
+        core.ask(
+            Question(text: answer, waits: isWorking, card: card.id), in: tab.flatMap { chats?.owners[$0.id] == id ? $0.id : nil },
+            of: id, from: self)
     }
 
     /// Escape steps back one thing at a time.

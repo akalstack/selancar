@@ -53,6 +53,8 @@ struct Question {
     var opens: URL?
     /// Waits until AI is done. Otherwise it joins at the next step.
     var waits = false
+    /// The card in which it was chosen. Such words are the card's, and open nothing.
+    var card: String?
 }
 
 /// The chats of the AI core, as the interface sees them. The core owns them; here is only how they look.
@@ -295,6 +297,10 @@ final class CoreChats {
             attachments.append(try await engine.attach(chat: core, attachment: Attachments.forCore(draft)))
         }
         try Task.checkCancellation()
+        if let card = question.card {
+            try await engine.chooseInCard(chat: core, card: card, answer: question.text)
+            return
+        }
         try await engine.sendSkill(
             chat: core, text: question.text, attachments: attachments, skill: question.skill?.id,
             ways: question.routes.map(\.forCore), tabs: shared,

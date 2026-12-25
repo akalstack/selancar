@@ -1032,6 +1032,15 @@ final class StageView: NSView, ShellStage {
         input.empty()
     }
 
+    func sendFromCard(_ text: String, from place: CGRect) {
+        guard let chat, let shown = shell.shownChat else { return }
+        let button = CGRect(origin: chat.onStage(place.origin), size: place.size)
+        guard messageArea.contains(button) else { return }
+        deck.leave(
+            text, from: .button(button), width: bubbleWidth, chat: shown.id, after: shown.entries.last?.id ?? -1,
+            origin: NSApp.currentEvent?.type == .keyDown ? .keyboard : .pointer, above: input)
+    }
+
     func sendChosen(_ text: String, from place: CGRect, entry: Int) {
         guard let chat, let id = shell.shownChat?.id else { return }
         let button = CGRect(origin: chat.onStage(place.origin), size: place.size)

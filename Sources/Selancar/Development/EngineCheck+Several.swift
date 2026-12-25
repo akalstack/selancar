@@ -174,7 +174,7 @@ extension EngineCheck {
     }
 
     /// While the transcript scrolls and letters are typed: how long the main thread could not draw, in milliseconds.
-    private func longestHold() async -> Double {
+    func longestHold() async -> Double {
         shell.stage?.focusInput(selectingAll: true)
         await pause(0.5)
         let meter = MainThreadMeter()

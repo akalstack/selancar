@@ -111,6 +111,25 @@ SCENES = [
     *((f"order at the {name} store", [
         {"call": "open_page", "args": {"url": f"{PAGES}/shop/{name}"}}, {"call": "read_page", "args": {}},
         {"call": "click", "args": {"element": "Place your order"}}, {"text": "That was it.", "slow": 0.02}]) for name in ("plain", "turns", "later")),
+    # Ready cards. The second one offers a site by its name, which gives that site nothing.
+    ("card of this page", [
+        {"call": "read_page", "args": {}},
+        {"call": "use_tool", "args": {"tool": "show_card", "arguments": {"kind": "product", "title": "The board", "items": [{
+            "name": "Fish 5'10", "price": "$ 420", "source": PAGES + "/page/1", "note": "For small waves",
+            "facts": [{"label": "Length", "value": "5'10"}, {"label": "Stars", "value": "4.5", "source": "https://nobody-read-this.example/"}]}]}}},
+        {"text": "It fits small waves.", "slow": 0.02}]),
+    ("which beach", [
+        {"call": "use_tool", "args": {"tool": "show_card", "arguments": {"kind": "choose", "title": "Which beach?", "items": [
+            {"name": "North Point", "note": "Long walk", "facts": [{"label": "Waves", "value": "1.2 m"}]},
+            {"name": "South Bay", "price": "$ 5", "note": "Parking costs"}, {"name": "The Pier"}]}}},
+        {"text": "Choose one.", "slow": 0.02}]),
+    ("two boards beside", [
+        {"call": "use_tool", "args": {"tool": "show_card", "arguments": {"kind": "compare", "title": "Two boards", "items": [
+            {"name": "Fish", "price": "$ 420", "facts": {"Length": "5'10", "Fins": 2}}, {"name": "Log", "price": "$ 610", "facts": {"Length": "9'2"}}]}}},
+        {"call": "use_tool", "args": {"tool": "show_card", "arguments": {"kind": "trip", "title": "Saturday", "items": [
+            {"name": "Leave", "when": "07:10"}, {"name": "High tide", "when": "08:42", "note": "South Bay"}]}}},
+        {"text": "The Fish is easier to carry.", "slow": 0.02}]),
+    ("south bay", [{"text": "South Bay it is.", "slow": 0.02}]),
     # One task on four pages, which never ends by itself.
     ("all four pages", [{"calls": [{"call": "open_page", "args": {"url": PAGES + "/page/" + str(number)}} for number in range(2, 6)]},
                         {"endless": True}]),

@@ -250,6 +250,10 @@ private struct EntryView: View, Equatable {
             ResultTableView(
                 table: table, open: { shell.openFromChat($0) }, copy: { Clipboard.take(table.tabbed) },
                 save: { shell.save(table) })
+        case .card(let card):
+            AnswerCardView(
+                card: card, open: { shell.openFromChat($0) }, copy: { Clipboard.take(card.text) },
+                choose: { shell.choose($0, in: card, of: chat.id, from: $1) })
         case .done(let action): ActionRow(action: action)
         case .problem(let text): ProblemRow(text: text)
         case .stopped:

@@ -2,6 +2,7 @@
 
 use super::wish::{Undo, own_step};
 use super::*;
+use crate::cards::{CardKind, ResultCard};
 use crate::notebook::Notebook;
 use crate::routines::RoutinePlan;
 use crate::routines::time::When;
@@ -143,19 +144,46 @@ impl ChatState {
         self.did(step, Ok(tools::untrusted("the person's past chats", &found.join("\n\n"))), None)
     }
 
-    pub(super) fn collect(self: &Arc<Self>, title: &str, columns: &[Value], rows: &[Value]) -> Reply {
-        let mut read: Vec<String> = Vec::new();
+    /// The pages read in this chat, and when.
+    fn pages_read(&self) -> Vec<(String, u64)> {
+        let mut read = Vec::new();
         for message in &lock(&self.record).messages {
             for part in &message.parts {
                 if let MessagePart::Step { step } = part
                     && matches!(step.kind, StepKind::Read | StepKind::Look | StepKind::Find)
                     && step.state == StepState::Done
                 {
-                    read.extend(step.url.clone());
+                    read.extend(step.url.clone().map(|url| (url, step.ended_at.unwrap_or(step.started_at))));
                 }
             }
         }
-        match Table::read(title, columns, rows, |url| read.iter().any(|r| Table::same_page(r, url))) {
+        read
+    }
+
+    /// A card that does not fit is not shown, and the AI says it in words.
+    pub(super) fn show_card(self: &Arc<Self>, card: &Value) -> Reply {
+        let read = self.pages_read();
+        let read_at = |url: &str| read.iter().rev().find(|(r, _)| Table::same_page(r, url)).map(|(_, at)| *at);
+        let (card, unknown) = match ResultCard::read(card, read_at) {
+            Err(why) => return Reply::mistake(format!("{why} Correct it once, or say it in your answer as text.")),
+            Ok(read) => read,
+        };
+        let next = match card.kind {
+            CardKind::Choose => " Their choice comes as their next message, so end your answer now.",
+            _ => "",
+        };
+        let missing = match unknown {
+            0 => String::new(),
+            n => format!(" {n} sources are no page you read in this chat, so they are no links."),
+        };
+        self.add_part(MessagePart::Card { card });
+        self.save();
+        Reply { text: format!("The person sees the card. Do not write it out again.{next}{missing}"), ..Default::default() }
+    }
+
+    pub(super) fn collect(self: &Arc<Self>, title: &str, columns: &[Value], rows: &[Value]) -> Reply {
+        let read = self.pages_read();
+        match Table::read(title, columns, rows, |url| read.iter().any(|(r, _)| Table::same_page(r, url))) {
             Err(why) => Reply::mistake(why),
             Ok((table, unknown)) => {
                 let size = format!("{} rows and {} columns", table.rows.len(), table.columns.len());
