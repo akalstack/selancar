@@ -84,6 +84,10 @@ extension EngineCheck {
         guard store.space.engine.keepsPermissions else { return skip("calls", "WebKit has no pretend devices here") }
         await studio()
         await tap("camera")
+        let wasAsked = await wait { self.shell.question != nil }
+        await studio()
+        check("a question goes with its page", await wait { wasAsked && self.shell.question == nil }, "asked: \(wasAsked)")
+        await tap("camera")
         let isAsked = await wait { self.shell.question != nil }
         check(
             "a site has to ask for the camera and the microphone",

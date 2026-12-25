@@ -33,7 +33,8 @@ extension ChromiumPage: PageActions {
 
     /// Chromium holds the page until it has an answer.
     func asked(_ question: UInt64, _ kind: SelancarQuestion, url: URL?, text: String) {
-        Task {
+        questions[question] = Task {
+            defer { questions[question] = nil }
             var answer = SELANCAR_ANSWER_NONE
             if kind == SELANCAR_QUESTION_PERMISSION {
                 let wanted = text.split(separator: ",").compactMap { PagePermission(rawValue: String($0)) }
@@ -61,6 +62,9 @@ extension ChromiumPage: PageActions {
             bridge.page_answer(question, answer)
         }
     }
+
+    /// The page went on without the answer.
+    func questionEnded(_ question: UInt64) { questions[question]?.cancel() }
 
     /// The person clicked an ordinary link. It leaves an App, or a site that is pinned.
     private func opensElsewhere(_ url: URL) -> Bool {

@@ -719,6 +719,9 @@ private final class Session {
                 question, kind, url: url.flatMap { URL(string: String(cString: $0)) },
                 text: text.map { String(cString: $0) } ?? "")
         }
+        client.page_question_ended = { context, id, question in
+            Session.page(context, id) { $0.questionEnded(question) }
+        }
         client.page_icon_changed = { context, id, url, icon in
             Session.page(context, id) { $0.iconChanged(icon?.pointee.image, url: url.map { String(cString: $0) }) }
         }

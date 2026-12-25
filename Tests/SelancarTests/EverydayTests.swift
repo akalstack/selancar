@@ -119,7 +119,7 @@ extension AppTests {
 
         @Test func `an answer is remembered for the site, and asked only once`() async throws {
             let id = open(1)[0]
-            let page = try #require(page(id)), site = URL(string: "https://meet.example/")!
+            let page = try #require(self.page(id)), site = URL(string: "https://meet.example/")!
             let answer = Task { await store.page(page, asksFor: [.camera, .microphone], site: site) }
             await settle()
             let question = try #require(shell.question)
@@ -133,10 +133,22 @@ extension AppTests {
 
         @Test func `closing the tab is no answer, and nothing is remembered`() async throws {
             let ids = open(2)
-            let page = try #require(page(ids[1])), site = URL(string: "https://meet.example/")!
+            let page = try #require(self.page(ids[1])), site = URL(string: "https://meet.example/")!
             let answer = Task { await store.page(page, asksFor: [.camera], site: site) }
             await settle()
             store.close(ids[1], from: .keyboard)
+            #expect(await answer.value == nil)
+            #expect(shell.space.sites.rules.permissions.isEmpty)
+        }
+
+        @Test func `a question goes with the page that asked, and nothing is remembered`() async throws {
+            let id = open(1)[0]
+            let page = try #require(self.page(id)), site = URL(string: "https://meet.example/")!
+            let answer = Task { await store.page(page, asksFor: [.notifications], site: site) }
+            await settle()
+            #expect(shell.question != nil)
+            answer.cancel()
+            try await until("the card to go") { shell.question == nil }
             #expect(await answer.value == nil)
             #expect(shell.space.sites.rules.permissions.isEmpty)
         }

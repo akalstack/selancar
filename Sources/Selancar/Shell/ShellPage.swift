@@ -15,7 +15,7 @@ final class FindModel {
 
 /// A site that wants to use something. Its page waits until there is an answer.
 struct SiteQuestion: Identifiable {
-    let id = UUID()
+    var id = UUID()
     let tab: TabID
     let kinds: [SitePermission]
     /// Such as "https://meet.example".
@@ -169,15 +169,29 @@ extension ShellModel {
             devices = QuestionDevices(kinds, all, chosen: space.sites.rules.devices[site] ?? [:])
         }
         // Its tab can be gone by now.
-        guard store.models[tab] != nil else { return nil }
-        return await withCheckedContinuation { done in
-            let question = SiteQuestion(
-                tab: tab, kinds: kinds, site: site,
-                isKeptByEngine: page.map { space.engine.engine(of: $0).keepsPermissions } ?? true, devices: devices
-            ) { done.resume(returning: $0) }
-            withAnimation(motion.morph(.entry)) { questions.append(question) }
-            announce(question.text)
+        guard store.models[tab] != nil, !Task.isCancelled else { return nil }
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { done in
+                let question = SiteQuestion(
+                    id: id, tab: tab, kinds: kinds, site: site,
+                    isKeptByEngine: page.map { space.engine.engine(of: $0).keepsPermissions } ?? true, devices: devices
+                ) { done.resume(returning: $0) }
+                withAnimation(motion.morph(.entry)) { questions.append(question) }
+                announce(question.text)
+            }
+        } onCancel: {
+            Task { @MainActor in self.withdraw(id) }
         }
+    }
+
+    /// The page went elsewhere, so it must not stand over the next site. That is no answer to remember.
+    private func withdraw(_ id: UUID) {
+        guard let index = questions.firstIndex(where: { $0.id == id }) else { return }
+        let question = questions[index]
+        question.devices?.preview.stop()
+        withAnimation(motion.morph(.entry)) { _ = questions.remove(at: index) }
+        question.answer(nil)
     }
 
     /// Remembered for the site, and can be changed in Settings. A private window forgets it.

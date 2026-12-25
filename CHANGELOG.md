@@ -7,6 +7,7 @@
 - **The side panel of an extension is not empty any more:** its page never began to load
 - **An extension that controls a tab does not see your other extensions:** Chromium would have given it their list
 - **An address you type opens at once, also in a tab AI is working in:** the engine took it for something the page did by itself, and waited for an answer of AI's gate
+- **A question of a site goes with its page:** when a site asked for the camera or for notifications and you went on without an answer, the card stayed over the next site
 - **Developer tools go where you say again:** choosing another side or a window did nothing. In a window that gets narrow they also go to the bottom when you had chosen the same side twice
 - **One card for each app that wants in:** two connections of another AI app at the same moment could ask you twice
 - **Sharing in a call cannot end Selancar any more:** a window that opened or closed while a site asked to see your screen could do that

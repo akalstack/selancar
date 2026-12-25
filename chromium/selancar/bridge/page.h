@@ -67,7 +67,9 @@ class Page : public content::WebContentsObserver, public favicon::FaviconDriverO
   std::string Frames();
   // Asks the interface something that the page waits for. The answer never comes inside of this call.
   using Answered = base::OnceCallback<void(SelancarAnswer)>;
-  void Ask(SelancarQuestion question, const GURL& url, const std::string& text, Answered next);
+  uint64_t Ask(SelancarQuestion question, const GURL& url, const std::string& text, Answered next);
+  // Nobody waits for the answer any more. Does nothing after one.
+  static void EndQuestion(SelancarPageID page, uint64_t id);
   static void Answer(uint64_t id, SelancarAnswer answer);
   static void AnswerSoon(Answered next, SelancarAnswer answer);
   void SetGuarded(bool on);

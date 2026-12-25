@@ -140,6 +140,8 @@ public final class WebKitEngine: BrowserEngine {
 
 final class WebKitPage: NSObject, @MainActor ReaderPage {
     let webView: PageWebView
+    /// What this page asked. They end when another one comes.
+    private var questions: [Task<Bool?, Never>] = []
     private var observations: [NSKeyValueObservation] = []
     private var faviconTask: Task<Void, Never>?
     private var hasThemedIcons = false
@@ -561,6 +563,8 @@ extension WebKitPage: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
         documentURL = webView.url
         hasContent = true
+        questions.forEach { $0.cancel() }
+        questions = []
         change {
             $0.favicon = nil
             $0.faviconURL = nil
@@ -762,7 +766,9 @@ extension WebKitPage: WKUIDelegate {
         site.host = origin.host
         site.port = origin.port == 0 ? nil : origin.port
         guard let url = site.url, let delegate else { return .deny }
-        return await delegate.page(self, asksFor: kinds, site: url) == true ? .grant : .deny
+        let question = Task { await delegate.page(self, asksFor: kinds, site: url) }
+        questions.append(question)
+        return await question.value == true ? .grant : .deny
     }
 
     private func ask(_ message: String, frame: WKFrameInfo, buttons: [String], field: NSTextField? = nil) async

@@ -368,6 +368,8 @@ typedef struct SelancarClient {
                     SelancarQuestion question,
                     const char* url,
                     const char* text);
+  // The page went on without the answer, for example to another address. Nobody waits for it any more.
+  void (*page_question_ended)(void* context, SelancarPageID page, uint64_t id);
   void (*page_icon_changed)(void* context,
                             SelancarPageID page,
                             const char* url,

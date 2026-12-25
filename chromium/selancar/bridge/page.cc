@@ -245,12 +245,21 @@ void Page::Run(const char* script, SelancarTextDone done, void* context, int num
       ISOLATED_WORLD_ID_CHROME_INTERNAL);
 }
 
-void Page::Ask(SelancarQuestion question, const GURL& url, const std::string& text, Answered next) {
+uint64_t Page::Ask(SelancarQuestion question, const GURL& url, const std::string& text, Answered next) {
   Questions& questions = OpenQuestions();
   const uint64_t id = ++questions.last_id;
   questions.open[id] = std::move(next);
   const SelancarClient& client = Engine::Get().client();
   client.page_asks(client.context, id_, id, question, url.spec().c_str(), text.c_str());
+  return id;
+}
+
+// static
+void Page::EndQuestion(SelancarPageID page, uint64_t id) {
+  if (OpenQuestions().open.erase(id)) {
+    const SelancarClient& client = Engine::Get().client();
+    client.page_question_ended(client.context, page, id);
+  }
 }
 
 // static

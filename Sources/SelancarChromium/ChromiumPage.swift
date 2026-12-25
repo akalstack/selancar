@@ -19,6 +19,8 @@ final class ChromiumPage: @MainActor ReaderPage {
 
     private(set) var id: SelancarPageID = 0
     var isControlled = false { didSet { control() } }
+    /// What it asked and still waits for.
+    var questions: [UInt64: Task<Void, Never>] = [:]
     weak var guardian: (any PageGuardian)? { didSet { control() } }
     private(set) var documentURL: URL?
     private(set) var previousURL: URL?

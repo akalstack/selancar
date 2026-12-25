@@ -54,9 +54,17 @@ class Prompt : public permissions::PermissionPrompt {
                        is_known ? SELANCAR_ANSWER_YES : SELANCAR_ANSWER_NONE);
       return;
     }
-    page.Ask(SELANCAR_QUESTION_PERMISSION, delegate->GetRequestingOrigin(),
-             base::JoinString(names, ","),
-             base::BindOnce(&Prompt::Answered, weak_factory_.GetWeakPtr()));
+    page_ = page.id();
+    question_ = page.Ask(SELANCAR_QUESTION_PERMISSION, delegate->GetRequestingOrigin(),
+                         base::JoinString(names, ","),
+                         base::BindOnce(&Prompt::Answered, weak_factory_.GetWeakPtr()));
+  }
+
+  // Also when the page leaves: the question must not stand over the next site.
+  ~Prompt() override {
+    if (question_) {
+      Page::EndQuestion(page_, question_);
+    }
   }
 
   bool UpdateAnchor() override { return true; }
@@ -109,6 +117,8 @@ class Prompt : public permissions::PermissionPrompt {
   }
 
   bool is_silent_ = false;
+  SelancarPageID page_ = 0;
+  uint64_t question_ = 0;
   const raw_ptr<Delegate> delegate_;
   base::WeakPtrFactory<Prompt> weak_factory_{this};
 };
