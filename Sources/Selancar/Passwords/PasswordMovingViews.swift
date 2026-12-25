@@ -70,8 +70,8 @@ struct MovingSheet: View {
     }
     private static func detail(_ goal: PasswordMoving.Goal) -> String {
         switch goal {
-        case .bitwarden: say("Passwords and passkeys, locked with a password")
-        case .table: say("CSV. Only passwords, and not locked")
+        case .bitwarden: say("Locked with a password")
+        case .table: say("CSV, not locked")
         }
     }
 
@@ -91,12 +91,6 @@ struct MovingSheet: View {
                                 URL(string: login.site)?.siteName ?? login.site, login.username,
                                 isOn: member($moving.logins, login.id))
                         }
-                        if moving.goal == .bitwarden {
-                            ForEach(moving.passwords.passkeys.passkeys) { passkey in
-                                tick(
-                                    passkey.site, say("Passkey, \(passkey.label)"), isOn: member($moving.passkeys, passkey.id))
-                            }
-                        }
                     }
                 }
                 .frame(height: 200)
@@ -107,9 +101,7 @@ struct MovingSheet: View {
     }
 
     private var count: String {
-        let logins = say(moving.logins.count, "1 password", "\(moving.logins.count) passwords")
-        guard moving.goal == .bitwarden, !moving.passwords.passkeys.passkeys.isEmpty else { return logins }
-        return say(all: [logins, say(moving.passkeys.count, "1 passkey", "\(moving.passkeys.count) passkeys")])
+        say(moving.logins.count, "1 password", "\(moving.logins.count) passwords")
     }
 
     private func tick(_ title: String, _ detail: String, isOn: Binding<Bool>) -> some View {
@@ -145,14 +137,6 @@ struct MovingSheet: View {
                 )
             )
             .foregroundStyle(Theme.warning).fixedSize(horizontal: false, vertical: true)
-            if !moving.staying.isEmpty {
-                Text(
-                    say(
-                        "Passkeys do not fit into this file and stay here: \(say(all: Passwords.short(moving.staying.map(\.site))))"
-                    )
-                )
-                .foregroundStyle(Theme.ink).fixedSize(horizontal: false, vertical: true)
-            }
         }
     }
 
@@ -162,16 +146,14 @@ struct MovingSheet: View {
 
     private static func text(_ done: PasswordMoving.Done) -> String {
         if done.isDeleted { return say("The file is deleted.") }
-        var parts: [String] = []
-        if done.logins > 0 { parts.append(say(done.logins, "1 password", "\(done.logins) passwords")) }
-        if done.passkeys > 0 { parts.append(say(done.passkeys, "1 passkey", "\(done.passkeys) passkeys")) }
-        return say("“\(done.file.lastPathComponent)” has \(say(all: parts)).")
+        let logins = say(done.logins, "1 password", "\(done.logins) passwords")
+        return say("“\(done.file.lastPathComponent)” has \(logins).")
     }
 }
 
 /// One passkey in the list of what is saved.
 struct PasskeyRow: View {
-    let vault: PasskeyVault
+    let passwords: Passwords
     let passkey: Passkey
     let isOpen: Bool
     let press: () -> Void
@@ -198,20 +180,20 @@ struct PasskeyRow: View {
             .buttonStyle(.plain)
             .accessibilityLabel("\(passkey.site), \(say("Passkey")), \(passkey.label)")
             if isOpen {
-                Text(Self.dates(passkey)).words(12).foregroundStyle(Theme.quiet).padding(.leading, 30)
+                Text(say("Kept on this Mac only")).words(12).foregroundStyle(Theme.quiet).padding(.leading, 30)
                 HStack(spacing: 8) {
-                    PromptField(say("Name"), text: $name, prompt: passkey.name).quietField().onSubmit(rename)
-                    if name != (passkey.title ?? "") { Button(say("Rename"), action: rename) }
+                    PromptField(say("Name"), text: $name, prompt: passkey.display).quietField().onSubmit(rename)
+                    if !name.isEmpty, name != passkey.name { Button(say("Rename"), action: rename) }
                     Button(say("Delete…")) { isAsking = true }
                 }
                 .padding(.leading, 30)
-                .onAppear { name = passkey.title ?? "" }
+                .onAppear { name = passkey.name }
                 if let problem { Text(problem).words(12).foregroundStyle(Theme.warning).padding(.leading, 30) }
             }
         }
         .confirmationDialog(say("Delete the passkey for \(passkey.site)?"), isPresented: $isAsking) {
             Button(say("Delete"), role: .destructive) {
-                Task { problem = await vault.delete(passkey) ? nil : say("It was not deleted.") }
+                Task { problem = await passwords.delete(passkey) ? nil : say("It was not deleted.") }
             }
         } message: {
             Text(
@@ -222,12 +204,6 @@ struct PasskeyRow: View {
     }
 
     private func rename() {
-        Task { problem = await vault.rename(passkey, to: name) ? nil : say("It could not be saved.") }
-    }
-
-    static func dates(_ passkey: Passkey) -> String {
-        let used =
-            passkey.used.map { say("last used \($0.formatted(date: .abbreviated, time: .omitted))") } ?? say("not used yet")
-        return "\(PasskeyVault.day(of: passkey)), \(used)"
+        Task { problem = await passwords.rename(passkey, to: name) ? nil : say("It could not be saved.") }
     }
 }

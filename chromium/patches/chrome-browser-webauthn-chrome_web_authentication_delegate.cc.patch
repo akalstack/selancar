@@ -1,16 +1,8 @@
 diff --git a/chrome/browser/webauthn/chrome_web_authentication_delegate.cc b/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
-index b446fbbba6..b801b7aa15 100644
+index b446fbbba6..316c2c56b5 100644
 --- a/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
 +++ b/chrome/browser/webauthn/chrome_web_authentication_delegate.cc
-@@ -69,6 +69,7 @@
- #include "extensions/common/url_pattern.h"
- #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
- #include "net/base/url_util.h"
-+#include "selancar/hooks.h"
- #include "url/origin.h"
- #include "url/url_constants.h"
- #include "url/url_util.h"
-@@ -84,6 +85,12 @@
+@@ -84,6 +84,12 @@
  #endif
  
  #if BUILDFLAG(IS_MAC)
@@ -23,24 +15,7 @@ index b446fbbba6..b801b7aa15 100644
  #include "device/fido/mac/credential_metadata.h"
  #endif
  
-@@ -291,6 +298,16 @@ void ChromeWebAuthenticationDelegate::
-                   return;
-                 }
- 
-+#if BUILDFLAG(IS_MAC)
-+                // Selancar: the browser keeps passkeys itself.
-+                if (selancar::GetHooks().can_keep_passkeys &&
-+                    selancar::GetHooks().can_keep_passkeys(
-+                        browser_context.get())) {
-+                  std::move(callback).Run(true);
-+                  return;
-+                }
-+#endif
-+
-                 // The enclave won't allow credentials for an account to be
-                 // stored in GPM _in_ that account. So we don't want to tell
-                 // accounts.google.com that there is a platform authenticator
-@@ -389,13 +406,35 @@ void ChromeWebAuthenticationDelegate::UpdateUserPasskeys(
+@@ -389,13 +395,35 @@ void ChromeWebAuthenticationDelegate::UpdateUserPasskeys(
  }
  
  #if BUILDFLAG(IS_MAC)
@@ -79,7 +54,7 @@ index b446fbbba6..b801b7aa15 100644
    std::string metadata_secret = profile->GetPrefs()->GetString(
        webauthn::pref_names::kWebAuthnTouchIdMetadataSecretPrefName);
    if (metadata_secret.empty() ||
-@@ -407,7 +446,7 @@ ChromeWebAuthenticationDelegate::TouchIdAuthenticatorConfigForProfile(
+@@ -407,7 +435,7 @@ ChromeWebAuthenticationDelegate::TouchIdAuthenticatorConfigForProfile(
    }
  
    return TouchIdAuthenticatorConfig{

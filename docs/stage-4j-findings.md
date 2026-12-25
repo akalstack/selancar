@@ -57,7 +57,7 @@ Somebody who had not built it read the code and looked for ways around the rules
 - **Always Here has a part of the Keychain of its own**, given by the signature of the app and a profile from Apple. Old permissions move there once, and each old one goes only after the new one was read back. Then a mark in the new place says that it is done. Without that mark another program could put an entry into the old place and have it moved.
 - **What stays open:** a program that put an entry into the old place before the very first start of the new version has it moved too. Nobody but the owner used the versions before, and the list in Settings shows every entry.
 - **A build without our signature** has no such place, so it offers only **Once** and **For This Task**, and Settings says why.
-- The passkeys of Chromium that stay on this Mac are left out on purpose. They can never be moved, see Stage 4AI.
+- Passkeys that Chrome keeps on this Mac are left out: they are locked into its part of the Keychain and can never be moved, see Stage 4AI.
 
 Not built or tried yet. `scripts/check-keychain.sh` lets a second program try to get in.
 

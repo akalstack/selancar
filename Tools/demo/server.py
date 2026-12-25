@@ -20,6 +20,7 @@
 /suggest?q=<words>  proposes two searches. /suggested has in its title what was asked, and gives a cookie
 /ads        asks for an advertisement script, and writes in its title whether it came
 /cookie     keeps a cookie, and says in its title whether it was there
+/passkey?make  makes a passkey without asking who is there, or uses one with ?use, and says in its title what came of it
 /opener     a click opens a tab that closes itself
 /media/<kind>  song, plain, film, silent, aside, live, call or codecs, see media.py
 /articles/<name>  articles of many kinds and pages that are none, see articles.py
@@ -235,6 +236,18 @@ LOGINS = {"/login": login(), "/login/unseen": login("opacity:0"), "/login/nothin
           "/signed-in": "<!doctype html><title>Signed in</title><h1>Welcome back</h1>"}
 
 
+# Asks at once, as any site can, and wants no proof of who is there. So a script can say yes in place of the person.
+PASSKEY = """<!doctype html><title>Passkey …</title><h1>Passkey</h1><script>
+const publicKey = { challenge: crypto.getRandomValues(new Uint8Array(32)), rp: { id: location.hostname, name: 'Harbour' },
+  rpId: location.hostname, user: { id: new Uint8Array(8), name: 'ann', displayName: 'Ann' }, timeout: 15000,
+  pubKeyCredParams: [{ type: 'public-key', alg: -7 }], userVerification: 'discouraged',
+  authenticatorSelection: { residentKey: 'required', userVerification: 'discouraged' } };
+const makes = location.search === '?make';
+(makes ? navigator.credentials.create({ publicKey }) : navigator.credentials.get({ publicKey }))
+  .then(() => document.title = 'Passkey ' + (makes ? 'made' : 'used'), (e) => document.title = 'Passkey ' + e.name);
+</script>"""
+
+
 # What sites with calls, video and sign-ins do, one button for each. What came of it stands in the page.
 STUDIO = """<!doctype html><title>Studio</title><style>button, a { display: inline-block; margin: 6px; padding: 8px }</style>
 <h1>Studio</h1><video id=screen width=320 height=180 muted playsinline></video><p id=small style="font-size: 6px">Small print</p>
@@ -375,6 +388,8 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/cookie":
             has = "seen=1" in (self.headers.get("Cookie") or "")
             self.send(f"<!doctype html><title>Cookie {'yes' if has else 'no'}</title><h1>Cookie</h1>", "seen=1; Max-Age=3600")
+        elif path == "/passkey":
+            self.send(PASSKEY)
         elif path == "/signed":
             # Says who is there, and how often it was asked. Never what the cookie is.
             is_in = "session=tide-made-up-secret" in (self.headers.get("Cookie") or "")

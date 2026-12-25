@@ -22,7 +22,6 @@ final class Passwords {
         var warned: [String: Date]?
     }
 
-    let passkeys: PasskeyVault
     /// What the person allowed for AI.
     let forAI: SignInForAI
 
@@ -58,7 +57,7 @@ final class Passwords {
     @ObservationIgnored private var isChanged = false
 
     /// Asks who is there. Replaced only by tests and the engine check, which have no person.
-    @ObservationIgnored var identify: () async -> Bool = Passwords.askForTouchID
+    @ObservationIgnored var identify: () async -> Bool = { await askForTouchID(say("show your passwords")) }
     /// The key of another browser from the Keychain, by its name there. Nil when the person said no.
     @ObservationIgnored var browserKey: @concurrent @Sendable (_ service: String) async -> Data? = Passwords.askKeychain
     @ObservationIgnored private var lock: Task<Void, Never>?
@@ -66,15 +65,12 @@ final class Passwords {
     let apple: ApplePasswords
 
     init(
-        engine: (any PasswordEngine)?, file: URL?, apple: ApplePasswords = .shared, forAI: SignInForAI = SignInForAI(),
-        passkeys: PasskeyVault = PasskeyVault()
+        engine: (any PasswordEngine)?, file: URL?, apple: ApplePasswords = .shared, forAI: SignInForAI = SignInForAI()
     ) {
-        self.passkeys = passkeys
         self.forAI = forAI
         self.engine = engine
         self.apple = apple
         self.file = SavedFile(file)
-        (engine as? any PasskeyEngine)?.passkeys = passkeys
         engine?.passwordsChanged = { [weak self] in Task { await self?.refresh() } }
         Task {
             if let saved = await self.file.load(), !isChanged { choices = saved }
@@ -99,7 +95,6 @@ final class Passwords {
         privateEngines.removeAll { $0.engine == nil }
         privateEngines.append(Weak(engine: privateEngine))
         privateEngine?.setPasswordPlace(place)
-        (privateEngine as? any PasskeyEngine)?.passkeys = passkeys
     }
 
     /// Nothing is deleted by this. What was saved can still be looked up, and works again when it is turned back on.
@@ -180,13 +175,58 @@ final class Passwords {
         guard let engine, let found = try? await engine.savedLogins() else { return }
         takenBy = found.takenBy
         logins = isUnlocked ? found : SavedLogins()
+        await readPasskeys()
     }
+
+    // MARK: Passkeys
+
+    /// What the engine keeps on this Mac. Read only while the list is open.
+    private(set) var passkeys: [Passkey] = []
+    private var keeper: (any PasskeyEngine)? { engine as? any PasskeyEngine }
+
+    private func readPasskeys() async {
+        guard isUnlocked, let found = try? await keeper?.savedPasskeys() else { return }
+        // It may have been locked meanwhile.
+        if isUnlocked { passkeys = found.passkeys }
+    }
+
+    /// - Returns: How many go with the profile. Nil when the Keychain did not say.
+    func countPasskeys() async -> Int? {
+        guard let keeper else { return 0 }
+        return try? await keeper.savedPasskeys().count
+    }
+
+    func rename(_ passkey: Passkey, to name: String) async -> Bool {
+        let name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+        guard isUnlocked, !name.isEmpty, let keeper else { return false }
+        stayUnlocked()
+        guard (try? await keeper.renamePasskey(passkey.id, to: name)) != nil else { return false }
+        if let index = passkeys.firstIndex(where: { $0.id == passkey.id }) { passkeys[index].name = name }
+        return true
+    }
+
+    func delete(_ passkey: Passkey) async -> Bool {
+        guard isUnlocked, let keeper else { return false }
+        stayUnlocked()
+        guard (try? await keeper.deletePasskey(passkey.id)) != nil else { return false }
+        passkeys.removeAll { $0.id == passkey.id }
+        return true
+    }
+
+    /// With the whole profile.
+    func deletePasskeys() async -> Bool {
+        guard let keeper else { return true }
+        guard (try? await keeper.deletePasskeys()) != nil else { return false }
+        passkeys = []
+        return true
+    }
+
+    // MARK: Unlocking
 
     func unlock() async {
         guard !isUnlocked, await identify() else { return }
         isUnlocked = true
         stayUnlocked()
-        await passkeys.read()
         await refresh()
     }
 
@@ -194,6 +234,7 @@ final class Passwords {
         lock?.cancel()
         isUnlocked = false
         logins = SavedLogins()
+        passkeys = []
         conflicts = []
         differing = []
     }
@@ -371,10 +412,10 @@ final class Passwords {
 
     // MARK: Asking macOS
 
-    private static func askForTouchID() async -> Bool {
+    static func askForTouchID(_ reason: String) async -> Bool {
         let context = LAContext()
         // Touch ID, an Apple Watch, or the password of the Mac.
-        return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: say("show your passwords")))
+        return (try? await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason))
             ?? false
     }
 

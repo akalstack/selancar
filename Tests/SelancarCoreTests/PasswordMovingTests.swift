@@ -5,71 +5,8 @@ import Testing
 
 @testable import SelancarCore
 
-/// Everything here is made up. No test opens the Keychain.
-struct PasskeyTests {
-    private let site = "tides.example", user = Data("ann-1".utf8)
-
-    @Test func `a site can check what a passkey signed, and what it says about itself`() throws {
-        let key = PasskeyKey(site: site, user: user), hash = Data(SHA256.hash(data: Data("asked".utf8)))
-        let signed = try key.sign(hash: hash)
-        let known = try P256.Signing.PublicKey(derRepresentation: key.publicKey())
-        let signature = try P256.Signing.ECDSASignature(derRepresentation: signed.signature)
-        #expect(known.isValidSignature(signature, for: signed.data + hash))
-        #expect(signed.data.count == 37 && signed.data.prefix(32) == Data(SHA256.hash(data: Data(site.utf8))))
-        // There, asked who they are, can be moved. Not on another device by itself.
-        #expect(Array(signed.data.suffix(5)) == [0x0D, 0, 0, 0, 0])
-        #expect(throws: PasskeyKey.Problem.self) { try key.sign(hash: Data("short".utf8)) }
-    }
-
-    @Test func `what the Keychain gives back is the same key, and nothing that was changed`() throws {
-        let key = PasskeyKey(site: site, user: user), kept = try key.kept()
-        #expect(try PasskeyKey(kept: kept) == key)
-        var parts = try #require(JSONSerialization.jsonObject(with: kept) as? [String: Any])
-        parts["publicKey"] = Data(repeating: 1, count: 64).base64EncodedString()
-        let changed = try JSONSerialization.data(withJSONObject: parts)
-        #expect(throws: PasskeyKey.Problem.self) { try PasskeyKey(kept: changed) }
-    }
-
-    @Test func `a key belongs to one site, one ID and one account`() {
-        let key = PasskeyKey(site: site, user: user)
-        var passkey = Passkey(id: key.id, site: site, user: user, name: "ann", made: .now)
-        #expect(key.belongs(to: passkey))
-        passkey.site = "bank.example"
-        #expect(!key.belongs(to: passkey))
-        #expect(PasskeyKey(site: site, user: user).id != key.id)
-    }
-
-    @Test func `whoever prints a key sees nothing of it`() throws {
-        let key = PasskeyKey(site: site, user: user), secret = try key.kept()
-        var said = ""
-        dump(key, to: &said)
-        said += "\(key) \(String(reflecting: key)) \(MovedPasskey(key: key, name: "ann", made: .now))"
-        let raw = try #require((JSONSerialization.jsonObject(with: secret) as? [String: Any])?["key"] as? String)
-        #expect(!said.contains(raw) && !said.contains("32 bytes") && !said.contains(site))
-    }
-
-    @Test(arguments: [
-        ("example.com", true), ("sub.example.com", true), ("localhost", true), ("xn--bcher-kva.example", true), ("", false),
-        ("Example.com", false), ("https://example.com", false), ("example.com/in", false), ("example..com", false),
-        ("com", false), ("127.0.0.1", false), ("exa mple.com", false), ("-a.example", false), ("bücher.example", false),
-    ]) func `only a plain name can be a site`(site: String, isFine: Bool) { #expect(Passkey.canBeSite(site) == isFine) }
-
-    @Test func `the one used last comes first, and a name of the person's own counts`() {
-        func passkey(_ byte: UInt8, made: Double, used: Double? = nil) -> Passkey {
-            Passkey(
-                id: Data([byte]), site: site, user: user, name: "ann", made: Date(timeIntervalSince1970: made),
-                used: used.map(Date.init(timeIntervalSince1970:)))
-        }
-        let sorted = [passkey(1, made: 5), passkey(2, made: 1, used: 9), passkey(3, made: 7)].sorted(by: Passkey.areInOrder)
-        #expect(sorted.map(\.id) == [Data([2]), Data([3]), Data([1])])
-        var named = passkey(1, made: 1)
-        #expect(named.label == "ann")
-        named.title = "Work"
-        #expect(named.label == "Work")
-    }
-
-    // MARK: The file for Bitwarden
-
+/// Files with made-up passwords for other apps.
+struct PasswordMovingTests {
     /// Opens it again by the rules of the format, without the code that wrote it.
     private func open(_ file: Data, _ password: String) throws -> [String: Any]? {
         let locked = try #require(JSONSerialization.jsonObject(with: file) as? [String: Any])
@@ -95,11 +32,9 @@ struct PasskeyTests {
         return try JSONSerialization.jsonObject(with: Data(plain.prefix(count))) as? [String: Any]
     }
 
-    @Test func `the file for Bitwarden is locked, and holds the password and the passkey`() throws {
-        let key = PasskeyKey(site: site, user: user)
+    @Test func `the file for Bitwarden is locked, and holds the password`() throws {
         let file = try BitwardenFile.write(
             [FoundLogin(url: "https://tides.example/in", username: "ann", password: "made-up \"ö\"", note: "two\nlines")],
-            [MovedPasskey(key: key, name: "ann", display: "Ann", made: Date(timeIntervalSince1970: 1_800_000_000))],
             password: "twelve letters")
         let text = String(decoding: file, as: UTF8.self)
         #expect(!text.contains("tides") && !text.contains("made-up") && text.contains("\"kdfIterations\" : 600000"))
@@ -107,26 +42,12 @@ struct PasskeyTests {
         let items = try #require(try open(file, "twelve letters")?["items"] as? [[String: Any]])
         let first = try #require(items.first?["login"] as? [String: Any])
         #expect(first["password"] as? String == "made-up \"ö\"" && items.first?["notes"] as? String == "two\nlines")
-        let login = try #require(items.last?["login"] as? [String: Any])
-        let passkey = try #require((login["fido2Credentials"] as? [[String: Any]])?.first)
-        #expect(passkey["rpId"] as? String == site && passkey["counter"] as? String == "0")
-        #expect(
-            UUID(uuidString: passkey["credentialId"] as? String ?? "").map { withUnsafeBytes(of: $0.uuid) { Data($0) } } == key.id
-        )
-        #expect(passkey["creationDate"] as? String == "2027-01-15T08:00:00Z")
-        // As the web writes base64.
-        let value = try #require(passkey["keyValue"] as? String)
-        #expect(!value.contains { "+/=".contains($0) })
-        var plain = value.replacing("-", with: "+").replacing("_", with: "/")
-        plain += String(repeating: "=", count: (4 - plain.count % 4) % 4)
-        let moved = try P256.Signing.PrivateKey(derRepresentation: #require(Data(base64Encoded: plain)))
-        #expect(try moved.publicKey.derRepresentation == key.publicKey())
     }
 
     @Test func `a short password makes no file, and two files never have the same salt`() throws {
-        #expect(throws: BitwardenFile.Problem.weakPassword) { try BitwardenFile.write([], [], password: "eleven char") }
+        #expect(throws: BitwardenFile.Problem.weakPassword) { try BitwardenFile.write([], password: "eleven char") }
         #expect(
-            try BitwardenFile.write([], [], password: "twelve letters") != BitwardenFile.write([], [], password: "twelve letters")
+            try BitwardenFile.write([], password: "twelve letters") != BitwardenFile.write([], password: "twelve letters")
         )
     }
 

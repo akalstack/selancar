@@ -4,7 +4,7 @@ import SelancarCore
 import SelancarEngine
 import UniformTypeIdentifiers
 
-/// Moving passwords and passkeys to another app, as one sheet from the choice to the finished file. Only the person can open it,
+/// Moving passwords to another app, as one sheet from the choice to the finished file. Only the person can open it,
 /// and macOS asks who is there each time.
 @Observable
 final class PasswordMoving: Identifiable {
@@ -12,8 +12,7 @@ final class PasswordMoving: Identifiable {
     struct Done: Equatable {
         var file: URL
         var logins = 0
-        var passkeys = 0
-        /// Sites whose password or passkey could not be read.
+        /// Sites whose password could not be read.
         var missing: [String] = []
         var isDeleted = false
     }
@@ -29,12 +28,14 @@ final class PasswordMoving: Identifiable {
     var password = ""
     var again = ""
     var logins: Set<SavedLogin.ID>
-    var passkeys: Set<Data>
 
     @ObservationIgnored let passwords: Passwords
     /// Where the file goes. Replaced only by tests, which have no panel.
     @ObservationIgnored var chooseFile: (_ name: String, _ kind: UTType) -> URL? = PasswordMoving.askForFile
     @ObservationIgnored var writer = PasswordMoving.files
+
+    /// Each file needs its own yes. Replaced only by tests, which have no person.
+    @ObservationIgnored var identify: (_ reason: String) async -> Bool = Passwords.askForTouchID
 
     /// Notes an unfinished file, for the next start.
     static var files: PrivateFile { PrivateFile(notes: AppFolders.root.appending(path: "unfinished-files.json")) }
@@ -42,41 +43,29 @@ final class PasswordMoving: Identifiable {
     init(_ passwords: Passwords) {
         self.passwords = passwords
         logins = Set(passwords.logins.saved.map(\.id))
-        passkeys = Set(passwords.passkeys.passkeys.map(\.id))
     }
-
-    /// Passkeys that a table has no place for.
-    var staying: [Passkey] { goal == .table ? passwords.passkeys.passkeys.filter { passkeys.contains($0.id) } : [] }
 
     var hasGoodPassword: Bool { password.count >= BitwardenFile.shortestPassword && password == again }
     var canMove: Bool {
         guard state == .choosing else { return false }
-        return goal == .table ? !logins.isEmpty : hasGoodPassword && !(logins.isEmpty && passkeys.isEmpty)
+        return !logins.isEmpty && (goal == .table || hasGoodPassword)
     }
 
     func move() async {
         guard canMove else { return }
         (state, problem) = (.working, nil)
-        let goal = goal, lock = Secret(password), hasKeys = goal == .bitwarden && !passkeys.isEmpty
+        let goal = goal, lock = Secret(password)
         // The list may close while macOS asks.
         let chosen = passwords.logins.saved.filter { logins.contains($0.id) }
-        let chosenKeys = hasKeys ? passwords.passkeys.passkeys.filter { passkeys.contains($0.id) } : []
-        let parts = [
-            chosen.isEmpty ? nil : say(chosen.count, "1 password", "\(chosen.count) passwords"),
-            chosenKeys.isEmpty ? nil : say(chosenKeys.count, "1 passkey", "\(chosenKeys.count) passkeys"),
-        ].compactMap { $0 }
-        guard let person = await passwords.passkeys.ask(say("move \(say(all: parts)) to another app"), opens: hasKeys) else {
-            return state = .choosing
-        }
-        // One yes opens what was chosen now, and nothing later.
-        defer { person.invalidate() }
+        let count = say(chosen.count, "1 password", "\(chosen.count) passwords")
+        guard await identify(say("move \(count) to another app")) else { return state = .choosing }
         let day = Date.now.formatted(.iso8601.year().month().day())
         guard
             let file = chooseFile(
                 "Selancar \(day).\(goal == .table ? "csv" : "json")", goal == .table ? .commaSeparatedText : .json)
         else { return state = .choosing }
 
-        var done = Done(file: file), found: [FoundLogin] = [], keys: [MovedPasskey] = []
+        var done = Done(file: file), found: [FoundLogin] = []
         for login in chosen {
             if let secret = try? await passwords.engine?.password(of: login.id) {
                 found.append(FoundLogin(url: login.site, username: login.username, password: secret.value))
@@ -84,17 +73,12 @@ final class PasswordMoving: Identifiable {
                 done.missing.append(URL(string: login.site)?.siteName ?? login.site)
             }
         }
-        if hasKeys {
-            keys = await passwords.passkeys.keys(of: Set(chosenKeys.map(\.id)), person)
-            let read = Set(keys.map(\.key.id))
-            done.missing += chosenKeys.filter { !read.contains($0.id) }.map(\.site)
-        }
-        (done.logins, done.passkeys) = (found.count, keys.count)
-        guard done.logins + done.passkeys > 0 else {
+        done.logins = found.count
+        guard done.logins > 0 else {
             return fail(say("None of it could be read. Nothing was written."))
         }
         do {
-            try await Self.write(found, keys, goal: goal, lock: lock, to: file, writer)
+            try await Self.write(found, goal: goal, lock: lock, to: file, writer)
             (password, again) = ("", "")
             state = .done(done)
         } catch PrivateFile.Problem.isFull {
@@ -107,11 +91,11 @@ final class PasswordMoving: Identifiable {
     private func fail(_ text: String) { (state, problem) = (.choosing, text) }
 
     @concurrent private static func write(
-        _ logins: [FoundLogin], _ passkeys: [MovedPasskey], goal: Goal, lock: Secret, to file: URL, _ writer: PrivateFile
+        _ logins: [FoundLogin], goal: Goal, lock: Secret, to file: URL, _ writer: PrivateFile
     ) async throws {
         var data =
             switch goal {
-            case .bitwarden: try BitwardenFile.write(logins, passkeys, password: lock.value)
+            case .bitwarden: try BitwardenFile.write(logins, password: lock.value)
             case .table: PasswordFile.write(logins)
             }
         defer { data.resetBytes(in: data.startIndex..<data.endIndex) }

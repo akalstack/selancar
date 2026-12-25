@@ -584,7 +584,22 @@ const SelancarEngine kTable = {
     .password_fill = &Passwords::FillOther,
     .form_answer = &Forms::Answer,
     .sheet_act = &Sheet::Act,
-    .passkey_answer = &Passkeys::Answer,
+    .passkeys_list =
+        [](SelancarProfileID id, SelancarTextDone done, void* context) {
+          Passkeys::List(Engine::Get().ProfileOf(id), done, context);
+        },
+    .passkey_rename =
+        [](SelancarProfileID id, const char* passkey, const char* name, SelancarTextDone done, void* context) {
+          Passkeys::Rename(Engine::Get().ProfileOf(id), passkey, name, done, context);
+        },
+    .passkey_delete =
+        [](SelancarProfileID id, const char* passkey, SelancarTextDone done, void* context) {
+          Passkeys::Delete(Engine::Get().ProfileOf(id), passkey, done, context);
+        },
+    .passkeys_delete_all =
+        [](SelancarProfileID id, SelancarTextDone done, void* context) {
+          Passkeys::DeleteAll(Engine::Get().ProfileOf(id), done, context);
+        },
     .forms_list =
         [](SelancarProfileID id, SelancarTextDone done, void* context) {
           Forms::List(Engine::Get().ProfileOf(id), done, context);

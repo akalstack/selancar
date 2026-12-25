@@ -261,11 +261,10 @@ Services that let Selancar in only after you registered it or asked them. Until 
 - [ ] Read the full terms of Sentry and Todoist before the public beta
 
 ## Stage 4AI
-- [ ] **Make and use a real passkey** with Touch ID on a site of yours that you can also enter in another way. The checks have no finger, so they only see that macOS keeps the key back
-- [ ] **Bring a file into your real Bitwarden** and sign in with a passkey from it. The checks use Bitwarden's own importer with made-up entries, without an account
+- [ ] **Make and use a real passkey** of this Mac with Touch ID on a site of yours that you can also enter in another way. The checks have no finger, so they use a made-up page that does not ask for one
+- [ ] **Bring a file with passwords into your real Bitwarden.** The checks use made-up entries, without an account
 - [ ] **Extensions with an account of yours (Stage 4AD):** sign in to the extensions of ChatGPT and Claude in Selancar and let each do a small task in a tab. How far they come without an account is in the findings of [Stage 4AD](stage-4ad-findings.md). Anthropic supports only Chrome, so Claude may refuse, and Selancar does not get around that
 - [ ] **One more real password extension beside Bitwarden,** such as 1Password or Proton Pass. 1Password's app for the Mac only talks to browsers it knows or that you add in its Settings, Browser, Add Browser, and wants the browser signed ([source](https://support.1password.com/additional-browsers/)). So it needs the signed Selancar in Applications
-- [ ] **For moving directly to another app (macOS 26):** at Apple, a second app ID for a small extension inside Selancar, `com.akalstack.selancar.passwords`, with the capability **AutoFill Credential Provider** (`com.apple.developer.authentication-services.autofill-credential-provider`), and a Developer ID profile of its own for it. Its Info.plist then says `SupportsCredentialExchange` with version 1.0. Until then the two files are the way
 
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad

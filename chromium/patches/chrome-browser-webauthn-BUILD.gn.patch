@@ -1,5 +1,5 @@
 diff --git a/chrome/browser/webauthn/BUILD.gn b/chrome/browser/webauthn/BUILD.gn
-index 3de63bc805..036a00c7ad 100644
+index 3de63bc805..3ed9c60612 100644
 --- a/chrome/browser/webauthn/BUILD.gn
 +++ b/chrome/browser/webauthn/BUILD.gn
 @@ -123,6 +123,7 @@ source_set("impl") {
@@ -10,11 +10,3 @@ index 3de63bc805..036a00c7ad 100644
    ]
  
    if (is_android) {
-@@ -293,6 +294,7 @@ source_set("chrome_web_authentication_delegate") {
-     "//components/prefs",
-     "//components/webauthn:features",
-     "//device/fido",
-+    "//selancar:hooks",
-   ]
- 
-   if (is_win || is_mac || is_linux) {

@@ -4,6 +4,7 @@
 #include "selancar/bridge/sheets.h"
 
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -15,6 +16,7 @@
 #include "base/no_destructor.h"
 #include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ui/views/webauthn/authenticator_request_sheet_view.h"
 #include "chrome/browser/ui/views/webauthn/sheet_view_factory.h"
 #include "chrome/browser/ui/webauthn/authenticator_request_sheet_model.h"
@@ -23,10 +25,10 @@
 #include "components/permissions/chooser_controller.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
+#include "device/fido/fido_authenticator.h"
 #include "device/fido/public/fido_transport_protocol.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/page.h"
-#include "selancar/bridge/passkeys.h"
 #include "ui/display/types/display_constants.h"
 
 namespace selancar {
@@ -66,11 +68,25 @@ const char* KindOf(const Mechanism& mechanism) {
   return "passkey";
 }
 
+// Chromium calls that the profile of Chrome.
+bool IsOfThisMac(const Mechanism& mechanism) {
+  const auto* passkey = std::get_if<Mechanism::Credential>(&mechanism.type);
+  return passkey && passkey->value().source == device::AuthenticatorType::kTouchID;
+}
+
+base::DictValue RowOf(const Mechanism& mechanism) {
+  return base::DictValue()
+      .Set("title", mechanism.name)
+      .Set("detail", mechanism.description)
+      .Set("isOfThisMac", IsOfThisMac(mechanism))
+      .Set("kind", KindOf(mechanism));
+}
+
 class PasskeySheet : public Sheet,
                      public AuthenticatorRequestDialogViewController,
                      public Model::Observer {
  public:
-  PasskeySheet(content::WebContents* contents, Model* model) : Sheet(contents), contents_(contents->GetWeakPtr()), model_(model) {
+  PasskeySheet(content::WebContents* contents, Model* model) : Sheet(contents), model_(model) {
     observation_.Observe(model);
   }
   ~PasskeySheet() override = default;
@@ -78,6 +94,12 @@ class PasskeySheet : public Sheet,
   // Model::Observer:
   void OnStepTransition() override {
     if (!model_ || model_->should_dialog_be_closed()) {
+      return;
+    }
+    // Chromium goes to this Mac at once. A phone or a security key is as good a place, so the person sees all of them first.
+    if (model_->step() == Step::kChromeProfileCreatePasskey && !chose_way_ && model_->mechanisms.size() > 1) {
+      base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&PasskeySheet::ShowAllWays, weak_.GetWeakPtr()));
       return;
     }
     // It is never shown. Chromium decides with it what each step says and does.
@@ -104,8 +126,11 @@ class PasskeySheet : public Sheet,
     }
   }
 
-  void ChosePasskey() {
-    Passkeys::PersonChose(contents_.get(), nullptr, model_->relying_party_id, model_->request_type);
+  // Whatever else has happened since.
+  void ShowAllWays() {
+    if (model_ && model_->step() == Step::kChromeProfileCreatePasskey) {
+      model_->StartOver();
+    }
   }
 
   void Tell() {
@@ -145,10 +170,13 @@ class PasskeySheet : public Sheet,
     switch (model_->step()) {
       case Step::kMechanismSelection:
         for (const Mechanism& mechanism : model_->mechanisms) {
-          rows.Append(base::DictValue()
-                          .Set("title", mechanism.name)
-                          .Set("detail", mechanism.description)
-                          .Set("kind", KindOf(mechanism)));
+          rows.Append(RowOf(mechanism));
+        }
+        break;
+      case Step::kSelectPriorityMechanism:
+        // The one Chromium would take, so it can be seen before it is used.
+        if (const std::optional<size_t> index = model_->priority_mechanism_index) {
+          rows.Append(RowOf(model_->mechanisms[*index]));
         }
         break;
       case Step::kSelectAccount:
@@ -183,14 +211,12 @@ class PasskeySheet : public Sheet,
           return;
         }
         if (step == Step::kMechanismSelection && index < static_cast<int>(model_->mechanisms.size())) {
-          const std::string_view kind = KindOf(model_->mechanisms[index]);
-          if (kind == "mac" || kind == "passkey") {
-            ChosePasskey();
-          }
+          chose_way_ = true;
           base::RepeatingClosure go = model_->mechanisms[index].callback;
           go.Run();
+        } else if (step == Step::kSelectPriorityMechanism) {
+          sheet->OnAccept();
         } else if (index < static_cast<int>(model_->creds.size())) {
-          ChosePasskey();
           if (step == Step::kSelectAccount) {
             model_->OnAccountSelected(index);
           } else if (step == Step::kPreSelectAccount) {
@@ -205,9 +231,6 @@ class PasskeySheet : public Sheet,
           pin->SetPinConfirmation(text);
         }
         if (sheet->GetAcceptButtonState() == AuthenticatorRequestSheetModel::AcceptButtonState::kEnabled) {
-          if (step == Step::kChromeProfileCreatePasskey) {
-            ChosePasskey();
-          }
           sheet->OnAccept();
         }
         return;
@@ -222,10 +245,11 @@ class PasskeySheet : public Sheet,
     }
   }
 
-  base::WeakPtr<content::WebContents> contents_;
   raw_ptr<Model> model_;
   std::unique_ptr<AuthenticatorRequestSheetView> view_;
   base::ScopedObservation<Model, Model::Observer> observation_{this};
+  bool chose_way_ = false;
+  base::WeakPtrFactory<PasskeySheet> weak_{this};
 };
 
 // The choice of a USB, Bluetooth, HID or serial device. Belongs to itself, and is told when to go.

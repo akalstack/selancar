@@ -25,23 +25,13 @@ extension ShellModel {
 }
 
 extension PageSheet {
-    /// Our own passkeys say what they are in our words, and in all others Selancar goes by its name.
+    /// Chromium calls this Mac the profile of Chrome.
     var inOurWords: PageSheet {
         var new = self
-        for index in new.rows.indices where new.rows[index].kind == .mac { new.rows[index].title = "Selancar" }
-        let asks = caller.map { say("Asked by \($0)") }
-        switch kind {
-        case .passkey, .device: return new
-        case .newPasskey:
-            new.title = say("Keep a passkey for \(title)?")
-            new.staysHere = true
-            new.accept = say("Continue")
-        case .ownPasskey:
-            new.title = say("Sign in to \(title) with a passkey")
-            if rows.count == 1 { new.accept = say("Continue") }
+        for index in new.rows.indices {
+            if new.rows[index].kind == .mac { new.rows[index].title = say("This Mac") }
+            if new.rows[index].isOfThisMac == true { new.rows[index].detail = say("This Mac") }
         }
-        new.canAccept = true
-        new.detail = [detail, asks].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "\n")
         return new
     }
 }
@@ -77,7 +67,7 @@ struct SheetCard: View {
     /// Before the first one is made, and not after a Mac was lost.
     private static var keptHere: String {
         say(
-            "Kept on this Mac. You can move it to another app. If you lose this Mac before that, you need another way to sign in."
+            "Kept on this Mac only. It cannot be moved. If you lose this Mac, you need another way to sign in."
         )
     }
 

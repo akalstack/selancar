@@ -1,79 +1,32 @@
-import Foundation
-
-/// What the engine wants from the passkeys of a profile. It has checked that `caller` may ask for `site`.
-public struct PasskeyQuestion: Decodable, Equatable, Sendable {
-    public enum Kind: String, Decodable, Sendable {
-        /// Which there are. The person sees nothing of it.
-        case look
-        /// A new one. The person clicked.
-        case make
-        /// Sign in with one. The person clicked.
-        case use
+/// A passkey that the engine keeps in the Keychain of this Mac. Its key never leaves the Mac, and nobody here sees it.
+public struct Passkey: Identifiable, Equatable, Codable, Sendable {
+    public let id: String
+    /// Such as "example.com".
+    public let site: String
+    /// What the site calls the account, or what the person made of it.
+    public var name: String
+    public let display: String
+    public init(id: String, site: String, name: String, display: String = "") {
+        (self.id, self.site, self.name, self.display) = (id, site, name, display)
     }
-    public var kind: Kind
-    /// The site of the passkey, such as "example.com".
-    public var site: String
-    /// The address of the page, which can be from a part of that site.
-    public var caller: String
-    /// Whether the site names the ones it takes.
-    public var hasList: Bool?
-    public var ids: [Data]?
-    /// What the site calls the person.
-    public var user: Data?
-    public var name: String?
-    public var display: String?
-    /// Whoever has one of these gets no second one.
-    public var excluded: [Data]?
-    public var id: Data?
-    /// The fingerprint of what the page asked.
-    public var hash: Data?
 
-    public init(kind: Kind, site: String, caller: String) { (self.kind, self.site, self.caller) = (kind, site, caller) }
+    public var label: String { name.isEmpty ? display : name }
 }
 
-/// Nothing in it is a private key.
-public struct PasskeyAnswer: Encodable, Equatable, Sendable {
-    public struct Found: Encodable, Equatable, Sendable {
-        public var id: Data
-        public var user: Data
-        public var name: String
-        public var display: String
-        /// When it was made, in words.
-        public var detail: String
-        public init(id: Data, user: Data, name: String, display: String, detail: String) {
-            (self.id, self.user, self.name, self.display, self.detail) = (id, user, name, display, detail)
-        }
-    }
-    public enum Problem: String, Encodable, Sendable {
-        /// The person said no, or cannot be asked now.
-        case no
-        case excluded, failed
-    }
-    public var problem: Problem?
-    public var found: [Found]?
-    public var id: Data?
-    /// The public half of a new one, as X.509.
-    public var key: Data?
-    public var data: Data?
-    public var signature: Data?
-    public var user: Data?
-    public var name: String?
-    public var display: String?
-
-    public init(problem: Problem? = nil, found: [Found]? = nil) { (self.problem, self.found) = (problem, found) }
+public struct SavedPasskeys: Equatable, Codable, Sendable {
+    /// Whether this build has a part of the Keychain for them. macOS gives it only to one with our signature.
+    public var hasPlace = false
+    /// Also those that are not in the list, because a site finds them only by their number.
+    public var count = 0
+    public var passkeys: [Passkey] = []
+    public init() {}
 }
 
-/// Keeps the passkeys of a profile. It alone sees the private keys, and asks the person who they are.
-public protocol PasskeyKeeper: AnyObject {
-    /// Whether macOS gives this app a place for them.
-    var hasPlace: Bool { get }
-    /// - Parameter isPrivate: From a private window, which leaves no trace.
-    func answer(_ question: PasskeyQuestion, id: UInt64, isPrivate: Bool) async -> PasskeyAnswer
-    /// Nobody waits any more.
-    func ended(_ id: UInt64)
-}
-
-/// An engine whose sites can use them.
+/// An engine that keeps passkeys, each profile its own.
 public protocol PasskeyEngine: AnyObject {
-    var passkeys: (any PasskeyKeeper)? { get set }
+    func savedPasskeys() async throws(PageControlError) -> SavedPasskeys
+    func renamePasskey(_ id: Passkey.ID, to name: String) async throws(PageControlError)
+    func deletePasskey(_ id: Passkey.ID) async throws(PageControlError)
+    /// Before the profile goes: nobody finds them again without it.
+    func deletePasskeys() async throws(PageControlError)
 }

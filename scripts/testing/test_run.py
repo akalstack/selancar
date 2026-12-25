@@ -42,7 +42,7 @@ class Rights(unittest.TestCase):
         found = rights.rights(self.profile(), b"mine", "com.akalstack.selancar", self.usual, self.now)
         self.assertEqual(
             found["keychain-access-groups"],
-            ["MADEUPTEAM.com.akalstack.selancar.sign-in", "MADEUPTEAM.com.akalstack.selancar.passkeys"])
+            ["MADEUPTEAM.com.akalstack.selancar.sign-in", "MADEUPTEAM.com.akalstack.selancar.webauthn"])
         self.assertEqual(found["com.apple.application-identifier"], "MADEUPTEAM.com.akalstack.selancar")
         self.assertTrue(found["com.apple.security.device.camera"])
 

@@ -171,7 +171,6 @@ Selancar
 Selancar (https://selancar.akalstack.com/)
 Selancar API key
 Selancar Chromium 1\n
-Selancar passkey
 Selancar proxy
 Selancar sign-in for AI
 Selancar warns of this site and did not open it. Only the person can go past the warning. Tell them, and do not try another way.
@@ -215,7 +214,6 @@ YouTube
 Zen
 a file
 a group
-a passkey
 a password
 a switch that is off
 a switch that is on

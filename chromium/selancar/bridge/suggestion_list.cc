@@ -13,11 +13,9 @@
 #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/autofill/core/browser/suggestions/suggestion_type.h"
 #include "components/input/native_web_keyboard_event.h"
-#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/page.h"
-#include "selancar/bridge/passkeys.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/rect.h"
@@ -62,10 +60,11 @@ std::u16string NameOf(const Suggestion& suggestion) {
   return name;
 }
 
-// Never of a password: it could say more about it than its name.
+// Never of a password: it could say more about it than its name. A passkey here is one of this Mac, and Chromium says about it
+// that it is from the profile of Chrome.
 std::u16string DetailOf(const Suggestion& suggestion) {
   std::vector<std::u16string> all;
-  if (suggestion.type != SuggestionType::kPasswordEntry) {
+  if (suggestion.type != SuggestionType::kPasswordEntry && suggestion.type != SuggestionType::kWebauthnCredential) {
     for (const auto& line : suggestion.labels) {
       for (const Suggestion::Text& text : line) {
         if (!text.value.empty()) {
@@ -126,13 +125,6 @@ void SuggestionList::Accept(SelancarPageID page, int index) {
   Page* found = Engine::Get().Find(page);
   if (list && found && !found->is_used_by_ai() && index >= 0 &&
       index < static_cast<int>(list->rows_.size())) {
-    // A click on a password or an address says nothing about a passkey.
-    content::RenderFrameHost* frame = found->contents()->GetFocusedFrame();
-    const std::vector<Suggestion>& all = list->controller_->GetSuggestions();
-    const size_t row = static_cast<size_t>(list->rows_[index]);
-    if (frame && row < all.size() && all[row].type == SuggestionType::kWebauthnCredential) {
-      Passkeys::PersonChose(found->contents(), frame, std::string(), device::FidoRequestType::kGetAssertion);
-    }
     list->controller_->AcceptSuggestion(
         list->rows_[index], autofill::AutofillMetrics::SuggestionAcceptedMethod::kMouse,
         /*was_obscured=*/false);

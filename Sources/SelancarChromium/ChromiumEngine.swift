@@ -34,13 +34,12 @@ public final class ChromiumEngine: BrowserEngine {
     public var passwords: (any PasswordEngine)? { self }
     public var forms: (any FormEngine)? { self }
     public var passwordsChanged: () -> Void = {}
-    public weak var passkeys: (any PasskeyKeeper)?
     public var extensionEvent: (ExtensionEvent) -> Void = { _ in }
 
     let bridge: SelancarEngine
     let id: SelancarProfileID
     fileprivate let app: Session
-    let isPrivate: Bool
+    private let isPrivate: Bool
     private var pages: [SelancarPageID: ChromiumPage] = [:]
     /// The one used last is the last.
     private var rows: [Row] = []
@@ -778,16 +777,6 @@ private final class Session {
         }
         client.sheet_closed = { context, id in
             for engine in Session.from(context).engines.values { engine.tellAll(.sheetClosed(id)) }
-        }
-        client.has_passkeys = { Session.from($0).engines[$1]?.passkeys?.hasPlace == true }
-        client.passkey_asked = { context, page, id, json in
-            let session = Session.from(context)
-            guard let bridge = session.bridge else { return }
-            let engine = session.engines.values.first { $0.page(page) != nil }
-            answer(Data(String(cString: json!).utf8), id: id, for: engine, bridge)
-        }
-        client.passkey_ended = { context, id in
-            for engine in Session.from(context).engines.values where !engine.isPrivate { engine.passkeys?.ended(id) }
         }
         client.passwords_changed = { Session.from($0).engines[$1]?.passwordsChanged() }
         client.password_field_focused = { context, page, request, site, field, isCode in

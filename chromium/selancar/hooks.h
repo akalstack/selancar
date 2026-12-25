@@ -46,7 +46,6 @@ class WebContents;
 }  // namespace content
 
 namespace device {
-class FidoDiscoveryBase;
 enum class FidoRequestType : uint8_t;
 }  // namespace device
 
@@ -146,11 +145,9 @@ struct Hooks {
   // Instead of Chromium's dialogs for passkeys and for the choice of a device.
   std::unique_ptr<AuthenticatorRequestDialogViewController> (*create_passkey_sheet)(
       content::WebContents* contents, AuthenticatorRequestDialogModel* model) = nullptr;
-  // The passkeys that the browser keeps itself. Chromium has checked that `caller` may ask for `rp_id`. Can be null.
-  std::unique_ptr<device::FidoDiscoveryBase> (*create_passkeys)(content::RenderFrameHost* frame,
-                                                                const url::Origin& caller, const std::string& rp_id,
-                                                                device::FidoRequestType type) = nullptr;
-  bool (*can_keep_passkeys)(content::BrowserContext* context) = nullptr;
+  // Whether this request may make or use a passkey of this Mac. Chromium has checked that `caller` may ask for `rp_id`.
+  bool (*may_use_passkeys_of_mac)(content::RenderFrameHost* frame, const url::Origin& caller, const std::string& rp_id,
+                                  device::FidoRequestType type) = nullptr;
   base::OnceClosure (*show_device_sheet)(content::RenderFrameHost* owner,
                                          std::unique_ptr<permissions::ChooserController> controller) = nullptr;
 

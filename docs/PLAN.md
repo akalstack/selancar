@@ -315,7 +315,7 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 
 **Signing in and devices**
 - **Passkeys,** decided on 2026-12-23, with Chromium's own parts. What works without a special permission from Apple comes first:
-  - Passkeys kept by Selancar on this Mac, used with Touch ID or the Mac's password. They can be moved to another app, see **Passwords and passkeys that can move**.
+  - Passkeys on this Mac, kept by Chromium as in Chrome, used with Touch ID or the Mac's password. Each profile has its own. See **Passkeys of this Mac, and passwords that can move**.
   - A passkey on a phone, by scanning a code, and security keys.
   - Passkeys in Bitwarden through its extension.
   - Passkeys from Apple Passwords, once Apple has given its permission for browsers.
@@ -1070,15 +1070,14 @@ Decided on 2026-12-23. One setting with three choices, so that two lists or two 
 - **AI never gets any of it.** It cannot read the suggestions, open the extension or press its buttons. **Sign in for AI** starts with Selancar's own passwords. With Apple Passwords or Off, the person signs in through **Your turn**.
 - **Private windows** can fill in when the person asks, and never save.
 
-**Passwords and passkeys that can move**, asked for by the owner on 2026-12-25. Nobody has to install a password app first, and nobody is locked in who does it later.
+**Passkeys of this Mac, and passwords that can move**, asked for by the owner on 2026-12-25. Nobody has to install a password app first, and nobody's passwords are locked in who does it later.
 
-- **Where a new passkey goes** is asked in one small sheet: **Selancar**, **Phone or security key**, or the person's password extension, which asks by itself. Selancar says: "Kept on this Mac. You can move it to another app. If you lose this Mac before that, you need another way to sign in."
-- **How Selancar keeps it:** encrypted, with a key in the part of the Keychain that only Selancar can open. Every use asks for Touch ID or the Mac's password. Chromium's usual passkeys on a Mac are locked into its chip and can never leave it, so they are not used for new ones. The price is said openly in Settings: a passkey that can move is as safe as in a password app, but not as one that is locked into the chip.
-- **One list in Settings,** passwords and passkeys together, by site: when it was made, last used, rename and delete. Deleting says that the site still knows the passkey and that another way to sign in is needed.
-- **Move to Another App**, for all or some:
-  - **Directly**, from macOS 26 on, with the transfer that the Mac itself offers between password apps. Nothing is written to the disk. It works with apps that support it on the Mac.
-  - **A file for Bitwarden** with passwords and passkeys, in its own format and locked with a password that the person chooses.
-  - **A file with passwords only** (CSV), which most password apps read. It can be read by anyone who opens it. Selancar says so before, and offers to delete it afterwards. Passkeys that do not fit into a file are named.
+- **Where a new passkey goes** is asked in one small sheet: **This Mac**, **a phone or a security key**, or the person's password extension, which asks by itself. For this Mac it says: "Kept on this Mac only. It cannot be moved. If you lose this Mac, you need another way to sign in."
+- **How it is kept:** by Chromium's own passkey feature, locked into the chip of the Mac, in a part of the Keychain that only Selancar can open. Google's passkey service stays off. A tab AI works in gets none until the person takes over, a private window makes none, and no extension uses one of another site.
+- **One list in Settings,** passwords and passkeys together, by site, with rename and delete. Deleting says that the site still knows the passkey and that another way to sign in is needed.
+- **Move to Another App**, for all or some passwords. Moving passkeys directly to another app was decided against on 2026-12-25.
+  - **A file for Bitwarden**, in its own format and locked with a password that the person chooses.
+  - **A CSV file**, which most password apps read. It can be read by anyone who opens it. Selancar says so before, and offers to delete it afterwards.
   - What was moved stays in Selancar until the person deletes it, after trying the other app once.
 - **No new way in** (the owner, 2026-12-25: "dont add password import since chrome passwords and other has it built in to save time"). What was there stays: other browsers on this Mac, and a CSV file.
 - **Every export asks for Touch ID or the Mac's password,** also right after another one. AI, macros, routines, skills, extensions and other apps cannot start it, see it or answer its question. Nothing of it is in Replay, logs or crash reports.
@@ -2151,15 +2150,14 @@ After Stage 4AH and before 4AI. See **Gallery** and **Apps in the Gallery**.
 
 **Pass when:** with made-up services an app can be connected, signed in again and signed out; everything the Gallery could do before still works; a second tab for it never opens, and one kept from before opens the new place; the search in Settings finds apps, skills and themes too; a service that refuses, is slow or is closed halfway says so in plain words and leaves nothing behind; no row says **Connect** where Selancar is not let in; nothing is connected and nothing is sent when the page opens; two profiles never share a sign-in; every address is in the service's own documentation; and it works in a narrow window, in both languages, light and dark, by keyboard and VoiceOver.
 
-### Stage 4AI: Passwords and passkeys that can move
-Needs the Chromium version and the profile from Apple. After Stage 4AJ and before 4AD. See **Passwords and passkeys that can move**.
+### Stage 4AI: Passkeys of this Mac, and passwords that can move
+Needs the Chromium version and the profile from Apple. See **Passkeys of this Mac, and passwords that can move**.
 
 - A security review of the design first, then building it, then a second review of the result
-- Passkeys that Selancar keeps, the sheet for a new one, and the one list in Settings
+- Chromium's passkeys of this Mac, the sheet for a new one, and the one list in Settings
 - The files for Bitwarden and for others. No new way in, see above
-- The transfer of the Mac, which needs a small extension inside the app and Apple's right for password apps. When Apple or macOS does not allow it, the rest does not wait for it
 
-**Pass when:** a passkey made on a test page works after a restart, and after an update of the app; a file for Bitwarden was opened by Bitwarden's own importer with made-up entries, and its passkey signs in; without Touch ID nothing leaves; a second program of the same person cannot read or use a passkey; a wrong password, a broken file and a full disk lose nothing and leave no readable rest; private windows keep nothing; and no key or password is found in logs, Replay, crash reports or leftover files.
+**Pass when:** a passkey made on a test page works after a restart, is in the list and can be deleted; a tab AI works in, a private window that wants a new one and an extension that names another site get none of this Mac; a file for Bitwarden was opened by Bitwarden's own importer with made-up entries; without Touch ID nothing leaves; a second program of the same person cannot read or use a passkey; a full disk loses nothing and leaves no readable rest; and no key or password is found in logs, Replay, crash reports or leftover files.
 
 ### Stage 4AD: Extensions in the window
 Needs the Chromium version and follows Stage 4AE. See **Extensions in the window**.

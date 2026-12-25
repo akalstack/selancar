@@ -2,18 +2,7 @@ import CommonCrypto
 import CryptoKit
 import Foundation
 
-/// A passkey on its way into a file.
-public struct MovedPasskey: Equatable, Sendable {
-    public var key: PasskeyKey
-    public var name: String
-    public var display: String
-    public var made: Date
-    public init(key: PasskeyKey, name: String, display: String = "", made: Date) {
-        (self.key, self.name, self.display, self.made) = (key, name, display, made)
-    }
-}
-
-/// The JSON file that Bitwarden brings in, with passwords and passkeys. Written after what it exports itself and what its help
+/// The JSON file that Bitwarden brings in, with passwords. Written after what it exports itself and what its help
 /// pages say, without its code.
 public enum BitwardenFile {
     public enum Problem: Error, Equatable {
@@ -61,45 +50,20 @@ public enum BitwardenFile {
         var username: String?
         var password: String?
         var totp: String?
-        var fido2Credentials: [Credential]?
     }
     private struct Address: Encodable {
         var match: Int?
         var uri: String?
     }
-    /// All of it is text, also numbers and yes or no.
-    private struct Credential: Encodable {
-        var credentialId: String?
-        var keyType: String?
-        var keyAlgorithm: String?
-        var keyCurve: String?
-        var keyValue: String?
-        var rpId: String?
-        var userHandle: String?
-        var userName: String?
-        var counter: String?
-        var rpName: String?
-        var userDisplayName: String?
-        var discoverable: String?
-        var creationDate: String?
-    }
-
-    /// Sixteen bytes are written like the number of a thing, all others as text with a mark.
-    private static func text(id: Data) -> String {
-        guard id.count == 16 else { return "b64." + id.webBase64 }
-        let bytes = Array(id)
-        return NSUUID(uuidBytes: bytes).uuidString.lowercased()
-    }
-
-    /// Always locked. There is no way here to write passkeys that everybody could read.
+    /// Always locked. There is no way here to write one that everybody could read.
     /// Slow for many. Never call it on the main thread.
     public static func write(
-        _ logins: [FoundLogin], _ passkeys: [MovedPasskey], password: String
+        _ logins: [FoundLogin], password: String
     ) throws -> Data {
         guard password.count >= shortestPassword else { throw Problem.weakPassword }
         let encoder = JSONEncoder()
         encoder.outputFormatting = .withoutEscapingSlashes
-        var plain = try encoder.encode(Vault(items: items(logins, passkeys)))
+        var plain = try encoder.encode(Vault(items: items(logins)))
         defer { plain.resetBytes(in: plain.startIndex..<plain.endIndex) }
         // Its text is the salt, not what it stands for.
         let salt = Data(try random(16)).base64EncodedString()
@@ -111,28 +75,13 @@ public enum BitwardenFile {
         return try encoder.encode(locked)
     }
 
-    private static func items(_ logins: [FoundLogin], _ passkeys: [MovedPasskey]) -> [Item] {
-        func item(_ name: String, _ note: String, _ login: Login) -> Item {
-            Item(id: UUID().uuidString.lowercased(), type: 1, name: name, notes: note.isEmpty ? nil : note, login: login)
+    private static func items(_ logins: [FoundLogin]) -> [Item] {
+        logins.map { login in
+            Item(
+                id: UUID().uuidString.lowercased(), type: 1, name: URL(string: login.url)?.host() ?? login.url,
+                notes: login.note.isEmpty ? nil : login.note,
+                login: Login(uris: [Address(uri: login.url)], username: login.username, password: login.password))
         }
-        let logins = logins.map { login in
-            item(
-                URL(string: login.url)?.host() ?? login.url, login.note,
-                Login(uris: [Address(uri: login.url)], username: login.username, password: login.password))
-        }
-        let passkeys = passkeys.compactMap { passkey -> Item? in
-            guard let key = try? passkey.key.pkcs8() else { return nil }
-            let credential = Credential(
-                credentialId: text(id: passkey.key.id), keyType: "public-key", keyAlgorithm: "ECDSA", keyCurve: "P-256",
-                keyValue: key.webBase64, rpId: passkey.key.site, userHandle: passkey.key.user.webBase64, userName: passkey.name,
-                counter: "0", rpName: passkey.key.site, userDisplayName: passkey.display,
-                discoverable: "true", creationDate: passkey.made.formatted(.iso8601))
-            return item(
-                passkey.key.site, "",
-                Login(uris: [Address(uri: "https://" + passkey.key.site)], username: passkey.name, fido2Credentials: [credential])
-            )
-        }
-        return logins + passkeys
     }
 
     private static func random(_ count: Int) throws -> [UInt8] {

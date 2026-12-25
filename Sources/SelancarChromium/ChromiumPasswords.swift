@@ -22,17 +22,25 @@ extension ChromiumPage: PasswordPage {
     }
 }
 
-extension ChromiumEngine: PasskeyEngine {}
+extension ChromiumEngine: PasskeyEngine {
+    public func savedPasskeys() async throws(PageControlError) -> SavedPasskeys {
+        await ready()
+        return try read(try await answer { bridge.passkeys_list(id, $0, $1) })
+    }
 
-/// Asks who keeps the passkeys of this engine. Without a keeper, or a question nobody understands, it is a no.
-func answer(_ json: Data, id: UInt64, for engine: ChromiumEngine?, _ bridge: SelancarEngine) {
-    guard let engine, let keeper = engine.passkeys, let question = try? JSONDecoder().decode(PasskeyQuestion.self, from: json)
-    else { return bridge.passkey_answer(id, "") }
-    let isPrivate = engine.isPrivate
-    Task {
-        let answer = await keeper.answer(question, id: id, isPrivate: isPrivate)
-        let json = (try? JSONEncoder().encode(answer)).map { String(decoding: $0, as: UTF8.self) } ?? ""
-        bridge.passkey_answer(id, json)
+    public func renamePasskey(_ passkey: Passkey.ID, to name: String) async throws(PageControlError) {
+        await ready()
+        _ = try await answer { bridge.passkey_rename(id, passkey, name, $0, $1) }
+    }
+
+    public func deletePasskey(_ passkey: Passkey.ID) async throws(PageControlError) {
+        await ready()
+        _ = try await answer { bridge.passkey_delete(id, passkey, $0, $1) }
+    }
+
+    public func deletePasskeys() async throws(PageControlError) {
+        await ready()
+        _ = try await answer { bridge.passkeys_delete_all(id, $0, $1) }
     }
 }
 

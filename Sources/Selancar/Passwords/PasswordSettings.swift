@@ -237,7 +237,7 @@ private struct SavedSection: View {
                             edited = Edited(login: login)
                         }
                     case .passkey(let passkey):
-                        PasskeyRow(vault: passwords.passkeys, passkey: passkey, isOpen: isOpen) { open = isOpen ? nil : entry.id }
+                        PasskeyRow(passwords: passwords, passkey: passkey, isOpen: isOpen) { open = isOpen ? nil : entry.id }
                     }
                 }
                 if found.count > Self.most {
@@ -263,7 +263,7 @@ private struct SavedSection: View {
     }
 
     private var found: [SavedEntry] {
-        SavedEntry.list(passwords.logins.saved, passwords.passkeys.passkeys).filter {
+        SavedEntry.list(passwords.logins.saved, passwords.passkeys).filter {
             search.isEmpty || $0.words.contains { $0.localizedCaseInsensitiveContains(search) }
         }
     }
@@ -277,7 +277,7 @@ enum SavedEntry: Identifiable, Equatable {
     var id: String {
         switch self {
         case .login(let login): "password " + login.id
-        case .passkey(let passkey): "passkey " + passkey.id.base64EncodedString()
+        case .passkey(let passkey): "passkey " + passkey.id
         }
     }
     var site: String {
@@ -290,12 +290,12 @@ enum SavedEntry: Identifiable, Equatable {
     var words: [String] {
         switch self {
         case .login(let login): [login.site, login.username]
-        case .passkey(let passkey): [passkey.site, passkey.label, passkey.name, say("Passkey")]
+        case .passkey(let passkey): [passkey.site, passkey.name, passkey.display, say("Passkey")]
         }
     }
 
     static func list(_ logins: [SavedLogin], _ passkeys: [Passkey]) -> [SavedEntry] {
-        // In the order they came in where the site is the same: names of passwords, then the newest passkey.
+        // In the order they came in where the site is the same: names of passwords, then passkeys as the engine sorts them.
         let all = logins.map(SavedEntry.login) + passkeys.map(SavedEntry.passkey)
         return all.enumerated().map { (place: $0.offset, site: $0.element.site, entry: $0.element) }.sorted {
             let order = $0.site.localizedStandardCompare($1.site)
@@ -319,12 +319,12 @@ private struct MovingSection: View {
                         if passwords.isUnlocked { moving = PasswordMoving(passwords) }
                     }
                 }
-                .accessibilityLabel(say("Move passwords and passkeys to another app"))
+                .accessibilityLabel(say("Move passwords to another app"))
             }
         } footer: {
             Text(
                 say(
-                    "Passkeys that Selancar makes are kept on this Mac only. A file is the way to have them on another device too, or after you lose this Mac. Because they can move, they are as well protected as in a password app, but not as well as a passkey that is locked into the chip of a Mac."
+                    "Puts your passwords into a file for another app. Passkeys do not go along: they are kept on this Mac only and cannot be moved. If you lose this Mac, you need another way to sign in to those sites."
                 )
             )
             .modifier(SettingsFooter())

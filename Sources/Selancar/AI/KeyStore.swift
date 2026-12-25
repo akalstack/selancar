@@ -38,12 +38,8 @@ nonisolated final class KeychainKeys: KeyStorage {
 
     /// The group with this ending that this copy of Selancar may use, as its signature says. Nil in a build without our
     /// certificate and Apple's profile.
-    static func group(_ ending: String) -> String? { OwnSignature.isWhole ? promisedGroup(ending) : nil }
-
-    /// The same, without a look at the whole app, which takes too long while somebody waits. Before anything is opened there,
-    /// `OwnSignature.isWhole` has to be true.
-    static func promisedGroup(_ ending: String) -> String? {
-        guard let me = SecTaskCreateFromSelf(nil),
+    static func group(_ ending: String) -> String? {
+        guard OwnSignature.isWhole, let me = SecTaskCreateFromSelf(nil),
             let mine = SecTaskCopyValueForEntitlement(me, "keychain-access-groups" as CFString, nil) as? [String]
         else { return nil }
         return mine.first { $0.hasSuffix(".com.akalstack.selancar.\(ending)") }

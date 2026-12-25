@@ -59,8 +59,7 @@ final class Space {
         self.passwords =
             passwords
             ?? Passwords(
-                engine: engine.passwords, file: folder?.appending(path: "passwords.json"), forAI: .of(profile, folder: folder),
-                passkeys: .of(profile, folder: folder))
+                engine: engine.passwords, file: folder?.appending(path: "passwords.json"), forAI: .of(profile, folder: folder))
         self.extensions = extensions ?? Extensions(engine: engine.extensions, file: folder?.appending(path: "extensions.json"))
         self.playback = (engine as? EnginePair).map {
             Playback(engines: $0, file: folder?.appending(path: "playback.json"), choices: playback)

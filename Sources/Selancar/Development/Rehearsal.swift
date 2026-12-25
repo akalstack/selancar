@@ -1,6 +1,5 @@
 import AppKit
 import SelancarAI
-import LocalAuthentication
 import SelancarCore
 import SelancarEngine
 import SwiftUI
@@ -12,15 +11,36 @@ enum Rehearsal {
     /// Where the pretend pointer is while it holds something.
     private static var held = CGPoint.zero
 
-    /// Whether macOS keeps the key of a made-up passkey back from Selancar itself while nobody is asked.
-    private static func asksForPasskey(in group: String) -> String {
-        let place = KeychainPasskeys(group: group, name: "check"), key = PasskeyKey(site: "tides.example", user: Data([1]))
-        defer { _ = place.removeAll() }
-        let passkey = Passkey(id: key.id, site: key.site, user: key.user, name: "made-up", made: .now)
-        guard place.add(passkey, key), place.all()?.map(\.id) == [key.id] else { return "not kept" }
-        let nobody = LAContext()
-        nobody.interactionNotAllowed = true
-        return place.key(of: key.id, PersonsYes(context: nobody)) == nil ? "asks" : "open"
+    private static func passkey(_ what: String, _ shell: ShellModel) async {
+        guard let engine = shell.space.engine.passwords as? any PasskeyEngine else { return print("passkeys none") }
+        switch what {
+        case "agree":
+            // This Mac or its passkey where there is a choice, and otherwise the main button, like a person who agrees.
+            for _ in 0..<40 {
+                await pause(0.2)
+                guard let page = shell.store.activePage, let sheet = page.sheet, sheet.shown.isBusy != true else { continue }
+                let shown = sheet.shown
+                if let row = shown.rows.firstIndex(where: { $0.kind == .mac || $0.kind == .passkey }) {
+                    print("passkey row \(shown.rows[row].title)")
+                    shell.answer(sheet, of: page, .row(row))
+                } else if shown.canAccept == true {
+                    print("passkey card \(shown.staysHere == true ? "says it stays here" : shown.title)")
+                    shell.answer(sheet, of: page, .accept(Secret("")))
+                }
+            }
+        case "offers":
+            let rows = shell.store.activePage?.sheet?.shown.rows.map(\.kind.rawValue) ?? []
+            print("passkey offers \(rows.contains("mac") || rows.contains("passkey") ? "this Mac" : "no Mac")")
+        case "ai":
+            // As if a task had begun to work in this page.
+            guard let page = shell.store.activePage, let control = page.engine as? any PageControl else { return }
+            control.isControlled = true
+            page.engine.reload()
+        case "delete": print("passkeys deleted", (try? await engine.deletePasskeys()) != nil)
+        default:
+            let found = try? await engine.savedPasskeys()
+            print("passkeys \(found?.count ?? -1) \(found?.passkeys.map { "\($0.site) \($0.name)" } ?? [])")
+        }
     }
 
     static func startIfRequested(center: WindowCenter, shell: ShellModel, window: BrowserWindow) {
@@ -134,8 +154,13 @@ enum Rehearsal {
             let keys = KeychainKeys(service: "com.akalstack.selancar.check", label: "Selancar check", group: group)
             if words[0] == "write" { print("guarded write", keys.write(id: "made-up", key: "Harbour")) }
             if words[0] == "remove" { keys.remove(id: "made-up") }
-            if words[0] == "ask" { return print("guarded", asksForPasskey(in: group)) }
             print("guarded", keys.read(id: "made-up") ?? "nothing")
+        case "privately":
+            if let url = URL(string: value) {
+                shell.windows?.openPrivate(from: shell.space).shell.store.open(url, from: .keyboard)
+            }
+        // The passkeys of this Mac on a made-up page: who may, and that they last.
+        case "passkey": await passkey(value, shell)
         case "type":
             for character in value {
                 MotionBench.key(String(character), code: 200, modifiers: [], in: window)

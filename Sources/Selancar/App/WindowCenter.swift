@@ -663,9 +663,7 @@ final class WindowCenter {
     /// Before the question, so it can name the passkeys.
     func readWhatGoes(with id: Profile.ID) async {
         guard let profile = profiles[id] else { return }
-        let vault = spaces[id]?.passwords.passkeys ?? .of(profile, folder: AppFolders.profile(id))
-        let isKnown = await vault.read()
-        passkeyCounts.updateValue(isKnown || !vault.hasPlace ? vault.passkeys.count : nil, forKey: id)
+        passkeyCounts.updateValue(await space(of: profile).passwords.countPasskeys(), forKey: id)
     }
 
     /// With everything in it: history, bookmarks, data of sites, open tabs, chats, connectors and routines. Downloaded
@@ -681,7 +679,7 @@ final class WindowCenter {
         }
         let space = space(of: profile)
         // While the profile is still there: nobody would find a key again that stays behind without it.
-        guard await space.passwords.passkeys.deleteAll() else {
+        guard await space.passwords.deletePasskeys() else {
             front?.notify(Notice(text: say("The profile could not be deleted. Try again")))
             return
         }
