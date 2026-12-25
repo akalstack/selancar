@@ -130,7 +130,7 @@ extension AppTests {
 
         @Test(arguments: ["Space Grotesk", "Quicksand", "Pixelify Sans"])
         func `the open fonts are in the app with their license`(name: String) throws {
-            let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            let folder = sourceFile().deletingLastPathComponent().deletingLastPathComponent()
                 .deletingLastPathComponent().appending(path: "Resources/Fonts")
             let file = name.replacing(" ", with: "")
             let found = CTFontManagerCreateFontDescriptorsFromURL(folder.appending(path: "\(file).ttf") as CFURL)

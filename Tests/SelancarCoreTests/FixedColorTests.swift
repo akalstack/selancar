@@ -19,7 +19,7 @@ import Testing
         "Replay/BrowserHands+Replay.swift": "what covers a password in a saved picture is the same in every theme",
         "Reader/Readability.swift": "a library, and the number is the last sign of Unicode",
     ]
-    private static let app = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    private static let app = sourceFile().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appending(path: "Sources/Selancar")
 
     private func lines(_ body: (_ file: String, _ number: Int, _ line: String) -> Void) throws {

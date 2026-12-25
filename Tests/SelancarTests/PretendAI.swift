@@ -1,4 +1,5 @@
 import Foundation
+import SelancarCore
 
 /// The two local servers of Tools/demo: a pretend AI and the pages it works on. They end with the test run.
 final class PretendAI {
@@ -28,7 +29,7 @@ final class PretendAI {
 
     /// One of its own is for a test that leaves questions behind. They would use up what the next test prepared.
     init() {
-        let folder = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Tools/demo").standardized
+        let folder = sourceFile().deletingLastPathComponent().appending(path: "../../Tools/demo").standardized
         api = Self.start(folder.appending(path: "pretend_ai.py"))
         pages = URL(string: Self.start(folder.appending(path: "server.py")))!
     }

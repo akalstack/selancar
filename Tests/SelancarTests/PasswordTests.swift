@@ -254,7 +254,7 @@ extension AppTests {
             init() throws {
                 let logins = [["name": "ann", "password": "made-up", "sites": ["tides.example"]] as [String: Any]]
                 try JSONSerialization.data(withJSONObject: ["logins": logins]).write(to: file)
-                let program = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+                let program = sourceFile().deletingLastPathComponent().deletingLastPathComponent()
                     .deletingLastPathComponent().appending(path: "Tools/demo/apple_helper.py")
                 all = ApplePasswords(
                     helper: AppleHelper(program: URL(filePath: "/usr/bin/python3"), arguments: ["-B", program.path, file.path]))

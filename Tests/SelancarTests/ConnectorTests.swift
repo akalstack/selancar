@@ -21,7 +21,7 @@ extension AppTests {
 
         private func add() async throws -> Connector {
             let connectors = try #require(shell.center?.connectors)
-            let script = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Tools/demo/connector.py")
+            let script = sourceFile().deletingLastPathComponent().appending(path: "../../Tools/demo/connector.py")
             let command = "python3 '\(script.standardized.path)' --log '\(log.path)'"
             let new = try #require(try await connectors.understand(command).first)
             let id = try await connectors.add(new)

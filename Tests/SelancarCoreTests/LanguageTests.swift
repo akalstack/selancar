@@ -58,7 +58,7 @@ struct LanguageTests {
 
 /// The files that come with the app, and one more.
 @Suite(.serialized) struct LanguageFileTests {
-    private let files = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Languages")
+    private let files = sourceFile().deletingLastPathComponent().appending(path: "../../Languages")
         .standardizedFileURL
 
     @Test func `a third language needs only its file`() throws {

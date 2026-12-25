@@ -14,7 +14,7 @@ struct PlaybackTests {
 
     /// The file everybody gets.
     @Test func `the list in the repository is in order`() throws {
-        let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let root = sourceFile().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let list = try PlaybackList(Data(contentsOf: root.appending(path: "lists/protected-playback.json")))
         #expect(list.number > 0 && list.hosts.contains("open.spotify.com"))
         #expect(list.offer(for: try address("https://www.netflix.com/title/1"))?.place == "www.netflix.com")

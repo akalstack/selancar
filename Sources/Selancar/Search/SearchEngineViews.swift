@@ -29,7 +29,7 @@ struct EngineIcon: View {
         let folder =
             Bundle.main.resourceURL.map { $0.appending(path: "Search") }.flatMap {
                 FileManager.default.fileExists(atPath: $0.path) ? $0 : nil
-            } ?? URL(filePath: #filePath).appending(path: "../../../../Resources/Search").standardized
+            } ?? sourceFile().appending(path: "../../../../Resources/Search").standardized
         let image = ["svg", "png"].lazy.compactMap { NSImage(contentsOf: folder.appending(path: "\(engine.id).\($0)")) }.first
         images[engine.id] = image
         return image

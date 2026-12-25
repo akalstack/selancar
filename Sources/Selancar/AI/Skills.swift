@@ -68,7 +68,7 @@ final class Skills {
     private static var brought: URL {
         Bundle.main.url(forResource: "gallery", withExtension: "json")
             // In tests there is no app around the code.
-            ?? URL(filePath: #filePath).appending(path: "../../../../gallery/gallery.json").standardized
+            ?? sourceFile().appending(path: "../../../../gallery/gallery.json").standardized
     }
 
     /// For tests: a list on this Mac, signed with a key that lives as long as the test.

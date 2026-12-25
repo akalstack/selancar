@@ -135,7 +135,7 @@ extension AppTests {
                 // Sideways, as a table.
                 "ChartBox.swift",
             ]
-            let sources = URL(filePath: #filePath).deletingLastPathComponent().appending(path: "../../Sources/Selancar")
+            let sources = sourceFile().deletingLastPathComponent().appending(path: "../../Sources/Selancar")
                 .standardized
             let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
             for case let file as URL in files where file.pathExtension == "swift" && !own.contains(file.lastPathComponent) {
