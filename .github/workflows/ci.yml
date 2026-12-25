@@ -3,8 +3,10 @@ name: CI
 # GitHub's standard runners are free for public repositories, Macs too, five at a time. How this fits together is in
 # docs/testing.md.
 #
-# The limit of a job also runs while it waits for a Mac, and those with Xcode 27 are rare: 26 minutes on 2026-12-26. So it is
-# long for these jobs. A test that hangs is ended by the runner of the tests after three minutes.
+# Macs with Xcode 27 are rare: about one every half hour on 2026-12-26, while the others came within seconds. Six jobs for
+# them, the last three after the first, took over two hours, and worked for 11 minutes each at most. So everything that needs
+# Xcode 27 is one job on one Mac, and what does not is on others. Its limit is long, because it also runs while it waits.
+# A test that hangs is ended by the runner of the tests after three minutes.
 on:
   push:
     branches: [main]
@@ -68,127 +70,84 @@ jobs:
           rustup toolchain install stable --profile minimal --component rustfmt
           cd core && cargo fmt --check
 
-  rules:
-    name: Rules and Swift style
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.rules != 'false' }}
-    runs-on: xcode-27
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-mac
-        with: { swift: rules }
-      - run: make lint
-      - if: always()
-        run: make test ONLY=rules
-      - if: github.ref == 'refs/heads/main'
-        run: tar --zstd -cf swift-cache.tzst -C "$RUNNER_TEMP/swift" .
-      # Only main writes caches. One of a pull request could be read by that pull request alone, and pushes out the others.
-      - if: github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v5
-        with:
-          path: swift-cache.tzst
-          key: swift-rules-${{ github.sha }}
-      - if: failure()
-        uses: actions/upload-artifact@v7
-        with: { name: logs-rules, path: .build/test/*.log, include-hidden-files: true, retention-days: 7 }
-
+  # Rust needs no Xcode 27.
   core:
     name: AI core
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.core != 'false' }}
-    runs-on: xcode-27
-    timeout-minutes: 240
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      # Only useful when the same folder builds again, and most of what would have to be kept.
+      CARGO_INCREMENTAL: 0
+      # All three cores. The person who works beside it is on another Mac.
+      CARGO_BUILD_JOBS: 3
     steps:
       - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-mac
-        with: { rust: true }
+      - uses: actions/cache/restore@v5
+        id: kept
+        with:
+          path: |
+            ~/.cargo/registry
+            core/target
+          key: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}
+          restore-keys: rust-
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
       - run: make test ONLY=core
-      - if: github.ref == 'refs/heads/main'
+      # Everything but the core itself, so once for each set of packages is enough. Only main writes caches: one of a pull
+      # request could be read by that pull request alone, and pushes out the others.
+      - if: github.ref == 'refs/heads/main' && steps.kept.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
           path: |
             ~/.cargo/registry
             core/target
-          key: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}-${{ github.sha }}
+          key: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}
       - if: failure()
         uses: actions/upload-artifact@v7
         with: { name: logs-core, path: .build/test/*.log, include-hidden-files: true, retention-days: 7 }
 
-  # Built once, for all Macs that test windows.
+  # From what fails soonest to what takes longest.
   app:
-    name: Build the app and its tests
+    name: Swift style, rules and windows
     needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' }}
+    if: ${{ !cancelled() && (needs.changes.outputs.rules != 'false' || needs.changes.outputs.app != 'false') }}
     runs-on: xcode-27
-    timeout-minutes: 240
+    timeout-minutes: 300
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_BUILD_JOBS: 3
+      NEEDS_APP: ${{ needs.changes.outputs.app != 'false' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-mac
-        with: { swift: app }
-      - run: rustup toolchain install stable --profile minimal
-      - run: scripts/core.sh
-      - run: scripts/gently.sh scripts/swift.sh --product SelancarTests
-      # How long each file took on main, so that the Macs get equal parts.
-      - uses: actions/cache/restore@v5
-        with:
-          path: .build/test/times.json
-          key: times-${{ github.sha }}
-          restore-keys: times-
-      - run: |
-          mkdir -p .build/test && [ -f .build/test/times.json ] || echo '{}' > .build/test/times.json
-          tar --zstd -cf tests.tzst .build/test/times.json .build/out/Products/Debug/SelancarTests.xctest .build/out/Products/Debug/Sparkle.framework
-          ls -lh tests.tzst
-      - uses: actions/upload-artifact@v7
-        with: { name: tests, path: tests.tzst, compression-level: 0, retention-days: 1 }
-      - if: github.ref == 'refs/heads/main'
+      - run: make lint
+      - if: ${{ !cancelled() }}
+        run: make test ONLY=rules
+      - if: ${{ !cancelled() && env.NEEDS_APP == 'true' }}
+        run: scripts/core.sh
+      - if: ${{ !cancelled() && env.NEEDS_APP == 'true' }}
+        run: make test ONLY=window,movement,ai
+      # Also after a failure: the next run then has less to compile.
+      - if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         run: tar --zstd -cf swift-cache.tzst -C "$RUNNER_TEMP/swift" .
-      - if: github.ref == 'refs/heads/main'
+      - if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@v5
         with:
           path: swift-cache.tzst
-          key: swift-app-${{ github.sha }}
-      - if: github.ref == 'refs/heads/main'
+          key: swift-${{ github.sha }}-${{ github.run_attempt }}
+      - if: ${{ !cancelled() && github.ref == 'refs/heads/main' && env.NEEDS_APP == 'true' }}
         uses: actions/cache/save@v5
         with:
           path: |
             core/SelancarAI/SelancarAIFFI.xcframework
             core/SelancarAI/Sources/SelancarAI/SelancarAI.swift
           key: made-core-${{ hashFiles('core/Cargo.toml', 'core/Cargo.lock', 'core/uniffi.toml', 'core/scripts/build-apple.sh', 'core/src/**') }}
-
-  windows:
-    name: Window tests ${{ matrix.part }}
-    needs: app
-    if: ${{ !cancelled() && needs.app.result == 'success' }}
-    runs-on: xcode-27
-    timeout-minutes: 240
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1/3, 2/3, 3/3]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/setup-mac
-      - uses: actions/download-artifact@v7
-        with: { name: tests }
-      - run: tar -xf tests.tzst
-      - run: python3 -B scripts/testing/run.py --only window,movement,ai --built --shard ${{ matrix.part }}
-      - if: always()
-        id: name
-        run: echo "part=$(echo "${{ matrix.part }}" | cut -c1)" >> "$GITHUB_OUTPUT"
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: times-${{ steps.name.outputs.part }}
-          path: .build/test/times-now.json
-          include-hidden-files: true
-          retention-days: 1
       # What failed, with its log and a picture of the window.
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: logs-windows-${{ steps.name.outputs.part }}
+          name: logs-app
           path: |
             .build/test/*.log
             .build/test/pictures
@@ -199,7 +158,7 @@ jobs:
   check:
     name: Check
     if: always()
-    needs: [changes, words, rules, core, app, windows]
+    needs: [changes, words, core, app]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -209,16 +168,5 @@ jobs:
           echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
           echo "$RESULTS" | jq -e '.changes.outputs as $needed | all(to_entries[];
             .value.result == "success"
-            or (.value.result == "skipped" and $needed[if .key == "windows" then "app" else .key end] == "false"))' > /dev/null
-      - if: github.ref == 'refs/heads/main' && needs.windows.result == 'success'
-        uses: actions/download-artifact@v7
-        with: { pattern: times-*, path: times }
-      - if: github.ref == 'refs/heads/main' && needs.windows.result == 'success'
-        run: |
-          mkdir -p .build/test
-          jq -s 'add' times/*/times-now.json > .build/test/times.json
-      - if: github.ref == 'refs/heads/main' && needs.windows.result == 'success'
-        uses: actions/cache/save@v5
-        with:
-          path: .build/test/times.json
-          key: times-${{ github.sha }}
+            or (.value.result == "skipped" and .key == "core" and $needed.core == "false")
+            or (.value.result == "skipped" and .key == "app" and $needed.app == "false" and $needed.rules == "false"))' > /dev/null

@@ -16,8 +16,11 @@ set -eu
 cd "$(dirname "$0")/.."
 
 archs=arm64
-core=
-if [ "${1:-}" = "--universal" ]; then archs="arm64 x86_64"; core=--universal; fi
+core=--silicon
+case "${1:-}" in
+--universal) archs="arm64 x86_64"; core=--universal ;;
+--debug) core= ;;
+esac
 scripts/core.sh $core
 app=build/Selancar.app
 if [ "${1:-}" = "--debug" ]; then

@@ -59,3 +59,11 @@ codegen-units = 4
 strip = "debuginfo"
 # A panic must stay inside the core and never take the browser down.
 panic = "unwind"
+
+# For every day: nearly as quick as the finished one, and built in a fraction of the time, because it is not optimized once
+# more as a whole. scripts/core.sh takes it for everything but `make build` and a release.
+[profile.quick]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true

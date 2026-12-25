@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds the AI core (core/) for Swift when it changed since the last time. Every make command runs this first.
-#   scripts/core.sh              for Apple silicon
+#   scripts/core.sh              for Apple silicon and for every day: optimized, only not once more as a whole at the end
+#   scripts/core.sh --silicon    for Apple silicon as it is published. "make build" and a release take it
 #   scripts/core.sh --universal  for Intel too. Only "make build UNIVERSAL=1" needs that
 #   scripts/core.sh --fast       not optimized, for work on the core itself
 #   scripts/core.sh --resolve    only when there is no build at all: enough for tests that do not use the core
@@ -47,10 +48,11 @@ case "${1:-}" in
 --version) exec rustc --version ;;
 esac
 
-# SELANCAR_CORE=fast or universal does the same for every make command.
-flavor="${SELANCAR_CORE:-silicon}"
+# SELANCAR_CORE=fast, silicon or universal does the same for every make command.
+flavor="${SELANCAR_CORE:-quick}"
 case "${1:-}" in
 --fast) flavor=fast ;;
+--silicon) flavor=silicon ;;
 --universal) flavor=universal ;;
 esac
 made=core/SelancarAI/SelancarAIFFI.xcframework
@@ -71,6 +73,8 @@ source="$( (echo "own folder"; cat core/Cargo.toml core/Cargo.lock core/uniffi.t
 if [ -f "$swift" ] && [ -f "$stamp" ]; then
   case "$(cat "$stamp")" in
     "$source universal" | "$source $flavor") finish ;;
+    # One that could be published is good enough for everything else.
+    "$source silicon") [ "$flavor" = universal ] || finish ;;
   esac
 fi
 

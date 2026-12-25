@@ -1,12 +1,5 @@
-name: Set up a Mac
+name: Set up the Mac with Xcode 27
 description: The Xcode this project is built with, and what main compiled before.
-inputs:
-  rust:
-    description: "true with what the AI core compiled, false without"
-    default: "false"
-  swift:
-    description: "Which cache of compiled Swift files: rules or app. None when empty"
-    default: ""
 runs:
   using: composite
   steps:
@@ -15,34 +8,33 @@ runs:
         sudo xcode-select -s /Applications/Xcode_27.3.app
         swift --version
         # Not optimized: the core has the same code then, and much less to compile.
-        printf '%s\n' "SELANCAR_CACHE=$RUNNER_TEMP/swift" SELANCAR_CACHE_SIZE=2G SELANCAR_CORE=fast >> "$GITHUB_ENV"
+        printf '%s\n' "SELANCAR_CACHE=$RUNNER_TEMP/swift" SELANCAR_CACHE_SIZE=3G SELANCAR_CORE=fast >> "$GITHUB_ENV"
     # The core that is linked into the app, by the hash of its sources. With it a Mac needs no Rust at all.
     # The rules do not use it, only the package cannot be read without one, so an older one is fine for them.
     - uses: actions/cache/restore@v5
-      if: inputs.swift != ''
+      id: core
       with:
         path: |
           core/SelancarAI/SelancarAIFFI.xcframework
           core/SelancarAI/Sources/SelancarAI/SelancarAI.swift
         key: made-core-${{ hashFiles('core/Cargo.toml', 'core/Cargo.lock', 'core/uniffi.toml', 'core/scripts/build-apple.sh', 'core/src/**') }}
         restore-keys: made-core-
+    # Otherwise all its packages, as the tests of the core built them.
     - uses: actions/cache/restore@v5
-      if: inputs.rust == 'true'
+      if: steps.core.outputs.cache-hit != 'true'
       with:
         path: |
           ~/.cargo/registry
           core/target
-        key: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}-${{ github.sha }}
-        restore-keys: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}-
+        key: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}
+        restore-keys: rust-
     - uses: actions/cache/restore@v5
-      if: inputs.swift != ''
       with:
         path: swift-cache.tzst
-        key: swift-${{ inputs.swift }}-${{ github.sha }}
-        restore-keys: swift-${{ inputs.swift }}-
+        key: swift-${{ github.sha }}-${{ github.run_attempt }}
+        restore-keys: swift-
     # Its files are mostly holes: 75 GB to look at, 2 GB on the disk. tar of macOS keeps them as holes, the action does not.
     - shell: bash
-      if: inputs.swift != ''
       run: |
         mkdir -p "$RUNNER_TEMP/swift"
         if [ -f swift-cache.tzst ]; then tar -xf swift-cache.tzst -C "$RUNNER_TEMP/swift" && rm swift-cache.tzst; fi

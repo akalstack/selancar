@@ -1,7 +1,8 @@
 #!/bin/sh
 # Builds the core for Swift: core/SelancarAI/SelancarAIFFI.xcframework and its Swift file.
 #
-#   scripts/build-apple.sh              for Apple silicon, as in the app
+#   scripts/build-apple.sh --silicon    for Apple silicon, as it is published
+#   scripts/build-apple.sh --quick      the same without optimizing it once more as a whole, for every day
 #   scripts/build-apple.sh --universal  for Intel too
 #   scripts/build-apple.sh --fast       only for this Mac and not optimized, for trying things out
 set -eu
@@ -20,15 +21,17 @@ if [ "${1:-}" = "--fast" ]; then
 	cp "$target/debug/selancar-mcp" "$out/selancar-mcp"
 else
 	archs=aarch64
+	profile=release
+	[ "${1:-}" = "--quick" ] && profile=quick
 	[ "${1:-}" = "--universal" ] && archs="aarch64 x86_64"
 	set --
 	for arch in $archs; do
-		cargo build --lib --bin selancar-mcp --release --target "$arch-apple-darwin"
-		set -- "$@" "$target/$arch-apple-darwin/release/libselancar_ai.a"
+		cargo build --lib --bin selancar-mcp --profile "$profile" --target "$arch-apple-darwin"
+		set -- "$@" "$target/$arch-apple-darwin/$profile/libselancar_ai.a"
 	done
 	lipo -create -output "$out/libselancar_ai.a" "$@"
 	set --
-	for arch in $archs; do set -- "$@" "$target/$arch-apple-darwin/release/selancar-mcp"; done
+	for arch in $archs; do set -- "$@" "$target/$arch-apple-darwin/$profile/selancar-mcp"; done
 	lipo -create -output "$out/selancar-mcp" "$@"
 fi
 

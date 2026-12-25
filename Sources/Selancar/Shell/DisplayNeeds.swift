@@ -20,6 +20,7 @@ final class DisplayNeeds {
     static let shared = DisplayNeeds()
 
     private var system = DisplayNeeds.read() { didSet { tellColors() } }
+    @ObservationIgnored private var followsTheMac = true
     private(set) var asked: Set<Need> = [] { didSet { tellColors() } }
 
     var reducesMotion: Bool { has(.motion) }
@@ -39,14 +40,22 @@ final class DisplayNeeds {
             forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                self?.change { $0.system = Self.read() }
+                guard let self, self.followsTheMac else { return }
+                self.change { $0.system = Self.read() }
             }
         }
     }
 
-    /// For one run. The settings of the Mac always count too.
+    /// For one run. The settings of the Mac always count too, except in a test.
     func ask(for needs: Set<Need>) {
         change { $0.asked = needs }
+    }
+
+    /// A test finds the same on every Mac, also on one that asks for less motion.
+    func forgetTheMac() {
+        guard followsTheMac else { return }
+        followsTheMac = false
+        change { $0.system = [] }
     }
 
     private func has(_ need: Need) -> Bool { system.contains(need) || asked.contains(need) }

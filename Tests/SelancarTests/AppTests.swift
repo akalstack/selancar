@@ -103,20 +103,33 @@ extension NSWindow {
     }
 }
 
-/// The windows of a test are in nobody's way, and none stays when it is over.
+/// The windows of a test are in nobody's way, and none stays when it is over. What the Mac is like does not count: those of
+/// GitHub have a screen of 1024 points and ask for less motion.
 struct HandsOffTrait: SuiteTrait, TestTrait, TestScoping {
     var isRecursive: Bool { true }
 
     func provideScope(for test: Test, testCase: Test.Case?, performing run: @concurrent @Sendable () async throws -> Void)
         async throws
     {
-        await MainActor.run { HandsOff.begin() }
+        await MainActor.run {
+            HandsOff.begin()
+            DisplayNeeds.shared.forgetTheMac()
+            Self.keepSizes()
+        }
         func end() async { await MainActor.run { NSApp.windows.filter(\.isVisible).forEach { $0.orderOut(nil) } } }
         do { try await run() } catch {
             await end()
             throw error
         }
         await end()
+    }
+
+    /// macOS makes a window as small as the screen when it comes up.
+    private static func keepSizes() {
+        let asked: @convention(block) (NSWindow, CGRect, NSScreen?) -> CGRect = { _, frame, _ in frame }
+        let selector = #selector(NSWindow.constrainFrameRect(_:to:))
+        guard let method = class_getInstanceMethod(NSWindow.self, selector) else { return }
+        method_setImplementation(method, imp_implementationWithBlock(asked))
     }
 }
 

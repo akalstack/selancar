@@ -10,8 +10,6 @@
 
 For .github/workflows/ci.yml:
     run.py --needs COMMIT     which of its jobs the changes since then need. All of them when nobody can tell
-    run.py --built            nothing is built, the tests are there already
-    run.py --shard 1/3        the first of three parts of the window tests, for one Mac of three
 
 Which tests belong to which files is in map.ini. How to use all this is in docs/testing.md.
 """
@@ -44,6 +42,8 @@ WAIT = int(os.environ.get("SELANCAR_TEST_WAIT", "2400"))
 SWIFT_GROUPS = ("rules", "window", "movement", "ai")
 # As many processes test windows at the same time. There are as many places for the screen, for all checkouts together.
 LANES = int(os.environ.get("SELANCAR_LANES", "3"))
+# What did not run, because the screen is locked.
+LEFT = []
 APP_GROUPS = ("window", "movement", "ai")
 # Changes no test can see. Everything else counts for "this code has passed".
 WORDS_ONLY = ("docs/", "website/", ".github/ISSUE_TEMPLATE/")
@@ -81,7 +81,7 @@ def plural(count, word):
 class Map:
     def __init__(self, path=None, root=ROOT):
         self.root = root
-        read = configparser.ConfigParser(delimiters=("=",), comment_prefixes=("#",), interpolation=None)
+        read = configparser.ConfigParser(delimiters=("=",), comment_prefixes=("#",), interpolation=None, allow_no_value=True)
         read.optionxform = str
         with open(path or os.path.join(os.path.dirname(__file__), "map.ini")) as file:
             read.read_file(file)
@@ -89,6 +89,7 @@ class Map:
         self.named = dict(read["only by name"])
         self.changes = {path: value.split() for path, value in read["changes"].items()}
         self.alone = set(read["alone"])
+        self.unlocked = [name.strip() for name in read["unlocked"]]
         self.quarantine = dict(read["quarantine"])
 
     def files(self, group):
@@ -135,6 +136,11 @@ class Map:
         for name in sorted(self.alone):
             if not glob.glob(os.path.join(self.root, "Tests/*", name + ".swift")):
                 found.append(f"[alone] {name} is gone")
+        for name in self.unlocked:
+            suite, _, test = name.partition("/")
+            files = glob.glob(os.path.join(self.root, "Tests/*", suite + ".swift"))
+            if not files or test and f"`{test}`" not in open(files[0]).read():
+                found.append(f"[unlocked] {name} is gone")
         tests = glob.glob(os.path.join(self.root, "Tests/*/*.swift"))
         for path in sorted(tests):
             path = os.path.relpath(path, self.root)
@@ -503,7 +509,7 @@ def swift_filter(files, choice):
     return f"/({'|'.join(names)}):"
 
 
-TIMES, NOW = threading.Lock(), {}
+TIMES = threading.Lock()
 
 
 def past_times():
@@ -538,31 +544,37 @@ def merged(results, groups):
     return whole
 
 
-def part_of(files, shard, times):
-    """The files for one Mac of several. Each of them deals the same way, from the same times."""
-    number, count = map(int, shard.split("/"))
-    dealt = lanes(files, times, count)
-    return dealt[number - 1] if number <= len(dealt) else []
+def without_screen(tests_map, files):
+    """Behind a locked screen macOS draws no film and gives no drag to any view, whatever the code does. So those are left
+    out and named at the end, instead of minutes for failures that say nothing. Returns the files that can run, and the
+    single tests to leave out of them."""
+    if not is_locked():
+        return files, []
+    name = lambda path: os.path.basename(path).removesuffix(".swift")
+    here = {name(path) for path in files}
+    away = [entry for entry in tests_map.unlocked if entry.split("/")[0] in here]
+    LEFT.extend(away)
+    return [path for path in files if name(path) not in away], [entry for entry in away if "/" in entry]
 
 
-def run_app(tests_map, groups, choice, scratch, shard=None):
+def run_app(tests_map, groups, choice, scratch):
     """Some processes side by side for what looks at the outcome. Then what measures, with nothing else beside it."""
     wanted = [path for group in groups for path in tests_map.files(group)]
     if choice and choice.swift is not None:
         asked = {test[0] for test in choice.swift}
         wanted = [path for path in wanted if path in asked]
+    wanted, skips = without_screen(tests_map, wanted)
+    if not wanted:
+        return []
     measures = [path for path in wanted if os.path.basename(path).removesuffix(".swift") in tests_map.alone]
     calm = [path for path in wanted if path not in measures]
-    if shard:
-        times = past_times()
-        calm, measures = part_of(calm, shard, times), part_of(measures, shard, times)
 
     def lane(name, files):
         folder = os.path.join(scratch, name)
         os.makedirs(folder)
         mine = [group for group in groups if any(path in files for path in tests_map.files(group))]
         with screen():
-            return run_swift(tests_map, mine, choice, folder, name, files)
+            return run_swift(tests_map, mine, choice, folder, name, files, skips)
 
     calm = lanes(calm, past_times())
     results = side_by_side([lambda name=f"app-{index + 1}", files=files: lane(name, files) for index, files in enumerate(calm)], quiet=True)
@@ -575,7 +587,7 @@ def developer_folder():
     return subprocess.run(["xcode-select", "-p"], capture_output=True, text=True).stdout.strip()
 
 
-def test_command(bundle, chosen, events):
+def test_command(bundle, chosen, events, skips=()):
     """What `swift test` starts for the tests of one bundle, and what it sets for them. Without `swift test` around it a
     run begins 4 s earlier, and the other bundle need not be built.
 
@@ -591,11 +603,11 @@ def test_command(bundle, chosen, events):
     return [
         "/usr/bin/env", f"DYLD_FRAMEWORK_PATH={platform}/Library/Frameworks:{platform}/Library/PrivateFrameworks",
         f"DYLD_LIBRARY_PATH={products}:{platform}/usr/lib", f"SDKROOT={platform}/SDKs/MacOSX.sdk", "NO_COLOR=1",
-        helper, "--test-bundle-path", binary, "--filter", chosen, "--event-stream-output-path", events, binary, "--testing-library", "swift-testing",
+        helper, "--test-bundle-path", binary, "--filter", chosen, *skips, "--event-stream-output-path", events, binary, "--testing-library", "swift-testing",
     ]
 
 
-def run_swift(tests_map, groups, choice, scratch, name, files):
+def run_swift(tests_map, groups, choice, scratch, name, files, without=()):
     log, events = fresh(f"{name}.log"), fresh(f"{name}.jsonl")
     # Those of the last runs stay, so that running a test again does not take away what there was to see.
     pictures = os.path.join(LOGS, "pictures", f"{datetime.datetime.now():%m%d-%H%M%S}")
@@ -605,8 +617,9 @@ def run_swift(tests_map, groups, choice, scratch, name, files):
     live = f"{glob.escape(scratch)}/swiftpm-test-output-*/event-stream-*.jsonl"
     env = {"TMPDIR": scratch + "/", "SELANCAR_TEST_PICTURES": pictures, "SELANCAR_SOURCES": ROOT}
     chosen, start = swift_filter(files, choice), time.time()
-    direct = test_command("SelancarCoreTests" if groups == ["rules"] else "SelancarTests", chosen, events)
-    whole = ["swift", "test", "--skip-build", "--disable-keychain", "--filter", chosen, "--event-stream-output-path", events]
+    skips = [part for entry in without for part in ("--skip", re.escape(entry.replace("/", "/`", 1)))]
+    direct = test_command("SelancarCoreTests" if groups == ["rules"] else "SelancarTests", chosen, events, skips)
+    whole = ["swift", "test", "--skip-build", "--disable-keychain", "--filter", chosen, *skips, "--event-stream-output-path", events]
     code = program(direct or whole, log, beat=glob.escape(events) if direct else live, waits=name != "rules", env=env)
     took = time.time() - start
     if not os.path.exists(events) and glob.glob(live):
@@ -643,12 +656,10 @@ def run_swift(tests_map, groups, choice, scratch, name, files):
     whole = [p for p in files if not choice or choice.swift is None or all(t in choice.swift for t in choice.all if t[0] == p)]
     if ended:
         with TIMES:
-            now = {path: round(sum(s for t, s in tests.items() if file_of(t) == os.path.basename(path)), 1) for path in whole}
-            NOW.update(now)
-            # Those of this run alone too: CI puts the ones of several Macs together.
-            for name, times in [("times.json", {**past_times(), **now}), ("times-now.json", NOW)]:
-                with open(os.path.join(LOGS, name), "w") as file:
-                    json.dump(times, file, indent=1, sort_keys=True)
+            times = {path: round(sum(s for t, s in tests.items() if file_of(t) == os.path.basename(path)), 1) for path in whole}
+            times = {**past_times(), **times}
+            with open(os.path.join(LOGS, "times.json"), "w") as file:
+                json.dump(times, file, indent=1, sort_keys=True)
     return results
 
 
@@ -878,7 +889,7 @@ class Beside:
         return self.results
 
 
-def run_groups(tests_map, groups, choice, scratch, checks, is_all=False, is_built=False, shard=None):
+def run_groups(tests_map, groups, choice, scratch, checks, is_all=False):
     """Quick things first. Stops where going on would say nothing new."""
     beside, results, build_times = Beside(checks), [], 0.0
 
@@ -892,7 +903,7 @@ def run_groups(tests_map, groups, choice, scratch, checks, is_all=False, is_buil
 
     if "rules" in groups:
         # Without the app and without the core, that is much less to build.
-        built = Result("build rules") if is_built else build("rules", swift_build("SelancarCoreTests", "--resolve"), "make test ONLY=rules")
+        built = build("rules", swift_build("SelancarCoreTests", "--resolve"), "make test ONLY=rules")
         build_times += built.seconds
         if built.failures:
             return end(built)
@@ -901,14 +912,14 @@ def run_groups(tests_map, groups, choice, scratch, checks, is_all=False, is_buil
             return end()
     if "core" in groups:
         steps = ["--test-build"] if choice and choice.is_part else ["--lint"]
-        built = Result("build core") if is_built else build("core", ["scripts/core.sh", *steps], "make test ONLY=core")
+        built = build("core", ["scripts/core.sh", *steps], "make test ONLY=core")
         build_times += built.seconds
         if built.failures:
             return end(built)
     app = [group for group in groups if group in APP_GROUPS]
     if app:
         check_mac()
-        built = Result("build app") if is_built else build("app", swift_build("SelancarTests"), "make check")
+        built = build("app", swift_build("SelancarTests"), "make check")
         build_times += built.seconds
         if built.failures:
             return end(built)
@@ -916,7 +927,7 @@ def run_groups(tests_map, groups, choice, scratch, checks, is_all=False, is_buil
         return end()
     jobs = [lambda: run_core(choice)] if "core" in groups else []
     if app:
-        jobs.append(lambda: run_app(tests_map, app, choice, scratch, shard))
+        jobs.append(lambda: run_app(tests_map, app, choice, scratch))
     results += side_by_side(jobs) if jobs else []
     return end()
 
@@ -968,8 +979,11 @@ def report(results, quarantine, start):
             say(f"    again: {failure.again}")
         if failure.more:
             say(f"    {failure.more}")
-    if failures and any(result.name in ("window", "movement", "ai") or ".swift" in str(result.name) for result in results) and is_locked():
-        say("\nThe screen is locked. Films and drags fail then, whatever the code does, so run those again when it is not.")
+    if LEFT:
+        say("\nNOT RUN, because the screen is locked and macOS then draws no film and gives no drag to any window:")
+        for name in LEFT:
+            say(f"    {name}")
+        say(f'    when it is unlocked: make test ONLY="{",".join(LEFT)}"')
     say()
     return not real
 
@@ -993,8 +1007,6 @@ def main():
     options.add_argument("--plan", action="store_true")
     options.add_argument("--check-map", action="store_true")
     options.add_argument("--needs", metavar="COMMIT")
-    options.add_argument("--built", action="store_true")
-    options.add_argument("--shard", metavar="1/3")
     options.add_argument("--screen", nargs=argparse.REMAINDER)
     asked = options.parse_args()
     tests_map = Map()
@@ -1053,7 +1065,7 @@ def main():
                 results, built = run_named(choice.named[0]), 0.0
             else:
                 checks = quick_checks(asked.all, files) if files or asked.all else []
-                results, built = run_groups(tests_map, groups, choice, scratch, checks, asked.all, asked.built, asked.shard)
+                results, built = run_groups(tests_map, groups, choice, scratch, checks, asked.all)
     finally:
         stop_all()
         shutil.rmtree(scratch, ignore_errors=True)
@@ -1065,6 +1077,9 @@ def main():
         say(f"FAILED in {took}." + (f" Not run because of that: {', '.join(skipped)}." if skipped else ""))
         return 1
     if asked.all:
+        if LEFT:
+            say(f"The rest passed in {took}. It is not remembered as a full run without those above.")
+            return 1
         if any(result.failures for result in results):
             say(f"Passed in {took}, but a quarantined test failed, so this is not remembered.")
         elif fingerprint() != code:
@@ -1075,7 +1090,7 @@ def main():
             say(f"Everything passed in {took}. This exact code can be pushed.")
         return 0
     # What did not change passed in that full run.
-    say(f"Passed in {took}." + ("" if asked.only or not before else f" The rest passed {before}, so this can be pushed."))
+    say(f"Passed in {took}{', without those above' if LEFT else ''}." + ("" if LEFT or asked.only or not before else f" The rest passed {before}, so this can be pushed."))
     for name, path in suggested.items():
         say(f"Not tested here: {path} also needs make test ONLY={name} ({tests_map.named[name]}).")
     return 0

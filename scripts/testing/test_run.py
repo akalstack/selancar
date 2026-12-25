@@ -198,15 +198,27 @@ class Lanes(unittest.TestCase):
         result, ai = run.merged([run.Result("ai", "1 test", 5), one, two], ["window", "movement", "ai"])
         self.assertEqual((result.count, result.seconds, result.failures, ai.name), ("3 tests", 7, ["bad"], "ai"))
 
-    def test_every_test_runs_in_one_lane_and_what_measures_runs_last(self):
-        tests_map, ran = run.Map(), []
-
-        def pretend(tests_map, groups, choice, scratch, name, files):
+    def pretend(self, tests_map, ran, is_locked):
+        def pretend(tests_map, groups, choice, scratch, name, files, without):
             ran.append((name, files))
             return [run.Result(group, "1 test") for group in groups]
 
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(run, "run_swift", pretend), mock.patch.object(run, "screen", contextlib.nullcontext):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(run, "run_swift", pretend), mock.patch.object(run, "is_locked", lambda: is_locked), \
+                mock.patch.object(run, "screen", contextlib.nullcontext), mock.patch.object(run, "LEFT", []) as left:
             run.run_app(tests_map, list(run.APP_GROUPS), None, folder)
+            return left
+
+    def test_behind_a_locked_screen_what_needs_it_is_named_and_not_run(self):
+        tests_map, open_map, ran = run.Map(), [], []
+        self.assertEqual(self.pretend(tests_map, open_map, is_locked=False), [])
+        self.assertEqual(self.pretend(tests_map, ran, is_locked=True), tests_map.unlocked)
+        every, some = ({path for _, files in lanes for path in files} for lanes in (open_map, ran))
+        self.assertEqual({os.path.basename(path).removesuffix(".swift") for path in every - some}, {n for n in tests_map.unlocked if "/" not in n})
+
+    def test_every_test_runs_in_one_lane_and_what_measures_runs_last(self):
+        tests_map, ran = run.Map(), []
+
+        self.pretend(tests_map, ran, is_locked=False)
         self.assertEqual(sorted(path for _, files in ran for path in files), sorted(path for group in run.APP_GROUPS for path in tests_map.files(group)))
         self.assertEqual({os.path.basename(path).removesuffix(".swift") for path in ran[-1][1]}, tests_map.alone)
         self.assertEqual(len(ran), run.LANES + 1)
