@@ -65,7 +65,7 @@ extension AppTests {
                 shell.barItems.first?.title == "Wave report 29"
             }
             #expect(searches.isEmpty, "\(searches)")
-            let others = work.views.filter { !["CommandBarView", "CommandBarRow", "DestinationPill"].contains($0.key) }
+            let others = work.views.filter { !["CommandBarView", "CommandBarRow", "DestinationButton"].contains($0.key) }
             #expect(others.values.allSatisfy { $0 <= 2 }, "\(others)")
         }
 

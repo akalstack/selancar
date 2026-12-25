@@ -223,8 +223,15 @@ struct Rounded: View {
     @Environment(\.style) private var style
     private let radius: CGFloat
     private var edge: CGFloat = 0
+    private var curve = RoundedCornerStyle.continuous
 
     init(_ radius: CGFloat) { self.radius = radius }
+    /// A circle, except in a theme with square corners.
+    static func circle(_ size: CGFloat) -> Rounded {
+        var shape = Rounded(size / 2)
+        shape.curve = .circular
+        return shape
+    }
 
     var body: some View { shape(in: style) }
 
@@ -235,7 +242,7 @@ struct Rounded: View {
     }
 
     func shape(in style: LookStyle) -> some InsettableShape {
-        RoundedRectangle(cornerRadius: style.radius(radius), style: .continuous).inset(by: edge)
+        RoundedRectangle(cornerRadius: style.radius(radius), style: curve).inset(by: edge)
     }
 
     func fill<Style: ShapeStyle>(_ fill: Style) -> RoundedFill<Style> { RoundedFill(shape: self, fill: fill) }

@@ -30,7 +30,10 @@ A shape inside another one follows its corner: the outer radius less the space b
 | --- | --- | --- |
 | Sheets: sidebar, page, AI panel, and small panels such as the one of a site | 14 | `Theme.sheetRadius` |
 | In a sheet: buttons, tabs, the address, cards | 8 | `Theme.buttonRadius`, `Theme.tabRadius` |
-| Inputs and the command window | 18 | `Theme.inputRadius` |
+| Inputs | 23 | `Theme.inputRadius` |
+| Inputs of one line: the command window, and the input without AI | 28 | `Theme.lineRadius` |
+
+The button that sends is a circle, `Rounded.circle`, and the only one that is always filled. The box follows it: the radius of the button and the space around it, which is the same to both edges (`Corner.radius(around:gap:)`).
 
 A theme can make all of them rounder or square. So a view draws `Rounded`, never a shape of SwiftUI.
 

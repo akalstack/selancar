@@ -19,8 +19,8 @@ struct CommandBarView: View {
     /// An address is typed where it was shown: same place, same size, same text.
     private var isAddress: Bool { bar.mode == .address }
     private var inputHeight: CGFloat { Self.inputHeight(bar.mode) }
-    private var radius: CGFloat { isAddress ? Theme.sheetRadius : Theme.inputRadius }
-    private var button: CGFloat { isAddress ? 26 : 36 }
+    private var radius: CGFloat { isAddress ? Theme.sheetRadius : Theme.lineRadius }
+    private var button: CGFloat { isAddress ? 26 : Theme.lineButton.size }
     private var buttonGap: CGFloat { Corner.gap(of: button, in: inputHeight) }
 
     private static func inputHeight(_ mode: CommandBarMode) -> CGFloat {
@@ -160,9 +160,9 @@ struct CommandBarView: View {
                     .accessibilityLabel(isAddress ? say("Address and search") : say("Commands"))
                     .accessibilityHint(bar.kind == nil ? "" : say("Return: \(bar.title). Tab changes it."))
                 if bar.isEdited, bar.selection == nil, let kind = bar.kind {
-                    DestinationPill(
-                        kind: kind, title: bar.title, height: button, radius: Corner.radius(in: radius, gap: buttonGap)
-                    ) { shell.submitBar(from: .pointer) }
+                    DestinationButton(kind: kind, title: bar.title, size: button, hasAI: true) {
+                        shell.submitBar(from: .pointer)
+                    }
                 }
             }
             .padding(.leading, isAddress ? addressTextStart(in: size.width) : Self.textStart)
@@ -173,7 +173,8 @@ struct CommandBarView: View {
             rows(items, height: size.height - inputHeight) { index, item in
                 CommandBarRow(
                     shell: shell, item: item, isSelected: index == bar.selection,
-                    radius: Corner.radius(in: radius, gap: Self.padding)
+                    // The same rows as below an input. In the rounder command window they would be capsules.
+                    radius: Corner.radius(in: min(radius, Theme.inputRadius), gap: Self.padding)
                 ) {
                     shell.run(item.action, from: .pointer)
                 }

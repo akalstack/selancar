@@ -12,6 +12,9 @@ public enum Corner {
 
     public static func radius(in surface: CGFloat, gap: CGFloat = edge) -> CGFloat { max(0, surface - gap) }
 
+    /// Of a surface around a round button in its corner: both curves run beside each other.
+    public static func radius(around button: CGFloat, gap: CGFloat) -> CGFloat { button / 2 + gap }
+
     /// The gap that centers a button in a row, so it can have the same one at the end of the row.
     public static func gap(of button: CGFloat, in row: CGFloat) -> CGFloat { (row - button) / 2 }
 

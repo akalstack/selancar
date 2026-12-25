@@ -137,7 +137,7 @@ struct WindowPicture: View {
                     sendButton
                 }
             }
-            .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 10)
+            .padding(.leading, 16).padding(.top, 16).padding([.trailing, .bottom], Theme.sendButton.gap)
             .frame(width: input.width, height: input.height)
             .background(inputGround).offset(x: input.minX, y: input.minY)
             HStack(spacing: 8) {
@@ -204,7 +204,7 @@ struct WindowPicture: View {
                 Spacer(minLength: 0)
                 sendButton.frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 10)
+            .padding(.leading, 14).padding(.top, 14).padding([.trailing, .bottom], Theme.sendButton.gap)
             .frame(width: input.width, height: input.height).background(inputGround)
             .offset(x: input.minX, y: input.minY)
             if ai.isOn(.suggestions) {
@@ -231,7 +231,8 @@ struct WindowPicture: View {
 
     private var sendButton: some View {
         Sign("arrow.up").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.onAccent)
-            .frame(width: 28, height: 28).background(Rounded(Theme.buttonRadius).fill(Theme.accent))
+            .frame(width: Theme.sendButton.size, height: Theme.sendButton.size)
+            .background(Rounded.circle(Theme.sendButton.size).fill(Theme.accent))
     }
 
     private func symbol(_ name: String) -> some View {

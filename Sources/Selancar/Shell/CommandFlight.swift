@@ -94,7 +94,7 @@ private final class FlyingBox: NSView {
         super.init(frame: frame)
         wantsLayer = true
         layer?.cornerCurve = .continuous
-        layer?.cornerRadius = look.style.radius(Theme.inputRadius)
+        layer?.cornerRadius = look.style.radius(Theme.lineRadius)
         layer?.masksToBounds = true
         layer?.borderWidth = 1
         words.sizingOptions = []

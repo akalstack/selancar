@@ -246,6 +246,22 @@ extension AppTests {
             #expect(view.fittingSize.height < 8 * 20)
         }
 
+        @Test func `the corner of the box runs around the round button, with one gap to both edges`() async throws {
+            for place in Place.allCases {
+                try await go(to: place)
+                text.insertText("Hello", replacementRange: text.selectedRange())
+                await window.rest()
+                #expect(bar.layer?.cornerRadius == Theme.sendButton.size / 2 + Theme.sendButton.gap, "\(place)")
+            }
+            shell.ai.set(.none)
+            shell.perform(.newTab, from: .keyboard)
+            await window.rest()
+            #expect(bar.bounds.height == ShellLayout.plainInputHeight)
+            #expect(bar.layer?.cornerRadius == Theme.lineButton.size / 2 + Theme.lineButton.gap, "one line, without AI")
+            let row = Theme.lineButton.gap * 2 + Theme.lineButton.size
+            #expect(row == bar.bounds.height, "as far from below as from the side")
+        }
+
         @Test func `Return does not send half a word`() async throws {
             try await go(to: .chat)
             let asked = shell.chat?.entries.count

@@ -4,6 +4,7 @@
 
 - **Sign in for AI:** when a task meets a sign-in page, Selancar can fill in a login you saved. A card names the site, you choose once, for this task or always here, and confirm with Touch ID. AI sees neither the name nor the password, only whether it worked, and it stays hidden from AI when a page shows it again. It works only on the exact site it was saved for, with a secure connection, and warns of lookalikes. Settings, Passwords lists every use and takes a permission back
 - **The command window goes where you typed:** an address is always the first row, and Return opens it. The same page is listed once, with or without www. Skills and commands come first only for words
+- **The send button is round,** in every input, and the corners of the box follow it. The words beside it say where Return goes, and the button stays in its place
 - **Names of tabs stand still:** a name keeps its weight, color and place when you point at a tab, open it or wake it. Only the background changes. The letters of profiles are a little larger
 - **More engine settings open in a tab of their own,** beside Settings, which stays as you left it
 - **Replay:** look at what AI did, step by step, with a small picture of the page, a mark where it pressed and the cards you answered. Play it or use the arrow keys, open a page again, make a macro from the steps, or write down what went wrong. Passwords, cards, codes and what you typed yourself are covered before a picture is saved. The pictures stay on this Mac, no AI gets them, they go after 14 days, and one switch turns them off

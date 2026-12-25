@@ -144,7 +144,14 @@ enum Theme {
     static let tabRadius = buttonRadius
     /// Over the page while the command window is open. The page can still be read.
     static let veil = ThemeColor(.veil)
-    static let inputRadius: CGFloat = 18
+    /// The round button that sends, and the space between it and the two edges beside it.
+    static let sendButton: (size: CGFloat, gap: CGFloat) = (30, 8)
+    /// The same where the input is one line.
+    static let lineButton: (size: CGFloat, gap: CGFloat) = (36, Corner.gap(of: 36, in: ShellLayout.plainInputHeight))
+    /// The box follows its button.
+    static let inputRadius = Corner.radius(around: sendButton.size, gap: sendButton.gap)
+    /// The command window, and the input without AI.
+    static let lineRadius = Corner.radius(around: lineButton.size, gap: lineButton.gap)
     /// Rows that belong together, on a sheet.
     static let cardRadius: CGFloat = 12
 

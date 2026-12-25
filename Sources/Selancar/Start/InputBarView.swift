@@ -22,14 +22,12 @@ final class InputBarView: SurfaceView, ShapesPointer {
     /// Of all the text, also what does not fit.
     private var fullHeight: CGFloat = InputTextView.lineHeight
 
-    private static let trailingWidth: CGFloat = 150
+    /// The button, and the words that say where it leads.
+    private static let trailingWidth: CGFloat = 164
     private static let textLeft: CGFloat = 17
     /// The buttons sit in the corners of the input. Without AI there is one line, and the button fills more of it.
-    fileprivate static func button(hasAI: Bool) -> (height: CGFloat, gap: CGFloat, radius: CGFloat) {
-        let height: CGFloat = hasAI ? 30 : 36
-        let gap = hasAI ? 8 : Corner.gap(of: height, in: ShellLayout.plainInputHeight)
-        return (height, gap, Corner.radius(in: Theme.inputRadius, gap: gap))
-    }
+    fileprivate static func button(hasAI: Bool) -> (size: CGFloat, gap: CGFloat) { hasAI ? Theme.sendButton : Theme.lineButton }
+    private static func radius(hasAI: Bool) -> CGFloat { hasAI ? Theme.inputRadius : Theme.lineRadius }
 
     init(shell: ShellModel) {
         self.shell = shell
@@ -41,7 +39,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
         rows = host(InputRows(shell: shell))
         cards = host(SharedTabs(shell: shell))
         drop = host(DropHint(model: dropModel))
-        super.init(fill: Theme.input, border: Theme.floatingEdge, radius: Theme.inputRadius)
+        super.init(fill: Theme.input, border: Theme.floatingEdge, radius: Self.radius(hasAI: shell.ai.isOn(.chat)))
         for view in [rows, cards, leading, trailing] { addSubview(view) }
         addSubview(box)
         addSubview(drop)
@@ -346,7 +344,8 @@ final class InputBarView: SurfaceView, ShapesPointer {
 
         // With AI the text has a line of its own above the buttons, without it they share one.
         let button = Self.button(hasAI: hasAI)
-        let row = CGRect(x: 0, y: inputHeight - button.height - button.gap, width: target.width, height: button.height)
+        round(to: Self.radius(hasAI: hasAI), with: nil)
+        let row = CGRect(x: 0, y: inputHeight - button.size - button.gap, width: target.width, height: button.size)
         let boxFrame = CGRect(
             x: Self.textLeft - InputTextView.side, y: hasAI ? 18 + cardsHeight : (inputHeight - textHeight) / 2,
             width: boxWidth, height: textHeight)
@@ -362,7 +361,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
         // In a chat only the send button is on the right.
         let right =
             layout.view == .start
-            ? Self.trailingWidth : button.height * (isAtWork ? 2 : 1) + button.gap * 2 + (isAtWork ? SendButtons.gap : 0)
+            ? Self.trailingWidth : button.size * (isAtWork ? 2 : 1) + button.gap * 2 + (isAtWork ? SendButtons.gap : 0)
         leading.fill(CGRect(x: button.gap, y: row.minY, width: max(0, target.width - right - button.gap), height: row.height))
         rows.fill(CGRect(x: 0, y: inputHeight, width: target.width, height: extra))
         drop.fill(CGRect(origin: .zero, size: target.size))
@@ -544,16 +543,16 @@ private struct Pill<Icon: View>: View {
     @State private var isHovering = false
 
     var body: some View {
-        let button = InputBarView.button(hasAI: true)
+        let height = InputBarView.button(hasAI: true).size
         HStack(spacing: 6) {
             icon
             if let title { Text(title).words(12.5).lineLimit(1).frame(maxWidth: 170).fixedSize() }
         }
         .foregroundStyle(isOn ? Theme.accent : isHovering || isOpen ? Theme.ink : Theme.quiet)
         .padding(.horizontal, title == nil ? 0 : 8)
-        .frame(minWidth: button.height).frame(height: button.height)
+        .frame(minWidth: height).frame(height: height)
         .background(
-            Rounded(button.radius)
+            Rounded(Theme.buttonRadius)
                 .fill(isHovering || isOpen ? Theme.hover : .clear)
         )
         .contentShape(Rectangle())
@@ -841,20 +840,11 @@ private struct InputActions: View {
         HStack(spacing: 8) {
             Spacer(minLength: 0)
             if shell.view == .start {
-                if let kind = shell.inputKind {
-                    DestinationPill(kind: kind, title: shell.inputTitle, height: button.height, radius: button.radius) {
-                        shell.submitInput()
-                    }
-                } else {
-                    // Nothing to send yet, so it stays quiet.
-                    Sign(shell.ai.isOn(.chat) ? "arrow.up" : "magnifyingglass").font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(Theme.quiet).frame(width: button.height, height: button.height)
-                        .background(Rounded(button.radius).fill(Theme.field))
-                        .accessibilityHidden(true)
-                        .accessibilityIdentifier(shell.ai.isOn(.chat) ? AIMark.prefix + "destination" : "destination")
-                }
+                DestinationButton(
+                    kind: shell.inputKind, title: shell.inputTitle, size: button.size, hasAI: shell.ai.isOn(.chat)
+                ) { shell.submitInput() }
             } else {
-                AIItem(.chat, "send", shell.ai) { SendButtons(shell: shell, size: button.height, radius: button.radius) }
+                AIItem(.chat, "send", shell.ai) { SendButtons(shell: shell, size: button.size) }
             }
         }
         .padding(.trailing, button.gap)
@@ -862,28 +852,39 @@ private struct InputActions: View {
     }
 }
 
-struct DestinationPill: View {
-    let kind: Destination.Kind
+/// Where Return goes, in quiet words, and the round button that goes there. The button stays where it is and only takes the
+/// accent color once there is something to send.
+struct DestinationButton: View {
+    /// Nil while nothing is typed.
+    let kind: Destination.Kind?
     let title: String
-    let height: CGFloat
-    let radius: CGFloat
+    let size: CGFloat
+    /// Without AI there is only searching and opening.
+    let hasAI: Bool
     let action: () -> Void
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(say("Tab")).words(11, .medium).foregroundStyle(Theme.quiet)
-                .padding(.horizontal, 6).frame(height: 18)
-                .background(Rounded(5).fill(Theme.field))
-                .help(say("Tab changes where Return goes"))
-                .accessibilityHidden(true)
+            if kind != nil {
+                Text(say("Tab")).words(11, .medium).foregroundStyle(Theme.quiet)
+                    .padding(.horizontal, 6).frame(height: 18)
+                    .background(Rounded(5).fill(Theme.field))
+                    .help(say("Tab changes where Return goes"))
+                    .accessibilityHidden(true)
+            }
             Button(action: action) {
-                Text(title).words(13, .semibold).foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, 12).frame(height: height)
-                    .background(Rounded(radius).fill(Theme.accent))
-                    .contentShape(Rectangle())
+                HStack(spacing: 8) {
+                    if kind != nil { Text(title).words(13).foregroundStyle(Theme.ink) }
+                    Sign(hasAI ? "arrow.up" : "magnifyingglass")
+                        .modifier(SendLook(size: size, isActive: kind != nil, isMain: true))
+                }
+                .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle(scale: 0.96))
-            .accessibilityIdentifier(kind == .ask ? AIMark.prefix + "destination" : "destination")
+            .disabled(kind == nil)
+            .accessibilityLabel(title)
+            .accessibilityHidden(kind == nil)
+            .accessibilityIdentifier(kind == .ask || (kind == nil && hasAI) ? AIMark.prefix + "destination" : "destination")
         }
         .fixedSize()
     }
@@ -894,7 +895,6 @@ struct SendButtons: View {
     static let gap: CGFloat = 6
     let shell: ShellModel
     let size: CGFloat
-    let radius: CGFloat
     @Environment(MotionSettings.self) private var motion
     /// Send is where Stop just was. A click meant for Stop must not send.
     @State private var stoppedAt = -1.0
@@ -906,7 +906,7 @@ struct SendButtons: View {
         let stops = shell.chat?.isRunning == true
         HStack(spacing: Self.gap) {
             if stops, hasText {
-                SendWhileWorking(shell: shell, size: size, radius: radius, isEditing: isEditing).transition(.opacity)
+                SendWhileWorking(shell: shell, size: size, isEditing: isEditing).transition(.opacity)
             }
             Button {
                 if stops {
@@ -920,7 +920,7 @@ struct SendButtons: View {
                     Rounded(2.5).frame(width: 10, height: 10)
                         .opacity(stops ? 1 : 0).scaleEffect(stops ? 1 : 0.5)
                 }
-                .modifier(SendLook(size: size, radius: radius, isActive: stops || hasText, isMain: !stops || !hasText))
+                .modifier(SendLook(size: size, isActive: stops || hasText, isMain: !stops || !hasText))
             }
             .buttonStyle(PressStyle())
             .disabled(!stops && !hasText)
@@ -939,7 +939,6 @@ struct SendButtons: View {
 
 private struct SendLook: ViewModifier {
     let size: CGFloat
-    let radius: CGFloat
     let isActive: Bool
     /// The one that Return is for.
     let isMain: Bool
@@ -949,7 +948,7 @@ private struct SendLook: ViewModifier {
             .foregroundStyle(isActive ? isMain ? Theme.onAccent : Theme.ink : Theme.quiet)
             .frame(width: size, height: size)
             .background(
-                Rounded(radius).fill(isActive && isMain ? Theme.accent : Theme.field)
+                Rounded.circle(size).fill(isActive && isMain ? Theme.accent : Theme.field)
             )
             .contentShape(Rectangle())
     }
@@ -959,7 +958,6 @@ private struct SendLook: ViewModifier {
 private struct SendWhileWorking: View {
     let shell: ShellModel
     let size: CGFloat
-    let radius: CGFloat
     let isEditing: Bool
 
     var body: some View {
@@ -998,7 +996,7 @@ private struct SendWhileWorking: View {
     }
 
     private func face(_ symbol: String) -> some View {
-        Sign(symbol).modifier(SendLook(size: size, radius: radius, isActive: true, isMain: true))
+        Sign(symbol).modifier(SendLook(size: size, isActive: true, isMain: true))
     }
 }
 
