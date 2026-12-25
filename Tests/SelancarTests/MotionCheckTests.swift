@@ -293,7 +293,13 @@ extension AppTests {
             for point in buttons + rest + [CGPoint(x: 100, y: 70), CGPoint(x: 300, y: 300)] {
                 pointer.move(to: point)
                 await window.rest(quiet: .milliseconds(40))
-                let lights = try differences(from: dark).filter { $0.width > 8 && $0.width < width - 32 }
+                var lights: [CGRect] = []
+                // The last light may still be on its way out, on a slow Mac for longer.
+                for _ in 0..<20 {
+                    lights = try differences(from: dark).filter { $0.width > 8 && $0.width < width - 32 }
+                    if lights.allSatisfy({ $0.insetBy(dx: -12, dy: -12).contains(point) }) { break }
+                    try await Task.sleep(for: .milliseconds(50))
+                }
                 lit += lights.count
                 #expect(lights.allSatisfy { $0.insetBy(dx: -12, dy: -12).contains(point) }, "\(point): \(lights)")
             }

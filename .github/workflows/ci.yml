@@ -116,14 +116,6 @@ jobs:
         run: scripts/core.sh
       - if: ${{ !cancelled() && env.NEEDS_APP == 'true' }}
         run: make test ONLY=window,movement,ai
-      # Also after a failure: the next run then has less to compile.
-      - if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-        run: tar --zstd -cf swift-cache.tzst -C "$RUNNER_TEMP/swift" .
-      - if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
-        uses: actions/cache/save@v5
-        with:
-          path: swift-cache.tzst
-          key: swift-${{ github.sha }}-${{ github.run_attempt }}
       - if: ${{ !cancelled() && github.ref == 'refs/heads/main' && env.NEEDS_APP == 'true' }}
         uses: actions/cache/save@v5
         with:
@@ -138,6 +130,7 @@ jobs:
           name: logs
           path: |
             .build/test/*.log
+            .build/test/*-hangs.txt
             .build/test/pictures
           include-hidden-files: true
           retention-days: 7

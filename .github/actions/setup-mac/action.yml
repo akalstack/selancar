@@ -1,5 +1,7 @@
 name: Set up the Mac
-description: The newest Xcode it has, and what main compiled before.
+description: >-
+  The newest Xcode it has, and what main compiled of the core before. Not of the app: Swift before 6.4 has no cache for
+  compiled files, see scripts/swift.sh.
 runs:
   using: composite
   steps:
@@ -8,7 +10,7 @@ runs:
         sudo xcode-select -s "$(ls -d /Applications/Xcode_[0-9]*.app | grep -vi beta | sort -V | tail -1)"
         swift --version
         # Not optimized: the core has the same code then, and much less to compile.
-        printf '%s\n' "SELANCAR_CACHE=$RUNNER_TEMP/swift" SELANCAR_CACHE_SIZE=3G SELANCAR_CORE=fast >> "$GITHUB_ENV"
+        echo SELANCAR_CORE=fast >> "$GITHUB_ENV"
     # The core that is linked into the app, by the hash of its sources. With it a Mac needs no Rust at all.
     # The rules do not use it, only the package cannot be read without one, so an older one is fine for them.
     - uses: actions/cache/restore@v5
@@ -28,13 +30,3 @@ runs:
           core/target
         key: rust-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml') }}
         restore-keys: rust-
-    - uses: actions/cache/restore@v5
-      with:
-        path: swift-cache.tzst
-        key: swift-${{ github.sha }}-${{ github.run_attempt }}
-        restore-keys: swift-
-    # Its files are mostly holes: 75 GB to look at, 2 GB on the disk. tar of macOS keeps them as holes, the action does not.
-    - shell: bash
-      run: |
-        mkdir -p "$RUNNER_TEMP/swift"
-        if [ -f swift-cache.tzst ]; then tar -xf swift-cache.tzst -C "$RUNNER_TEMP/swift" && rm swift-cache.tzst; fi

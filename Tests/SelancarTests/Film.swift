@@ -2,6 +2,7 @@ import AppKit
 import PictureMaths
 import SelancarEngine
 import Testing
+import os
 
 @testable import Selancar
 
@@ -94,6 +95,7 @@ nonisolated struct Film {
     struct Picture {
         var time: Double
         var squares: [SIMD4<Float>]
+        var image: CGImage?
     }
     var pictures: [Picture] = []
     let columns: Int, rows: Int
@@ -108,15 +110,16 @@ nonisolated struct Film {
         // On a thread of its own, so that it neither waits for the movement nor holds it up.
         let start = ContinuousClock.now
         let camera = Task.detached {
-            var pictures: [Picture] = []
+            var taken: [(time: Double, image: CGImage)] = []
             while ContinuousClock.now < start + .seconds(seconds + 0.12) {
                 let time = (ContinuousClock.now - start) / .seconds(1)
-                if let picture = Camera.picture(of: number), let squares = squares(of: picture, columns, rows) {
-                    pictures.append(Picture(time: time - 0.12, squares: squares))
-                }
+                if let image = Camera.picture(of: number) { taken.append((time - 0.12, image)) }
                 try? await Task.sleep(for: .milliseconds(4))
             }
-            return pictures
+            // Looked at when all are taken. On a slow Mac each look would cost a picture.
+            return taken.compactMap { time, image in
+                squares(of: image, columns, rows).map { Picture(time: time, squares: $0, image: image) }
+            }
         }
         try await Task.sleep(for: .milliseconds(120))
         try await move()
@@ -165,6 +168,7 @@ nonisolated struct Film {
             }
             let fromFirst = far(first), fromLast = far(last)
             guard fromFirst.count > 2, fromLast.count > 2 else { return nil }
+            keep(picture)
             return "\(Int(picture.time * 1000)) ms: \(fromLast.count) squares in \(fromLast.frame)"
         }
     }
@@ -172,7 +176,7 @@ nonisolated struct Film {
     /// The same pictures with larger squares, in which words are only a shade of gray.
     func coarse(_ factor: Int) -> Film {
         Film(
-            pictures: pictures.map { Picture(time: $0.time, squares: maths.coarse($0.squares, factor)) },
+            pictures: pictures.map { Picture(time: $0.time, squares: maths.coarse($0.squares, factor), image: $0.image) },
             columns: columns / factor, rows: rows / factor, square: square * CGFloat(factor))
     }
 
@@ -184,7 +188,27 @@ nonisolated struct Film {
             let found = maths.outside(
                 picture.squares, before: first.squares, after: last.squares, by: tolerance, in: part, without: hidden)
             guard found.count > 2 else { return nil }
+            keep(picture)
             return "\(Int(picture.time * 1000)) ms: \(found.count) squares in \(found.frame)"
         }
+    }
+
+    // MARK: What was wrong, to look at
+
+    private static let kept = OSAllocatedUnfairLock(initialState: 0)
+
+    /// The picture with the fault lies beside the logs, for the first thirty. The one of a failed test shows the window as it
+    /// is afterwards.
+    private func keep(_ picture: Picture) {
+        guard let folder = ProcessInfo.processInfo.environment["SELANCAR_TEST_PICTURES"], let image = picture.image
+        else { return }
+        let number = Self.kept.withLock { count in
+            count += 1
+            return count
+        }
+        guard number <= 30 else { return }
+        let name = "film-\(getpid())-\(number)-at-\(Int(picture.time * 1000))-ms.png"
+        try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?
+            .write(to: URL(filePath: folder).appending(path: name))
     }
 }

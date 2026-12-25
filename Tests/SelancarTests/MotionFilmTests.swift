@@ -157,13 +157,17 @@ extension AppTests {
                 let start = layout
                 move.there(shell, others)
                 try await Task.sleep(for: .milliseconds(80))
-                let moving = onTheirWay(), before = places()
+                let moving = onTheirWay(), looked = CACurrentMediaTime(), before = places()
                 move.back(shell)
-                for (view, now) in places() where moving.contains(view) {
+                let after = places(), passed = CACurrentMediaTime() - looked
+                // Until it is turned around it goes on, and a slow Mac takes a while for that: a surface makes a twelfth of its
+                // way in 7 ms at most.
+                let onItsWay = 400 * passed * 12
+                for (view, now) in after where moving.contains(view) {
                     guard let old = before[view] else { continue }
                     let jump = max(abs(now.midX - old.midX), abs(now.midY - old.midY))
                     // Another tab is simply there, see below.
-                    #expect(jump < 60 || move == .newTab, "\(move): \(old) to \(now)")
+                    #expect(jump < max(60, onItsWay) || move == .newTab, "\(move), \(passed) s: \(old) to \(now)")
                 }
                 await window.rest()
                 // Without the new page or the pages beside each other, another one can be in view.
@@ -203,9 +207,11 @@ extension AppTests {
             stage.addSubview(loud, positioned: .below, relativeTo: stage.oldSheet)
             await window.rest()
 
+            // Not the outermost squares: where a thin gap meets the edge of the window, one square is all ground, also at rest.
+            let inside = stage.bounds.insetBy(dx: 0, dy: 16)
             func bare(_ film: Film) -> [String] {
                 film.pictures.compactMap { picture in
-                    let seen = film.area { Film.difference(picture.squares[$0], ground) < 0.1 }
+                    let seen = film.area(in: inside) { Film.difference(picture.squares[$0], ground) < 0.1 }
                     return seen.count == 0 ? nil : "\(Int(picture.time * 1000)) ms: \(seen.count) squares in \(seen.frame)"
                 }
             }
@@ -273,7 +279,7 @@ extension AppTests {
             var seen: [[String: CGRect]] = []
             move()
             let start = ContinuousClock.now
-            while start.duration(to: .now) < .milliseconds(240) {
+            while start.duration(to: .now) < .milliseconds(240) * (shell.motion.isSlow ? MotionToken.slowMotionFactor : 1) {
                 CATransaction.flush()
                 seen.append(window.stage.framesOnScreen)
                 try? await Task.sleep(for: .milliseconds(8))
@@ -288,6 +294,8 @@ extension AppTests {
         ) async throws {
             shell.look.set(tabs)
             await pageAndChat()
+            // So that a slow Mac also sees many moments of it.
+            shell.motion.isSlow = true
             let page = window.stage.pages.frameOnScreenOfActive, layouts = PageHostView.layoutCount
             let panel = layout.assistantPanel, host = host
             for isFull in [true, false] {

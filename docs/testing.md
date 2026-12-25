@@ -227,7 +227,8 @@ On 2026-12-26 on the same Mac, which nobody else used:
 - **With macOS 26 and its Xcode**, not `xcode-27`: GitHub gave up on four of nine such jobs, because it had no Mac for them for half an hour. The Mac you work on has Xcode 27, so both are tried. What only macOS 27 has stands behind `#if compiler(>=6.4)`.
 - **When GitHub has no Mac** it gives the job up without starting it. [`no-mac.yml`](../.github/workflows/no-mac.yml) then asks again, up to seven times. It never repeats a job that began, so a test that fails stays failed.
 - **The core stays on a Mac**, although Rust runs on Linux: it uses the sandbox, the signatures and the archives of macOS, and its tests look at exactly those.
-- **Only main writes the caches**, of the finished core, of Rust and of Swift. Pull requests read them.
+- **Only main writes the caches**, of the finished core and of Rust. Pull requests read them. The app is compiled anew each time, in about 8 minutes: Swift 6.3 has no cache for it. Its newer build system has one, but cannot build this package, because a part and a product are both called Selancar (tried on 2026-12-26).
+- **What a hanging test was doing** is in the logs as `…-hangs.txt`, and the picture in which something flashed as `film-….png`.
 - Its Macs have three cores, a screen 1024 points wide, and ask for less motion and transparency. Tests set what they need themselves (`DisplayNeeds`), so none may read it from the Mac.
 
 ## Where the ideas come from

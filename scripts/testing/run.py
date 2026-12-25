@@ -352,6 +352,7 @@ def program(command, log, silence=SILENCE, env=None, beat=None, waits=False):
                 if now != last:
                     last, since = now, time.time()
                 elif time.time() - since > silence:
+                    where_it_hangs(process.pid, f"{os.path.splitext(log)[0]}-hangs.txt")
                     return None
     finally:
         # Also helpers that stayed behind.
@@ -361,6 +362,17 @@ def program(command, log, silence=SILENCE, env=None, beat=None, waits=False):
             pass
         process.wait()
         running.discard(process)
+
+
+def where_it_hangs(group, path):
+    """What the largest process of a silent run is doing, for its log. Afterwards nobody can find out any more."""
+    listed = subprocess.run(["ps", "-axo", "pgid=,rss=,pid="], capture_output=True, text=True).stdout.splitlines()
+    mine = [(int(size), pid) for owner, size, pid in map(str.split, listed) if owner == str(group)]
+    if mine and shutil.which("sample"):
+        try:
+            subprocess.run(["sample", max(mine)[1], "1", "-file", path], capture_output=True, timeout=40)
+        except subprocess.TimeoutExpired:
+            pass
 
 
 def fresh(name):
