@@ -155,7 +155,6 @@ Peek, small windows, translating a page, the floating video, the media player, a
 
 ## What only an eye can judge
 
-- While a page blends to its new width, the old and the new words are both there for about 200 ms. That was decided, and a test cannot say whether it is calm.
 - Two fingers on a trackpad.
 - A screen with 120 pictures a second. This Mac shows 60.
 

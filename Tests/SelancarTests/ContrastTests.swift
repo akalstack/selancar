@@ -111,6 +111,23 @@ import Testing
         }
     }
 
+    /// The circle of the send button while nothing is typed, and rows on a card, lie on the input, the page and the panel.
+    @Test func `a quiet ground can be seen on everything it lies on, in every theme`() {
+        let themes = ReadyTheme.allCases.map { ($0.name, $0.palette) } + [("a private window", Look.privatePalette)]
+        for (name, palette) in themes {
+            for side in Side.allCases {
+                for (place, color) in [("input", Theme.input), ("page", Theme.surface), ("panel", Theme.panel)] {
+                    let below = color.shade(palette, side)
+                    let above = Theme.field.shade(palette, side).over(below)
+                    let step = SeenColor(above).lightness - SeenColor(below).lightness
+                    // Lighter in the dark and darker in the light, and never so strong that it looks ready to be pressed.
+                    let seen = side.isDark ? step : -step
+                    #expect(seen >= 0.03 && seen < (side.isStrong ? 0.16 : 0.12), "\(name), \(place), \(side): \(step)")
+                }
+            }
+        }
+    }
+
     /// AppKit and SwiftUI work colors out on other threads while they draw.
     @Test func `colors are right on every thread`() async throws {
         defer { DisplayNeeds.shared.ask(for: []) }

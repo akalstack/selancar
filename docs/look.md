@@ -74,7 +74,7 @@ What has no shadow is as far from its ground in every theme as in the standard l
 | `surface` | Every sheet |
 | `input` | What lies on a sheet and can be typed in, and what floats |
 | `highlight` | Behind the one that is chosen: white in the light, a lighter grey in the dark, never a large blue area |
-| `field`, `hover` | Quiet places to click, and the one below the pointer |
+| `field`, `hover` | Quiet places to click, and the one below the pointer. Both are thin layers over what lies below: a little lighter in dark, a little darker in light, on the input, the page and a panel alike |
 | `accent` | The main action and what is active, in small areas only |
 | `ink`, `quiet` | Words, and words that step back |
 | `symbol` | Symbols, always drawn with `Sign` or `Label(_:sign:)` |

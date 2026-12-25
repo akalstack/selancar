@@ -22,7 +22,8 @@ nonisolated struct ThemeColor: ShapeStyle, View, Hashable, Sendable {
         case lifted(Palette.Role, Double)
         /// Behind what is chosen. Light it is paper, dark it is a lighter ground without a color of its own.
         case raised
-        /// A quiet ground for rows, and for what can be clicked. The same without a color of its own on the dark side.
+        /// A quiet ground for rows, and for what can be clicked. It is a thin layer over whatever lies below, so it can be
+        /// seen as well on the input as on a panel. On the dark side it has no color of its own.
         case field
     }
 
@@ -68,8 +69,10 @@ nonisolated struct ThemeColor: ShapeStyle, View, Hashable, Sendable {
             shade =
                 side.isDark && !palette.isColored ? palette[.panel][side].lifted(0.13, palette, side) : palette[.highlight][side]
         case .field:
-            shade =
-                side.isDark && !palette.isColored ? palette[.panel][side].lifted(0.07, palette, side) : palette[.field][side]
+            // Ink is lighter than the blue of the standard look, so less of it is as strong. On the color of a page the layer
+            // is made of ink already.
+            let layer = palette[.field][side], isPlain = side.isDark && !palette.isColored && palette.pageGround == nil
+            shade = isPlain ? palette[.ink][side].opacity(layer.alpha * 0.65) : layer
         case .glow(let tone):
             // On the dark side it is a deeper color, so it shows without making the ground lighter than text can bear.
             shade = side.isDark ? tone[side].blended(0.4, with: .black).opacity(0.4) : tone[side].opacity(0.17)
