@@ -206,8 +206,8 @@ extension EngineCheck {
     private func pictures(of chat: ChatModel, _ app: OutsideApp) async {
         check("Replay is offered", shell.canReplay(chat))
         shell.replay(chat)
-        guard let model = shell.replay else { return check("Replay opens", false) }
-        _ = await wait(until: { model.hasRead && model.picture != nil })
+        guard await wait(until: { shell.replay != nil }), let model = shell.replay else { return check("Replay opens", false) }
+        _ = await wait(until: { model.hasRead && !model.player.pictures.small.isEmpty })
         let kept = model.frames.filter { $0.kept?.picture != nil }
         check(
             "Replay has a picture of the steps", kept.count >= 5 && model.frames.count >= 8,
@@ -216,15 +216,15 @@ extension EngineCheck {
             "a press has its mark", kept.contains { $0.title.contains("Send") && $0.kept?.mark != nil },
             kept.map(\.title).joined(separator: "; "))
         check("the cards that were answered are there", model.frames.contains { !$0.cards.isEmpty })
-        let first = model.picture?.data
+        let first = model.frame?.kept?.picture
         model.step(1)
         model.step(1)
         check("it goes on step by step", model.index == 2)
-        check("with another picture", await wait { model.picture != nil && model.picture?.data != first })
+        check("with another picture", model.frame?.kept?.picture != first && model.frame?.kept?.picture != nil)
         model.go(to: model.frames.count - 2)
         model.togglePlay()
-        check("it plays to the end and stops there", await wait(6) { model.index == model.frames.count - 1 && !model.isPlaying })
-        NSApp.windows.first { $0.title == SelancarLanguage.say("Replay") }?.close()
+        check("it plays to the end and stops there", await wait(12) { model.index == model.frames.count - 1 && !model.isPlaying })
+        shell.closeReplay()
     }
 
     private struct Entry: Decodable {

@@ -88,6 +88,58 @@ struct ReplayFilesTests {
         #expect(await files.size() == 0)
     }
 
+    @Test func `a page that looks the same is kept once`() async throws {
+        let files = files(), other = Data(repeating: 8, count: 500)
+        await files.keep(ReplayStep(id: "s1"), picture, after: picture, of: "chat", in: "work")
+        await files.keep(ReplayStep(id: "s2"), picture, after: other, of: "chat", in: "work")
+        await files.keep(ReplayStep(id: "s3"), other, of: "chat", in: "work")
+        #expect(await files.size() == 1500)
+        let steps = await files.steps(of: "chat", in: "work")
+        #expect(steps[0].after == nil && steps[1].picture == steps[0].picture && steps[2].picture == steps[1].after)
+        #expect(await files.picture(try #require(steps[1].after), of: "chat", in: "work") == other)
+    }
+
+    @Test func `one that others still show stays when a step is made again`() async throws {
+        let files = files(), other = Data(repeating: 8, count: 500)
+        await files.keep(ReplayStep(id: "s1"), picture, of: "chat", in: "work")
+        await files.keep(ReplayStep(id: "s2"), picture, of: "chat", in: "work")
+        await files.keep(ReplayStep(id: "s2"), other, of: "chat", in: "work")
+        let steps = await files.steps(of: "chat", in: "work")
+        #expect(steps.count == 2)
+        #expect(await files.picture(try #require(steps[0].picture), of: "chat", in: "work") == picture)
+    }
+
+    @Test func `it says why there is no picture`() async {
+        let files = files()
+        var step = ReplayStep(id: "s1")
+        step.missing = .moving
+        await files.keep(step, nil, of: "chat", in: "work")
+        #expect(await ReplayFiles(folder: files.folder).steps(of: "chat", in: "work").first?.missing == .moving)
+        await files.keep(step, picture, of: "chat", in: "work")
+        #expect(await files.steps(of: "chat", in: "work").first?.missing == nil)
+    }
+
+    @Test func `a Replay from before there was a film still opens`() async throws {
+        let files = files(), place = files.folder.appending(path: "work/chat")
+        try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
+        try picture.write(to: place.appending(path: "old.jpg"))
+        try Data(#"[{"id":"s1","picture":"old","mark":[[0.1,0.2],[0.3,0.1]]}]"#.utf8).write(
+            to: place.appending(path: "steps.json"))
+        let step = try #require(await files.steps(of: "chat", in: "work").first)
+        #expect(step.mark == CGRect(x: 0.1, y: 0.2, width: 0.3, height: 0.1) && step.covers == nil && step.after == nil)
+        #expect(await files.picture("old", of: "chat", in: "work") == picture)
+    }
+
+    @Test func `a Replay has an address, and only its own`() {
+        let url = ReplayAddress.of("chat-1_a")
+        #expect(url.absoluteString == "selancar:replay/chat%2D1%5Fa" && ReplayAddress.chat(in: url) == "chat-1_a")
+        #expect(url.isOwnPage && url.isReplay && !url.isSettings && !url.isGallery && url.host() == nil)
+        for other in ["selancar:replay", "selancar:replay/", "selancar:settings", "https://replay/chat", "selancar:replay/a%2Fb"]
+        {
+            #expect(ReplayAddress.chat(in: URL(string: other)) == nil, "\(other)")
+        }
+    }
+
     @Test func `the steps of a Replay can be a macro`() {
         let button = MacroTarget(role: "button", names: ["Save"])
         let steps: [MacroHabits.Did] = [

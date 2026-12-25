@@ -21,6 +21,9 @@ extension BrowserHands {
         var page: String
         var boxes: [[Double]]
         var frames: [[Double]]
+        /// Which frame each of them is: numbers from the page down to it.
+        var ways: [String]
+        var scroll: Double
         var fields: [Field]
         var words: [String]
 
@@ -35,6 +38,24 @@ extension BrowserHands {
     struct KnownWords {
         var site = ""
         var words: Set<String> = []
+    }
+
+    /// The last picture of a chat, so the next one can say how it goes on from there.
+    struct ShownPlace {
+        var tab: TabID
+        var page: String
+        var scroll: Double
+        /// Of what was painted, and what came of it. The same page again is the same picture.
+        var print: Int
+        var picture: Data
+    }
+
+    /// A finished picture, with everything private painted over.
+    struct ReplayPicture {
+        var picture: Data
+        var mark: CGRect?
+        var covers: [CGRect] = []
+        var moved: Double?
     }
 
     /// A step that is under way, and the picture that was made before it.
@@ -70,9 +91,7 @@ extension BrowserHands {
         // The picture of the step before still needs the page as it is.
         if let tab = shot.tab { await shooting[tab]?.value }
         guard isBefore, let tab = shot.tab else { return shot }
-        if let taken = await limited(0.8, { await self.shoot(tab, shot.element) }) {
-            (shot.picture, shot.step.mark) = (taken.picture, taken.mark)
-        }
+        shot.take(await limited(0.8) { await self.shoot(tab, shot.element, of: chat) })
         shot.isTaken = true
         return shot
     }
@@ -83,19 +102,25 @@ extension BrowserHands {
         // It did not happen, so there is nothing to do again.
         if outcome == nil { shot.step.acts = nil }
         let work = Task {
-            if !shot.isTaken, let tab, let taken = await self.limited(1.5, { await self.shoot(tab, shot.element) }) {
-                (shot.picture, shot.step.mark) = (taken.picture, taken.mark)
+            var after: Data?
+            if !shot.isTaken, let tab {
+                shot.take(await self.limited(1.5) { await self.shoot(tab, shot.element, of: shot.chat) })
+            } else if shot.isTaken, outcome != nil, let tab {
+                // What came of the press. AI thinks meanwhile.
+                after = try? await self.limited(1.5) { await self.shoot(tab, of: shot.chat) }.get().picture
             }
-            await replays.keep(shot.step, shot.picture, of: shot.chat, in: profile)
+            await replays.keep(shot.step, shot.picture, after: after, of: shot.chat, in: profile)
         }
         if let tab { shooting[tab] = work }
     }
 
     /// Gives up after a while. AI never waits for a picture of a page that does not answer.
-    private func limited<Value: Sendable>(_ seconds: Double, _ body: @escaping @MainActor () async -> Value?) async -> Value? {
-        await withCheckedContinuation { (waiting: CheckedContinuation<Value?, Never>) in
-            var waiting: CheckedContinuation<Value?, Never>? = waiting
-            let end = { (value: Value?) in
+    private func limited(
+        _ seconds: Double, _ body: @escaping @MainActor () async -> Result<ReplayPicture, ReplayStep.Missing>
+    ) async -> Result<ReplayPicture, ReplayStep.Missing> {
+        await withCheckedContinuation { (waiting: CheckedContinuation<Result<ReplayPicture, ReplayStep.Missing>, Never>) in
+            var waiting: CheckedContinuation<Result<ReplayPicture, ReplayStep.Missing>, Never>? = waiting
+            let end = { (value: Result<ReplayPicture, ReplayStep.Missing>) in
                 waiting?.resume(returning: value)
                 waiting = nil
             }
@@ -103,40 +128,54 @@ extension BrowserHands {
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(seconds))
                 work.cancel()
-                end(nil)
+                end(.failure(.silent))
             }
         }
     }
 
     // MARK: One picture
 
-    func shoot(_ tab: TabID, _ element: UInt64? = nil) async -> (picture: Data, mark: CGRect?)? {
-        guard (try? mayLook(tab)) != nil, let page = try? page(tab) else { return nil }
+    /// - Parameter chat: Nil keeps nothing in mind about it.
+    func shoot(
+        _ tab: TabID, _ element: UInt64? = nil, of chat: String? = nil
+    ) async -> Result<ReplayPicture, ReplayStep.Missing> {
+        guard (try? mayLook(tab)) != nil, let page = try? page(tab) else { return .failure(.closed) }
         await know(tab, page)
         var spot: CGRect?
         if let element { spot = await reveal(element, in: tab, page, isCalm: true) }
-        guard var before = await privateParts(tab, page) else { return nil }
+        guard var before = await privateParts(tab, page) else { return .failure(.silent) }
         for _ in 0..<3 {
             // What stands on the screen has to be at least as new as the answer.
             await page.didRenderCurrentSize()
-            guard !Task.isCancelled, let image = await page.snapshot(), let after = await privateParts(tab, page),
-                (try? mayLook(tab)) != nil
-            else { return nil }
+            guard !Task.isCancelled, let image = await page.snapshot(), let after = await privateParts(tab, page)
+            else { return .failure(.silent) }
+            guard (try? mayLook(tab)) != nil else { return .failure(.closed) }
             guard before.isSame(as: after) else {
                 before = after
                 continue
             }
             let boxes = (before.boxes + after.boxes).compactMap(PageReader.rect),
                 size = CGSize(width: after.width, height: after.height)
-            guard let picture = await Picture.covered(image, of: size, boxes) else { return nil }
-            let mark = spot.map { spot in
-                CGRect(
+            guard let painted = await Picture.covered(image, of: size, boxes) else { return .failure(.silent) }
+            var taken = ReplayPicture(picture: painted.data, covers: painted.covers)
+            if let spot {
+                let mark = CGRect(
                     x: spot.minX / page.zoom / size.width, y: spot.minY / page.zoom / size.height,
                     width: spot.width / page.zoom / size.width, height: spot.height / page.zoom / size.height)
+                // The light around a word that is covered must not show how long it is.
+                let part = taken.covers.first { $0.intersects(mark) } ?? mark
+                if part.intersects(CGRect(x: 0, y: 0, width: 1, height: 1)) { taken.mark = part }
             }
-            return (picture, mark.flatMap { $0.intersects(CGRect(x: 0, y: 0, width: 1, height: 1)) ? $0 : nil })
+            guard let chat, !Task.isCancelled else { return .success(taken) }
+            if let last = shownPlaces[chat], last.tab == tab, last.page == after.page {
+                taken.moved = (after.scroll - last.scroll) / size.height
+                if last.print == painted.print { taken.picture = last.picture }
+            }
+            shownPlaces[chat] = ShownPlace(
+                tab: tab, page: after.page, scroll: after.scroll, print: painted.print, picture: taken.picture)
+            return .success(taken)
         }
-        return nil
+        return .failure(.moving)
     }
 
     /// Nil when the page does not say it. Then there is no picture.
@@ -144,7 +183,7 @@ extension BrowserHands {
         let site = Self.site(of: page.documentURL)
         if shownWords[tab]?.site != site { shownWords[tab] = KnownWords(site: site) }
         func ask(_ frame: Int?) async -> PrivateParts? {
-            let words = frame == nil ? Array(shownWords[tab]?.words ?? []) : []
+            let words = Array(shownWords[tab]?.words ?? [])
             guard let list = (try? JSONEncoder().encode(words)).map({ String(decoding: $0, as: UTF8.self) }) else { return nil }
             let known: [String: any Sendable] = ["known": list]
             let json: String? =
@@ -154,60 +193,159 @@ extension BrowserHands {
             guard var parts = PageReader.decode(PrivateParts.self, json) else { return nil }
             for field in parts.fields
             where fieldKind(label: field.label, inputType: field.type, autocomplete: field.hint) == .secret {
-                parts.boxes.append(field.box)
+                // As wide as the page, like all covers. One with several lines can grow with its text.
+                let y = field.box.count > 3 ? field.box[1] : 0, tall = field.box.count > 3 ? field.box[3] : parts.height
+                parts.boxes.append([0, y, parts.width, field.type == "textarea" ? max(tall, parts.height - y) : tall])
                 if field.text.count > 2 { parts.words.append(field.text) }
             }
             return parts
         }
-        guard var parts = await ask(nil) else { return nil }
-        let known = shownWords[tab]?.words ?? []
-        shownWords[tab]?.words.formUnion(parts.words)
-        // A field that only the app knew to be private. What it holds may stand elsewhere on the page too.
-        if !Set(parts.words).isSubset(of: known), let again = await ask(nil) { parts = again }
-        guard !parts.frames.isEmpty else { return parts }
-        // One private field in a frame of another site, or one that says nothing, and all of them stay closed.
-        var isClosed = turns[tab] != nil || !(page is any PageInput)
-        if !isClosed, let input = page as? any PageInput {
-            let frames = await input.frames().filter { $0.parent != 0 || $0.url != page.documentURL?.absoluteString }
-            isClosed = frames.count > 24
-            for frame in frames where !isClosed {
-                guard let inner = await ask(frame.id) else {
-                    isClosed = true
-                    break
-                }
-                isClosed = !inner.boxes.isEmpty
+        // What one part of the page keeps private may stand in another too, so all are asked again after a new word.
+        for _ in 0..<4 {
+            guard var parts = await ask(nil) else { return nil }
+            let known = shownWords[tab]?.words ?? []
+            var words = Set(parts.words)
+            if !parts.frames.isEmpty {
+                let closed = await closedFrames(of: parts, isPersonsTurn: turns[tab] != nil, page as? any PageInput, ask)
+                words.formUnion(closed.words)
+                // Frames that changed places meanwhile: nobody knows which answer belongs to which.
+                guard let now = await ask(nil) else { return nil }
+                parts.boxes += now.ways == parts.ways && now.frames == parts.frames ? closed.boxes : parts.frames + now.frames
             }
+            guard !words.isSubset(of: known) else { return parts }
+            shownWords[tab]?.words.formUnion(words)
         }
-        if isClosed { parts.boxes += parts.frames }
-        return parts
+        return nil
+    }
+
+    /// Frames of other sites that say nothing, or have something private in them, with all others of the same site: one
+    /// likes to repeat what was typed in the next. Frames of the rest are open, so a video stays beside a sign-in.
+    private func closedFrames(
+        of parts: PrivateParts, isPersonsTurn: Bool, _ page: (any PageInput)?,
+        _ ask: (Int?) async -> PrivateParts?
+    ) async -> (boxes: [[Double]], words: Set<String>) {
+        let all = (parts.frames, Set<String>())
+        guard !isPersonsTurn, let page, parts.ways.count == parts.frames.count else { return all }
+        let frames = await page.frames()
+        guard frames.count <= 24 else { return all }
+        var found: [String: FrameCovers.Frame] = [:], words: Set<String> = []
+        for frame in frames {
+            // Without its place nobody knows which one is meant.
+            guard let way = try? await page.run(PageScript.path, [:], in: frame.id) else { return all }
+            guard !way.isEmpty else { continue }
+            guard found[way] == nil else { return all }
+            let inner = await ask(frame.id)
+            words.formUnion(inner?.words ?? [])
+            found[way] = .init(
+                site: URL(string: frame.url)?.host() ?? "", isPrivate: inner?.boxes.isEmpty != true, inside: inner?.ways ?? [""])
+        }
+        let open = FrameCovers.open(found)
+        return (zip(parts.frames, parts.ways).compactMap { open.contains($1) ? nil : $0 }, words)
+    }
+}
+
+extension BrowserHands.ReplayShot {
+    fileprivate mutating func take(_ taken: Result<BrowserHands.ReplayPicture, ReplayStep.Missing>) {
+        switch taken {
+        case .success(let taken):
+            picture = taken.picture
+            (step.mark, step.covers, step.moved) = (taken.mark, taken.covers.isEmpty ? nil : taken.covers, taken.moved)
+            // What was written there is covered in the picture, so it stands nowhere else either.
+            if let mark = taken.mark, taken.covers.contains(where: { $0.intersects(mark) }) {
+                step.acts = step.acts?.contains { $0.writes } == true ? nil : step.acts
+            }
+        case .failure(let missing): step.missing = missing
+        }
     }
 }
 
 extension Picture {
-    /// Small, and with nothing of the image left below the boxes.
+    static let widest = 1_600
+
+    /// With nothing of the image left below the boxes.
     /// - Parameter size: Of the page in the measure of the boxes.
-    @concurrent static func covered(_ image: CGImage, of size: CGSize, _ boxes: [CGRect]) async -> Data? {
-        let width = min(900, image.width), height = max(1, image.height * width / max(1, image.width))
+    /// - Returns: Also the covered places as parts of the picture, and a number that is the same for the same picture.
+    @concurrent static func covered(
+        _ image: CGImage, of size: CGSize, _ boxes: [CGRect]
+    ) async -> (data: Data, covers: [CGRect], print: Int)? {
+        let width = min(widest, image.width), height = max(1, image.height * width / max(1, image.width))
         guard size.width > 0, size.height > 0,
             let context = CGContext(
                 data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
         else { return nil }
-        context.interpolationQuality = .medium
+        context.interpolationQuality = .high
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        context.setFillColor(gray: 0.55, alpha: 1)
         // The same factor for both sides, as the picture is never stretched.
-        let factor = Double(width) / size.width
-        for box in boxes {
-            let place = CGRect(
-                x: box.minX * factor, y: box.minY * factor, width: box.width * factor, height: box.height * factor
-            ).insetBy(dx: -3, dy: -3).integral
+        let factor = Double(width) / size.width, all = CGRect(x: 0, y: 0, width: width, height: height)
+        let places = joined(
+            boxes.map {
+                CGRect(x: $0.minX * factor, y: $0.minY * factor, width: $0.width * factor, height: $0.height * factor)
+                    .insetBy(dx: -4, dy: -4).integral
+            }.map { $0.intersection(all) }.filter { !$0.isEmpty })
+        // All colors first: one that is painted already would only give its own color on.
+        let colors = places.map { ground(around: $0, in: context, but: places) }
+        for (place, color) in zip(places, colors) {
+            context.setFillColor(red: color.red, green: color.green, blue: color.blue, alpha: 1)
             context.fill(CGRect(x: place.minX, y: Double(height) - place.maxY, width: place.width, height: place.height))
         }
-        guard let small = context.makeImage() else { return nil }
+        guard let finished = context.makeImage(), let bytes = context.data else { return nil }
+        var hasher = Hasher()
+        hasher.combine(bytes: UnsafeRawBufferPointer(start: bytes, count: context.bytesPerRow * height))
+        guard let data = file(finished, .heic) ?? file(finished, .jpeg) else { return nil }
+        let covers = places.map {
+            CGRect(
+                x: $0.minX / all.width, y: $0.minY / all.height, width: $0.width / all.width, height: $0.height / all.height)
+        }
+        return (data, covers, hasher.finalize())
+    }
+
+    private nonisolated static func file(_ image: CGImage, _ type: UTType) -> Data? {
         let data = NSMutableData()
-        guard let file = CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
-        CGImageDestinationAddImage(file, small, [kCGImageDestinationLossyCompressionQuality: 0.6] as CFDictionary)
+        guard let file = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else { return nil }
+        CGImageDestinationAddImage(file, image, [kCGImageDestinationLossyCompressionQuality: 0.55] as CFDictionary)
         return CGImageDestinationFinalize(file) ? data as Data : nil
+    }
+
+    /// Places that touch are one.
+    nonisolated static func joined(_ places: [CGRect]) -> [CGRect] {
+        var left = places, all: [CGRect] = []
+        while var place = left.popLast() {
+            while let index = left.firstIndex(where: { $0.intersects(place) }) { place = place.union(left.remove(at: index)) }
+            if let index = all.firstIndex(where: { $0.intersects(place) }) {
+                left.append(place.union(all.remove(at: index)))
+            } else {
+                all.append(place)
+            }
+        }
+        return all
+    }
+
+    /// The color that stands most often right around a place, never one from inside it or from another covered one.
+    private nonisolated static func ground(
+        around place: CGRect, in context: CGContext, but others: [CGRect]
+    ) -> (red: Double, green: Double, blue: Double) {
+        guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return (0.55, 0.55, 0.55) }
+        let ring = place.insetBy(dx: -3, dy: -3)
+        var points: [CGPoint] = []
+        for part in stride(from: 0.0, through: 1, by: 1.0 / 32) {
+            let (x, y) = (ring.minX + ring.width * part, ring.minY + ring.height * part)
+            points += [
+                CGPoint(x: x, y: ring.minY), CGPoint(x: x, y: ring.maxY), CGPoint(x: ring.minX, y: y),
+                CGPoint(x: ring.maxX, y: y),
+            ]
+        }
+        var seen: [Int: Int] = [:]
+        for point in points {
+            let (x, y) = (Int(point.x), Int(point.y))
+            guard x >= 0, y >= 0, x < context.width, y < context.height, !others.contains(where: { $0.contains(point) })
+            else { continue }
+            let at = y * context.bytesPerRow + x * 4
+            // In steps of four, so a soft change of color is still one.
+            let color = Int(bytes[at] / 4) << 12 | Int(bytes[at + 1] / 4) << 6 | Int(bytes[at + 2] / 4)
+            seen[color, default: 0] += 1
+        }
+        guard let most = seen.max(by: { ($0.value, $0.key) < ($1.value, $1.key) })?.key else { return (0.55, 0.55, 0.55) }
+        return (Double(most >> 12 & 63) / 63, Double(most >> 6 & 63) / 63, Double(most & 63) / 63)
     }
 }

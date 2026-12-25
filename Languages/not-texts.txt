@@ -332,3 +332,7 @@ The EasyList authors
 ABPindo
 Blocking
 GPL 3.0, CC BY-SA 3.0
+card {0} {1}\n{2}
+note {0} {1}
+label {0} {1} {2}
+dots {0}

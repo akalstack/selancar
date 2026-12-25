@@ -47,8 +47,9 @@ final class AICenter {
         static func removeLeftovers() {
             Task.detached {
                 let files = FileManager.default, folder = files.temporaryDirectory
-                for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] where name.hasPrefix(privateName) {
-                    let process = name.dropFirst(privateName.count).split(separator: "-").first.flatMap { Int32($0) }
+                for name in (try? files.contentsOfDirectory(atPath: folder.path)) ?? [] {
+                    guard let kind = [privateName, FilmVideo.leftover].first(where: name.hasPrefix) else { continue }
+                    let process = name.dropFirst(kind.count).split(separator: "-").first.flatMap { Int32($0) }
                     if let process, kill(process, 0) == 0 { continue }
                     try? files.removeItem(at: folder.appending(path: name))
                 }

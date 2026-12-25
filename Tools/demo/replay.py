@@ -6,6 +6,15 @@ HEAD = """<!doctype html><meta charset=utf-8><title>%s</title><style>body{font:1
 FIELD = '<label>Password <input class=s type=password value="harbour-7731"></label>'
 SAYS = '<p>You wrote <span class=s>harbour-7731</span> before.</p>'
 
+
+def secret(word):
+    """In places that are as wide as the word, with something after them."""
+    return (f'<label>Password <input class=s type=password value="{word}"></label><p>You wrote <span class=s>{word}</span> before.</p>'
+            f'<div style="display:flex"><div><p><span class=s>{word}</span></p></div><a href="#">Copy</a></div>'
+            f'<div style="display:inline-block"><p><span class=s>{word}</span></p></div> <button>Copy</button>'
+            f'<label>Again <input class=s type=password value="{word}" style="width:{len(word)}ch"> <b>Fine</b></label><p>Welcome.</p>')
+
+
 PAGES = {
     # Nothing private, in the same color: the check has to see it here, or it proves nothing.
     "open": '<p>A <span class=s>free day</span> at the beach.</p><button>Next</button>',
@@ -29,6 +38,17 @@ PAGES = {
       '<input style="background:#f0f;border:2px solid #f0f" type=password value="harbour-7731">'</script>""",
     "turned": '<div style="transform:rotate(12deg) scale(1.4);transform-origin:0 0;margin:80px 60px">' + FIELD + SAYS + "</div>",
     "long": "<p>Waves.</p>" * 60 + FIELD + SAYS + "<p>Waves.</p>" * 60 + "<script>scrollTo(0, 2000)</script>",
+    # The same but for the length of the secret. Both pictures have to be the same too.
+    "brief": secret("surf"),
+    "lengthy": secret("surf-by-the-old-harbour-7731"),
+    # A frame with nothing private beside one that has. Only the second may be covered.
+    "beside": '<iframe src="http://third.example:PORT/replay/open" width=420 height=140></iframe>'
+              '<iframe src="http://other.example:PORT/replay/card" width=520 height=260></iframe>',
+    # What is typed in one frame stands in the next, once of the same site and once of another one.
+    "preview": '<iframe src="http://other.example:PORT/replay/paid" width=420 height=140></iframe>'
+               '<iframe src="http://other.example:PORT/replay/card" width=520 height=260></iframe>'
+               '<iframe src="http://third.example:PORT/replay/paid" width=420 height=140></iframe>',
+    "paid": '<p>Paying with <span class=s>4111 1111 1111 1111</span></p>',
     # It jumps to another place all the time, and may get no picture at all.
     "jumps": '<div id=box style="position:relative">' + FIELD + "</div><script>let n = 0; setInterval(() => { box.style.top = (n++ % 5) * 90 + 'px' }, 40)</script>",
     # Once, a moment after it was there.

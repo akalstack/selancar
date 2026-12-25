@@ -17,6 +17,12 @@ class OwnTab: PageEngine {
 
     init(title: String) { state.title = title }
 
+    func name(_ title: String) {
+        guard state.title != title else { return }
+        state.title = title
+        delegate?.pageDidChange(self)
+    }
+
     // MARK: What each of them says
 
     /// The interface, for the window the tab is in.
@@ -101,7 +107,7 @@ class OwnTab: PageEngine {
 extension URL {
     /// Instead of a site's icon.
     var ownSymbol: String? {
-        isOwnPage ? SettingsPage.general.symbol : nil
+        isReplay ? "play.rectangle" : isOwnPage ? SettingsPage.general.symbol : nil
     }
 }
 
@@ -112,11 +118,11 @@ extension ShellModel {
     /// Goes to where it is open, also in another window. Otherwise it gets a tab of its own.
     /// - Returns: The window it is in.
     func showOwnTab(
-        _ tab: KeyPath<BrowserStore, TabID?>, new address: URL, takesKeyboard: Bool, then: (ShellModel) -> Void = { _ in }
+        _ tab: (BrowserStore) -> TabID?, new address: URL, takesKeyboard: Bool, then: (ShellModel) -> Void = { _ in }
     ) {
         let others = windows?.windows.filter { $0.isInView && $0.shell !== self && $0.shell.space === space }.map(\.shell) ?? []
-        let shell = ([self] + others).first { $0.store[keyPath: tab] != nil } ?? self
-        if let id = shell.store[keyPath: tab] {
+        let shell = ([self] + others).first { tab($0.store) != nil } ?? self
+        if let id = tab(shell.store) {
             if shell.store.activeID != id { shell.store.select(id, from: .keyboard) }
         } else {
             shell.store.open(address, from: .keyboard)

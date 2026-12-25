@@ -52,6 +52,20 @@ struct TabListTests {
         #expect(list.activeID == ids[1])
     }
 
+    @Test mutating func `closing a tab leads back to the one that led there, also when it was open before`() {
+        let ids = open("a", "b", "c")
+        list.select(ids[0])
+        list.set(opener: ids[2], of: ids[0])
+        list.close(ids[0])
+        #expect(list.activeID == ids[2] && titles(list) == ["b", "c"])
+        // Not to itself, and not to one that is gone.
+        list.set(opener: ids[1], of: ids[1])
+        list.set(opener: ids[0], of: ids[1])
+        list.select(ids[1])
+        list.close(ids[1])
+        #expect(list.activeID == ids[2])
+    }
+
     @Test mutating func `a link from a pinned tab opens below the pinned tabs`() {
         let ids = open("a", "b", "c")
         list.setPinned(true, ids[0])

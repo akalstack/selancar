@@ -117,6 +117,12 @@ public struct TabList: Equatable, Sendable {
         if let next { show(next) }
     }
 
+    /// Closing it leads back there, as if it had been opened from it.
+    public mutating func set(opener: TabID, of id: TabID) {
+        guard opener != id, self[opener] != nil else { return }
+        tree.update(id) { $0.opener = opener }
+    }
+
     /// Where to go when the tab in view closes: another page of its split view, Settings from the page for its rare things,
     /// the page that opened it, the next
     /// tab in the list, or the one before.

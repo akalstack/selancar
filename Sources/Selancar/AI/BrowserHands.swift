@@ -99,6 +99,8 @@ final class BrowserHands {
     var shooting: [TabID: Task<Void, Never>] = [:]
     /// What must not be in them, by tab. Only in memory, and only while the task has the tab.
     var shownWords: [TabID: KnownWords] = [:]
+    /// Where each chat was last, for how far a page moved since.
+    var shownPlaces: [String: ShownPlace] = [:]
     /// How to take a change back. Only for this run: later the tabs are not the same any more.
     private var undos: [String: () -> Bool] = [:]
     private var undoOrder: [String] = []
@@ -245,6 +247,7 @@ final class BrowserHands {
         turns.removeValue(forKey: tab)?.stop()
         places[tab] = nil
         shownWords[tab] = nil
+        shownPlaces = shownPlaces.filter { $0.value.tab != tab }
         shooting[tab] = nil
         waitsFor[tab] = nil
         for chat in works.keys {
@@ -294,6 +297,7 @@ final class BrowserHands {
     func forget(_ chat: String) {
         for tab in Array(works[chat]?.watches.keys ?? [:].keys) { release(tab, of: chat) }
         works[chat] = nil
+        shownPlaces[chat] = nil
         telling.remove(chat)
         ownFiles[chat] = nil
     }

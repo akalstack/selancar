@@ -6,12 +6,11 @@ import Testing
 
 @testable import Selancar
 
-/// The window of Replay beside the browser: what its buttons lead to, and what is left when it goes.
+/// Replay as the page of a tab: where it opens, what its buttons lead to, and what is left when it goes.
 extension AppTests {
     @Suite struct ReplayWindowTests {
         private let center = WindowCenter()
         private let ai = PretendAI.shared
-        private let panel = PanelWindow.ofReplay()
 
         // MARK: Helpers
 
@@ -19,7 +18,6 @@ extension AppTests {
             Preferences.useScratch()
             center.aiHome = .temporary(api: ai.api)
             center.motion.override(.reduced)
-            center.prepare = { [panel] in panel.takeReplay(of: $0.shell) }
             await center.start()
             let shell = try #require(center.windows.first).shell
             shell.ai.set(.all)
@@ -47,18 +45,17 @@ extension AppTests {
             let chat = try #require(shell.chat)
             try await until("the end of the task") { !chat.isRunning && shell.canReplay(chat) }
             shell.replay(chat)
+            try await until("Replay") { shell.replay != nil }
             let model = try #require(shell.replay)
             try await until("the steps", sees: { model.frames }) { model.frames.count > 1 }
             return (chat, model)
         }
 
         private func end() async {
-            shellsEnd()
             await center.prepareToQuit()
             for window in Set(center.windows.map(\.window)) { window.orderOut(nil) }
             center.windows.forEach { $0.shell.shutDown() }
         }
-        private func shellsEnd() { center.windows.forEach { $0.shell.closeReplay() } }
 
         private func window(of shell: ShellModel) throws -> BrowserWindow {
             try #require(center.windows.first { $0.shell === shell }).window
@@ -68,70 +65,107 @@ extension AppTests {
             shell.store.tabs.all.filter { $0.url?.path() == "/" + path }
         }
 
+        private func replays(in shell: ShellModel) -> [BrowserTab] { shell.store.tabs.tabs.filter { $0.url?.isReplay == true } }
+
+        // MARK: Its tab
+
+        @Test func `Replay is one tab, with the chat beside it`() async throws {
+            let shell = try await start(), (chat, model) = try await replay(in: shell)
+            #expect(replays(in: shell).count == 1 && shell.view == .page && shell.chat === chat)
+            // However often it is asked for, also from another tab.
+            shell.replay(chat)
+            shell.store.select(try #require(pages("page/1", in: shell).first).id, from: .keyboard)
+            shell.replay(chat)
+            #expect(replays(in: shell).count == 1 && shell.replay === model)
+            await end()
+        }
+
+        @Test func `a step of the chat opens the film at that step`() async throws {
+            let shell = try await start(), (chat, model) = try await replay(in: shell)
+            let last = try #require(model.frames.last)
+            shell.closeReplay()
+            shell.replay(chat, at: last.id)
+            try await until("the step") { shell.replay?.frame?.id == last.id }
+            #expect(shell.replay !== model)
+            await end()
+        }
+
+        @Test func `a private window has none, and its page says so`() async throws {
+            let shell = try await start(), (_, model) = try await replay(in: shell)
+            let hidden = center.openPrivate(from: shell.space).shell
+            hidden.store.open(ReplayAddress.of(model.chat), from: .keyboard)
+            #expect(hidden.ownTab is ReplayTab && hidden.replay == nil)
+            await end()
+        }
+
+        @Test func `a page cannot find or print in it, and no small picture is made of it`() async throws {
+            let shell = try await start(), _ = try await replay(in: shell)
+            #expect(!shell.isAvailable(.find) && !shell.isAvailable(.printPage) && !shell.isAvailable(.takePicture))
+            #expect(await shell.ownTab?.snapshot() == nil)
+            await end()
+        }
+
         // MARK: Its buttons
 
-        @Test func `Open Page closes Replay and goes to the tab that still has the page`() async throws {
+        @Test func `Open Page goes to the tab that still has the page, and closing it leads back to the step`() async throws {
             let shell = try await start(), (_, model) = try await replay(in: shell)
             let url = try #require(model.frames.compactMap(\.url).first), before = shell.store.tabs.all.count
-            #expect(panel.isOpen && pages("page/2", in: shell).count == 1)
+            #expect(pages("page/2", in: shell).count == 1)
+            model.go(to: 1)
             model.togglePlay()
             shell.openFromReplay(url, model)
             shell.openFromReplay(url, model)
-            #expect(!panel.isOpen && shell.replay == nil && !model.isPlaying)
-            #expect(shell.view == .page && shell.store.tabs.active?.url?.path() == "/page/2")
+            #expect(!model.isPlaying && shell.view == .page && shell.store.tabs.active?.url?.path() == "/page/2")
             #expect(shell.store.tabs.all.count == before, "it was open already")
+            shell.closeTabs([try #require(shell.store.activeID)], from: .keyboard)
+            #expect(shell.replay === model && model.index == 1)
             await end()
         }
 
-        @Test func `a page that was closed opens in one new tab, however often it is clicked`() async throws {
+        @Test func `a page that was closed opens in one new tab beside Replay, however often it is clicked`() async throws {
             let shell = try await start(), (chat, model) = try await replay(in: shell)
             let url = try #require(model.frames.compactMap(\.url).first)
             shell.closeTabs(pages("page/2", in: shell).map(\.id), from: .keyboard)
+            shell.replay(chat)
             #expect(pages("page/2", in: shell).isEmpty)
             for _ in 0..<3 { shell.openFromReplay(url, model) }
             #expect(pages("page/2", in: shell).count == 1 && shell.store.tabs.active?.url == url)
-            // Also from a Replay that is opened again.
+            let tabs = shell.store.tabs.tabs.map(\.id), from = try #require(replays(in: shell).first).id
+            #expect(tabs.firstIndex(of: try #require(shell.store.activeID)) == tabs.firstIndex(of: from).map { $0 + 1 })
+            // Back in Replay it is the same tab again.
             shell.replay(chat)
-            shell.openFromReplay(url, try #require(shell.replay))
-            #expect(pages("page/2", in: shell).count == 1 && !panel.isOpen)
+            shell.openFromReplay(url, model)
+            #expect(pages("page/2", in: shell).count == 1)
+            shell.closeTabs(pages("page/2", in: shell).map(\.id), from: .keyboard)
+            #expect(shell.replay === model)
             await end()
         }
 
-        @Test func `the page opens in the profile of the chat, also when the window shows another one`() async throws {
+        @Test func `a window of another profile has nothing of it`() async throws {
             let shell = try await start(), (_, model) = try await replay(in: shell)
-            let url = try #require(model.frames.compactMap(\.url).first), window = try window(of: shell)
-            let work = center.addProfile("Work")
+            let window = try window(of: shell), work = center.addProfile("Work")
             center.show(work.id, in: window, from: .keyboard)
-            let other = window.shell, tabs = other.store.tabs
-            #expect(other !== shell && panel.isOpen)
-            shell.openFromReplay(url, model)
-            #expect(window.shell === shell && shell.store.tabs.active?.url == url && !panel.isOpen)
-            #expect(other.store.tabs == tabs, "nothing opens in there")
-            await end()
-        }
-
-        @Test func `the window comes back out of the Dock for the page`() async throws {
-            let shell = try await start(), (_, model) = try await replay(in: shell)
-            let url = try #require(model.frames.compactMap(\.url).first), window = try window(of: shell)
-            window.miniaturize(nil)
-            try await until("the window in the Dock") { window.isMiniaturized }
-            shell.openFromReplay(url, model)
-            try await until("the window again") { !window.isMiniaturized && window.isVisible }
-            #expect(!panel.isOpen)
+            let other = window.shell
+            other.ai.set(.all)
+            other.store.open(ReplayAddress.of(model.chat), from: .keyboard)
+            let theirs = try #require(other.replay)
+            await theirs.read()
+            #expect(theirs.hasRead && theirs.frames.isEmpty && theirs.title.isEmpty)
             await end()
         }
 
         // MARK: What is left when it goes
 
-        @Test func `closing the window stops playing and keeps what was being written`() async throws {
+        @Test func `closing the tab stops playing and keeps what was being written`() async throws {
             let shell = try await start(), (chat, model) = try await replay(in: shell)
             let step = try #require(model.frame?.id)
+            model.togglePlay()
             model.beginDraft()
             model.draft?.text = "It took the wrong page"
-            model.togglePlay()
             shell.closeReplay()
             #expect(!model.isPlaying && model.draft == nil && shell.replay == nil)
             shell.replay(chat)
+            try await until("Replay") { shell.replay != nil }
             let again = try #require(shell.replay)
             try await until("the words") { again.frames.first { $0.id == step }?.kept?.note == "It took the wrong page" }
             await end()
@@ -154,13 +188,11 @@ extension AppTests {
             await end()
         }
 
-        @Test func `Replay of a second chat takes the place of the first, which stops`() async throws {
-            let shell = try await start(), (_, first) = try await replay(in: shell)
-            first.togglePlay()
-            shell.closePanel(from: .keyboard)
-            let (_, second) = try await replay("page/3", in: shell)
-            #expect(!first.isPlaying && shell.replay === second && panel.isOpen)
-            #expect(second.frames.contains { $0.url?.path() == "/page/3" })
+        @Test func `another tab in front stops the film`() async throws {
+            let shell = try await start(), (_, model) = try await replay(in: shell)
+            model.togglePlay()
+            shell.store.select(try #require(pages("page/1", in: shell).first).id, from: .keyboard)
+            try await until("the film to stop") { !model.isPlaying }
             await end()
         }
 
@@ -170,8 +202,8 @@ extension AppTests {
             model.beginDraft()
             model.draft?.text = "Gone with it"
             shell.deleteChat(chat.id)
-            try await until("the window to close") { !panel.isOpen }
-            #expect(model.frames.isEmpty && model.picture == nil && shell.replay == nil)
+            try await until("the tab to close") { self.replays(in: shell).isEmpty }
+            #expect(model.frames.isEmpty && model.player.pictures.small.isEmpty)
             await replays.keep(ReplayStep(id: "late"), Data([1]), of: model.chat, in: model.profile)
             await replays.note("late", on: "late", of: model.chat, in: model.profile)
             #expect(await replays.files?.steps(of: model.chat, in: model.profile).isEmpty == true)
@@ -180,7 +212,7 @@ extension AppTests {
 
         @Test func `the arrow keys go through the steps from the first moment, and after writing`() async throws {
             let shell = try await start(), (_, model) = try await replay(in: shell)
-            let window = try #require(NSApp.windows.first { $0.title == "Replay" && $0.isVisible })
+            let window = try window(of: shell)
             func arrow() throws {
                 let right = String(UnicodeScalar(NSRightArrowFunctionKey)!)
                 window.sendEvent(
@@ -193,14 +225,14 @@ extension AppTests {
             }
             try await until("the keyboard") { window.firstResponder !== window }
             try arrow()
-            #expect(model.index == 1)
+            try await until("the next step") { model.index == 1 }
             model.go(to: 0)
             model.beginDraft()
             try await until("the field") { window.firstResponder is NSTextView }
             model.draft = nil
             try await until("the keyboard again") { !(window.firstResponder is NSTextView) && window.firstResponder !== window }
             try arrow()
-            #expect(model.index == 1)
+            try await until("the next step again") { model.index == 1 }
             await end()
         }
     }

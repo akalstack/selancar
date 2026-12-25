@@ -111,7 +111,7 @@ extension BrowserHands {
                 let target = said.target, !target.isEmpty, target.role != "other"
             else { return nil }
             let kind = fieldKind(label: facts.label, inputType: facts.inputType, autocomplete: facts.autocomplete)
-            guard kind != .secret else { return nil }
+            guard kind != .secret, said.isPrivate != true else { return nil }
             all.append(.init(makes(place, target), on: url.siteName, isPersonal: kind == .personal))
             // What a repair would look for has to lead to exactly this, now, on the page as it is.
             if shell.macroDesk.stuck[tab] != nil, !(await finds(target, facts.id, on: page)) {
@@ -121,7 +121,11 @@ extension BrowserHands {
         return all
     }
 
-    private struct NamedTarget: Decodable { var target: MacroTarget? }
+    private struct NamedTarget: Decodable {
+        var target: MacroTarget?
+        /// A field for something secret, also when only its name in the page's code says so.
+        var isPrivate: Bool?
+    }
     private struct Located: Decodable {
         var state: String
         var id: UInt64?

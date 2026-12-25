@@ -339,12 +339,12 @@ final class BrowserStore {
     @ObservationIgnored var peekEnded: (ActionOrigin, @escaping () -> Void) -> Void = { $1() }
     /// It went to another window, and is not closed.
     @ObservationIgnored var didGiveAway: (TabID) -> Void = { _ in }
-    /// Settings or the Gallery, which are no websites and need the window they are in.
+    /// Settings, the Gallery or a Replay, which are no websites and need the window they are in.
     @ObservationIgnored var makeOwnPage: (URL) -> (any PageEngine)? = { _ in nil }
     /// One of them came along from another window.
     @ObservationIgnored var tookOwnPage: (OwnTab) -> Void = { _ in }
     /// The tab of the person that shows Settings, also when the Gallery is open in it.
-    var settingsTab: TabID? { tabs.tabs.first { $0.url?.isOwnPage == true }?.id }
+    var settingsTab: TabID? { tabs.tabs.first { $0.url?.isSettings == true || $0.url?.isGallery == true }?.id }
     /// Chromium's page for the rare settings. There is only one in a window.
     var engineSettingsTab: TabID? { tabs.tabs.first { $0.url?.isEngineSettings == true && $0.task == nil }?.id }
     /// Anything that the next start should know.

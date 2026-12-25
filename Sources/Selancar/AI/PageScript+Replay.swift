@@ -28,6 +28,14 @@ extension PageScript {
           };
           const boxOf = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? placeOf(r)(e.ownerDocument.defaultView) : null; };
           const add = e => { const box = boxOf(e); if (box) boxes.push(box); };
+          /// How long a private word is, is private too. The size of what it stands in tells it, the place of what comes
+          /// after it, and how many lines there are. So a cover goes over the whole width of the page, and down to its
+          /// end where the height could tell something.
+          const band = (e, r, isTall) => {
+            if (!(r.width > 0 && r.height > 0)) return;
+            const [, y, , h] = placeOf(r)(e.ownerDocument.defaultView);
+            boxes.push([0, y, innerWidth, isTall ? Math.max(h, innerHeight - y) : h]);
+          };
           const all = fields();
           for (const e of all) {
             if (e.type === 'password') passwords.add(e);
@@ -35,7 +43,7 @@ extension PageScript {
             const isPart = e.maxLength === 1 && e.matches('input');
             const isPrivate = isSecret(e) || mine.has(e) || isPart;
             if (isPrivate) {
-              add(e);
+              addField(e);
               if (hasWords(e) && !isPart) {
                 const text = tight(held(e));
                 if (text.length > 2) keptSecrets.add(text);
@@ -50,34 +58,43 @@ extension PageScript {
           if (parts.length > 3) keptSecrets.add(tight(parts));
           const search = [...new Set([...keptSecrets, ...known, ...words().map(tight)])].filter(t => t.length > 2);
           const says = text => { const t = tight(text); return !!t && search.some(s => s.length > 3 ? t.includes(s) : t === s); };
+          /// What has several lines can grow with its text.
+          const addField = e => band(e, e.getBoundingClientRect(), !e.matches('input, select'));
           const deepest = e => {
             const inner = [...e.children].filter(c => says(c.textContent));
             // Words that begin in one part and end in the next belong to what is around both.
             if (inner.length) { for (const c of inner) deepest(c); if (![...e.childNodes].some(n => n.nodeType === 3 && says(n.data))) return; }
             const range = e.ownerDocument.createRange();
             range.selectNodeContents(e);
-            const box = range.getBoundingClientRect();
-            if (box.width > 0 && box.height > 0) boxes.push(placeOf(box)(e.ownerDocument.defaultView));
-            add(e);
+            const lines = [...range.getClientRects()].filter(r => r.width > 0 && r.height > 0);
+            // The next one begins below the middle of the first.
+            const isTall = lines.some(r => r.top > lines[0].top + lines[0].height / 2);
+            band(e, range.getBoundingClientRect(), isTall);
+            band(e, e.getBoundingClientRect(), isTall);
           };
-          const frames = [];
+          const frames = [], ways = [];
           for (const root of roots()) {
             if (search.length) {
               for (const e of root.nodeType === 9 ? [root.body].filter(Boolean) : [...root.children]) if (says(e.textContent)) deepest(e);
               for (const e of root.querySelectorAll('input, textarea, select, img[alt], [placeholder]')) {
-                if (says(e.value) || says(e.alt) || says(e.placeholder) || e.tagName === 'SELECT' && says(e.selectedOptions[0]?.text)) add(e);
+                if (says(e.value) || says(e.alt) || says(e.placeholder) || e.tagName === 'SELECT' && says(e.selectedOptions[0]?.text)) addField(e);
               }
             }
             for (const e of root.querySelectorAll('iframe, frame, object, embed')) {
               let isOpen = false;
               try { isOpen = !!e.contentDocument; } catch {}
               const box = isOpen ? null : boxOf(e);
-              if (box) frames.push(box);
+              if (!box) continue;
+              frames.push(box);
+              // Which frame it is, as the frame itself says it too. Empty for what has none, such as a plugin.
+              let way = '';
+              try { if (e.contentWindow) way = [...pathOf(e.ownerDocument.defaultView), numberIn(e.contentWindow, e.ownerDocument.defaultView)].join('/'); } catch {}
+              ways.push(way);
             }
             // A part that lets nobody look into it. It may have a field.
             for (const e of root.querySelectorAll('*')) if (e.localName.includes('-') && !e.shadowRoot && !e.childNodes.length) add(e);
           }
-          return { width: innerWidth, height: innerHeight, page: String(performance.timeOrigin), boxes, frames, fields: labelled, words: [...keptSecrets].slice(0, 60) };
+          return { width: innerWidth, height: innerHeight, scroll: Math.round(scrollY), ways, page: String(performance.timeOrigin), boxes, frames, fields: labelled, words: [...keptSecrets].slice(0, 60) };
         };
         """#
 }

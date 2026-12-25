@@ -203,10 +203,6 @@ final class ShellModel {
     @ObservationIgnored var toggleFullScreen: () -> Void = {}
     @ObservationIgnored var showLibrary: (LibraryPage) -> Void = { _ in }
     @ObservationIgnored var showRoutines: () -> Void = {}
-    @ObservationIgnored var showReplay: () -> Void = {}
-    @ObservationIgnored var closeReplay: () -> Void = {}
-    /// What the window of Replay shows.
-    @ObservationIgnored var replay: ReplayModel?
     /// The menu bar and the window title follow these.
     @ObservationIgnored var didChangeAI: () -> Void = {}
 
@@ -242,7 +238,9 @@ final class ShellModel {
             pageMayHang()
             playbackMayTell()
         }
-        store.makeOwnPage = { [unowned self] _ in SettingsTab(in: self) }
+        store.makeOwnPage = { [unowned self] url in
+            ReplayAddress.chat(in: url).map { ReplayTab(of: $0, in: self) } ?? SettingsTab(in: self)
+        }
         store.tookOwnPage = { [unowned self] in $0.move(to: self) }
         store.playbackChanged = { [unowned self] in playbackMayTell() }
         store.didHang = { [unowned self] in pageMayHang() }
@@ -1208,7 +1206,7 @@ final class ShellModel {
         // It has a search of its own, and is no page that can be copied, printed or kept.
         if page?.url?.isOwnPage == true {
             switch command {
-            case .find: return true
+            case .find: return page?.url?.isReplay == false
             case .reload, .copyAddress, .toggleApp, .findNext, .findPrevious, .printPage, .sharePage, .takePicture, .showSite:
                 return false
             default: break

@@ -9,10 +9,27 @@ public struct ReplayStep: Codable, Equatable, Sendable {
     public var picture: String?
     /// Where AI pressed or typed, as parts of the picture from its upper left corner.
     public var mark: CGRect?
+    /// The page after a step that changed it. Nil when it looked the same.
+    public var after: String?
+    /// The covered parts of the picture. Wide enough that nobody can tell from them how long a hidden word is.
+    public var covers: [CGRect]?
+    /// How far the page was scrolled since the picture before, in heights of the picture. Nil when it is another page.
+    public var moved: Double?
+    /// Why there is no picture.
+    public var missing: Missing?
     /// The same step for a macro. Nil when it cannot be one.
     public var acts: [Act]?
     /// What the person wrote down about it.
     public var note: String?
+
+    public enum Missing: String, Codable, Error, Sendable {
+        /// The page kept moving, so nobody could say where its private parts were.
+        case moving
+        /// The page did not say what is private, or not in time.
+        case silent
+        /// AI may not look at this page.
+        case closed
+    }
 
     public struct Act: Codable, Equatable, Sendable {
         public var act: MacroAct
@@ -20,7 +37,16 @@ public struct ReplayStep: Codable, Equatable, Sendable {
         public var isPersonal: Bool
         public init(_ did: MacroHabits.Did) { (act, site, isPersonal) = (did.act, did.site, did.isPersonal) }
         public var did: MacroHabits.Did { .init(act, on: site, isPersonal: isPersonal) }
+        /// It has words in it that somebody put into a field.
+        public var writes: Bool {
+            switch act {
+            case .type, .choose: true
+            default: false
+            }
+        }
     }
+
+    public var pictures: [String] { [picture, after].compactMap(\.self) }
 
     public init(id: String, picture: String? = nil, mark: CGRect? = nil, acts: [Act]? = nil, note: String? = nil) {
         (self.id, self.picture, self.mark, self.acts, self.note) = (id, picture, mark, acts, note)
@@ -63,7 +89,7 @@ public actor ReplayFiles {
 
     public func picture(_ name: String, of chat: String, in profile: String) -> Data? {
         guard let place = place(profile, chat), Self.isName(name) else { return nil }
-        return try? Data(contentsOf: place.appending(path: name + ".jpg"))
+        return file(of: name, in: place).flatMap { try? Data(contentsOf: $0) }
     }
 
     /// Together, in bytes.
@@ -71,30 +97,56 @@ public actor ReplayFiles {
 
     // MARK: Keeping
 
-    /// - Parameter picture: Finished, with everything private painted over.
-    public func keep(_ step: ReplayStep, _ picture: Data?, of chat: String, in profile: String) {
+    /// - Parameters:
+    ///   - picture: Finished, with everything private painted over.
+    ///   - after: The page after the step, finished too.
+    public func keep(
+        _ step: ReplayStep, _ picture: Data?, after: Data? = nil, of chat: String, in profile: String
+    ) {
         guard let place = place(profile, chat) else { return }
         var steps = steps(of: chat, in: profile), step = step
-        if let picture {
-            let name = UUID().uuidString
-            do {
-                try make(place)
-                let file = place.appending(path: name + ".jpg")
-                try picture.write(to: file, options: .atomic)
-                try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-                step.picture = name
-            } catch { step.picture = nil }
-        }
+        // Many steps leave the page as it was. The same picture is kept once.
+        let last = steps.last.flatMap { $0.after ?? $0.picture }
+        step.picture = picture.flatMap { write($0, in: place, orUse: last) }
+        step.after = after.flatMap { write($0, in: place, orUse: step.picture) }
+        if step.after == step.picture { step.after = nil }
+        if step.picture != nil { step.missing = nil }
         if let index = steps.firstIndex(where: { $0.id == step.id }) {
             // The same step once more, such as after a test for people.
-            if step.picture != nil, let old = steps[index].picture { remove(old, in: place) }
-            if step.picture == nil { (step.picture, step.mark) = (steps[index].picture, steps[index].mark) }
-            step.note = steps[index].note
+            let old = steps[index]
+            if step.picture == nil {
+                (step.picture, step.mark, step.covers, step.moved) = (old.picture, old.mark, old.covers, old.moved)
+                if step.after == nil { step.after = old.after }
+                if step.picture != nil { step.missing = nil }
+            }
+            step.note = old.note
             steps[index] = step
+            let used = Set(steps.flatMap(\.pictures))
+            for name in old.pictures where !used.contains(name) { remove(name, in: place) }
         } else {
             steps.append(step)
         }
         save(steps, in: place)
+    }
+
+    /// - Returns: The name of the picture, or of the one that is the same.
+    private func write(_ picture: Data, in place: URL, orUse last: String?) -> String? {
+        if let last, let file = file(of: last, in: place), (try? Data(contentsOf: file)) == picture { return last }
+        let name = UUID().uuidString
+        do {
+            try make(place)
+            let isSmall = picture.dropFirst(4).starts(with: Data("ftyp".utf8))
+            let file = place.appending(path: name + (isSmall ? ".heic" : ".jpg"))
+            try picture.write(to: file, options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+            return name
+        } catch { return nil }
+    }
+
+    private static let kinds = ["heic", "jpg"]
+
+    private func file(of name: String, in place: URL) -> URL? {
+        Self.kinds.map { place.appending(path: "\(name).\($0)") }.first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     public func note(_ text: String?, on step: String, of chat: String, in profile: String) {
@@ -144,7 +196,7 @@ public actor ReplayFiles {
             for chat in names(in: folder.appending(path: profile)) {
                 let place = folder.appending(path: profile).appending(path: chat)
                 let left = Set(names(in: place))
-                guard !left.contains(where: { $0.hasSuffix(".jpg") }) else { continue }
+                guard !left.contains(where: { name in Self.kinds.contains { name.hasSuffix("." + $0) } }) else { continue }
                 let steps = steps(of: chat, in: profile)
                 if steps.allSatisfy({ $0.note == nil }) { remove(chat: chat, in: profile) }
             }
@@ -159,7 +211,7 @@ public actor ReplayFiles {
         let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey]
         guard let files = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys) else { return [] }
         return files.compactMap { item in
-            guard let file = item as? URL, file.pathExtension == "jpg",
+            guard let file = item as? URL, Self.kinds.contains(file.pathExtension),
                 let facts = try? file.resourceValues(forKeys: Set(keys))
             else { return nil }
             return (file, facts.fileSize ?? 0, facts.contentModificationDate ?? .distantPast)
@@ -175,7 +227,7 @@ public actor ReplayFiles {
     }
 
     private func remove(_ picture: String, in place: URL) {
-        try? FileManager.default.removeItem(at: place.appending(path: picture + ".jpg"))
+        for kind in Self.kinds { try? FileManager.default.removeItem(at: place.appending(path: "\(picture).\(kind)")) }
     }
 
     private func save(_ steps: [ReplayStep], in place: URL) {

@@ -450,6 +450,7 @@ nonisolated struct Transcript: Sendable {
             names: step.words.map(Self.names) ?? .init(only: step.title), here: step.here.map(Self.names),
             isLook: [.look, .find, .show].contains(step.kind))
         result.connector = step.connector
+        result.core = step.id
         result.endedAt = step.endedAt.map { Date(timeIntervalSince1970: TimeInterval($0)) }
         result.state =
             switch step.state {

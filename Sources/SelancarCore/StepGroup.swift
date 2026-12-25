@@ -15,6 +15,8 @@ public struct WorkStep: Equatable, Sendable, Identifiable {
     public enum State: Equatable, Sendable { case running, done, failed }
 
     public let id: Int
+    /// Its name in the core, for Replay.
+    public var core: String?
     public var action: Action
     /// The page, the link or the words it was about.
     public var subject: String

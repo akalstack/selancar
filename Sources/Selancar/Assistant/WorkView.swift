@@ -287,7 +287,7 @@ private struct StepList: View {
     private func details(_ line: StepGroup.Line, name: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if line.steps.count == 1, let step = line.steps.first {
-                StepDetail(shell: shell, step: step, picture: chats.pictures[.init(chat: chat.id, step: step.id)])
+                StepDetail(shell: shell, chat: chat, step: step, picture: chats.pictures[.init(chat: chat.id, step: step.id)])
             } else {
                 let showsAll = chat.folds.isOpen("all \(name)")
                 let shown = showsAll ? line.steps[...] : line.steps.prefix(StepGroup.shownLines)
@@ -367,6 +367,7 @@ private struct StepRow: View, Equatable {
 /// One step: its page, when it was, and a small picture when there is one.
 private struct StepDetail: View {
     let shell: ShellModel
+    let chat: ChatModel
     let step: WorkStep
     let picture: NSImage?
 
@@ -386,6 +387,15 @@ private struct StepDetail: View {
             } else if step.page == nil {
                 Text(step.startedAt.formatted(date: .omitted, time: .shortened)).words(12).foregroundStyle(
                     Theme.quiet)
+            }
+            if step.page != nil, step.state != .running, let core = step.core, shell.canReplay(chat) {
+                Button {
+                    shell.replay(chat, at: core)
+                } label: {
+                    Label(say("Show in Replay"), sign: "play.rectangle").words(12).foregroundStyle(Theme.accent)
+                        .frame(height: 22).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(scale: 0.985))
             }
         }
     }

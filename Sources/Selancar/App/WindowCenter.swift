@@ -18,7 +18,7 @@ final class WindowCenter {
             self.stage = stage
         }
         var isInView: Bool { window.shell === shell }
-        fileprivate func isOf(_ id: Profile.ID) -> Bool {
+        func isOf(_ id: Profile.ID) -> Bool {
             !shell.space.isPrivate && !shell.isLinkWindow && shell.space.profile.id == id
         }
     }

@@ -185,7 +185,9 @@ extension PageScript {
             const beside = same.filter(o => plain(nearOf(o)) === near);
             target.place = Math.max(0, (beside.length > 1 ? beside : same).indexOf(e));
           }
-          return { target, facts: factsOf(e) };
+          // The app knows other words for such fields. This is what the page's own code says about it.
+          const isPrivate = (isField(e) || isEditor(e)) && (isSecret(e) || passwords.has(e) || mine.has(e) || e.maxLength === 1);
+          return { target, facts: factsOf(e), isPrivate };
         };
         const pressable = e => e?.closest?.(interactive) || (() => {
           let up = e;
