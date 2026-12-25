@@ -150,14 +150,21 @@ Several tabs side by side in one window, such as a document beside a video, or s
 - **Drag and drop throughout:**
   - Drop a tab from the list, the top bar or another window, or a link from a page.
   - The pages make room while the tab is still held, so the result is visible before letting go. Escape cancels.
-  - Drag a page by the small handle at its top to swap places, or back to the tab list to take it out.
+  - Drag a page by its address to swap places, to another edge, or back to the tab list to take it out. It moves with the hand at once, without waiting for anything to appear first.
   - Dropping a tab on the middle of a page changes nothing, so a split is never made by accident.
   - **Tab onto tab**, decided on 2026-12-23: hold a tab still for a moment over the middle of another tab in the list. That row lights up and shows both icons, and letting go opens the two side by side. On a split it joins as the next page, up to four. Moving on, or being near the edge of a row, changes the order as always.
   - Every drag also has a menu item and a shortcut, for people who do not use a mouse.
 - **Two to four pages:** two or three in a row, or four in a grid. If the window is too narrow, Selancar says so instead of making pages unusably small.
 - **Resize:** drag the line between pages. Double-click it to make them equal.
-- **One is active:** a short blue line at the middle of its top edge shows which page the address bar, the keyboard and AI chat follow. Clicking a page makes it active, and the line then runs over the whole edge once and draws back. The other pages have no mark. Increase Contrast keeps the full line. AI's own line goes around the page, so the two never look alike.
-- **The handle** comes when the pointer is near the top middle of a page, while something is held, and for the keyboard and VoiceOver. On the active page it is the short line that grows, not a second thing. Until it shows, a click there is for the page.
+- **Each page has its own bar** (the owner, 2026-12-25: "when my mouse on that thing i need to wait the animation before i can drag n drop"). Side by side, the toolbar divides: above every page stand its own back, forward, reload and address, and in a grid the lower pages have the same bar. So nothing hides on top of a page, and every page always shows where it is and whether it is secure.
+  - A click on the address opens it, as with one page. Moving more than 4 points with the button held takes the page along.
+  - A right click on the bar, or its **···**, has Move, Equal Sizes, Take Out, Separate and Close. A small cross at the end closes the page.
+  - In a narrow page first forward and reload go into **···**, then back. The icon and the site's name stay to the last.
+  - What belongs to the window, such as the sidebar and the AI button, stays at the ends and is there once. One page alone looks as always.
+- **One is active:** the address bar of that page has its field and full ink, and the others only quiet words. The keyboard, the menus and AI chat follow it. Pages are never dimmed, because people read both.
+  - Changing it is instant, by click or keyboard: only the ink of the two bars changes, in 0.12 s. No line runs, and no label with the site's name pops up, because the bar already says it. VoiceOver speaks the name.
+  - The first click in another page makes it active and also does what it was meant for.
+  - Increase Contrast adds a line in the accent color below the bar of the active page. AI's own line goes around the page, so the two never look alike.
 - **In the tab list:** the pages sit together as one item with their icons, the active one stronger than the others, and can be saved, pinned or put in a group like any tab.
 - **Leave it:** drag a page out, or close it, and the others glide to fill the space. **Separate** turns them back into normal tabs.
 - **Remembered:** the layout returns after a restart. A split sleeps only when none of its pages is in view.
