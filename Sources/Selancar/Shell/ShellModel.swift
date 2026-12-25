@@ -199,6 +199,9 @@ final class ShellModel {
     @ObservationIgnored var toggleFullScreen: () -> Void = {}
     @ObservationIgnored var showLibrary: (LibraryPage) -> Void = { _ in }
     @ObservationIgnored var showRoutines: () -> Void = {}
+    @ObservationIgnored var showReplay: () -> Void = {}
+    /// What the window of Replay shows.
+    @ObservationIgnored var replay: ReplayModel?
     /// The menu bar and the window title follow these.
     @ObservationIgnored var didChangeAI: () -> Void = {}
 

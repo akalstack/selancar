@@ -502,8 +502,9 @@ pub trait Browser: Send + Sync {
     /// Looks at what an action would touch, without doing anything. Leaves out private tabs that are not shared.
     async fn facts(&self, chat: String, action: BrowserAction) -> Result<Facts, BrowserError>;
     /// Does it. `expected` is what the permission was given for: when the tab's address or an element's
-    /// label, link or form is different now, nothing happens and the answer is `PageChanged`.
-    async fn perform(&self, chat: String, action: BrowserAction, expected: Facts) -> Result<Outcome, BrowserError>;
+    /// label, link or form is different now, nothing happens and the answer is `PageChanged`. `step` is the one of the
+    /// chat that this belongs to, so a picture of it can be kept.
+    async fn perform(&self, chat: String, step: Option<String>, action: BrowserAction, expected: Facts) -> Result<Outcome, BrowserError>;
     async fn undo(&self, token: String) -> Result<(), BrowserError>;
     /// Loads a page for a routine and gives its text, without AI and without anything that shows. `routine`
     /// says for which one.

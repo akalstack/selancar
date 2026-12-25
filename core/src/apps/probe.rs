@@ -263,6 +263,7 @@ pub(super) fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
         async fn perform(
             &self,
             _: String,
+            _: Option<String>,
             _: crate::actions::BrowserAction,
             _: crate::actions::Facts,
         ) -> Result<crate::actions::Outcome, crate::actions::BrowserError> {

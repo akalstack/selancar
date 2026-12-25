@@ -113,7 +113,7 @@ impl ChatState {
         let tab = card.tab.clone().unwrap_or_default();
         (step.site, step.state) = (card.site.clone(), StepState::WaitingForPerson);
         // From here on nobody reads the page, in this chat or in another one.
-        let hand = |action| self.browser_call(self.shared.browser.perform(self.id.clone(), action, facts.clone()));
+        let hand = |action| self.browser_call(self.shared.browser.perform(self.id.clone(), None, action, facts.clone()));
         if let Err(e) = hand(BrowserAction::HandOver { tab: tab.clone() }).await {
             return Reply::error(e.to_string());
         }

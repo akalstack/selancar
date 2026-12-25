@@ -48,7 +48,7 @@ impl ChatState {
         }
         if !is_theirs && !skill.skill.sites.is_empty() && !self.has_connector_of(&skill.skill) {
             let tabs =
-                self.browser_call(self.shared.browser.perform(self.id.clone(), BrowserAction::FindTabs { query: String::new() }, Facts::default())).await;
+                self.browser_call(self.shared.browser.perform(self.id.clone(), None, BrowserAction::FindTabs { query: String::new() }, Facts::default())).await;
             let gate = lock(&self.gate).clone();
             let is_there = tabs.is_ok_and(|o| o.tabs.iter().any(|t| gate.can_see(t) && site::is_on(&t.url, &skill.skill.sites)));
             if !is_there {

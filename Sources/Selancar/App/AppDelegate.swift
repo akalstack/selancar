@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private lazy var library = PanelWindow(title: say("Library"))
     private lazy var routines = PanelWindow(title: say("Routines"))
+    private lazy var replay = PanelWindow(title: say("Replay"))
     /// Links other apps gave us before there was a window.
     private var waiting: [URL] = []
     private var isReady = false
@@ -76,7 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             [weak self] _ in MainActor.assumeIsolated { self?.letGo() }
         }
         center.closing = { [unowned self] shell in
-            [library, routines].forEach { $0.close(about: shell) }
+            [library, routines, replay].forEach { $0.close(about: shell) }
         }
         center.prepare = { [unowned self] in prepare($0) }
         News.listen(center)
@@ -121,6 +122,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         shell.showRoutines = { [unowned self, unowned shell] in
             routines.show(RoutinesView(shell: shell).environment(shell.motion), about: shell)
+        }
+        shell.showReplay = { [unowned self, unowned shell] in
+            guard let model = shell.replay else { return }
+            replay.show(ReplayView(shell: shell, model: model).environment(shell.motion), about: shell)
         }
         shell.closeWindow = { [weak window] in window?.performClose(nil) }
         shell.toggleFullScreen = { [weak window] in window?.toggleFullScreen(nil) }

@@ -264,7 +264,7 @@ impl Browser for Pretend {
         Ok(facts)
     }
 
-    async fn perform(&self, chat: String, action: BrowserAction, expected: Facts) -> Result<Outcome, BrowserError> {
+    async fn perform(&self, chat: String, _: Option<String>, action: BrowserAction, expected: Facts) -> Result<Outcome, BrowserError> {
         use BrowserAction as A;
         if let A::HandOver { tab } | A::TakeBack { tab } = &action {
             let word = if matches!(action, A::HandOver { .. }) { "hand over" } else { "take back" };

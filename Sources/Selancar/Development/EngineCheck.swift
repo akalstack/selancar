@@ -88,6 +88,7 @@ final class EngineCheck {
             ("solve", solve), ("several", several), ("drafts", drafts), ("shops", shops), ("cards", results), ("peek", peeks),
             ("links", links),
             ("translate", translate), ("macros", macroRuns), ("macrotasks", macroTasks), ("outside", outside),
+            ("replay", replays),
             ("input", input),
             ("resizing", resizing),
             ("windows", windows), ("profiles", profiles), ("passwords", passwords), ("forms", forms), ("apple", apple),

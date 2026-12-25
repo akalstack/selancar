@@ -33,6 +33,7 @@ Alt
 Answer with JSON only, in this form: {"groups": [{"name": "Surf trip", "tabs": [1, 4]}]}
 Anthropic
 Antigravity
+Apple
 AppleLanguages
 Application Support/
 Arc

@@ -47,6 +47,27 @@ So the gate does not trust an app that is inside either: it has the same broker,
 - **Limits:** 8 steps at once, 8 connections for an app, 40 for all, 400 steps in one piece of work, 1 MB for a line, 20 lines without sense.
 - The person cannot write to the app in its chat. What is typed there begins a chat with Selancar's AI. A tab is given to the app in the chat's menu.
 
+## Replay
+- **Where:** a Replay button at the end of a task, and in the menu of every chat, also those of routines and of other apps. It opens in a window of its own, with the arrow keys, Home, End and the space bar.
+- **What is kept:** for each step a picture of at most 900 points in width (30 to 60 KB), the place where AI pressed, and the step as a macro would do it. The words, the site and the answered cards are in the chat already.
+- **When:** a press is taken just before it happens, because the page can be another one afterwards. Everything else is taken after it, while AI thinks about its next step. One picture takes about 45 ms.
+- **Where on the disk:** in a folder that only this user can open, apart for each profile, and left out of backups. Gone after 14 days, above 200 MB together (the oldest first), and with the chat or the profile. A private window keeps none.
+
+### How private parts are covered
+The page is asked where its private parts are, the picture is taken, and the page is asked again. Only when nothing moved in between are these places painted over, and only the finished picture is written. **When a page does not hold still, there is no picture.** Nothing in the page changes, so nobody sees it blink.
+
+| Covered | How it is known |
+| --- | --- |
+| Passwords, cards, codes | The kind of the field, its name, and the same word list as the gate and the macros, also in Indonesian. Also after "show password", and codes with a box for each digit |
+| What the person typed in their own turn, and what a password store filled in | Remembered by the page's script |
+| The same text elsewhere on the page | Also written with other spaces or dashes, split over several parts, in other fields, and on the next page of the same site |
+| Frames of the same site and open shadow parts | Looked into |
+| Frames of other sites | Asked one by one. One private field, or no answer, and all of them are covered |
+| Parts that let nobody look into them | Covered as a whole |
+
+**What cannot be known:** a private text that a page draws as a picture or on a canvas, a changed form of it (such as only the last four digits), and what another site says about it.
+
 ## Tried
-- `scripts/check-engine.sh outside --parts outside`: a pretend AI app beside a scratch Selancar, through the real program of the bundle: the first card, a task of its own in the background, cards that say for whom, a password field that stays closed, no and yes to the same button, a picture, Stop, Go on, sharing a tab and removing. 26 of 26.
+- `scripts/check-engine.sh replay --parts replay`: 18 hostile pages on which everything private is bright magenta. The saved pictures are read back, and none has a point of that color, while each page showed it before: fields in many layouts, turned and scrolled, in frames, in shadow parts, repeated on the next page, and on pages that jump and glide. 23 of 23.
+- `scripts/check-engine.sh outside --parts outside`: a pretend AI app beside a scratch Selancar, through the real program of the bundle: the first card, a task of its own in the background, cards that say for whom, a password field that stays closed, no and yes to the same button, a picture, Stop, Go on, sharing a tab and removing. Its Replay has pictures, marks and the answered cards. 33 of 33.
 - The core's tests (`make test ONLY=outside`) add every hostile case of the table above, the permission modes, several profiles, AI off, and apps that talk too much or make no sense.

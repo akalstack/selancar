@@ -24,6 +24,7 @@ struct AISettingsView: View {
             if shell.hasRoutines { RoutineSettings(shell: shell, routines: center.routines) }
             MemorySettings(shell: shell, memory: center.memory)
             Permissions(center: center, shell: shell)
+            if !shell.space.isPrivate { ReplaySettings(replays: center.shared.replays) }
             GallerySettings(shell: shell)
         } else if shell.hasRoutines, let routines = shell.profile.routines {
             // Those that only run a macro go on.

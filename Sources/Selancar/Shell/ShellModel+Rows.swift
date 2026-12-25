@@ -26,7 +26,7 @@ extension ShellModel {
         sources.settings = SettingsPlace.allCases.filter {
             switch $0 {
             case .ai: !ai.features.isAllOff
-            case .otherApps: ai.isOn(.chat)
+            case .otherApps, .replay: ai.isOn(.chat)
             default: true
             }
         }

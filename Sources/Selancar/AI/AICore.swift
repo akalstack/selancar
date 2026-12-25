@@ -40,6 +40,7 @@ final class AICore {
     private(set) var settings: AiSettings?
     @ObservationIgnored private(set) var skills: Skills!
     @ObservationIgnored private(set) var otherApps: OtherApps!
+    @ObservationIgnored let replays: Replays
     @ObservationIgnored private(set) var programs: [AIProvider: ProgramHelper] = [:]
     @ObservationIgnored private var settingsWork: Task<Void, Never>?
 
@@ -48,6 +49,7 @@ final class AICore {
         self.ai = ai
         self.first = first
         self.hasRoutines = hasRoutines
+        replays = Replays(home: home)
         macroProfiles = home.isTemporary ? [] : Set(Preferences.load("macroRoutines", [String]()))
         sources = home.isTemporary ? [] : Preferences.load("aiSources", [AISource]())
         skills = Skills(shared: self)
@@ -189,6 +191,7 @@ final class AICore {
             throw error
         }
         skills.forget(profile: id)
+        await replays.files?.remove(profile: id)
         await leave(visit)
     }
 

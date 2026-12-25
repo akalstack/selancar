@@ -1,0 +1,67 @@
+import AppKit
+import SelancarCore
+import SelancarEngine
+
+/// Pictures that are kept for Replay, on made-up pages with something private in many places. It is all bright magenta, so
+/// it is found in a finished picture by its color.
+extension EngineCheck {
+    func replays() async {
+        guard let hands = shell.center?.hands else { return skip("pictures for Replay", "AI is off") }
+        var times: [Double] = [], bare: [String] = []
+        /// How many points of the finished picture have the color. Nil without a picture.
+        func seen(_ name: String, tries: Int = 1) async -> Int? {
+            await show("replay/\(name)")
+            await pause(0.3)
+            guard let tab = store.tabs.activeID else { return nil }
+            // It has to be there without the cover.
+            let raw = await page.engine.snapshot().flatMap {
+                NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:])
+            }
+            if raw.map(Self.magenta) ?? 0 < 100 { bare.append(name) }
+            var most: Int?
+            for _ in 0..<tries {
+                let start = CACurrentMediaTime()
+                let taken = await hands.shoot(tab)
+                times.append(CACurrentMediaTime() - start)
+                guard let taken else { continue }
+                most = max(most ?? 0, Self.magenta(in: taken.picture))
+            }
+            return most
+        }
+        let open = await seen("open")
+        check("the check sees the color when nothing is private", (open ?? 0) > 100, "\(open ?? -1)")
+        for name in [
+            "password", "shown", "card", "words", "digits", "echo", "next", "same", "shadow", "closed", "turned", "long",
+        ] {
+            let left = await seen(name)
+            check("nothing private is left: \(name)", left == 0, left.map { "\($0) points" } ?? "no picture")
+        }
+        // Frames of other sites. With macOS's own engine they are closed as a whole.
+        for name in ["other", "nested"] {
+            let left = await seen(name)
+            check("nor in frames of other sites: \(name)", left == 0, left.map { "\($0) points" } ?? "no picture")
+        }
+        for name in ["moves", "jumps", "glides"] {
+            let left = await seen(name, tries: 8)
+            check(
+                "a page that moves shows nothing either: \(name)", (left ?? 0) == 0, left.map { "\($0) points" } ?? "no picture")
+        }
+        check("each page showed it before", bare.isEmpty, bare.joined(separator: ", "))
+        let usual = times.sorted()
+        print("info   one picture: \(Int(usual[usual.count / 2] * 1000)) ms, at most \(Int((usual.last ?? 0) * 1000)) ms")
+    }
+
+    private static func magenta(in data: Data) -> Int {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+            let context = CGContext(
+                data: nil, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return -1 }
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return -1 }
+        return (0..<(image.width * image.height)).count {
+            bytes[$0 * 4] > 170 && bytes[$0 * 4 + 1] < 110 && bytes[$0 * 4 + 2] > 170
+        }
+    }
+}

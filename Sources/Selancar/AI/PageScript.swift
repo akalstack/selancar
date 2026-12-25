@@ -478,6 +478,7 @@ enum PageScript {
 
           \#(draftTools)
           \#(purchaseTools)
+          \#(replayTools)
 
           \#(inputTools)
 
@@ -760,7 +761,7 @@ enum PageScript {
             locate, appears, stopWaiting, handled, hideOne, spoken, targetAt, targetOf, recorded, stopRecording, focused, markTarget,
             ready, aim, pressed, begin, landed, beforeReturn, returnByScript, entry, chosen, isSwitched, path, around,
             checks,
-            read, factsOf: report, act, press, type, pressReturn, choose, upload, element, reveal, find, scroll, settle, cover, uncover,
+            read, factsOf: report, act, press, type, pressReturn, choose, upload, element, reveal, find, scroll, settle, cover, uncover, privateParts,
             turn, takeBack, know, told, typePrivately, problems,
             selection, replaceSelection, revealText, clickText
           };

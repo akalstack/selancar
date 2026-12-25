@@ -35,7 +35,7 @@ struct OutsideCard: View {
                         "It works in tabs of its own and sees yours only when you share them. It never sees your passwords, notes or other chats. You can stop it at any time."
                     )
                 )
-                .modifier(SettingsFooter())
+                .modifier(SettingsFooter()).fixedSize(horizontal: false, vertical: true)
             }
         } buttons: {
             Spacer()

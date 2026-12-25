@@ -359,6 +359,9 @@ Measured on 2026-12-24 with version 2.6.7: it starts in 0.2 seconds, and the fir
 ## Other AI apps in Selancar
 Claude Code in a terminal and other apps can work here, once the person connected them. `src/outside` has the parts: `callers` says who is there, `bridge` is the small program `selancar-mcp`, `talk` the protocol. `engine/outside.rs` gives each connection a chat of its own (`Record.outside`), and every step of it goes through the same broker as those of an AI app that Selancar starts. `ToolSet.outside` picks the tools. The app opens the door with `Core.open_door` and says who signed a program (`OutsideWatcher.program`). [stage-4g-findings.md](stage-4g-findings.md) has what this protects against and what not.
 
+### Replay
+`Browser.perform` gets the id of the step, and the app keeps a small picture under it (`Sources/Selancar/Replay`, `ReplayFiles` in `SelancarCore`). The core knows nothing of the pictures, so no AI can get one.
+
 ## APIs and the own agent loop
 
 One client speaks three styles: OpenAI (`/chat/completions`), Anthropic (`/messages`) and Ollama's own (`/api/chat`).

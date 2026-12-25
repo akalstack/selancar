@@ -101,6 +101,8 @@ final class CoreChats {
         guard let engine = try? await center.open() else { return }
         await center.removePassingChats(engine)
         guard let all = try? await engine.chats() else { return }
+        let files = center.shared.replays.files, ids = Set(all.map(\.id)), profile = host.id
+        Task { await files?.tidy(now: .now, chats: [profile: ids]) }
         for summary in all where appIDs[summary.id] == nil && !gone.contains(summary.id) {
             let id = ChatID(summary.id)
             connect(id, summary.id)
@@ -562,6 +564,8 @@ final class CoreChats {
         appIDs[core] = nil
         gone.insert(core)
         hands.forget(core)
+        let files = center.shared.replays.files, profile = host.id
+        Task { await files?.remove(chat: core, in: profile) }
         Task { [host, controller] in
             defer { keep(host, controller) }
             try? await center.engine?.deleteChat(chat: core)

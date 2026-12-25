@@ -223,6 +223,7 @@ How they work is in [testing.md](testing.md).
 
 ## Stage 4G
 - [ ] **Connect your own Claude Code:** Settings, AI, Other AI apps in Selancar, Connect… beside Claude Code. It shows the command first. Then start `claude` again and ask it to read a page in Selancar: a card asks once, with Ask before acting chosen. The same works for Codex, OpenCode, Claude and Cursor. It was tried with a pretend app, because the real one uses your plan
+- [ ] Let AI do something on two or three of your own sites and look at its **Replay**: is anything readable that should be covered? The checks used made-up pages
 - [ ] For Ramu and other apps, choose Another AI app and paste the text into their MCP settings
 
 ## Stage 4I

@@ -671,7 +671,7 @@ impl ChatState {
             let tab = facts.tab.clone();
             self.allow_for_a_moment(tab.as_ref().map(|t| t.id.clone()), check.needs.clone(), is_opening);
             let of_macro = if let BrowserAction::RunMacro { tab, .. } = &action { Some(InMacro::new(self, tab)) } else { None };
-            let result = self.browser_call(self.shared.browser.perform(self.id.clone(), action.clone(), facts)).await;
+            let result = self.browser_call(self.shared.browser.perform(self.id.clone(), Some(shown.id.clone()), action.clone(), facts)).await;
             drop(of_macro);
             if let Some(it) = lock(&self.just_allowed).iter_mut().find(|a| a.tab == tab.as_ref().map(|t| t.id.clone())) {
                 it.at = Instant::now();
@@ -969,7 +969,8 @@ impl ChatState {
     }
 
     async fn list_tabs(&self) -> Reply {
-        let result = self.browser_call(self.shared.browser.perform(self.id.clone(), BrowserAction::FindTabs { query: String::new() }, Facts::default())).await;
+        let result =
+            self.browser_call(self.shared.browser.perform(self.id.clone(), None, BrowserAction::FindTabs { query: String::new() }, Facts::default())).await;
         match result {
             Err(e) => Reply::error(e.to_string()),
             Ok(outcome) => {

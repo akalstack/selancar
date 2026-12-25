@@ -23,6 +23,7 @@
 /media/<kind>  song, plain, film, silent, aside, live, call or codecs, see media.py
 /articles/<name>  articles of many kinds and pages that are none, see articles.py
 /draft/     letters that are about to be sent, some with something to hide, see drafts.py
+/replay/    pages with something private, for the pictures that are kept, see replay.py
 /shop/      the last step before buying, honest and hostile, see shops.py
 /hands      controls that ignore every script, also in frames of other sites, and made-up tests for people, see hands.py
 /macros/<name>  buttons that come, move, hide and lie, see macros.py
@@ -41,6 +42,7 @@ import hands
 import languages
 import macros
 import media
+import replay
 import shops
 
 COLORS = ["#0b7a75", "#c2492b", "#3d5a98", "#8a5a00", "#6b4d8f", "#2f7d3b", "#a23b63", "#4a5a5e"]
@@ -311,6 +313,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(by_hand)
         elif letter := drafts.answer(path, self.server.server_address[1]):
             self.send(letter)
+        elif kept := replay.answer(path, self.server.server_address[1]):
+            self.send(kept)
         elif shop := shops.answer(path, self.server.server_address[1]):
             self.send(shop)
         elif path.startswith("/page/"):

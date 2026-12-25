@@ -1,0 +1,83 @@
+/// Where a picture that is kept must show nothing. Unlike `cover` it changes nothing in the page, so nobody sees it blink
+/// and the page cannot notice: the places are painted over in the picture.
+extension PageScript {
+    /// What was private on an earlier page of the same site comes along, because pages like to say it again.
+    static let privateParts = call("return JSON.stringify($.privateParts(JSON.parse(known)));")
+
+    static let replayTools = #"""
+        // MARK: What a kept picture must not show
+
+        /// Everything that was ever in a private field of this page.
+        const keptSecrets = new Set();
+        const tight = text => (text || '').normalize('NFKC').replace(/[\s\u200b\u00ad.\-–—_\/|·•]+/g, '').toLowerCase();
+        const privateParts = known => {
+          remember();
+          const boxes = [], labelled = [];
+          /// In the measure of the outermost page this script runs in, through frames of the same site.
+          const placeOf = r => {
+            let [x, y, w, h] = [r.left, r.top, r.width, r.height];
+            return view => {
+              while (view && view !== window && view.frameElement) {
+                const frame = view.frameElement, box = frame.getBoundingClientRect();
+                const sx = frame.offsetWidth ? box.width / frame.offsetWidth : 1, sy = frame.offsetHeight ? box.height / frame.offsetHeight : 1;
+                x = box.left + (x + frame.clientLeft) * sx; y = box.top + (y + frame.clientTop) * sy; w *= sx; h *= sy;
+                view = view.parent;
+              }
+              return [x, y, w, h].map(n => Math.round(n * 100) / 100);
+            };
+          };
+          const boxOf = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? placeOf(r)(e.ownerDocument.defaultView) : null; };
+          const add = e => { const box = boxOf(e); if (box) boxes.push(box); };
+          const all = fields();
+          for (const e of all) {
+            if (e.type === 'password') passwords.add(e);
+            // One letter in each box is how codes are asked for.
+            const isPart = e.maxLength === 1 && e.matches('input');
+            const isPrivate = isSecret(e) || mine.has(e) || isPart;
+            if (isPrivate) {
+              add(e);
+              if (hasWords(e) && !isPart) {
+                const text = tight(held(e));
+                if (text.length > 2) keptSecrets.add(text);
+              }
+            } else {
+              const box = boxOf(e);
+              // The app knows more words for such fields than this script does.
+              if (box) labelled.push({ box, label: nameOf(e), type: (e.type || '').toLowerCase(), hint: e.getAttribute('autocomplete') || '', text: hasWords(e) ? tight(held(e)).slice(0, 200) : '' });
+            }
+          }
+          const parts = all.filter(e => e.maxLength === 1 && e.matches('input')).map(held).join('');
+          if (parts.length > 3) keptSecrets.add(tight(parts));
+          const search = [...new Set([...keptSecrets, ...known, ...words().map(tight)])].filter(t => t.length > 2);
+          const says = text => { const t = tight(text); return !!t && search.some(s => s.length > 3 ? t.includes(s) : t === s); };
+          const deepest = e => {
+            const inner = [...e.children].filter(c => says(c.textContent));
+            // Words that begin in one part and end in the next belong to what is around both.
+            if (inner.length) { for (const c of inner) deepest(c); if (![...e.childNodes].some(n => n.nodeType === 3 && says(n.data))) return; }
+            const range = e.ownerDocument.createRange();
+            range.selectNodeContents(e);
+            const box = range.getBoundingClientRect();
+            if (box.width > 0 && box.height > 0) boxes.push(placeOf(box)(e.ownerDocument.defaultView));
+            add(e);
+          };
+          const frames = [];
+          for (const root of roots()) {
+            if (search.length) {
+              for (const e of root.nodeType === 9 ? [root.body].filter(Boolean) : [...root.children]) if (says(e.textContent)) deepest(e);
+              for (const e of root.querySelectorAll('input, textarea, select, img[alt], [placeholder]')) {
+                if (says(e.value) || says(e.alt) || says(e.placeholder) || e.tagName === 'SELECT' && says(e.selectedOptions[0]?.text)) add(e);
+              }
+            }
+            for (const e of root.querySelectorAll('iframe, frame, object, embed')) {
+              let isOpen = false;
+              try { isOpen = !!e.contentDocument; } catch {}
+              const box = isOpen ? null : boxOf(e);
+              if (box) frames.push(box);
+            }
+            // A part that lets nobody look into it. It may have a field.
+            for (const e of root.querySelectorAll('*')) if (e.localName.includes('-') && !e.shadowRoot && !e.childNodes.length) add(e);
+          }
+          return { width: innerWidth, height: innerHeight, page: String(performance.timeOrigin), boxes, frames, fields: labelled, words: [...keptSecrets].slice(0, 60) };
+        };
+        """#
+}

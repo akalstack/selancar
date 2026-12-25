@@ -104,6 +104,7 @@ struct ChatMenuButton: View {
                     showsActivity = true
                 }
             }
+            if shell.canReplay(chat) { Button(say("Replay…")) { shell.replay(chat) } }
             if chat.isRunning, let core = chats.core {
                 let isOn = core.tellsWhenDone(chat.id)
                 Button(isOn ? say("Don’t Tell Me When It Is Done") : say("Tell Me When It Is Done")) {

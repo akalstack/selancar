@@ -355,7 +355,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         importing,
         appearance,
         toolbar,
-        shortcuts, motion, updates, language, ai, otherApps
+        shortcuts, motion, updates, language, ai, otherApps, replay
 
     public var title: String {
         switch self {
@@ -385,6 +385,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         case .language: say("Language")
         case .ai: say("AI Features")
         case .otherApps: say("Other AI Apps")
+        case .replay: say("Replay")
         }
     }
 
@@ -418,6 +419,7 @@ public enum SettingsPlace: String, CaseIterable, Sendable {
         case .updates: say(search: "new version automatic latest")
         case .language: say(search: "language english indonesian translation app words")
         case .ai: say(search: "chat assistant turn off")
+        case .replay: say(search: "pictures screenshots recording history of ai steps")
         case .otherApps: say(search: "mcp server claude code codex terminal agent connect control")
         }
     }

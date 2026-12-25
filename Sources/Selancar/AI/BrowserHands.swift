@@ -12,10 +12,15 @@ nonisolated final class CoreBrowser: Browser {
     func facts(chat: String, action: BrowserAction) async throws -> Facts {
         try await hands.whileOpen { try await $0.facts(chat, action) }
     }
-    func perform(chat: String, action: BrowserAction, expected: Facts) async throws -> Outcome {
+    func perform(chat: String, step: String?, action: BrowserAction, expected: Facts) async throws -> Outcome {
         try await hands.whileOpen { hands in
-            let did = await hands.note(action, expected)
-            var outcome = try await hands.perform(chat, action, expected)
+            let did = await hands.note(action, expected), shot = await hands.beginShot(chat, step, action, did)
+            var outcome: Outcome
+            do { outcome = try await hands.perform(chat, action, expected) } catch {
+                hands.endShot(shot, nil)
+                throw error
+            }
+            hands.endShot(shot, outcome)
             hands.keep(did, of: action, chat)
             if let tab = outcome.tab.flatMap({ TabID(text: $0.id) }) { outcome.macros = hands.macros(in: tab) }
             return outcome
@@ -84,6 +89,10 @@ final class BrowserHands {
     /// Files that a chat saved, or that the person chose for it.
     var ownFiles: [String: Set<String>] = [:]
     private(set) var works: [String: AgentWork] = [:]
+    /// Pictures for Replay that are being made.
+    var shooting: [TabID: Task<Void, Never>] = [:]
+    /// What must not be in them, by tab. Only in memory, and only while the task has the tab.
+    var shownWords: [TabID: KnownWords] = [:]
     /// How to take a change back. Only for this run: later the tabs are not the same any more.
     private var undos: [String: () -> Bool] = [:]
     private var undoOrder: [String] = []
@@ -229,6 +238,8 @@ final class BrowserHands {
     func didClose(_ tab: TabID) {
         turns.removeValue(forKey: tab)?.stop()
         places[tab] = nil
+        shownWords[tab] = nil
+        shooting[tab] = nil
         waitsFor[tab] = nil
         for chat in works.keys {
             works[chat]?.opened.removeAll { $0 == tab }
@@ -287,6 +298,7 @@ final class BrowserHands {
         {
             page.guardian = nil
         }
+        shownWords[tab] = nil
         rest(tab)
     }
 
@@ -1000,7 +1012,7 @@ final class BrowserHands {
 
     /// Brings an element into view.
     /// - Returns: Where it is in the window's own measure.
-    private func reveal(_ element: UInt64, in tab: TabID, _ page: any PageActions & PageEngine, isCalm: Bool) async -> CGRect? {
+    func reveal(_ element: UInt64, in tab: TabID, _ page: any PageActions & PageEngine, isCalm: Bool) async -> CGRect? {
         guard let spot = try? spot(of: [element], in: tab, page),
             let box = PageReader.box(try? await spot.run(PageScript.reveal, ["id": Int(element), "isCalm": isCalm])),
             let corner = await PageHand.point(box.minX, box.minY, of: spot, isFree: false)

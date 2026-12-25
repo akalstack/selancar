@@ -310,7 +310,7 @@ impl ChatState {
         if self.is_done_told() {
             return Reply { text: "A routine tells the person by itself when it is done.".into(), ..Default::default() };
         }
-        match self.browser_call(self.shared.browser.perform(self.id.clone(), BrowserAction::TellWhenDone, Facts::default())).await {
+        match self.browser_call(self.shared.browser.perform(self.id.clone(), None, BrowserAction::TellWhenDone, Facts::default())).await {
             Ok(_) => Reply { text: "The person gets a notification when you are done. Go on with the task.".into(), ..Default::default() },
             Err(e) => Reply::error(e.to_string()),
         }

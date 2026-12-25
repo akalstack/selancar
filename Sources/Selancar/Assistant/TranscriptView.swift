@@ -169,6 +169,10 @@ private struct WaysOn: View {
                     .transition(.opacity)
             }
             Spacer(minLength: 0)
+            if isNewest, isOver, shell.canReplay(chat) {
+                ChoiceButton(title: say("Replay"), isMain: false) { shell.replay(chat) }.transition(.opacity)
+                    .help(say("What AI did, step by step"))
+            }
             if isNewest, isOver { CloseOpenedButton(shell: shell, chats: chats, chat: chat).transition(.opacity) }
         }
         .frame(height: 28)

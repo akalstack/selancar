@@ -144,7 +144,7 @@ private struct OutsideDetails: View {
                     Text(say("Another program came with its access"))
                 } footer: {
                     Text(say("It was kept out. Allow it only if you know why, for example after you installed the app anew."))
-                        .modifier(SettingsFooter())
+                        .modifier(SettingsFooter()).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Section {
@@ -267,7 +267,7 @@ private struct ConnectOutside: View {
                     Text(say("Put this into the MCP settings of the app"))
                 } footer: {
                     Text(say("Then start the app again. When it comes here for the first time, Selancar asks you once."))
-                        .modifier(SettingsFooter())
+                        .modifier(SettingsFooter()).fixedSize(horizontal: false, vertical: true)
                 }
                 mayOpen
             } else if known == nil {

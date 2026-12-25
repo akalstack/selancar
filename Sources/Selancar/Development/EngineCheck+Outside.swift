@@ -2,6 +2,7 @@ import AppKit
 import SelancarAI
 import SelancarCore
 import SelancarEngine
+import SelancarLanguage
 
 /// Another AI app that works in Selancar: a pretend one, beside this app, with the real small program of the bundle.
 extension EngineCheck {
@@ -114,6 +115,8 @@ extension EngineCheck {
         let entries = chat.entries.count
         check("its steps are in the chat", entries > 3, "\(entries)")
 
+        await pictures(of: chat, ready.app)
+
         // A page of the person, only when it is given.
         if let front {
             core.share(front, true, with: chat.id)
@@ -126,6 +129,31 @@ extension EngineCheck {
         guard let app = apps.app(ready.app.id) else { return check("it is in the list", false) }
         _ = await apps.remove(app)
         check("removed, it is gone from the list, and its chat stays", apps.app(app.id) == nil && chats.models[chat.id] != nil)
+    }
+
+    /// What Replay kept of it.
+    private func pictures(of chat: ChatModel, _ app: OutsideApp) async {
+        check("Replay is offered", shell.canReplay(chat))
+        shell.replay(chat)
+        guard let model = shell.replay else { return check("Replay opens", false) }
+        _ = await wait(until: { model.hasRead && model.picture != nil })
+        let kept = model.frames.filter { $0.kept?.picture != nil }
+        check(
+            "Replay has a picture of the steps", kept.count >= 5 && model.frames.count >= 8,
+            "\(kept.count) of \(model.frames.count)")
+        check(
+            "a press has its mark", kept.contains { $0.title.contains("Send") && $0.kept?.mark != nil },
+            kept.map(\.title).joined(separator: "; "))
+        check("the cards that were answered are there", model.frames.contains { !$0.cards.isEmpty })
+        let first = model.picture?.data
+        model.step(1)
+        model.step(1)
+        check("it goes on step by step", model.index == 2)
+        check("with another picture", await wait { model.picture != nil && model.picture?.data != first })
+        model.go(to: model.frames.count - 2)
+        model.togglePlay()
+        check("it plays to the end and stops there", await wait(6) { model.index == model.frames.count - 1 && !model.isPlaying })
+        NSApp.windows.first { $0.title == SelancarLanguage.say("Replay") }?.close()
     }
 
     private struct Entry: Decodable {

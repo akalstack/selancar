@@ -85,6 +85,13 @@ public struct MacroHabits: Codable, Equatable, Sendable {
         }
     }
 
+    /// Steps that the person picked, as one macro. Nil when no macro could do them.
+    public static func macro(_ steps: [Did], named name: String) -> Macro? {
+        let steps = tidy(steps)
+        guard (fewest...MacroRules.mostSteps).contains(steps.count) else { return nil }
+        return macro(steps, [], name)
+    }
+
     private static func macro(_ steps: [Did], _ differs: Set<Int>, _ name: String) -> Macro? {
         var macro = Macro(name: String(name.prefix(80)), sites: [], origin: .ai)
         for (index, step) in steps.enumerated() {

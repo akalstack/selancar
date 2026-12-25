@@ -24,7 +24,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
                 .general
             case .shortcuts: .shortcuts
             case .macros: .macros
-            case .ai, .otherApps: .ai
+            case .ai, .otherApps, .replay: .ai
             }
     }
 
