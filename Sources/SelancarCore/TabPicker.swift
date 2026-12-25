@@ -79,6 +79,14 @@ extension URL {
         let rest = path(percentEncoded: false)
         return siteName + (rest == "/" ? "" : rest)
     }
+
+    /// The same for two addresses of one page: with or without "www", "http" and a slash at the end.
+    var samePage: String {
+        guard let scheme, ["http", "https"].contains(scheme.lowercased()), host() != nil else { return absoluteString }
+        var rest = path()
+        while rest.hasSuffix("/") { rest.removeLast() }
+        return siteName.lowercased() + rest + (query().map { "?" + $0 } ?? "") + (fragment().map { "#" + $0 } ?? "")
+    }
 }
 
 /// Who can answer. The demo is only for development and tests.

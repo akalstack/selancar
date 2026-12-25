@@ -61,6 +61,58 @@ struct CommandSearchTests {
         #expect(found.map(\.bookmark.url) == pages.prefix(10).map(\.url))
     }
 
+    // MARK: Order
+
+    private let pages = [
+        RecentPage(url: URL(string: "https://www.example.com/")!, title: "Example", visits: 9),
+        RecentPage(url: URL(string: "http://example.com")!, title: "Example", visits: 2),
+        RecentPage(url: URL(string: "https://example.com/mail")!, title: "Mail of Example"),
+    ]
+    private let ofSite = (0..<5).map {
+        SkillItem(id: "tool-\($0)", name: "tool-\($0)", title: "Tidy \($0)", sites: ["example.com"])
+    }
+
+    private func rows(_ query: String, often: [String] = [], _ change: (inout CommandBar.Sources) -> Void = { _ in })
+        -> [CommandBarItem]
+    {
+        var sources = CommandBar.Sources()
+        sources.commands = BrowserCommand.allCases
+        sources.settings = SettingsPlace.allCases
+        sources.found = pages
+        sources.skills = ofSite
+        change(&sources)
+        return CommandBar.items(
+            query: query, mode: .commands,
+            destinations: EnterRouting.destinations(for: query, frequentSites: often, allowsAI: true), from: sources)
+    }
+
+    @Test(arguments: ["example.com", "https://www.example.com/", "http://example.com", "open example.com"])
+    func `Return opens the address that was typed, and its page is listed once`(query: String) throws {
+        let tab = BrowserTab(id: TabID(), url: URL(string: "https://example.com/open")!, title: "Open one")
+        let found = rows(query) { $0.tabs = [tab] }
+        guard case .go(.open(let url)) = try #require(found.first).action else { Issue.record("\(found[0])"); return }
+        #expect(url.siteName == "example.com" && found[0].title == "Example")
+        #expect(found.count { $0.title == "Example" } == 1)
+        #expect(found.dropFirst().prefix(4).map(\.title) == ["Open one", "Mail of Example", "Tidy 0", "Tidy 1"])
+        #expect(!found.contains { $0.title == "Tidy 2" })
+    }
+
+    @Test func `a site that is visited often comes first, unless something is called so`() {
+        let often = ["example.com"]
+        #expect(rows("example", often: often).first?.title == "Example")
+        let macro = rows("example", often: often) { $0.macros = [(Macro.ID(), "Example of the day")] }
+        #expect(macro.first?.title == "Example of the day")
+        #expect(macro.contains { $0.title == "Example" })
+    }
+
+    @Test func `a skill that only fits by its site stands below the places to go and the names`() throws {
+        let titles = rows("example").map(\.title)
+        let skill = try #require(titles.firstIndex(of: "Tidy 0"))
+        #expect(try #require(titles.firstIndex(of: "Mail of Example")) < skill)
+        let named = rows("tidy 3").map(\.title)
+        #expect(named.first == "Tidy 3")
+    }
+
     @Test func `typos`() {
         #expect(CommandBar.typos("reload", "reload") == 0 && CommandBar.typos("relaod", "reload") == 1)
         #expect(CommandBar.typos("abc", "") == 3 && CommandBar.typos("kitten", "sitting") == 3)

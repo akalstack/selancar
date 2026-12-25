@@ -123,12 +123,14 @@ public enum CommandBar {
         -> [CommandBarItem]
     {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Of an address, "https://www." and a slash at the end are in no name. They would keep everything else from fitting.
+        let address = typedAddress(query), asked = address?.shortAddress ?? query
 
         let places = Dictionary(sources.recentTabs.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         let others = stableSorted(sources.tabs.filter { $0.id != sources.active && $0.url != nil }) {
             places[$0.id, default: .max] < places[$1.id, default: .max]
         }
-        let tabs = ranked(others, query: query) { [$0.title, $0.url?.siteName ?? ""] }.map { tab in
+        let tabs = ranked(others, query: asked) { [$0.title, $0.url?.siteName ?? ""] }.map { tab in
             CommandBarItem(action: .switchTo(tab.value.id), title: tab.value.displayTitle, detail: say("Switch to tab"))
         }
 
@@ -172,34 +174,37 @@ public enum CommandBar {
             )
         }
         // "/" and a name finds skills alone, as in the input.
-        let named = query.hasPrefix("/") ? String(query.dropFirst()) : nil
+        let slashed = query.hasPrefix("/") ? String(query.dropFirst()) : nil
         // Without a word only those that fit are offered. Whoever types finds all, and of equal ones first those that fit.
         let fitting = SkillItem.offered(sources.skills, on: sources.page)
         let elsewhere = query.isEmpty ? [] : sources.skills.filter { !$0.fits(sources.page) }
-        let skills = ranked(fitting + elsewhere, query: named ?? query) {
+        let skills = ranked(fitting + elsewhere, query: slashed ?? asked) {
             [$0.title, "\($0.name) \($0.sites.joined(separator: " ")) ai skill"]
         }.map {
             let site = $0.value.fits(sources.page) ? nil : $0.value.sites.first
             return (
-                score: $0.score,
+                score: $0.score, isNamed: fitsByName($0.value, asked),
                 item: CommandBarItem(
                     action: .useSkill($0.value), title: $0.value.title,
                     detail: site.map { say("Skill for \($0)") } ?? say("Skill"))
             )
         }
-        if named != nil { return Array(skills.map(\.item).prefix(limit)) }
+        if slashed != nil { return Array(skills.map(\.item).prefix(limit)) }
         let macros = ranked(sources.macros, query: query) { [$0.name, say(search: "macro run")] }.map {
             (
                 score: $0.score,
                 item: CommandBarItem(action: .runMacro($0.value.id), title: $0.value.name, detail: say("Macro"))
             )
         }
-        let actions = stableSorted(macros + skills + commands + groups + (query.isEmpty ? [] : settings + engines + profiles)) {
-            $0.score > $1.score
-        }.map(
-            \.item)
+        // A skill that is only found by its site comes after the places to go.
+        let ofSite = query.isEmpty ? [] : skills.filter { !$0.isNamed }.map(\.item)
+        var scored: [(score: Int, item: CommandBarItem)] = macros
+        for skill in skills where query.isEmpty || skill.isNamed { scored.append((skill.score, skill.item)) }
+        scored += commands + groups
+        if !query.isEmpty { scored += settings + engines + profiles }
+        let actions = stableSorted(scored) { $0.score > $1.score }.map(\.item)
 
-        if mode == .commands, query.isEmpty { return beginning((macros + skills).map(\.item), sources) }
+        if mode == .commands, query.isEmpty { return beginning(macros.map(\.item) + skills.map(\.item), sources) }
 
         let chats = ranked(sources.chats, query: query) { [$0.title] }.map {
             CommandBarItem(action: .openChat($0.value.id), title: $0.value.title, detail: say("Chat"))
@@ -207,13 +212,14 @@ public enum CommandBar {
 
         // What an open tab shows is listed there, and where Return goes is shown in the input.
         let listed = Set(
-            others.compactMap(\.url) + [sources.page].compactMap { $0 }
-                + destinations.compactMap { if case .open(let url) = $0 { url } else { nil } })
+            (others.compactMap(\.url) + [sources.page].compactMap { $0 }
+                + destinations.compactMap { if case .open(let url) = $0 { url } else { nil } }).map(\.samePage))
+        var marked = listed
         // A bookmark says more than the same page in history.
         let bookmarks =
             query.isEmpty
             ? []
-            : ranked(sources.bookmarks.filter { !listed.contains($0.bookmark.url!) }, query: query) {
+            : ranked(sources.bookmarks.filter { marked.insert($0.bookmark.url!.samePage).inserted }, query: asked) {
                 [$0.bookmark.title, $0.folder, $0.bookmark.url!.shortAddress]
             }
             .map {
@@ -221,10 +227,10 @@ public enum CommandBar {
                     action: .openPage($0.value.bookmark.url!), title: $0.value.bookmark.displayTitle,
                     detail: $0.value.folder.isEmpty ? say("Bookmark") : say("Bookmark in \($0.value.folder)"))
             }
-        var seen = listed.union(sources.bookmarks.compactMap(\.bookmark.url))
-        let known = (sources.found + sources.pages).filter { seen.insert($0.url).inserted }
+        var seen = listed.union(sources.bookmarks.compactMap(\.bookmark.url?.samePage))
+        let known = (sources.found + sources.pages).filter { seen.insert($0.url.samePage).inserted }
         let often = known.filter { $0.visits >= 3 }.sorted { $0.visits > $1.visits } + known.filter { $0.visits < 3 }
-        let pages = ranked(often, query: query) { [$0.title, $0.url.shortAddress] }.map {
+        let pages = ranked(often, query: asked) { [$0.title, $0.url.shortAddress] }.map {
             CommandBarItem(
                 action: .openPage($0.value.url), title: $0.value.title.isEmpty ? $0.value.url.shortAddress : $0.value.title,
                 detail: $0.value.url.siteName)
@@ -249,17 +255,59 @@ public enum CommandBar {
 
         switch mode {
         case .commands:
-            let typed = destinations.map { CommandBarItem(action: .go($0), title: query, detail: $0.kind.title) }
-            let rest =
-                query.isEmpty ? [] : Array(tabs.prefix(5)) + bookmarks.prefix(3) + pages.prefix(3) + chats.prefix(3) + typed
-            return Array((links + (about ?? []) + routine + actions + rest).prefix(limit))
+            guard !query.isEmpty else { return Array((links + (about ?? []) + routine + actions).prefix(limit)) }
+            var typed = destinations.map { CommandBarItem(action: .go($0), title: query, detail: $0.kind.title) }
+            // An address was typed to go there, so Return does that. A site that is only known by its name waits behind what
+            // is called so.
+            var first: [CommandBarItem] = [], place: [CommandBarItem] = []
+            switch destinations.first {
+            case .open(let url):
+                var row = typed.removeFirst()
+                row.title = name(of: url, in: sources) ?? query
+                if address == nil, isName(query, in: sources) { place = [row] } else { first = [row] }
+            case .link: first = [typed.removeFirst()]
+            default: break
+            }
+            let going: [CommandBarItem] = place + tabs.prefix(5) + bookmarks.prefix(3) + pages.prefix(3)
+            let asking: [CommandBarItem] = (about ?? []) + routine
+            var rows: [CommandBarItem] = first + links
+            if address != nil { rows += going + ofSite.prefix(2) + asking + actions } else { rows += asking + actions + going }
+            rows += chats.prefix(3)
+            if address == nil { rows += ofSite }
+            return Array((rows + typed).prefix(limit))
         case .address:
             // Places to go. A command is there once its name is typed.
             let items =
                 links + (about ?? []) + routine + Array(tabs.prefix(4)) + bookmarks.prefix(2) + pages.prefix(3) + chats.prefix(2)
-                + actions.prefix(query.isEmpty ? 0 : 2)
+                + (actions + ofSite).prefix(query.isEmpty ? 0 : 2)
             return Array(items.prefix(visible - suggested.count)) + suggested
         }
+    }
+
+    /// The address that was typed, also after a verb as in "open example.com". Nil for any other word.
+    private static func typedAddress(_ query: String) -> URL? {
+        guard case .open(let url) = EnterRouting.destinations(for: query, allowsAI: false).first else { return nil }
+        return url
+    }
+
+    /// A command, macro or skill has a name that begins with what was typed.
+    private static func isName(_ query: String, in sources: Sources) -> Bool {
+        let names = sources.commands.flatMap(\.names) + sources.macros.map(\.name) + sources.skills.map(\.title)
+        return names.contains { score($0, query) == 7 }
+    }
+
+    /// What a page is called, from where it was seen before.
+    private static func name(of url: URL, in sources: Sources) -> String? {
+        let page = url.samePage
+        let names =
+            sources.bookmarks.lazy.filter { $0.bookmark.url?.samePage == page }.map(\.bookmark.title)
+            + sources.tabs.lazy.filter { $0.url?.samePage == page }.map(\.title)
+            + (sources.found + sources.pages).lazy.filter { $0.url.samePage == page }.map(\.title)
+        return names.first { !$0.isEmpty }
+    }
+
+    private static func fitsByName(_ skill: SkillItem, _ query: String) -> Bool {
+        [skill.title, "\(skill.name) ai skill"].contains { score($0, query) != nil }
     }
 
     /// A few commands that fit now, before anything is typed. Every other one is found by typing.
