@@ -10,7 +10,7 @@ struct AISettingsView: View {
         if let center = shell.center { ModelSettings(shell: shell, center: center) }
         // The one place where AI is still named when it is off: here it can be turned on again.
         Section {
-            AISwitches(ai: shell.ai)
+            AISwitches(ai: shell.ai, explains: true)
         } footer: {
             Text(say("On means ready, not running. AI starts with the first question.")).modifier(SettingsFooter())
         }

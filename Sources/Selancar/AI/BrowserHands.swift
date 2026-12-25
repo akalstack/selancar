@@ -456,6 +456,8 @@ final class BrowserHands {
     }
 
     func facts(_ chat: String, _ action: BrowserAction) async throws -> Facts {
+        // Before the question, so what the person should know stands above it.
+        if Self.page(of: action)?.doing == .acting { chats?.willAct(chat) }
         var facts: Facts
         var target: URL?
         switch action {

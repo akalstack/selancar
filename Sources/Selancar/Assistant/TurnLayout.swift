@@ -32,6 +32,8 @@ nonisolated struct RowID: LayoutValueKey {
     static let ways = -2
     /// The line that says what AI does. It has no room of its own: the answer begins where it stood.
     static let work = -3
+    /// The card about AI on pages, which is no part of the chat.
+    static let card = -4
     static let defaultValue = ways
 }
 

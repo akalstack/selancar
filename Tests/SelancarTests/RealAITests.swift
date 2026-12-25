@@ -148,6 +148,33 @@ extension AppTests {
             await finish()
         }
 
+        @Test func `before AI acts for the first time a card stands above its question, and it comes once`() async throws {
+            _ = try await open("shop")
+            let acts = FirstActs(isKnown: false)
+            shell.chats?.firstActs = acts
+            try await ai.will(.call("read_page", [:]), .say("A shop."))
+            try await ask("What is this?")
+            try await done()
+            #expect(acts.now.place == nil, "reading is not acting")
+            try await ai.will(.call("click", ["element": "Buy now"]), .say("That is all."))
+            try await ask("Buy the wax")
+            try await until("the question") { chat.needsAnswer }
+            let rows = try #require(chat.turns.last).entries.map(\.id)
+            let row = try #require(acts.now.row(in: chat.id, rows: rows, isNewest: true))
+            #expect(row < rows.last!, "above the question")
+            // It holds nothing up: the question can be answered, and Stop works.
+            shell.stopAnswer()
+            try await done()
+            acts.gotIt()
+            try await ai.will(.call("click", ["element": "Buy now"]), .say("That is all."))
+            try await ask("Buy it now")
+            try await until("the question") { chat.needsAnswer }
+            #expect(acts.now.place == nil)
+            shell.stopAnswer()
+            try await done()
+            await finish()
+        }
+
         @Test func `Read only cannot click`() async throws {
             let tab = try await open("shop")
             try await ai.will(.call("read_page", [:]), .call("click", ["element": "Add to cart"]), .say("I may not."))

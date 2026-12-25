@@ -233,6 +233,8 @@ final class ChatController {
     var watchedID: ChatID?
     /// Rewritten text can go back to where it was selected.
     var replaces: [ChatID: TabID] = [:]
+    /// The card that comes before AI acts on a page for the first time.
+    @ObservationIgnored var firstActs = FirstActs.shared
     /// AI moves the view right now, so that is not the person leaving.
     @ObservationIgnored var isFollowing = false
     @ObservationIgnored private let makeAssistant: () -> any Assistant

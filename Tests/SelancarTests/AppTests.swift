@@ -21,6 +21,8 @@ func testWindow(
     engine: any BrowserEngine = BlankEngine(), ai: AICenter.Home? = nil, folder: URL? = nil
 ) -> (ShellModel, BrowserWindow) {
     Preferences.useScratch()
+    // Its card is only for the tests that ask for it.
+    FirstActs.shared.gotIt()
     _ = NSApplication.shared
     let motion = MotionSettings()
     motion.override(.reduced)

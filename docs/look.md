@@ -141,6 +141,8 @@ A notice is one line with at most one button on a ground of its own. A page that
 
 ## Chat
 
+Before AI clicks or types for the first time on this Mac, five short lines stand on one `field` card above its question (`FirstActCard`). It has no shield and no accent color, because it asks nothing. After Stop one quiet line says how many steps were done, with **Go on** and **Show steps**.
+
 What the person wrote is a bubble (18 round, 16 by 9 around the words). What AI writes has none: it is text on the sheet, 13 points with 5 between the lines. Headings are 20, 17, 15 and 14. Code, tables, charts and diagrams lie on `field`, 12 round, and have a quiet head at most.
 
 What needs an answer stands out from everything else: an approval card floats above the sheet, with an edge and a shield in the accent color, on solid ground. Once answered it folds into one line that opens again with a click. A question of AI itself has no shield and lies on `field`, so nobody takes one for the other.

@@ -41,10 +41,12 @@ private struct ChatScroll: View {
                 ScrollView(.vertical) {
                     let newest = chat.turns.last?.id
                     LazyVStack(alignment: .leading, spacing: 0) {
+                        let first = shell.ai.isOn(.browsing) ? chats.firstActs.now : nil
                         ForEach(chat.turns) { turn in
                             TurnView(
                                 shell: shell, chats: chats, chat: chat, reading: reading, turn: turn,
-                                isNewest: turn.id == newest, viewport: area.size.height
+                                isNewest: turn.id == newest, viewport: area.size.height,
+                                card: first?.row(in: chat.id, rows: turn.entries.map(\.id), isNewest: turn.id == newest)
                             )
                             .equatable()
                         }
@@ -87,9 +89,11 @@ private struct TurnView: View, Equatable {
     let turn: ChatTurn
     let isNewest: Bool
     let viewport: CGFloat
+    /// The row that has the card about AI on pages below it.
+    let card: Int?
 
     nonisolated static func == (a: TurnView, b: TurnView) -> Bool {
-        a.turn == b.turn && a.isNewest == b.isNewest && a.viewport == b.viewport && a.reading === b.reading
+        a.turn == b.turn && a.card == b.card && a.isNewest == b.isNewest && a.viewport == b.viewport && a.reading === b.reading
     }
 
     var body: some View {
@@ -105,11 +109,18 @@ private struct TurnView: View, Equatable {
                 EntryView(
                     shell: shell, chats: chats, chat: chat, reading: reading, entry: entry,
                     isGrowing: chat.isRunning && entry.id == chat.entries.last?.id, isLastQuestion: entry.id == lastQuestion,
-                    isNewest: isNewest && entry.id == turn.entries.last?.id
+                    isNewest: isNewest && entry.id == turn.entries.last?.id,
+                    steps: entry.content == .stopped ? turn.entries.stepsDone : 0
                 )
                 .equatable()
                 .modifier(Arrival(isNew: reading.isNew(entry), isText: entry.isAnswer))
                 .layoutValue(key: RowID.self, value: entry.id)
+                if entry.id == card {
+                    FirstActCard(acts: chats.firstActs)
+                        .modifier(Arrival(isNew: !chats.firstActs.now.isSeen, isText: false))
+                        .transition(.opacity)
+                        .layoutValue(key: RowID.self, value: RowID.card)
+                }
             }
             if turn.answer != nil || (isNewest && chat.isRunning) {
                 WaysOn(shell: shell, chats: chats, chat: chat, turn: turn, isNewest: isNewest)
@@ -169,7 +180,8 @@ private struct WaysOn: View {
                     .transition(.opacity)
             }
             Spacer(minLength: 0)
-            if isNewest, isOver, shell.canReplay(chat) {
+            // Below a stopped answer the same stands beside "Go on".
+            if isNewest, isOver, turn.entries.last?.content != .stopped || turn.entries.stepsDone == 0, shell.canReplay(chat) {
                 ChoiceButton(title: say("Replay"), isMain: false) { shell.replay(chat) }.transition(.opacity)
                     .help(say("What AI did, step by step"))
             }
@@ -193,9 +205,12 @@ private struct EntryView: View, Equatable {
     /// The one that can be changed or asked again.
     let isLastQuestion: Bool
     let isNewest: Bool
+    /// What AI did before it was stopped.
+    let steps: Int
 
     nonisolated static func == (a: EntryView, b: EntryView) -> Bool {
-        a.entry == b.entry && a.isGrowing == b.isGrowing && a.isLastQuestion == b.isLastQuestion && a.isNewest == b.isNewest
+        a.entry == b.entry && a.steps == b.steps && a.isGrowing == b.isGrowing && a.isLastQuestion == b.isLastQuestion
+            && a.isNewest == b.isNewest
     }
 
     /// The ways on. Only the newest entry has them, a new question takes them away.
@@ -206,6 +221,10 @@ private struct EntryView: View, Equatable {
                 HStack(spacing: 8) {
                     ForEach(offers, id: \.self) { offer in
                         ChoiceButton(title: shell.title(of: offer), isMain: false) { shell.take(offer, in: chat.id) }
+                    }
+                    if entry.content == .stopped, steps > 0, shell.canReplay(chat) {
+                        ChoiceButton(title: say("Show steps"), isMain: false) { shell.replay(chat) }
+                            .help(say("What AI did, step by step"))
                     }
                 }
                 if offers.contains(.useKey) {
@@ -269,7 +288,14 @@ private struct EntryView: View, Equatable {
         case .problem(let text): ProblemRow(text: text)
         case .stopped:
             VStack(alignment: .leading, spacing: 10) {
-                Text(say("Stopped")).words(13).foregroundStyle(Theme.quiet)
+                Text(
+                    steps == 0
+                        ? say("Stopped")
+                        : say(
+                            steps, "Stopped after 1 step. What was done stays.",
+                            "Stopped after \(steps) steps. What was done stays.")
+                )
+                .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
                 offers
             }
         case .failed(let reason):

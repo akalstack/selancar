@@ -79,6 +79,12 @@ extension ChatController {
 
     // MARK: Marks and pointer
 
+    /// AI is about to click or type, or to ask whether it may. A run of a routine has nobody who reads along.
+    func willAct(_ chat: String) {
+        guard let id = core?.app(chat), !isOfRoutine(id), let model = models[id] else { return }
+        firstActs.begins(in: model)
+    }
+
     /// Shows on the tabs of this task what AI is doing there.
     func showPlace(of chat: String) {
         guard let core, let id = core.app(chat) else { return }

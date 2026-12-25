@@ -136,6 +136,8 @@ private struct SwitchMark: View {
 struct AISwitches: View {
     let ai: AISettings
     var inset: CGFloat = 0
+    /// Says below AI browsing what the chat says before the first time.
+    var explains = false
 
     var body: some View {
         ForEach(AIFeature.allCases) { feature in
@@ -145,6 +147,10 @@ struct AISwitches: View {
                 title: feature.title, detail: missing.map { say("Needs \($0.title)") } ?? feature.summary,
                 isOn: ai.isOn(feature), isAvailable: missing == nil, inset: inset
             ) { ai.set(feature, $0) }
+            if feature == .browsing, explains, ai.isOn(.browsing) {
+                FirstActLines().padding(.horizontal, inset).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
     }
 }

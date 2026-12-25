@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Before AI works on a page for the first time,** five short lines say what to know: it acts as you, and Stop does not undo. They come once, ask nothing, and stay in Settings beside **AI browsing**
+- **After Stop, the chat says how far AI came,** such as “Stopped after 3 steps. What was done stays.”, and **Show steps** opens them
 - **The open address bar is as wide as before the click,** in every window and beside other pages. Its list shows each page once, leaves out the one you are on and pages that only sent you on, such as a sign-in
 - **See where Return goes:** the button in the input names your search engine or says **Open**, and stays the round arrow for AI. The first rows below say the same, such as “selancar, Google” and “selancar, Ask AI”, each with its keys
 - **Cards that ask are tidy at every width:** the words have the whole card, and the buttons stand in one row or, where that has no room, the main one over the whole width with the others below it in equal halves. In **Your turn** the main button is **Show the Page** until the page is in view, and then **Done**
