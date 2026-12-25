@@ -77,13 +77,13 @@ extension AppTests {
         @Test func `a click takes the ring from the list of tabs, and from views macOS draws it on`() async throws {
             _ = await page("bay")
             await pageAndChat()
-            let picture = all(LivePicture.self) as [NSView], handles = all(PaneHandle.self) as [NSView]
-            try #require(!handles.isEmpty)
+            let ruled = all(LivePicture.self) as [NSView]
+            try #require(!ruled.isEmpty)
             window.makeFirstResponder(window.stage.tabs)
             try down()
-            #expect(store.showsCursor && (picture + handles).allSatisfy { $0.focusRingType == .default })
+            #expect(store.showsCursor && ruled.allSatisfy { $0.focusRingType == .default })
             try click(CGPoint(x: layout.page.midX, y: layout.page.midY))
-            #expect(!store.showsCursor && (picture + handles).allSatisfy { $0.focusRingType == .none })
+            #expect(!store.showsCursor && ruled.allSatisfy { $0.focusRingType == .none })
             window.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification))
             window.windowDidBecomeKey(Notification(name: NSWindow.didBecomeKeyNotification))
             #expect(!store.showsCursor)

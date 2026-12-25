@@ -8,10 +8,17 @@ protocol CatchesUp: NSView {
     func catchUp()
 }
 
+extension NSView {
+    /// Tests and rehearsals press in a window that is not in front.
+    var takesPretendMouse: Bool { HandsOff.isOn || (window as? BrowserWindow)?.pretendsToBeActive ?? false }
+}
+
 /// SwiftUI inside one of the large surfaces. The surface decides its size, never the content.
 final class HostView<Content: View>: NSHostingView<Content>, CatchesUp, FeelsPointer {
     /// Where the content really is. Nil means everywhere, so clicks beside it reach what is below.
     var clickArea: (() -> CGRect)?
+    /// The same for more than one place.
+    var clickAreas: (() -> [CGRect])?
     /// What it is called where work is counted.
     var name = "Host"
 
@@ -124,11 +131,15 @@ final class HostView<Content: View>: NSHostingView<Content>, CatchesUp, FeelsPoi
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not used") }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-        HandsOff.isOn || (window as? BrowserWindow)?.pretendsToBeActive ?? false || super.acceptsFirstMouse(for: event)
+        takesPretendMouse || super.acceptsFirstMouse(for: event)
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         if let clickArea, let superview, !clickArea().contains(convert(point, from: superview)) { return nil }
+        if let clickAreas, let superview {
+            let place = convert(point, from: superview)
+            guard clickAreas().contains(where: { $0.contains(place) }) else { return nil }
+        }
         return super.hitTest(point)
     }
 }

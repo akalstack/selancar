@@ -4,27 +4,31 @@ import SwiftUI
 /// In the address bar, only where there is something to translate.
 struct TranslateButtons: View {
     let shell: ShellModel
-    static func width(_ shell: ShellModel) -> CGFloat { shell.isTranslated ? 56 : shell.showsTranslateMark ? 28 : 0 }
+    var tab: TabID?
+    static func width(_ shell: ShellModel, _ tab: TabID?) -> CGFloat {
+        shell.isTranslated(tab) ? 56 : shell.showsTranslateMark(tab) ? 28 : 0
+    }
 
     var body: some View {
-        if shell.isTranslated {
+        let isTranslated = shell.isTranslated(tab)
+        if isTranslated {
             IconButton(symbol: "slider.horizontal.3", label: say("About the Translation"), size: 28, iconSize: 12) {
-                shell.openTranslation(!shell.isTranslationOpen)
+                shell.act(on: tab) { shell.openTranslation(!shell.isTranslationOpen) }
             }
         }
-        if shell.showsTranslateMark, let language = shell.pageLanguage ?? shell.translation?.source {
+        if shell.showsTranslateMark(tab), let language = shell.pageLanguage(tab) ?? shell.barPage(tab)?.translation?.source {
             IconButton(
-                symbol: shell.isTranslated ? "character.bubble.fill" : "character.bubble",
-                label: shell.isTranslated
+                symbol: isTranslated ? "character.bubble.fill" : "character.bubble",
+                label: isTranslated
                     ? say("Show the Page in \(PageLanguage.name(language))")
                     : say("Translate from \(PageLanguage.name(language)) to \(PageLanguage.name(Translations.shared.goal))"),
                 keys: shell.keys(.translatePage), size: 28, iconSize: 12
-            ) { shell.toggleTranslation() }
-            .accessibilityAddTraits(shell.isTranslated ? .isSelected : [])
+            ) { shell.act(on: tab) { shell.toggleTranslation() } }
+            .accessibilityAddTraits(isTranslated ? .isSelected : [])
             .contextMenu {
-                Button(say("Never for This Site")) { shell.setNeverTranslatesHere(true) }
-                Button(say("I Read \(PageLanguage.name(language))")) { shell.readsPageLanguage() }
-                Button(say("More…")) { shell.openTranslation(true) }
+                Button(say("Never for This Site")) { shell.act(on: tab) { shell.setNeverTranslatesHere(true) } }
+                Button(say("I Read \(PageLanguage.name(language))")) { shell.act(on: tab) { shell.readsPageLanguage() } }
+                Button(say("More…")) { shell.act(on: tab) { shell.openTranslation(true) } }
             }
         }
     }

@@ -291,10 +291,9 @@ final class MotionBench {
         await scene("Pages change places") { _ in
             let page = layout.page
             await drag(
-                from: CGPoint(x: page.minX + page.width / 4, y: page.minY + 8),
-                by: [(0, 160, 0.25), (page.width / 2, 120, 0.5), (0, 10, 0.4)])
+                from: layout.addressBar.center, by: [(0, 160, 0.25), (page.width / 2, 120, 0.5), (0, 10, 0.4)])
             await pause(0.8)
-            check("a page moves by its handle", window.stage.pages.split?.panes == [ids[2], ids[0]])
+            check("a page moves by its address", window.stage.pages.split?.panes == [ids[2], ids[0]])
         }
         await scene("Leave and return to the pages") { _ in
             for id in [ids[1], ids[0], ids[1], ids[0]] { click(center(of: id)); await pause(0.4) }

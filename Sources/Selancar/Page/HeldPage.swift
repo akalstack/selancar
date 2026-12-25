@@ -7,7 +7,7 @@ import SwiftUI
 enum HeldPage: Equatable {
     case tabs([TabID])
     case link(URL)
-    /// A page of the split view in view, by its handle.
+    /// A page of the split view in view, by its bar.
     case pane(TabID)
 }
 
@@ -51,7 +51,7 @@ final class PageHolder {
         outside = placeOutside(item, point)
         stage.ghost.show(item, lead: lead, at: point, outside: outside, motion: shell.motion)
 
-        let area = stage.layout.page
+        let area = landingArea
         var next: SplitPreview?
         isOverList = false
         task = giving(item, to: stage.task(at: point))
@@ -59,13 +59,13 @@ final class PageHolder {
         isOverChat = task == nil && !isOwnTask(item) && stage.takesForChat(ChatDrop(item), at: point)
         if task != nil { stage.input.aim(nil) }
         openChat(ifOver: point, with: item)
-        if case .pane = item, stage.isOverTabs(point) {
+        if case .pane = item, stage.isOverTabList(point) {
             isOverList = true
         } else if isOfTask(item), stage.isOverTabs(point) {
             isOverList = true
         } else if isOverChat || task != nil {
             // It goes with the question, and the pages stay as they are.
-        } else if shell.view == .page, area.contains(point), !panes.isEmpty {
+        } else if shell.view == .page, !panes.isEmpty {
             let current = preview.map { ($0.drop, $0.landing) }
             let isPane = if case .pane = item { true } else { false }
             if let drop = SplitDrop.target(at: point, panes: panes, current: current, allowsSwap: isPane) {
@@ -74,6 +74,7 @@ final class PageHolder {
         }
         if next != preview {
             preview = next
+            if shell.heldSplit != next?.layout { shell.heldSplit = next?.layout }
             let spring = shell.motion.layerSpring(.makeRoom)
             stage.arrangePages(.preview(spring))
             stage.pages.showLanding(next?.landing, with: spring)
@@ -145,9 +146,16 @@ final class PageHolder {
         panes = shell.view == .page ? paneFrames() : [:]
     }
 
+    /// Where the pages are as soon as there are several.
+    private var landingArea: CGRect {
+        var layout = stage.layout
+        layout.hasCards = true
+        return layout.page
+    }
+
     private func paneFrames() -> [TabID: CGRect] {
         let area = stage.layout.page
-        if let split = shell.splitInView(in: area.size) { return split.frames(in: area) }
+        if let split = shell.splitInView(in: area.size) { return split.places(in: area) }
         return store.tabs.activeID.map { [$0: area] } ?? [:]
     }
 
@@ -186,7 +194,7 @@ final class PageHolder {
             return nil
         }
         let fitted = layout.fitted(in: area.size)
-        let frames = fitted.frames(in: area)
+        let frames = fitted.places(in: area)
         let landing = held.compactMap { frames[$0] }.reduce(CGRect.null) { $0.union($1) }
         return SplitPreview(drop: drop, layout: fitted, held: Set(held), landing: landing)
     }
@@ -209,6 +217,7 @@ final class PageHolder {
         self.outside = nil
         self.item = nil
         preview = nil
+        if shell.heldSplit != nil { shell.heldSplit = nil }
         isOverList = false
         isOverChat = false
         task = nil

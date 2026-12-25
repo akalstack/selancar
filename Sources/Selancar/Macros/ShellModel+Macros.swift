@@ -74,9 +74,15 @@ extension ShellModel {
     /// The person's macros for the page in view, also those that are off.
     var macrosHere: [Macro] { macros.all.isEmpty ? [] : macros.all.filter { $0.covers(macroURL) } }
     /// The quiet mark in the address bar: something is on for this page.
-    var showsMacroMark: Bool { !macros.fitting(macroURL).isEmpty || macroDesk.runs.contains { !$0.isOver } }
+    var showsMacroMark: Bool { showsMacroMark(nil) }
+    /// One that runs shows on its own page when there are several in view.
+    func showsMacroMark(_ tab: TabID?) -> Bool {
+        !macros.fitting(barPage(tab)?.url).isEmpty
+            || macroDesk.runs.contains { !$0.isOver && (tab == nil || $0.tab == tab || $0.home == tab) }
+    }
     var showsMacros: Bool { macroDesk.isOpen && canUseMacros }
-    var areMacrosPaused: Bool { macros.choices.isPaused(macroURL) }
+    var areMacrosPaused: Bool { areMacrosPaused(nil) }
+    func areMacrosPaused(_ tab: TabID?) -> Bool { macros.choices.isPaused(barPage(tab)?.url) }
 
     func openMacros(_ isOpen: Bool) {
         guard macroDesk.isOpen != isOpen else { return }

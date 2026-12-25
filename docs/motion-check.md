@@ -31,7 +31,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | A page beside another one closes | `PagesView` | measured | It left a hole | 18fa15d |
 | The line between pages, the edge of the sidebar and of the panel follow the hand | `SurfaceEdge`, `PageDivider` | measured | None. Nothing glides behind the hand and no picture covers the page | |
 | These lines light up below the pointer | `SidebarViews`, `PagesView` | measured | One lit through what covered it, and one that was lit when it went away came back lit | 71a67d5 |
-| The mark of the active page, and its handle | `PaneMark`, `PagesView` | measured | None | |
+| Another page beside others becomes the active one | `PaneBarView`, `StageView.arrangeAddress` | looked at in pictures, not measured | None. Only the ink of the bars changes, within 0.12 s. The field of the address does not travel | |
 | A tab is dragged beside a page | `HeldPage`, `GhostView` | measured | None | |
 | The full chat becomes the panel, and back | `ChatSurface` | measured | None | |
 | A task opens over its page, and back | `TaskList`, `TaskTabs` | measured | None | |
@@ -132,7 +132,6 @@ Color changes at once when the pointer comes. Something new waits until the poin
 | What would appear | Where | How | Fault | Fixed in |
 |---|---|---|---|---|
 | The handles between two parts | `SidebarViews`, `PagesView` | measured | They came at once | 984b53c |
-| The handle at the top of a page | `PaneHandle` | measured | It came at once, on the way to the toolbar | f9a2148 |
 | The sign on the live picture | `LivePicture` | measured | The same | f9a2148 |
 | Names of buttons, the live picture beside the list, the hidden sidebar | `HoverLabels`, `TaskList`, `SidebarViews` | measured | None. Each has its own wait | |
 | Buttons on a tab, an answer, a question and a step | `TabStrip`, `TranscriptView`, `WorkView` | read only | None. They come at once, and nothing beside them moves | |

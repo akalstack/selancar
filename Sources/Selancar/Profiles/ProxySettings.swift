@@ -136,8 +136,8 @@ struct ProxyEditor: View {
 
 extension ShellModel {
     /// Only while the profile has a proxy. A click leads to it.
-    var proxyMark: String? {
-        guard let choice = space.proxy.choice, view == .page, !(store.activePage?.url?.isOwnPage ?? true) else { return nil }
+    func proxyMark(_ tab: TabID?) -> String? {
+        guard let choice = space.proxy.choice, !(barPage(tab)?.url?.isOwnPage ?? true) else { return nil }
         return say("Goes through \(choice.host)")
     }
 }

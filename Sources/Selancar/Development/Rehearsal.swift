@@ -323,6 +323,7 @@ enum Rehearsal {
         // "press:30,80; to:500,300; release" holds something, so a picture can be taken of it.
         case "press" where numbers.count == 2:
             held = CGPoint(x: numbers[0], y: numbers[1])
+            window.pretendsToBeActive = true
             MotionBench.mouse(.leftMouseDown, held, in: window)
         case "to" where numbers.count == 2:
             let start = held
@@ -540,11 +541,6 @@ enum Rehearsal {
             let stage = window.stage
             for handle in [stage.sidebarEdge.line, stage.panelEdge?.line].compactMap({ $0 }) + stage.pages.dividers.map(\.line) {
                 handle.alphaValue = 1
-            }
-        // As if the pointer were near the top of that page of the split view, or of none.
-        case "near":
-            for (index, tab) in (window.stage.pages.split?.panes ?? []).enumerated() {
-                window.stage.pages.host(of: tab)?.handle.pretendPointer(isNear: index + 1 == Int(value))
             }
         case "models":
             for row in shell.picker.models { print(row.id, row.source?.models.count ?? 0, row.kind) }

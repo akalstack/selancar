@@ -3,10 +3,12 @@ import SwiftUI
 
 /// The reader view of the page in view.
 extension ShellModel {
-    private var readerPage: PageModel? { view == .page ? store.activePage : nil }
-    var isReading: Bool { readerPage?.origin != nil }
+    private var readerPage: PageModel? { barPage(nil) }
+    var isReading: Bool { isReading(nil) }
+    func isReading(_ tab: TabID?) -> Bool { barPage(tab)?.origin != nil }
     /// The page is an article, or its article is shown.
-    var canRead: Bool { readerPage.map { $0.origin != nil || $0.isArticle == true } ?? false }
+    var canRead: Bool { canRead(nil) }
+    func canRead(_ tab: TabID?) -> Bool { barPage(tab).map { $0.origin != nil || $0.isArticle == true } ?? false }
 
     func toggleReader() {
         guard let id = store.activeID, canRead else { return }
@@ -45,31 +47,33 @@ extension ShellModel {
 /// At the end of the address bar. Only an article has them, so everywhere else nothing stands there.
 struct ReaderButtons: View {
     let shell: ShellModel
-    static func width(_ shell: ShellModel) -> CGFloat {
-        (shell.proxyMark == nil ? 0 : 28) + TranslateButtons.width(shell) + MacroMark.width(shell)
-            + (shell.canRead ? shell.isReading ? 56 : 28 : 0)
+    /// One of several pages side by side. Nil for the page in view.
+    var pane: PaneModel?
+    static func width(_ shell: ShellModel, _ tab: TabID? = nil) -> CGFloat {
+        (shell.proxyMark(tab) == nil ? 0 : 28) + TranslateButtons.width(shell, tab) + MacroMark.width(shell, tab)
+            + (shell.canRead(tab) ? shell.isReading(tab) ? 56 : 28 : 0)
     }
 
     var body: some View {
+        let tab = pane?.tab
         HStack(spacing: 0) {
-            if let mark = shell.proxyMark {
+            if let mark = shell.proxyMark(tab) {
                 IconButton(symbol: "network", label: mark, size: 28, iconSize: 12) { shell.openSettings(.profiles) }
             }
-            MacroMark(shell: shell)
-            TranslateButtons(shell: shell)
-            if shell.isReading {
+            MacroMark(shell: shell, tab: tab)
+            TranslateButtons(shell: shell, tab: tab)
+            if shell.isReading(tab) {
                 IconButton(symbol: "textformat.size", label: say("How Articles Look"), size: 28, iconSize: 12) {
-                    shell.toggleReaderPanel()
+                    shell.act(on: tab) { shell.toggleReaderPanel() }
                 }
             }
-            if shell.canRead {
+            if shell.canRead(tab) {
                 IconButton(
-                    symbol: shell.isReading ? "text.page.fill" : "text.page",
-                    label: shell.isReading ? say("Show the Whole Page") : say("Show Only the Article"),
-                    keys: shell.keys(.readerView),
-                    size: 28, iconSize: 12
-                ) { shell.toggleReader() }
-                .accessibilityAddTraits(shell.isReading ? .isSelected : [])
+                    symbol: shell.isReading(tab) ? "text.page.fill" : "text.page",
+                    label: shell.isReading(tab) ? say("Show the Whole Page") : say("Show Only the Article"),
+                    keys: shell.keys(.readerView), size: 28, iconSize: 12
+                ) { shell.act(on: tab) { shell.toggleReader() } }
+                .accessibilityAddTraits(shell.isReading(tab) ? .isSelected : [])
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)

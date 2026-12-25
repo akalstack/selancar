@@ -22,6 +22,7 @@ final class PagesView: NSView {
         landing.alphaValue = 0
         addSubview(landing)
         addSubview(hosts[0])
+        addSubview(hosts[0].bar)
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -58,7 +59,7 @@ final class PagesView: NSView {
         host.isHeld = false
         host.arrange(
             tab: id, page: shell.tab?.page, frame: area, rest: layout.pageRest, isHidden: false, .none)
-        host.setPart(ofSplit: false, isActive: false, isMoving: false)
+        host.bar.leave()
         host.stopMoving()
         host.grow(from: start, radius: LivePicture.radius, with: spring)
         below = old
@@ -69,17 +70,18 @@ final class PagesView: NSView {
 
     // MARK: Arranging
 
-    /// - Parameter preview: How it would be after letting go.
-    func arrange(_ layout: ShellLayout, preview: SplitPreview? = nil, _ movement: PageHostView.Movement) {
+    /// - Parameters:
+    ///   - preview: What is held. The layout is already the one after letting go.
+    ///   - address: Where the one address was, when there were not several pages until now.
+    func arrange(
+        _ layout: ShellLayout, preview: SplitPreview? = nil, address: CGRect? = nil, _ movement: PageHostView.Movement
+    ) {
         let store = shell.store
-        var layout = layout
-        // Already before letting go the pages show the place they will have.
-        if preview != nil { layout.hasCards = true }
         if movement.spring == nil { layer?.zPosition = 0 }
         area = layout.page
         let wasHeld = isPreviewed
         isPreviewed = preview != nil
-        split = layout.view == .page ? preview?.layout ?? shell.splitInView(in: area.size) : nil
+        split = layout.view == .page ? layout.split : nil
 
         guard let split else {
             // One page, a chat with a page beside it, or nothing.
@@ -94,17 +96,18 @@ final class PagesView: NSView {
             host.setPlace(
                 layout.tabs == .horizontal ? .alone : layout.hasCards && layout.view == .page ? .card : .sheet,
                 with: movement.spring)
-            host.setPart(ofSplit: false, isActive: false, isMoving: movement.spring != nil)
+            // The toolbar has its address now, in the same place.
+            host.bar.leave()
             host.isHeld = false
             for other in hosts where other !== host && (other !== below || movement.spring == nil) { leave(other, movement) }
             return arrangeDividers(nil, movement)
         }
 
-        let frames = split.frames(in: area)
+        let frames = split.frames(in: area), bars = layout.paneBars
         let place: PageHostView.Place = layout.tabs == .vertical ? .card : .alone
         let shown = split.panes.filter { store.models[$0] != nil && preview?.held.contains($0) != true }
         // Pages that are here already keep their place in the window, the others take what is free.
-        // A held page only turns invisible: its handle still has the mouse, and a hidden view would lose it.
+        // A held page only turns invisible: its bar still has the mouse, and a hidden view would lose it.
         let held = hosts.filter { host in !host.isHidden && host.pane.tab.map { preview?.held.contains($0) == true } == true }
         let used = shown.map { host(for: $0, keeping: shown + held.compactMap(\.pane.tab)) }
         for host in held { host.isHeld = true }
@@ -114,13 +117,17 @@ final class PagesView: NSView {
             let wasHere = host.pane.tab == id && !host.isHidden && !host.isHeld
             host.isHeld = false
             var movement = movement
+            let comes = movement.spring != nil
             if !wasHere, case .spring = movement { movement = .none }
             host.arrange(
                 tab: id, page: shell.pagesTogether.contains(id) ? nil : store.models[id]?.page, frame: frame, rest: frame.size,
                 isHidden: false, movement)
             host.setPlace(place, with: movement.spring)
-            host.setPart(
-                ofSplit: true, isActive: id == store.activeID, isHeld: preview != nil, isMoving: movement.spring != nil)
+            if let bar = bars[id] {
+                let isNew = host.bar.isHidden, isActive = id == store.activeID
+                host.bar.arrange(bar, isActive: isActive, from: isNew && isActive ? address : nil, with: movement.spring)
+                if isNew, comes { host.bar.come(isActive: isActive && address != nil) }
+            }
             guard !wasHere, self.isShown else { continue }
             if wasHeld {
                 // It was let go over the empty place that was made for it.
@@ -137,6 +144,7 @@ final class PagesView: NSView {
     private func leave(_ host: PageHostView, _ movement: PageHostView.Movement) {
         guard case .spring = movement, !host.isHidden, !host.isHeld, host.pane.tab != nil else { return host.leave() }
         host.isLeaving = true
+        host.bar.leave(over: MotionToken.fade)
         if let first = subviews.first(where: { $0 is PageHostView }), first !== host {
             addSubview(host, positioned: .below, relativeTo: first)
         }
@@ -156,6 +164,8 @@ final class PagesView: NSView {
         host.claim(id)
         hosts.append(host)
         addSubview(host, positioned: .above, relativeTo: hosts[hosts.count - 2])
+        // Above all pages, and never cut off by one that moves.
+        addSubview(host.bar)
         return host
     }
 
@@ -202,7 +212,25 @@ final class PagesView: NSView {
     /// For tests, rehearsals and measurements.
     func host(of tab: TabID) -> PageHostView? { hosts.first { !$0.isHidden && $0.pane.tab == tab } }
 
-    func tab(at point: CGPoint) -> TabID? { hosts.first { !$0.isHidden && !$0.isHeld && $0.frame.contains(point) }?.pane.tab }
+    /// Also of the bar above it.
+    func tab(at point: CGPoint) -> TabID? {
+        hosts.first {
+            !$0.isHidden && !$0.isHeld && ($0.frame.contains(point) || !$0.bar.isHidden && $0.bar.frame.contains(point))
+        }?.pane.tab
+    }
+
+    /// The address of the active page, while there are several.
+    var activeAddress: AddressBarView? { split == nil ? nil : hosts.first { $0.pane.tab == shell.store.activeID }?.bar.address }
+
+    var siteButtons: [SiteButton] { hosts.map(\.bar.address.button) }
+
+    /// The open bar took the place of the address, or gave it back.
+    func handOverAddress() {
+        for host in hosts { host.bar.address.isHidden = host.pane.isActive && shell.isAddressOut }
+        activeAddress?.layoutSubtreeIfNeeded()
+    }
+
+    func lookForPointer() { for host in hosts where !host.bar.isHidden { host.bar.address.lookForPointer() } }
 
     func frame(of page: any PageEngine) -> CGRect? {
         hosts.first { !$0.isHidden && $0.pane.tab.flatMap { shell.store.models[$0]?.page?.engine } === page }?.frame
@@ -285,177 +313,6 @@ final class DividerView: NSView, ShapesPointer {
     override func mouseUp(with event: NSEvent) {
         shell.finishResizing()
         line.release(isOver: bounds.contains(convert(event.locationInWindow, from: nil)))
-    }
-}
-
-// MARK: - Handle
-
-/// The small grip at the top of a page in split view: drag it to move the page, click it for a menu.
-///
-/// It shows when the pointer stays near, while a page is held, and for the keyboard and VoiceOver. Until then clicks there
-/// are for the page. Its grip is the mark of the page, see `PageHostView`.
-final class PaneHandle: NSView, ShapesPointer {
-    static let size = CGSize(width: 64, height: 18)
-    static let gripTop: CGFloat = 7.5
-    /// Around it, where a pointer brings it out.
-    static let near = CGSize(width: 180, height: 44)
-    private let shell: ShellModel
-    private let pane: PaneModel
-    private let chip = SurfaceView(fill: Theme.input, border: Theme.hairline, radius: 5)
-    private var start: CGPoint?
-    /// The page that is moved. The place may show another one before the hand lets go.
-    private var moved: TabID?
-    private var isDragging = false
-
-    /// Follows the pointer and takes nothing from the page.
-    final class Surroundings: NSView {
-        fileprivate(set) var isPointerIn = false { didSet { if isPointerIn != oldValue { changed() } } }
-        fileprivate var changed: () -> Void = {}
-
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-        override func updateTrackingAreas() {
-            super.updateTrackingAreas()
-            guard trackingAreas.isEmpty else { return }
-            addTrackingArea(
-                NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect], owner: self))
-        }
-        override func mouseEntered(with event: NSEvent) { isPointerIn = true }
-        override func mouseExited(with event: NSEvent) { isPointerIn = false }
-    }
-
-    let surroundings = Surroundings()
-    /// Some page or tab is held, and could land beside this one.
-    var isHeldAnywhere = false { didSet { if isHeldAnywhere != oldValue { update() } } }
-    private var isFocused = false { didSet { update() } }
-    private var hasMenu = false { didSet { update() } }
-    private(set) var isShown = false
-    var showsChanged: () -> Void = {}
-    /// Until it comes or leaves.
-    private var waiting: Task<Void, Never>?
-
-    init(shell: ShellModel, pane: PaneModel) {
-        self.shell = shell
-        self.pane = pane
-        super.init(frame: CGRect(origin: .zero, size: Self.size))
-        wantsLayer = true
-        surroundings.wantsLayer = true
-        surroundings.setAccessibilityElement(false)
-        surroundings.changed = { [weak self] in self?.update() }
-        chip.alphaValue = 0
-        let width = PaneMark.grip.width + 14
-        chip.frame = CGRect(x: (Self.size.width - width) / 2, y: 3, width: width, height: 12)
-        addSubview(chip)
-        setAccessibilityElement(true)
-        setAccessibilityEnabled(true)
-        setAccessibilityRole(.popUpButton)
-        KeyboardRing.shared.rule(self)
-    }
-
-    required init?(coder: NSCoder) { fatalError("Not used") }
-
-    /// Comes at once when it is needed, for a pointer only when that one stays: on its way to the toolbar it passes here.
-    /// Leaves softly a moment after the last reason for it is gone.
-    private func update() {
-        let isNeeded =
-            isHeldAnywhere || isFocused || hasMenu || isDragging || NSWorkspace.shared.isVoiceOverEnabled
-        waiting?.cancel()
-        if isNeeded { return show(true) }
-        let comes = surroundings.isPointerIn
-        guard comes != isShown else { return }
-        waiting = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(comes ? PointerWatch.rest : 0.35))
-            if !Task.isCancelled { self?.show(comes) }
-        }
-    }
-
-    private func show(_ isShown: Bool) {
-        guard isShown != self.isShown else { return }
-        self.isShown = isShown
-        chip.fade(to: isShown ? 0.94 : 0, over: MotionToken.fade)
-        window?.invalidateCursorRects(for: self)
-        showsChanged()
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        update()
-    }
-
-    override var isFlipped: Bool { true }
-    override func hitTest(_ point: NSPoint) -> NSView? { isShown && !isHidden && frame.contains(point) ? self : nil }
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
-    override var mouseDownCanMoveWindow: Bool { false }
-    var pointerShape: (area: CGRect, cursor: NSCursor)? { isShown ? (bounds, .openHand) : nil }
-    override func resetCursorRects() { addPointerShape() }
-
-    // MARK: Keyboard
-
-    override var acceptsFirstResponder: Bool { NSApp.isFullKeyboardAccessEnabled && !isHidden }
-    override var canBecomeKeyView: Bool { acceptsFirstResponder }
-    override func becomeFirstResponder() -> Bool { isFocused = true; return true }
-    override func resignFirstResponder() -> Bool { isFocused = false; return true }
-    override func setAccessibilityFocused(_ isFocused: Bool) { self.isFocused = isFocused }
-    override var focusRingMaskBounds: NSRect { chip.frame }
-    override func drawFocusRingMask() { NSBezierPath(roundedRect: chip.frame, xRadius: 5, yRadius: 5).fill() }
-    override func keyDown(with event: NSEvent) {
-        if event.charactersIgnoringModifiers == " " || event.keyCode == 36 { showMenu() } else { super.keyDown(with: event) }
-    }
-
-    override func accessibilityLabel() -> String? {
-        say("Move page: \(pane.tab.flatMap { shell.store.tabs[$0]?.displayTitle } ?? "")")
-    }
-    override func accessibilityPerformPress() -> Bool { showMenu(); return true }
-
-    override func mouseDown(with event: NSEvent) {
-        start = event.locationInWindow
-        moved = pane.tab
-        isDragging = false
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        guard let start, let moved, let stage = shell.stage else { return }
-        let point = event.locationInWindow
-        if !isDragging {
-            guard hypot(point.x - start.x, point.y - start.y) > 4 else { return }
-            isDragging = true
-        }
-        _ = stage.hold(.pane(moved), lead: moved, at: point)
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        defer { start = nil }
-        if isDragging { shell.stage?.letGo(drops: true) } else if start != nil { showMenu() }
-        isDragging = false
-        // While a button is down nobody says that the pointer left.
-        surroundings.isPointerIn = surroundings.convert(surroundings.bounds, to: nil).contains(event.locationInWindow)
-        update()
-    }
-
-    override func menu(for event: NSEvent) -> NSMenu? { makeMenu() }
-
-    private func showMenu() {
-        hasMenu = true
-        makeMenu().popUp(positioning: nil, at: CGPoint(x: 8, y: Self.size.height + 4), in: self)
-        hasMenu = false
-    }
-
-    /// For tests and rehearsals, which have no pointer.
-    func pretendPointer(isNear: Bool) { surroundings.isPointerIn = isNear }
-
-    private func makeMenu() -> NSMenu {
-        let menu = NSMenu()
-        guard let tab = pane.tab else { return menu }
-        shell.activate(tab)
-        for command in [BrowserCommand.movePageLeft, .movePageRight, .movePageUp, .movePageDown, .equalPages]
-        where shell.isAvailable(command) {
-            menu.add(command.title) { [shell] in shell.perform(command, from: .pointer) }
-        }
-        menu.addItem(.separator())
-        menu.add(say("Take Out of Split View")) { [shell] in shell.takeOut(tab, from: .pointer) }
-        menu.add(BrowserCommand.separatePages.title) { [shell] in shell.perform(.separatePages, from: .pointer) }
-        menu.addItem(.separator())
-        menu.add(say("Close Page")) { [shell] in shell.closeTabs([tab], from: .pointer) }
-        return menu
     }
 }
 

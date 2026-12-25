@@ -22,8 +22,10 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
 
     public static let limit = 4
     public static let gap: CGFloat = 6
+    /// Above a page that has another one over it. The bars of the upper pages are the toolbar.
+    public static let barHeight: CGFloat = 38
     /// Below this a page is not usable. Then only the active one is shown.
-    public static let minimumPane = CGSize(width: 240, height: 180)
+    public static let minimumPane = CGSize(width: 240, height: 160)
 
     public let id: ID
     public private(set) var columns: [Column]
@@ -118,21 +120,38 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
 
     // MARK: Geometry
 
+    /// The pages, without their bars.
     public func frames(in area: CGRect) -> [TabID: CGRect] {
         var result: [TabID: CGRect] = [:]
         for (index, column) in columnFrames(in: area).enumerated() {
             let panes = columns[index].panes
             guard panes.count > 1 else { result[panes[0]] = column; continue }
-            let height = ((column.height - Self.gap) * columns[index].top).rounded()
+            let height = topHeight(of: index, in: column), start = height + Self.gap + Self.barHeight
             result[panes[0]] = CGRect(x: column.minX, y: column.minY, width: column.width, height: height)
             result[panes[1]] = CGRect(
-                x: column.minX, y: column.minY + height + Self.gap, width: column.width,
-                height: max(0, column.height - height - Self.gap))
+                x: column.minX, y: column.minY + start, width: column.width, height: max(0, column.height - start))
         }
         return result
     }
 
-    private func columnFrames(in area: CGRect) -> [CGRect] {
+    /// Each page with the bar above it, as far as that is in the same area.
+    public func places(in area: CGRect) -> [TabID: CGRect] {
+        var result = frames(in: area)
+        for id in columns.compactMap({ $0.panes.count > 1 ? $0.panes[1] : nil }) {
+            guard let page = result[id] else { continue }
+            result[id] = CGRect(
+                x: page.minX, y: page.minY - Self.barHeight, width: page.width, height: page.height + Self.barHeight)
+        }
+        return result
+    }
+
+    /// What two pages above each other share. Their bar is not part of it, so equal ones are equally high.
+    private static func room(in height: CGFloat) -> CGFloat { max(0, height - gap - barHeight) }
+    private func topHeight(of index: Int, in column: CGRect) -> CGFloat {
+        (Self.room(in: column.height) * columns[index].top).rounded()
+    }
+
+    func columnFrames(in area: CGRect) -> [CGRect] {
         let room = max(0, area.width - Self.gap * CGFloat(columns.count - 1))
         var share = 0.0
         return columns.enumerated().map { index, column in
@@ -147,9 +166,9 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
     /// Whether every page can have a useful size, if the lines between them are moved.
     public func fits(in size: CGSize) -> Bool {
         let count = CGFloat(columns.count)
-        let rows: CGFloat = columns.contains { $0.panes.count > 1 } ? 2 : 1
+        let hasRows = columns.contains { $0.panes.count > 1 }
         return size.width >= Self.minimumPane.width * count + Self.gap * (count - 1)
-            && size.height >= Self.minimumPane.height * rows + Self.gap * (rows - 1)
+            && (hasRows ? Self.room(in: size.height) / 2 : size.height) >= Self.minimumPane.height
     }
 
     /// The same pages, with none of them too small for this window.
@@ -165,7 +184,7 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
             let width = columns[index].width
             next.columns[index].width = width < least ? least : width - missing * (width - least) / spare
         }
-        let lowest = Double(Self.minimumPane.height / (size.height - Self.gap))
+        let lowest = Double(Self.minimumPane.height / Self.room(in: size.height))
         for index in columns.indices where columns[index].panes.count > 1 {
             next.columns[index].top = min(max(columns[index].top, lowest), 1 - lowest)
         }
@@ -192,7 +211,7 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
                     (.column(index), CGRect(x: frames[index].maxX, y: area.minY, width: Self.gap, height: area.height)))
             }
             if columns[index].panes.count > 1 {
-                let y = frames[index].minY + ((frames[index].height - Self.gap) * columns[index].top).rounded()
+                let y = frames[index].minY + topHeight(of: index, in: frames[index])
                 result.append((.row(index), CGRect(x: frames[index].minX, y: y, width: frames[index].width, height: Self.gap)))
             }
         }
@@ -213,7 +232,7 @@ public struct SplitLayout: Equatable, Sendable, Codable, Identifiable {
             columns[index + 1].width = both - columns[index].width
         case .row(let index):
             guard columns.indices.contains(index), columns[index].panes.count > 1 else { return }
-            let height = area.height - Self.gap
+            let height = Self.room(in: area.height)
             let least = min(Self.minimumPane.height, height / 2)
             columns[index].top = Double(min(max(position - Self.gap / 2 - area.minY, least), height - least) / height)
         }

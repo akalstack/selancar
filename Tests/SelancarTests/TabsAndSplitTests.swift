@@ -124,14 +124,12 @@ extension AppTests {
             }
         }
 
-        /// Straight to the handle below the first press: a window that is not in front keeps the first click for itself.
-        private func drag(from start: CGPoint, through points: [CGPoint], meanwhile check: () -> Void = {}) async throws {
-            let host = try #require(stage.pages.tab(at: start).flatMap { stage.pages.host(of: $0) })
-            func handle() -> PaneHandle? { stage.hitTest(stage.superview!.convert(inWindow(start), from: nil)) as? PaneHandle }
-            host.handle.pretendPointer(isNear: true)
-            try await until("the handle") { handle() != nil }
-            let view = try #require(handle())
-            view.mouseDown(with: event(.leftMouseDown, start))
+        /// Straight to what is below the first press: a window that is not in front keeps the first click for itself.
+        private func drag(from start: CGPoint, through points: [CGPoint], meanwhile check: () -> Void = {}) throws {
+            let press = event(.leftMouseDown, start)
+            _ = window.handleClick(press)
+            let view = try #require(hit(start))
+            view.mouseDown(with: press)
             for point in points {
                 view.mouseDragged(with: event(.leftMouseDragged, point))
                 #expect(!view.isHiddenOrHasHiddenAncestor, "AppKit takes the mouse from a hidden view")
@@ -140,84 +138,154 @@ extension AppTests {
             view.mouseUp(with: event(.leftMouseUp, points.last!))
         }
 
+        private func hit(_ point: CGPoint) -> NSView? { stage.hitTest(stage.superview!.convert(inWindow(point), from: nil)) }
+        private func bar(_ id: TabID) throws -> PaneBarView { try #require(stage.pages.host(of: id)).bar }
+        private func address(_ id: TabID) throws -> CGRect { try #require(stage.layout.paneBars[id]).addressInWindow }
+
         private func event(_ type: NSEvent.EventType, _ point: CGPoint) -> NSEvent {
             NSEvent.mouseEvent(
                 with: type, location: inWindow(point), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                 windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
         }
 
-        @Test func `a page moves by its handle, and the hand keeps it until it lets go`() async throws {
+        @Test func `a page moves by its address at once, and the hand keeps it until it lets go`() throws {
             let ids = open(2)
             shell.openSideBySide(ids, from: .pointer)
-            let area = stage.layout.page
-            let start = try #require(stage.pages.split?.frames(in: area))
-            let first = try #require(start[ids[0]]), second = try #require(start[ids[1]])
-            let grip = CGPoint(x: first.midX, y: first.minY + 8)
+            let frames = try #require(stage.pages.split?.frames(in: stage.layout.page))
+            let first = try #require(frames[ids[0]]), second = try #require(frames[ids[1]])
 
-            // To the middle of the other page: they change places.
-            try await drag(from: grip, through: [first.center, second.center, second.center]) {
+            // To the middle of the other page: they change places. Nothing had to appear before the press.
+            try drag(from: try address(ids[0]).center, through: [first.center, second.center, second.center]) {
                 #expect(stage.pages.split?.panes == [ids[1], ids[0]], "shown while it is held")
+                #expect(stage.layout.paneBars[ids[1]]?.frame.minX ?? .infinity < second.minX, "and the bars with them")
                 #expect(store.tabs.split(of: ids[0])?.panes == ids, "not real yet")
             }
-            #expect(store.tabs.split(of: ids[0])?.panes == [ids[1], ids[0]])
+            #expect(store.tabs.split(of: ids[0])?.panes == [ids[1], ids[0]] && !shell.bar.isOpen)
 
             // Over the tab list: it leaves the split view.
-            try await drag(from: CGPoint(x: second.midX, y: second.minY + 8), through: [second.center, CGPoint(x: 100, y: 300)])
+            try drag(from: try address(ids[0]).center, through: [second.center, CGPoint(x: 100, y: 300)])
             #expect(!shell.isInSplit && ids.allSatisfy { store.tabs[$0] != nil })
         }
 
-        @Test func `at rest only the active page has a mark, and the handle comes with the pointer`() async throws {
+        @Test func `a press that stays where it is opens the address, and a page is not taken out in the row it is in`() throws {
+            shell.look.set(TabLayout.horizontal)
+            let ids = open(2)
+            shell.openSideBySide(ids, from: .pointer)
+            let place = try address(ids[1]).center
+            try drag(from: place, through: [CGPoint(x: place.x + 3, y: place.y + 2)])
+            #expect(shell.bar.isOpen && store.activeID == ids[1], "a hand is never quite still")
+            shell.closeBar(from: .pointer)
+
+            // At once, while the bar is still on its way back.
+            try drag(from: place, through: [CGPoint(x: place.x - 60, y: place.y)])
+            #expect(shell.isInSplit && !shell.bar.isOpen, "it is still held over its own row")
+            try drag(from: place, through: [CGPoint(x: place.x, y: stage.layout.tabBar.midY)])
+            #expect(!shell.isInSplit)
+        }
+
+        @Test func `every page has its own address and buttons, also in the lower row and while they change places`() throws {
+            let ids = open(4)
+            shell.openSideBySide(ids, from: .keyboard)
+            func check(_ what: String) throws {
+                for (index, id) in ids.enumerated() {
+                    let bar = try bar(id), shown = try #require(bar.bar)
+                    #expect(!bar.isHidden && bar.accessibilityLabel() == "site\(index).example", "\(what)")
+                    #expect(bar.address.accessibilityValue() as? String == "https://site\(index).example/", "\(what)")
+                    #expect(bar.frame == shown.frame && shown.frame == stage.layout.paneBars[id]?.frame, "\(what)")
+                    #expect(shown.buttons == PaneBar.ofPage && !bar.navigation.isHidden && !bar.end.isHidden, "\(what)")
+                }
+            }
+            try check("at rest")
+            stage.hold(.pane(ids[0]), at: inWindow(try #require(stage.pages.host(of: ids[3])).frame.center))
+            #expect(stage.pages.split?.panes == [ids[3], ids[1], ids[2], ids[0]])
+            for id in ids[1...] {
+                let said = try bar(id).address.accessibilityValue() as? String
+                #expect(said == store.models[id]?.page?.url?.absoluteString)
+            }
+            stage.letGo(drops: true)
+            try check("after they changed places")
+        }
+
+        @Test func `another active page changes only the ink of the bars, and with more contrast a line stands below its bar`()
+            async throws
+        {
             let ids = open(3)
             shell.openSideBySide(ids, from: .keyboard)
             store.select(ids[0], from: .keyboard)
             await window.rest()
-            let hosts = try ids.map { try #require(stage.pages.host(of: $0)) }
-            let rest = CGRect(origin: CGPoint(x: (hosts[0].frame.width - 28) / 2, y: 0), size: CGSize(width: 28, height: 3))
-            #expect(hosts.map(\.shownMark) == [rest, nil, nil])
-            for host in hosts {
-                let top = stage.convert(CGPoint(x: host.bounds.midX, y: 8), from: host)
-                func hit() -> NSView? { stage.hitTest(stage.superview!.convert(inWindow(top), from: nil)) }
-                #expect(!(hit() is PaneHandle), "before it shows, a click is for the page")
-                host.handle.pretendPointer(isNear: true)
-                try await until("the handle") { host.handle.isShown }
-                #expect(hit() === host.handle)
-                #expect(host.shownMark?.width == PaneMark.grip.width && host.shownMark?.minY == PaneHandle.gripTop)
-                host.handle.pretendPointer(isNear: false)
-                #expect(host.handle.isShown, "it does not leave at once")
-                try await until("the handle to leave") { !host.handle.isShown }
-            }
-            #expect(hosts.map(\.shownMark) == [rest, nil, nil])
-        }
-
-        @Test func `the line runs over the edge once when another page becomes active`() async throws {
-            shell.motion.override(.full)
-            let ids = open(2)
-            shell.openSideBySide(ids, from: .keyboard)
-            store.select(ids[0], from: .keyboard)
-            await window.rest()
-            let hosts = try ids.map { try #require(stage.pages.host(of: $0)) }
-            #expect(hosts.map(\.isMarkRunning) == [false, false])
+            let bars = try ids.map(bar), frames = bars.map(\.frame), addresses = bars.map(\.address.frame)
+            func fields() -> [Bool] { bars.map { $0.address.fill != .clear } }
+            #expect(fields() == [true, false, false])
             store.select(ids[1], from: .keyboard)
-            #expect(!hosts[0].isMarkRunning && hosts[1].isMarkRunning)
-            var widest: CGFloat = 0
-            while hosts[1].isMarkRunning {
-                let mark = hosts[1].markOnScreen
-                widest = max(widest, mark.width)
-                #expect(abs(mark.midX - hosts[1].frame.width / 2) < 1, "from the middle to both sides")
-                try await Task.sleep(for: .milliseconds(8))
-            }
-            #expect(widest > hosts[1].frame.width * 0.9)
-            await window.rest()
-            #expect(!hosts[1].isMarkRunning && hosts[0].shownMark == nil && hosts[1].shownMark?.width == 28)
-
-            shell.motion.override(.reduced)
-            store.select(ids[0], from: .keyboard)
-            #expect(!hosts[0].isMarkRunning && hosts[0].shownMark?.width == 28)
+            #expect(fields() == [false, true, false] && bars.map(\.frame) == frames && bars.map(\.address.frame) == addresses)
+            let isInPlace = stage.layout.addressBar == (try address(ids[1]))
+            #expect(bars.allSatisfy(\.line.isHidden) && isInPlace)
 
             defer { DisplayNeeds.shared.ask(for: []) }
             DisplayNeeds.shared.ask(for: [.contrast])
-            try await until("the full line") { hosts[0].shownMark?.width == hosts[0].frame.width }
-            #expect(hosts[1].shownMark == nil)
+            try await until("the line") { bars.map(\.line.isHidden) == [true, false, true] }
+        }
+
+        @Test func `the address opens where the active page has it, also low in the window`() throws {
+            let ids = open(4)
+            shell.openSideBySide(ids, from: .keyboard)
+            for id in ids {
+                store.select(id, from: .keyboard)
+                shell.openBar(.address, from: .keyboard)
+                #expect(CommandBarView.inputFrame(in: stage.layout, shell: shell).contains(try address(id)))
+                #expect(shell.bar.text.contains("site"), "its own address")
+                #expect(try ids.map { try bar($0).address.isHidden } == ids.map { $0 == id }, "the open one stands in its place")
+                #expect(!stage.addressHead.isHidden)
+                shell.closeBar(from: .keyboard)
+            }
+        }
+
+        @Test func `one page alone has the whole toolbar again`() async throws {
+            let ids = open(2)
+            let alone = stage.layout
+            shell.openSideBySide(ids, from: .keyboard)
+            #expect(shell.isDivided && stage.addressHead.isHidden && stage.layout.toolbarButtons == 0)
+            shell.takeOut(ids[1], from: .keyboard)
+            await window.rest()
+            #expect(!shell.isDivided && !stage.addressHead.isHidden && stage.layout == alone)
+            #expect(ids.allSatisfy { stage.pages.host(of: $0)?.bar.isHidden != false })
+        }
+
+        @Test func `the space beside an address moves the window above, and the page in the lower row`() throws {
+            let ids = open(4)
+            shell.openSideBySide(ids, from: .keyboard)
+            let top = try #require(stage.layout.paneBars[ids[0]]), low = try #require(stage.layout.paneBars[ids[2]])
+            #expect(hit(CGPoint(x: top.frame.minX + top.address.minX - 3, y: 26))?.isDescendant(of: stage.pages) != true)
+            let beside = CGPoint(x: low.frame.minX + low.address.minX - 3, y: low.frame.midY)
+            let bar = try bar(ids[2])
+            #expect(hit(beside) === bar && stage.pages.tab(at: beside) == ids[2])
+        }
+
+        @Test func `what has no room in a narrow bar is in its menu, for that page`() throws {
+            let ids = open(3)
+            shell.openSideBySide(ids, from: .keyboard)
+            func titles(_ id: TabID) throws -> [String] { try bar(id).makeMenu().items.map(\.title) }
+            #expect(try !titles(ids[0]).contains("Reload Page"))
+            for title in ["Take Out of Split View", "Close Page"] { #expect(try titles(ids[0]).contains(title)) }
+            window.setContentSize(CGSize(width: 760, height: 600))
+            shell.takeOut(ids[2], from: .keyboard)
+            let shown = try #require(try bar(ids[1]).bar)
+            #expect(!shown.buttons.contains(.reload) && shown.hasMenu)
+            #expect(try titles(ids[1]).contains("Reload Page") && store.activeID == ids[1], "its commands are about this page")
+        }
+
+        @Test func `a question stands over the page that asks, and the active one is asked first`() async throws {
+            let ids = open(2)
+            shell.openSideBySide(ids, from: .keyboard)
+            store.select(ids[0], from: .keyboard)
+            Task { await shell.ask(ids[1], [.location], "https://site1.example") }
+            try await until("the question") { shell.question?.tab == ids[1] }
+            let places = PageTools.frames(in: stage.layout, shell: shell).filter { $0.width > 0 }
+            #expect(places.count == 1)
+            #expect(try #require(stage.pages.host(of: ids[1])).frame.contains(try #require(places.first)))
+            Task { await shell.ask(ids[0], [.location], "https://site0.example") }
+            try await until("the other question") { shell.question?.tab == ids[0] }
+            #expect(try #require(stage.pages.host(of: ids[0])).frame.contains(PageTools.frame(in: stage.layout, shell: shell)))
         }
 
         @Test func `a link held at the side of a page opens beside it, and in the middle it is left to the page`() {
@@ -292,7 +360,7 @@ extension AppTests {
             window.setContentSize(CGSize(width: 1500, height: 900))
             shell.openSideBySide(ids, from: .keyboard)
             await window.rest()
-            let split = try #require(stage.pages.split), frames = Array(split.frames(in: stage.layout.page).values)
+            let split = try #require(stage.pages.split), frames = Array(split.places(in: stage.layout.page).values)
             let shown = stage.pages.dividers.filter { !$0.isHidden }
             #expect(shown.count == (count == 4 ? 3 : count - 1))
             for divider in shown {

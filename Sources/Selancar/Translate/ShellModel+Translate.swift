@@ -4,24 +4,28 @@ import SelancarEngine
 import SwiftUI
 
 extension ShellModel {
-    private var translatable: PageModel? {
-        guard view == .page, let page = store.activePage, page.failure == nil else { return nil }
-        return page
-    }
+    private var translatable: PageModel? { translatable(nil) }
+    private func translatable(_ tab: TabID?) -> PageModel? { barPage(tab).flatMap { $0.failure == nil ? $0 : nil } }
     private var ownWindow: NSWindow? { windows?.windows.first { $0.shell === self }?.window }
     /// Of the page in view, when it is clear.
-    var pageLanguage: String? { translatable?.itself.language }
+    var pageLanguage: String? { pageLanguage(nil) }
+    func pageLanguage(_ tab: TabID?) -> String? { translatable(tab)?.itself.language }
     var translation: PageTranslation? { translatable?.translation }
-    var isTranslated: Bool { translation != nil }
+    var isTranslated: Bool { isTranslated(nil) }
+    func isTranslated(_ tab: TabID?) -> Bool { translatable(tab)?.translation != nil }
 
     /// The page is in another language than the one of the translations.
-    var canTranslate: Bool {
-        isTranslated || pageLanguage.map { $0 != Translations.shared.goal } == true && (hasMacTranslation || translatingAI != nil)
+    var canTranslate: Bool { canTranslate(nil) }
+    private func canTranslate(_ tab: TabID?) -> Bool {
+        isTranslated(tab)
+            || pageLanguage(tab).map { $0 != Translations.shared.goal } == true && (hasMacTranslation || translatingAI != nil)
     }
     private var hasMacTranslation: Bool { if #available(macOS 15, *) { true } else { false } }
     /// The quiet mark in the address bar. Only for a language the person does not read.
-    var showsTranslateMark: Bool {
-        guard canTranslate, let page = translatable, let language = pageLanguage else { return isTranslated }
+    var showsTranslateMark: Bool { showsTranslateMark(nil) }
+    func showsTranslateMark(_ tab: TabID?) -> Bool {
+        let isTranslated = isTranslated(tab)
+        guard canTranslate(tab), let page = translatable(tab), let language = pageLanguage(tab) else { return isTranslated }
         return isTranslated || !Translations.shared.canRead(language) && !space.sites.rules.neverTranslates(page.url)
     }
 

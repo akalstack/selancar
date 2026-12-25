@@ -7,10 +7,34 @@ struct PageTools: View {
     private static let width = PageCardSize.width
     private static let findHeight: CGFloat = 44
 
+    /// A card stands over the page it is about. Beside a very narrow one it may reach over the next.
+    private static func place(in area: CGRect, _ layout: ShellLayout) -> (right: CGFloat, width: CGFloat) {
+        let width = max(0, min(Self.width, max(area.width - 24, min(300, layout.page.width - 24))))
+        return (max(area.maxX - 12, layout.page.minX + 12 + width), width)
+    }
+
+    /// Of another page in view than the active one.
+    private static func questionElsewhere(_ shell: ShellModel) -> SiteQuestion? {
+        shell.question.flatMap { $0.tab == shell.store.activeID ? nil : $0 }
+    }
+
     /// Where it takes clicks.
+    static func frames(in layout: ShellLayout, shell: ShellModel) -> [CGRect] {
+        var frames = [frame(in: layout, shell: shell)]
+        if let question = questionElsewhere(shell) {
+            let area = shell.pageForTools(layout, question.tab), place = place(in: area, layout)
+            frames.append(
+                CGRect(
+                    x: place.right - place.width, y: area.minY + 12, width: place.width, height: QuestionCard.height(question)))
+        }
+        return frames
+    }
+
+    /// Those of the active page.
     static func frame(in layout: ShellLayout, shell: ShellModel) -> CGRect {
-        let area = shell.pageForTools(layout.page)
-        let hasFind = shell.find.isOpen && shell.view == .page, question = shell.question
+        let area = shell.pageForTools(layout, shell.store.activeID)
+        let hasFind = shell.find.isOpen && shell.view == .page
+        let question = questionElsewhere(shell) == nil ? shell.question : nil
         let asked = shell.passwordQuestion?.question
         let height = max(0, area.height - 24)
         let heights =
@@ -28,15 +52,21 @@ struct PageTools: View {
             ].compactMap { $0 } + MacroCards.heights(shell, limit: height)
         guard !heights.isEmpty else { return .zero }
         let sum = heights.reduce(0, +) + CGFloat(heights.count - 1) * 8
-        let width = min(width, area.width - 24)
-        return CGRect(x: area.maxX - 12 - width, y: area.minY + 12, width: width, height: min(sum, height))
+        let place = place(in: area, layout)
+        return CGRect(x: place.right - place.width, y: area.minY + 12, width: place.width, height: min(sum, height))
     }
 
     var body: some View {
         let _ = WorkCount.built("PageTools")
         GeometryReader { window in
-            let area = shell.pageForTools(shell.layout(in: window.size).page)
-            let width = max(0, min(Self.width, area.width - 24))
+            let layout = shell.layout(in: window.size), elsewhere = Self.questionElsewhere(shell)
+            let area = shell.pageForTools(layout, shell.store.activeID), place = Self.place(in: area, layout)
+            if let elsewhere {
+                let area = shell.pageForTools(layout, elsewhere.tab), place = Self.place(in: area, layout)
+                QuestionCard(shell: shell, question: elsewhere).frame(height: QuestionCard.height(elsewhere)).id(elsewhere.id)
+                    .transition(enters).keepingPeopleSafe().frame(width: place.width)
+                    .offset(x: place.right - place.width, y: area.minY + 12)
+            }
             VStack(spacing: 8) {
                 if shell.find.isOpen, shell.view == .page {
                     FindBar(shell: shell).frame(height: Self.findHeight).transition(enters)
@@ -54,7 +84,7 @@ struct PageTools: View {
                         .frame(height: min(SelectedTranslationCard.height(asked), max(0, area.height - 24)))
                         .transition(enters)
                 }
-                if let question = shell.question {
+                if elsewhere == nil, let question = shell.question {
                     QuestionCard(shell: shell, question: question).frame(height: QuestionCard.height(question)).id(question.id)
                         .transition(enters)
                 }
@@ -88,10 +118,10 @@ struct PageTools: View {
                 }
             }
             .keepingPeopleSafe()
-            .frame(width: width)
+            .frame(width: place.width)
             // Another tab asks something else, or nothing, at once.
             .transaction(value: shell.store.activeID) { $0.animation = nil }
-            .offset(x: area.maxX - 12 - width, y: area.minY + 12)
+            .offset(x: place.right - place.width, y: area.minY + 12)
         }
     }
 
@@ -101,9 +131,11 @@ struct PageTools: View {
 }
 
 extension ShellModel {
-    /// The page the cards are about: the one in front.
-    fileprivate func pageForTools(_ page: CGRect) -> CGRect {
-        peek == nil ? page : LinkPeekView.page(in: page.size).offsetBy(dx: page.minX, dy: page.minY)
+    /// The page the cards are about: the one in front, or one of several side by side.
+    fileprivate func pageForTools(_ layout: ShellLayout, _ tab: TabID?) -> CGRect {
+        let page = layout.page
+        if peek != nil { return LinkPeekView.page(in: page.size).offsetBy(dx: page.minX, dy: page.minY) }
+        return tab.flatMap { layout.split?.frames(in: page)[$0] } ?? page
     }
 }
 

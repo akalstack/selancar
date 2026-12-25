@@ -14,6 +14,14 @@ What is nearer is lighter. In the light that is a soft shadow, in the dark a lit
 
 The window buttons stand 26 points below the top of the window. Everything in that row has the same middle.
 
+## Pages beside each other
+
+Each page has its own bar above it, 38 high in a lower row and as high as the toolbar in the top one: back, forward, reload and its address, and at its end ··· and a cross. Nothing lies on a page. What belongs to the window, such as the button of the sidebar and the one of AI, stands once, at the ends of the toolbar. One page alone has the toolbar as always.
+
+The active page has the field of the address and the full ink. The bars of the others have no field and quiet ink, and their pages are never dimmed. With Increase Contrast a line in the accent color stands below the active bar.
+
+A bar in a narrow page keeps the icon and the name of the site to the last. Forward and reload go into ··· first, then back. The numbers are in `PaneBar`.
+
 ## Corners
 
 A shape inside another one follows its corner: the outer radius less the space between them.

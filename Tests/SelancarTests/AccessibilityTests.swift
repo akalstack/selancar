@@ -234,7 +234,7 @@ extension AppTests {
         }
 
         /// What can be used must not be announced as dimmed.
-        @Test func `handles, the address and the input say that they can be used`() async throws {
+        @Test func `the bars of pages, the address and the input say that they can be used`() async throws {
             let ids = open(2)
             shell.toggleAssistant(from: .keyboard)
             var tree = await tree("used")
@@ -246,7 +246,9 @@ extension AppTests {
             shell.toggleAssistant(from: .keyboard)
             shell.openSideBySide(ids, from: .keyboard)
             tree = await self.tree("side by side")
-            #expect(tree.items.count { $0.role == "PopUpButton" && $0.name.hasPrefix("Move page") && $0.isEnabled } == 2)
+            for name in ["Address and commands", "Move and More", "Close Page"] {
+                #expect(tree.items.count { $0.role == "Button" && $0.name == name && $0.isEnabled } == 2, "\(name)")
+            }
             #expect(tree.items.contains { $0.role == "Splitter" && $0.name != "Width of the sidebar" && $0.isEnabled })
         }
 

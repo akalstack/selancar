@@ -57,6 +57,8 @@ public struct ShellLayout: Equatable, Sendable {
     /// The same above the full chat, which is as large as a page: its button has the wider gap to both edges.
     public static let fullChatHeader: CGFloat = button + Corner.pageGap * 2
     private static let smallestAddressBar: CGFloat = 64
+    /// The last of several pages keeps its address, its menu and its cross beside the extensions.
+    private static let smallestLastBar: CGFloat = 204
     /// Where a name and the start of a path can still be read.
     private static let easyAddressBar: CGFloat = 360
     private static let widestAddressBar: CGFloat = 900
@@ -94,6 +96,12 @@ public struct ShellLayout: Equatable, Sendable {
     public var hasSidePanel: Bool
     /// Several pages, or an extension's page beside the tab: smaller cards in the sheet instead of one page that fills it.
     public var hasCards = false
+    /// Pages side by side. The toolbar divides into a bar for each of them.
+    public var split: SplitLayout?
+    /// The one the keyboard, the menus and AI follow.
+    public var activePane: TabID?
+    /// The buttons of a page that the person has in the toolbar.
+    public var paneButtons: [ToolbarButton] = []
     /// How wide the last buttons of a small window are.
     public var tailWidth: CGFloat = 0
     /// The editor of the looks is open. It belongs to a new tab.
@@ -402,6 +410,9 @@ public struct ShellLayout: Equatable, Sendable {
     /// The address comes first. Extensions that do not fit beside it are left out.
     public var visibleExtensions: Int {
         guard view == .page else { return 0 }
+        if let last = split?.columnFrames(in: page).last {
+            return min(extensionCount, max(0, Int((toolbarEnd - last.minX - 8 - Self.smallestLastBar) / Self.extensionStep)))
+        }
         let room = toolbarEnd - navigation.maxX - 16 - Self.smallestAddressBar
         return min(extensionCount, max(0, Int(room / Self.extensionStep)))
     }
@@ -416,8 +427,16 @@ public struct ShellLayout: Equatable, Sendable {
             x: extensionButtons.minX + Self.extensionStep * CGFloat(index), y: buttonTop, width: Self.button, height: Self.button)
     }
 
-    /// The closed address bar, centered over the page and an extension's panel when there is room.
+    /// Where bars of pages can be in the toolbar.
+    var barRoom: (start: CGFloat, end: CGFloat) {
+        let start = toolbarButtons > 0 ? navigation.maxX + beside : navigation.minX
+        return (start, visibleExtensions > 0 ? extensionButtons.minX - 8 : toolbarEnd)
+    }
+
+    /// The closed address bar, centered over the page and an extension's panel when there is room. With pages side by side
+    /// it is the one of the active page.
     public var addressBar: CGRect {
+        if let activePane, let bar = paneBars[activePane] { return bar.addressInWindow }
         let left = navigation.maxX + beside
         let right = visibleExtensions > 0 ? extensionButtons.minX - 8 : toolbarEnd
         let row = isPanelBeside && view == .page ? pageArea : card, center = row.midX
@@ -442,15 +461,19 @@ public struct ShellLayout: Equatable, Sendable {
     /// The panel around the open bar and its list is a little larger than the bar, so that the text stays where it was.
     /// - Parameter height: Of the bar with its list.
     public func addressPanel(height: CGFloat) -> CGRect {
-        openAddressBar(height: height).insetBy(dx: -Self.openBarEdge.width, dy: -Self.openBarEdge.height)
+        var panel = openAddressBar(height: height).insetBy(dx: -Self.openBarEdge.width, dy: -Self.openBarEdge.height)
+        // Of a page in the lower row. A longer list scrolls.
+        panel.size.height = min(panel.height, max(0, window.height - Self.margin - panel.minY))
+        return panel
     }
     public static let openBarEdge = CGSize(width: 6, height: 4)
 
-    /// What is known about a site opens below its icon.
+    /// What is known about a site opens below its icon, and above it where a page low in the window leaves too little room.
     /// - Parameter start: How far the icon stands from its place at the edge.
     public func sitePanel(size: CGSize, below start: CGFloat = 0) -> CGRect {
         let bar = addressBar, width = min(size.width, window.width - Self.margin * 2)
-        let y = bar.maxY + 6
+        let above = bar.minY - 6 - size.height
+        let y = bar.maxY + 6 + size.height > window.height - Self.margin && above >= Self.margin ? above : bar.maxY + 6
         return CGRect(
             x: min(max(bar.minX + start, Self.margin), window.width - Self.margin - width), y: y, width: width,
             height: min(size.height, max(0, window.height - Self.margin - y)))

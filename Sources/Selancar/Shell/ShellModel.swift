@@ -99,6 +99,10 @@ final class ShellModel {
     @ObservationIgnored private(set) lazy var media = MediaPlayer(shell: self)
     /// Of what the pointer rests on.
     let labels = HoverLabels()
+    /// Pages that are held over others and would land like this. The whole window shows it already.
+    var heldSplit: SplitLayout?
+    /// The toolbar is divided between several pages. The stage says so.
+    var isDivided = false
     /// Sites that wait for a yes or a no, the first one first.
     var questions: [SiteQuestion] = []
     var shareQuestions: [SiteShareQuestion] = []
@@ -398,7 +402,14 @@ final class ShellModel {
             isFullScreen: isFullScreen,
             extensionCount: extensions.places, hasSidePanel: extensions.panel != nil, hasProfileRow: hasProfileRow)
         layout.isCustomizing = customizer.isOpen && view == .start
-        layout.hasCards = layout.isSidePanelOpen || splitInView(in: layout.page.size) != nil
+        layout.hasCards = layout.isSidePanelOpen || heldSplit != nil || splitInView(in: layout.page.size) != nil
+        layout.split = view == .page ? heldSplit ?? splitInView(in: layout.page.size) : nil
+        if layout.split != nil {
+            // Each page has its own.
+            layout.paneButtons = pageButtons
+            layout.toolbarButtons = windowButtons.count + extraButtons
+            layout.activePane = store.tabs.activeID
+        }
         layout.playerHeight = layout.isSidebarShown && !media.isPanelOpen ? media.closedHeight : 0
         layout.hasMediaButton = !media.rows.isEmpty && !layout.isSidebarOpen
         return layout
@@ -406,6 +417,9 @@ final class ShellModel {
 
     /// The buttons before the address bar. The one for the sidebar has its own place.
     var toolbarButtons: [ToolbarButton] { ToolbarButton.allCases.filter { $0 != .sidebar && look.toolbar.contains($0) } }
+    /// Those that belong to one page. Side by side each page has them in its own bar.
+    var pageButtons: [ToolbarButton] { toolbarButtons.filter(PaneBar.ofPage.contains) }
+    var windowButtons: [ToolbarButton] { toolbarButtons.filter { !PaneBar.ofPage.contains($0) } }
 
     /// The profile before them, and downloads and updates after them, when there is something to show.
     var extraButtons: Int {
@@ -1396,13 +1410,18 @@ final class CommandBarModel {
         closings += 1
         Task { [closings] in
             try? await Task.sleep(for: .milliseconds(700))
-            guard !isOpen, closings == self.closings else { return }
-            prepare(.address, address: ShownAddress(nil))
-            search.show(rowsAtRest[.address] ?? [])
-            isAtRest = true
-            handOver()
-            becameReady()
+            if closings == self.closings { restNow() }
         }
+    }
+
+    /// Somebody already presses what the closing bar lies on.
+    func restNow() {
+        guard !isOpen, !isAtRest else { return }
+        prepare(.address, address: ShownAddress(nil))
+        search.show(rowsAtRest[.address] ?? [])
+        isAtRest = true
+        handOver()
+        becameReady()
     }
 
     fileprivate func prepare(_ mode: CommandBarMode, address: ShownAddress) {

@@ -47,8 +47,9 @@ extension EngineAbility {
 /// Protected playback for the page in view.
 extension ShellModel {
     /// The page plays with the engine of the system, next to one of our own.
-    var isPlaybackProtected: Bool {
-        view == .page && space.playback != nil && store.activePage?.engine.playsProtected == true
+    var isPlaybackProtected: Bool { isPlaybackProtected(nil) }
+    func isPlaybackProtected(_ tab: TabID?) -> Bool {
+        space.playback != nil && barPage(tab)?.engine.playsProtected == true
     }
 
     /// The first word about a site that opened like this, or the offer for one that did not.

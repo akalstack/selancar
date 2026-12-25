@@ -97,8 +97,9 @@ extension ShellModel {
     }
 
     /// Of the page in view now.
-    var currentSite: SitePanelModel.Site? {
-        guard let page = sitePage, let url = page.url, !url.isOwnPage else { return nil }
+    var currentSite: SitePanelModel.Site? { site(of: nil) }
+    func site(of tab: TabID?) -> SitePanelModel.Site? {
+        guard let page = barPage(tab), let url = page.url, !url.isOwnPage else { return nil }
         let isWeb = ["http", "https"].contains(url.scheme?.lowercased())
         return .init(
             url: url, origin: isWeb ? SiteRules.origin(url) : nil, name: AddressSite.name(of: page, in: self),
@@ -271,7 +272,7 @@ struct SitePanelView: View {
         GeometryReader { window in
             let layout = shell.layout(in: window.size)
             let place = layout.sitePanel(
-                size: CGSize(width: Self.width, height: 0), below: shell.addressStart(in: layout.addressBar.width))
+                size: CGSize(width: Self.width, height: panel.height), below: shell.addressStart(in: layout.addressBar.width))
             if let site = panel.site {
                 content(site)
                     .frame(width: place.width)
@@ -459,13 +460,18 @@ struct SitePanelView: View {
 /// The icon of the site at the start of the address bar has a click area of its own. `AddressSite` draws the icon.
 final class SiteButton: SurfaceView {
     private let shell: ShellModel
+    /// One of several pages side by side. Nil for the page in view.
+    private let pane: PaneModel?
+    private var drag: PaneDrag?
     private var isHovering = false { didSet { if isHovering != oldValue { look() } } }
     private var watch: PointerWatch?
     var isChosen = false { didSet { if isChosen != oldValue { look() } } }
 
-    init(shell: ShellModel) {
+    init(shell: ShellModel, pane: PaneModel? = nil) {
         self.shell = shell
+        self.pane = pane
         super.init(fill: .clear, radius: 7)
+        drag = pane.map { PaneDrag(shell: shell, pane: $0) }
         let spot = SpotView(HoverLabels.Label(text: say("About this site")))
         spot.autoresizingMask = [.width, .height]
         addSubview(spot)
@@ -477,19 +483,23 @@ final class SiteButton: SurfaceView {
 
     required init?(coder: NSCoder) { fatalError("Not used") }
 
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { takesPretendMouse }
     override var mouseDownCanMoveWindow: Bool { false }
-    override func mouseDown(with event: NSEvent) {}
+    override func menu(for event: NSEvent) -> NSMenu? { superview?.menu(for: event) }
+    override func mouseDown(with event: NSEvent) { drag?.began(event) }
+    override func mouseDragged(with event: NSEvent) { drag?.moved(event) }
     override func mouseUp(with event: NSEvent) {
-        if bounds.contains(convert(event.locationInWindow, from: nil)) { shell.toggleSitePanel(from: .pointer) }
+        if drag?.ended(event) == true { return }
+        if bounds.contains(convert(event.locationInWindow, from: nil)) { press(from: .pointer) }
     }
+    private func press(from origin: ActionOrigin) { shell.act(on: pane?.tab) { shell.toggleSitePanel(from: origin) } }
     override func accessibilityPerformPress() -> Bool {
-        shell.toggleSitePanel(from: .keyboard)
+        press(from: .keyboard)
         return true
     }
-    override func isAccessibilityElement() -> Bool { shell.currentSite != nil && !isHidden }
+    override func isAccessibilityElement() -> Bool { shell.site(of: pane?.tab) != nil && !isHidden }
     override func accessibilityValue() -> Any? {
-        [shell.shownUse?.label, shell.currentSite?.connection.title].compactMap { $0 }.joined(separator: ", ")
+        [shell.shownUse(pane?.tab)?.label, shell.site(of: pane?.tab)?.connection.title].compactMap { $0 }.joined(separator: ", ")
     }
 
     private func look() {

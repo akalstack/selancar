@@ -11,7 +11,7 @@ struct NavigationButtons: View {
         // Each button brings half of the gap.
         HStack(spacing: 0) {
             ToolbarProfiles(shell: shell)
-            ForEach(shell.toolbarButtons) { button in
+            ForEach(shell.isDivided ? shell.windowButtons : shell.toolbarButtons) { button in
                 switch button {
                 case .reload: reload
                 default:

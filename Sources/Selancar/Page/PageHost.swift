@@ -3,10 +3,19 @@ import SelancarCore
 import SelancarEngine
 import SwiftUI
 
-/// What the SwiftUI parts of a pane follow.
+/// What the SwiftUI parts of a pane and of its bar follow.
 @Observable
 final class PaneModel {
     fileprivate(set) var tab: TabID?
+    // Of its bar.
+    var isActive = false
+    var isOnTop = true
+    var buttons: [ToolbarButton] = []
+    var hasMenu = true
+    var hasClose = true
+    /// Of the address, in the few steps that make a difference, and what the name of the site may take at most.
+    var width: CGFloat = 400
+    var limit: CGFloat = .infinity
 }
 
 /// The part of the window that shows one web page. Its layer moves; the page inside is laid out once per
@@ -17,9 +26,8 @@ final class PageHostView: SurfaceView {
     /// The page and what lies on it. This slides when a chat makes room.
     private let content = SurfaceView()
     private let overlay: NSView
-    /// Says which page of a split view is active, and is the grip of the handle while that shows. One thing that changes.
-    private let mark = PaneMark(fill: Theme.accent, radius: PaneMark.rest.height / 2)
-    let handle: PaneHandle
+    /// Above it in a split view. It lies beside this view, not in it.
+    let bar: PaneBarView
     private var page: (any PageEngine)?
     private var sizing = PageSizing()
     /// The page that was here before. It stays on top until the new one has drawn, or an empty frame shows between them.
@@ -34,7 +42,7 @@ final class PageHostView: SurfaceView {
         self.shell = shell
         let lying = HostView.of(PageOverlay(shell: shell, pane: pane), shell.motion, shell.space.look)
         overlay = lying
-        handle = PaneHandle(shell: shell, pane: pane)
+        bar = PaneBarView(shell: shell, pane: pane)
         super.init(fill: Theme.surface, radius: Theme.sheetRadius, clips: true, ground: .pageLayer)
         // Beside a list under a field, clicks are for the page.
         lying.clickArea = { [weak self, unowned shell, pane] in
@@ -46,12 +54,6 @@ final class PageHostView: SurfaceView {
         content.addSubview(cover)
         content.addSubview(overlay)
         addSubview(content)
-        mark.alphaValue = 0
-        mark.setAccessibilityHidden(true)
-        addSubview(handle.surroundings)
-        addSubview(handle)
-        addSubview(mark)
-        handle.showsChanged = { [weak self] in self?.arrangeMark(over: MotionToken.fade) }
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -133,60 +135,8 @@ final class PageHostView: SurfaceView {
         }
         content.move(to: CGRect(origin: CGPoint(x: offset, y: 0), size: sizing.size), with: movement.spring)
         overlay.fill(CGRect(origin: .zero, size: rest))
-        for (view, size) in [(handle, PaneHandle.size), (handle.surroundings, PaneHandle.near)] {
-            view.move(
-                to: CGRect(origin: CGPoint(x: ((frame.width - size.width) / 2).rounded(), y: 0), size: size),
-                with: movement.spring)
-        }
-        mark.move(to: markFrame, with: movement.spring)
         if isNew, let tab, let model { showPicture(of: tab, until: model) }
     }
-
-    /// One page alone has neither a mark nor a handle.
-    func setPart(ofSplit isPart: Bool, isActive: Bool, isHeld: Bool = false, isMoving: Bool) {
-        let becomesActive = isActive && isPart && self.isPart && !self.isActive && !isHidden
-        (self.isPart, self.isActive) = (isPart, isActive)
-        handle.isHidden = !isPart
-        handle.surroundings.isHidden = !isPart
-        handle.isHeldAnywhere = isHeld
-        mark.fill = isActive ? Theme.accent : Theme.quiet
-        arrangeMark(over: isMoving || becomesActive ? MotionToken.fade : nil)
-        if becomesActive, shell.motion.effects != .reduced, !DisplayNeeds.shared.increasesContrast {
-            mark.run(across: frame.width)
-        }
-    }
-
-    private var isPart = false
-    private var isActive = false
-
-    /// At rest a short line at the middle of the top edge, and with Increase Contrast all of the edge.
-    private var markFrame: CGRect {
-        let size =
-            handle.isShown
-            ? PaneMark.grip
-            : isActive && DisplayNeeds.shared.increasesContrast
-                ? CGSize(width: frame.width, height: PaneMark.rest.height) : PaneMark.rest
-        return CGRect(
-            x: (frame.width - size.width) / 2, y: handle.isShown ? PaneHandle.gripTop : 0, width: size.width, height: size.height)
-    }
-
-    private func arrangeMark(over fade: Double?) {
-        // From nothing it only fades in, where it is.
-        let isSeen = mark.alphaValue > 0
-        mark.move(to: markFrame, with: isSeen && fade != nil ? shell.motion.layerSpring(.toggle) : nil)
-        mark.fade(to: isPart && (isActive || handle.isShown) ? 1 : 0, over: fade)
-    }
-
-    /// Increase Contrast was turned on or off.
-    override func updateLayer() {
-        super.updateLayer()
-        if !handle.isShown, mark.frame != markFrame { mark.frame = markFrame }
-    }
-
-    /// For tests and measurements: how the mark looks now, or nil when it is not there.
-    var shownMark: CGRect? { mark.alphaValue > 0 ? mark.frame : nil }
-    var isMarkRunning: Bool { mark.isRunning }
-    var markOnScreen: CGRect { mark.frameOnScreen }
 
     /// The movement is over.
     func rest() {
@@ -196,13 +146,11 @@ final class PageHostView: SurfaceView {
 
     /// Its page is in the hand. It is still here, but not seen.
     var isHeld = false {
-        didSet { if isHeld != oldValue { alphaValue = isHeld ? 0 : 1 } }
+        didSet { if isHeld != oldValue { for view in [self, bar] { view.alphaValue = isHeld ? 0 : 1 } } }
     }
 
     /// Its page is not in view any more, but another one still has to grow over it. Nobody can use it.
-    var isLeaving = false {
-        didSet { if isLeaving, isLeaving != oldValue { setPart(ofSplit: false, isActive: false, isMoving: false) } }
-    }
+    var isLeaving = false
     override func hitTest(_ point: NSPoint) -> NSView? { isLeaving ? nil : super.hitTest(point) }
 
     /// Another tab takes this place, or none.
@@ -210,6 +158,7 @@ final class PageHostView: SurfaceView {
         isHeld = false
         isLeaving = false
         isHidden = true
+        bar.leave()
         pane.tab = nil
         show(nil, after: false)
     }
@@ -321,40 +270,6 @@ final class PageHostView: SurfaceView {
         view.setFrameSize(size)
         Self.layoutCount += 1
     }
-}
-
-/// The one mark at the top of a page in a split view. Clicks go through it.
-final class PaneMark: SurfaceView {
-    static let rest = CGSize(width: 28, height: 3)
-    /// As the grip of the handle.
-    static let grip = CGSize(width: 34, height: 3)
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    /// Runs out over the whole edge once and draws back, so it is seen which page the keyboard and AI follow now.
-    func run(across width: CGFloat) {
-        guard let layer else { return }
-        let growth = width - frame.width
-        func animation(_ keyPath: String, _ most: CGFloat) -> CAKeyframeAnimation {
-            let run = CAKeyframeAnimation(keyPath: keyPath)
-            run.fillMode = .backwards
-            run.values = [0, most, most, 0]
-            run.keyTimes = [0, 0.4, 0.5, 1]
-            run.timingFunctions = [
-                CAMediaTimingFunction(controlPoints: 0.23, 1, 0.32, 1), CAMediaTimingFunction(name: .linear),
-                CAMediaTimingFunction(controlPoints: 0.65, 0, 0.35, 1),
-            ]
-            run.duration = 0.5
-            run.isAdditive = true
-            run.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
-            return run
-        }
-        layer.add(animation("bounds.size.width", growth), forKey: "selancar.run")
-        // To both sides, wherever the layer is held.
-        layer.add(animation("position.x", growth * (layer.anchorPoint.x - 0.5)), forKey: "selancar.run.place")
-    }
-
-    var isRunning: Bool { layer?.animation(forKey: "selancar.run") != nil }
 }
 
 /// What lies on the page: a message when it could not be shown, and the pointer of AI.

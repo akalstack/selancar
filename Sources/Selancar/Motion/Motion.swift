@@ -57,6 +57,8 @@ struct MotionToken {
     static let slowMotionFactor = 6.0
     /// Reduce Motion fades instead of moving.
     static let fade = 0.16
+    /// Which of several pages is active changes only the ink of two bars.
+    static let ink = 0.12
     /// The name of a site between the middle of the address bar and its edge.
     static let glide = 0.18
     /// Buttons and names that change while a large surface moves.

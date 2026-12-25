@@ -150,7 +150,7 @@ final class StageView: NSView, ShellStage {
         ] {
             addSubview(view)
         }
-        tools.clickArea = { [unowned self] in PageTools.frame(in: layout, shell: shell) }
+        tools.clickAreas = { [unowned self] in PageTools.frames(in: layout, shell: shell) }
         if shell.isLinkWindow {
             let view = HostView.of(LinkWindowTail(shell: shell), shell.motion, shell.space.look)
             tail = view
@@ -173,7 +173,8 @@ final class StageView: NSView, ShellStage {
         // Both may still finish a movement when the window is closed already.
         shell.sitePanel.didChange = { [weak self] in
             guard let self else { return }
-            address.button.isChosen = self.shell.sitePanel.isOpen
+            pages.siteButtons.forEach { $0.isChosen = false }
+            (pages.activeAddress ?? address).button.isChosen = self.shell.sitePanel.isOpen
         }
         shell.bar.handOver = { [weak self] in self?.handOverAddress() }
         shell.bar.settle = { [weak self] in self?.addressHead.settle() }
@@ -496,15 +497,27 @@ final class StageView: NSView, ShellStage {
         bar.layoutSubtreeIfNeeded()
         veil.cover(shell.bar.isOpen && shell.bar.mode == .commands)
         // The command window lies above it and leaves it as it is.
+        showAddress()
         addressHead.handOver(in: layout, bar: bar)
-        address.isHidden = !shell.bar.isAtRest && shell.bar.mode == .address
+        pages.handOverAddress()
         lookForPointer()
         if !address.isHidden { address.layoutSubtreeIfNeeded() }
     }
 
+    /// Side by side each page has its own. Only while one of them is typed in, the shared one stands in its place.
+    private func showAddress() {
+        let isDivided = layout.split != nil
+        if shell.isDivided != isDivided { shell.isDivided = isDivided }
+        address.isHidden = shell.isAddressOut || isDivided
+        addressHead.isHidden = isDivided && !shell.isAddressOut
+    }
+
     func isInBar(_ view: NSView) -> Bool { view.isDescendant(of: bar) }
 
-    func lookForPointer() { address.lookForPointer() }
+    func lookForPointer() {
+        address.lookForPointer()
+        pages.lookForPointer()
+    }
 
     /// The rows moved below a pointer that did not. It is told anew what it is on, so the next cross is there for the
     /// next click: now, and once the rows are at rest.
@@ -556,6 +569,10 @@ final class StageView: NSView, ShellStage {
         let isOtherTab = tabBefore != shell.store.activeID
         tabBefore = shell.store.activeID
         if isOtherTab { endFlight() }
+        // Nothing moves then, and only the ink of two bars says it.
+        if isOtherTab, let split = layout.split, split.id == old.split?.id, let id = layout.activePane {
+            shell.name(ofPage: id).map(shell.announce)
+        }
         let fades = motion.effects == .reduced && layout != old && layout.window == old.window && !isOtherTab
         checkPanel?.follow(over: layout.page, with: nil)
         // They belong to the page place of this tab and to the chat beside it.
@@ -632,16 +649,13 @@ final class StageView: NSView, ShellStage {
         navigation.move(to: Self.reach(layout.navigation), with: spring, shift: CGPoint(x: step, y: 0))
         for view in [navigation, tabs] as [NSView] { view.isHidden = shell.isLinkWindow }
         tail?.move(to: layout.tail, with: spring)
-        address.arrange(layout, with: spring)
-        addressHead.arrange(layout, with: spring)
+        arrangeAddress(from: old, with: spring)
         // What these show follows the view. SwiftUI would draw all of them on every frame of the movement for that.
         if spring != nil, layout.view != old.view || layout.isAssistantOpen != old.isAssistantOpen {
             navigation.dissolve()
             input.dissolve()
             chat?.dissolve()
         }
-        extensions.move(to: Self.reach(layout.extensionButtons), with: spring)
-        extensions.isHidden = layout.visibleExtensions == 0
         sidePanel.arrange(at: layout.sidePanel, isOpen: layout.isSidePanelOpen, with: spring)
         if fades, layout.isSidePanelOpen, !old.isSidePanelOpen { sidePanel.fadeIn(over: MotionToken.fade) }
         if let button = assistantButton {
@@ -667,7 +681,10 @@ final class StageView: NSView, ShellStage {
         } else if grows, let spring, let picture {
             pages.arrange(layout, growing: picture.frameOnScreen, with: spring)
         } else {
-            arrangePages(isLive ? .live : spring.map { .spring($0) } ?? (fades ? .fade : .none))
+            let one = old.split == nil && old.view == .page && !isOtherTab ? old.addressBar : nil
+            pages.arrange(
+                layout, preview: holder.preview, address: one,
+                isLive ? .live : spring.map { .spring($0) } ?? (fades ? .fade : .none))
         }
         chat?.arrange(layout, from: old, with: spring, fades: fades, motion: motion)
         list?.arrange(layout, from: old, trades: tradesPanel(old), with: spring, motion: motion)
@@ -809,8 +826,28 @@ final class StageView: NSView, ShellStage {
 
     var pageArea: CGRect { layout.page }
 
+    /// Only the pages and their bars.
     func arrangePages(_ movement: PageHostView.Movement) {
-        pages.arrange(layout, preview: holder.preview, movement)
+        let old = layout
+        layout = shell.layout(in: bounds.size)
+        if layout != old { arrangeAddress(from: old, with: movement.spring) }
+        pages.arrange(
+            layout, preview: holder.preview, address: old.split == nil && old.view == .page ? old.addressBar : nil, movement)
+    }
+
+    /// The address and what is beside it, wherever the pages leave room for it.
+    private func arrangeAddress(from old: ShellLayout, with spring: LayerSpring?) {
+        showAddress()
+        // Out of sight while each page has its own. One that is alone again takes its address along.
+        address.arrange(layout, with: layout.split == nil ? spring : nil)
+        addressHead.arrange(layout, with: layout.split == nil ? spring : nil)
+        if (old.split == nil) != (layout.split == nil) {
+            navigation.move(to: Self.reach(layout.navigation), with: nil)
+            navigationGround.move(to: layout.navigationGroup, with: nil)
+            navigationGround.isHidden = layout.tabs == .vertical || layout.navigationGroup.isEmpty
+        }
+        extensions.move(to: Self.reach(layout.extensionButtons), with: spring)
+        extensions.isHidden = layout.visibleExtensions == 0
     }
 
     /// The pages go back to where they belong after something was held over them.
@@ -828,6 +865,11 @@ final class StageView: NSView, ShellStage {
     func letGo(drops: Bool) -> Bool {
         shell.cancelHold = nil
         return holder.letGo(drops: drops)
+    }
+
+    /// Where a page of a split view is taken out. Its bar is in the row above the tabs, so that one does not count.
+    func isOverTabList(_ point: CGPoint) -> Bool {
+        layout.tabs == .horizontal ? layout.tabBar.insetBy(dx: 0, dy: -2).contains(point) : isOverTabs(point)
     }
 
     func isOverTabs(_ point: CGPoint) -> Bool {

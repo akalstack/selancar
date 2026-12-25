@@ -4,20 +4,23 @@ import SwiftUI
 /// In the address bar, only where a macro is on.
 struct MacroMark: View {
     let shell: ShellModel
-    static func width(_ shell: ShellModel) -> CGFloat { shell.showsMacroMark ? 28 : 0 }
+    var tab: TabID?
+    static func width(_ shell: ShellModel, _ tab: TabID?) -> CGFloat { shell.showsMacroMark(tab) ? 28 : 0 }
 
     var body: some View {
-        if shell.showsMacroMark {
-            let isPaused = shell.areMacrosPaused, count = shell.macros.fitting(shell.store.activePage?.url).count
+        if shell.showsMacroMark(tab) {
+            let isPaused = shell.areMacrosPaused(tab), count = shell.macros.fitting(shell.barPage(tab)?.url).count
             IconButton(
                 symbol: isPaused ? "pause.circle" : BrowserCommand.showMacros.symbol,
                 label: isPaused
                     ? say("Macros are paused on this site")
                     : say(count, "1 macro is on for this page", "\(count) macros are on for this page"),
                 keys: shell.keys(.showMacros), size: 28, iconSize: 12
-            ) { shell.openMacros(!shell.macroDesk.isOpen) }
+            ) { shell.act(on: tab) { shell.openMacros(!shell.macroDesk.isOpen) } }
             .contextMenu {
-                Button(isPaused ? say("Go On on This Site") : say("Pause on This Site")) { shell.pauseMacrosHere(!isPaused) }
+                Button(isPaused ? say("Go On on This Site") : say("Pause on This Site")) {
+                    shell.act(on: tab) { shell.pauseMacrosHere(!isPaused) }
+                }
                 Button(say("All Macros…")) { shell.openSettings(.macros) }
             }
         }

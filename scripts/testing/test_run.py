@@ -88,7 +88,7 @@ class Names(unittest.TestCase):
     tests = run.Tests(run.Map())
 
     def test_several_names_are_one_run(self):
-        both = self.tests.find_all("RoutineTests, TabsAndSplitTests/a page moves by its handle")
+        both = self.tests.find_all("RoutineTests, TabsAndSplitTests/a page moves by its address")
         self.assertEqual(both.groups, ["window", "ai"])
         self.assertEqual(len(both.swift), len(self.tests.find("RoutineTests").swift) + 1)
         with_group = self.tests.find_all("rules,RoutineTests")
@@ -100,7 +100,7 @@ class Names(unittest.TestCase):
         self.assertEqual(self.tests.find("RoutineTests").groups, ["ai"])
         self.assertEqual(self.tests.find("hostile").groups, ["core"])
         self.assertEqual(self.tests.find("updates").named, ["updates"])
-        one = self.tests.find("TabsAndSplitTests/a page moves by its handle")
+        one = self.tests.find("TabsAndSplitTests/a page moves by its address")
         self.assertEqual((one.groups, len(one.swift)), (["window"], 1))
 
     def test_no_test_is_overlooked(self):

@@ -150,6 +150,8 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         closePickerIfOutside(event)
         closeSitePanelIfOutside(event)
         activatePage(event)
+        // The address of a page is also what a hand takes it by, so it is there for the press.
+        if shell.isDivided { shell.bar.restNow() }
         return event
     }
 

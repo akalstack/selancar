@@ -156,7 +156,8 @@ extension ShellModel {
     var question: SiteQuestion? {
         guard view == .page else { return nil }
         let panes = store.idsInView
-        return questions.first { panes.contains($0.tab) }
+        // The page the person uses comes first.
+        return questions.first { $0.tab == store.activeID } ?? questions.first { panes.contains($0.tab) }
     }
 
     func ask(_ tab: TabID, _ kinds: [SitePermission], _ site: String) async -> Bool? {

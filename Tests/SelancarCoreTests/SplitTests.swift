@@ -29,7 +29,7 @@ struct SplitLayoutTests {
 
     @Test func `pages fill the area without overlapping`() {
         for count in 2...4 {
-            let frames = SplitLayout(Array(ids[0..<count])).frames(in: area).values.map { $0 }
+            let frames = SplitLayout(Array(ids[0..<count])).places(in: area).values.map { $0 }
             #expect(frames.reduce(CGRect.null) { $0.union($1) } == area)
             for (index, a) in frames.enumerated() { for b in frames[(index + 1)...] { #expect(!a.intersects(b)) } }
         }
@@ -53,7 +53,9 @@ struct SplitLayoutTests {
                     layout.insert(ids[3], edge, of: ids[target])
                     let frames = layout.frames(in: area)
                     #expect(frames.count == 4)
-                    #expect(frames.values.allSatisfy { abs($0.width - 597) < 1 && abs($0.height - 397) < 1 })
+                    #expect(
+                        frames.values.allSatisfy { abs($0.width - 597) < 1 && $0.height == 378 },
+                        "the bar of the lower ones is no part of a page")
                     let hasRoom = layout.insert(ids[4], .left, of: ids[0])
                     #expect(!hasRoom, "no room for a fifth")
                 }
@@ -97,10 +99,10 @@ struct SplitLayoutTests {
         var grid = SplitLayout(Array(ids[0..<4]))
         grid.move(.row(1), to: area.minY + 300, in: area)
         let frames = grid.frames(in: area)
-        #expect(frames[ids[1]]!.height == 297 && frames[ids[0]]!.height == 397, "each column has its own line")
+        #expect(frames[ids[1]]!.height == 297 && frames[ids[0]]!.height == 378, "each column has its own line")
         #expect(grid.dividers(in: area).count == 3)
         for (_, frame) in grid.dividers(in: area) {
-            #expect(frames.values.allSatisfy { !$0.intersects(frame) })
+            #expect(grid.places(in: area).values.allSatisfy { !$0.intersects(frame) })
         }
     }
 
@@ -113,6 +115,16 @@ struct SplitLayoutTests {
         #expect(layout.fitted(in: small.size).frames(in: small).values.allSatisfy { $0.width >= 239 })
         #expect(!layout.fits(in: CGSize(width: 700, height: 500)))
         #expect(!SplitLayout(Array(ids[0..<4])).fits(in: CGSize(width: 900, height: 300)))
+    }
+
+    @Test func `two pages above each other are never lower than is useful`() {
+        var stack = SplitLayout([ids[0]])
+        stack.insert(ids[1], .bottom, of: ids[0])
+        stack.move(.row(0), to: area.maxY, in: area)
+        #expect(stack.frames(in: area)[ids[1]]!.height == SplitLayout.minimumPane.height)
+        let small = CGRect(x: 0, y: 0, width: 500, height: 364)
+        #expect(stack.fits(in: small.size) && !stack.fits(in: CGSize(width: 500, height: 363)))
+        #expect(stack.fitted(in: small.size).frames(in: small).values.allSatisfy { $0.height == SplitLayout.minimumPane.height })
     }
 
     @Test func `neighbours for the keyboard`() {
