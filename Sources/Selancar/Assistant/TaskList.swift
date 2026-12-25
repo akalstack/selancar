@@ -143,7 +143,11 @@ struct TaskList: View {
                 .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)
                 .autocorrectionDisabled()
                 .focused($isSearching).onAppear { isSearching = true }
-                .onChange(of: search.query) { search.selection = search.query.isEmpty ? nil : self.board.items.first?.id }
+                .onChange(of: search.query) {
+                    search.byKeys = true
+                    search.selection =
+                        search.query.isEmpty ? shell.view == .chat ? shell.chatID : nil : self.board.items.first?.id
+                }
                 .onSubmit { if let id = search.selection { shell.openChat(id, from: .keyboard) } }
                 .onKeyPress(keys: [.downArrow, .upArrow]) { press in
                     let step = press.key == .downArrow ? 1 : -1
@@ -171,31 +175,38 @@ struct TaskList: View {
         let ids = board.items.map(\.id), search = shell.taskSearch
         guard !ids.isEmpty else { return }
         let now = search.selection.flatMap(ids.firstIndex)
+        search.byKeys = true
         search.selection = ids[now.map { min(max($0 + step, 0), ids.count - 1) } ?? (step > 0 ? 0 : ids.count - 1)]
         guard let id = search.selection, let item = board.items.first(where: { $0.id == id }) else { return }
         shell.announce("\(item.title), \(item.state.words)")
+        shell.browse(to: id)
     }
 
     private func list(_ board: TaskBoard, _ search: TaskSearch) -> some View {
         ScrollViewReader { scroll in
             ScrollView(.vertical) {
                 LazyVStack(alignment: .leading, spacing: 1) {
-                    ForEach(board.parts) { part in
-                        Text(part.section.title).words(12, .semibold).foregroundStyle(Theme.quiet)
-                            .accessibilityAddTraits(.isHeader)
-                            .padding(.horizontal, 10).padding(.top, 8).frame(height: 32, alignment: .bottomLeading)
-                            .padding(.bottom, 3)
-                        ForEach(part.items) { item in
-                            row(item, in: board).id(item.id)
+                    // One flat list. In a list for each part a row that went to another part kept what it said before.
+                    ForEach(board.lines) { line in
+                        switch line {
+                        case .heading(let section):
+                            Text(section.title).words(12, .semibold).foregroundStyle(Theme.quiet)
+                                .accessibilityAddTraits(.isHeader)
+                                .padding(.horizontal, 10).padding(.top, 8).frame(height: 32, alignment: .bottomLeading)
+                                .padding(.bottom, 3)
+                        case .task(let item): row(item, in: board)
                         }
                     }
                 }
                 .padding(.horizontal, 6)
                 .padding(.bottom, 10)
                 // While somebody types, what is found is there at once, as in every other list.
-                .animation(search.query.isEmpty ? motion.move(.entry) : nil, value: board.items.map(\.id))
+                .animation(search.query.isEmpty ? motion.move(.entry) : nil, value: board.lines.map(\.id))
             }
-            .onChange(of: search.selection) { if let id = search.selection { scroll.scrollTo(id) } }
+            .onChange(of: search.selection) {
+                if search.byKeys, let id = search.selection { scroll.scrollTo(TaskBoard.Line.ID.task(id)) }
+                search.byKeys = false
+            }
         }
     }
 

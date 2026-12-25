@@ -15,7 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     private lazy var library = PanelWindow(title: say("Library"))
     private lazy var routines = PanelWindow(title: say("Routines"))
-    private lazy var replay = PanelWindow(title: say("Replay"))
+    private lazy var replay = PanelWindow.ofReplay()
     /// Links other apps gave us before there was a window.
     private var waiting: [URL] = []
     private var isReady = false
@@ -123,10 +123,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         shell.showRoutines = { [unowned self, unowned shell] in
             routines.show(RoutinesView(shell: shell).environment(shell.motion), about: shell)
         }
-        shell.showReplay = { [unowned self, unowned shell] in
-            guard let model = shell.replay else { return }
-            replay.show(ReplayView(shell: shell, model: model).environment(shell.motion), about: shell)
-        }
+        replay.takeReplay(of: shell)
         shell.closeWindow = { [weak window] in window?.performClose(nil) }
         shell.toggleFullScreen = { [weak window] in window?.toggleFullScreen(nil) }
         shell.openSetup = { [weak window] in window?.showSetup() }
@@ -274,7 +271,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 }
 
 /// In the colors of the profile it is about.
-private final class ThemedWindow: QuietWindow, HasLiveColors { var liveColors = LiveColors.standard }
+private final class ThemedWindow: QuietWindow, HasLiveColors {
+    var liveColors = LiveColors.standard
+    var closed: () -> Void = {}
+
+    override func close() {
+        super.close()
+        closed()
+    }
+}
 
 /// The library, routines and others: one window each, about the browser window that was in front.
 final class PanelWindow {
@@ -290,11 +295,15 @@ final class PanelWindow {
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
         window.collectionBehavior = .fullScreenAuxiliary
+        window.closed = { [weak self] in self?.wasClosed() }
         return window
     }()
+    /// What it showed is over: it was closed, or shows something of another window now.
+    private let left: ((ShellModel) -> Void)?
 
-    init(title: String) {
+    init(title: String, left: ((ShellModel) -> Void)? = nil) {
         self.title = title
+        self.left = left
     }
 
     /// The browser window it is about.
@@ -304,10 +313,20 @@ final class PanelWindow {
     func close(about shell: ShellModel) {
         guard self.shell === shell else { return }
         window.close()
-        window.contentViewController = nil
+        if left == nil { window.contentViewController = nil }
+    }
+
+    var isOpen: Bool { window.isVisible }
+
+    private func wasClosed() {
+        guard let left else { return }
+        if let shell { left(shell) }
+        // Not now: the click that closed it may still be on its way through what is in there.
+        Task { if !window.isVisible, !window.isMiniaturized { window.contentViewController = nil } }
     }
 
     func show(_ view: some View, about shell: ShellModel) {
+        if let old = self.shell, old !== shell { left?(old) }
         self.shell = shell
         let isNew = !window.isVisible, frame = window.frame
         window.contentViewController = NSHostingController(rootView: view.ruledRing().themed(shell.space.look))

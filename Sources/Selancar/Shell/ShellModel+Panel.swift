@@ -18,6 +18,10 @@ final class TaskSearch {
     var isOpen = false
     var query = ""
     var selection: ChatID?
+    /// The keys are in the list, also while the chats beside it change.
+    @ObservationIgnored var isBrowsing = false
+    /// The arrow keys chose the row, so it has to be in view. A click never moves the list.
+    @ObservationIgnored var byKeys = false
 }
 
 /// The pages of the person are on the left, AI is on the right. One panel shows the chat of the page, the list of all
@@ -91,7 +95,9 @@ extension ShellModel {
     func showPagePanel(from origin: ActionOrigin) {
         guard chats != nil, view == .page, let tab else { return }
         if isShowingTask {
-            if panel == .list { settlePanel(arrives: true) } else { return }
+            guard panel == .list || !isAssistantOpen else { return }
+            settlePanel(arrives: true)
+            if panel == .page { tab.isPanelOpen = true }
         } else {
             guard panel != .page || !tab.isPanelOpen else { return }
             panel = .page
@@ -101,7 +107,7 @@ extension ShellModel {
         arrangePanel(from: origin)
     }
 
-    /// Beside a page of AI this leads back to the person's own page.
+    /// Beside a page of AI this leads back to the person's own page. Without one only the panel goes, and the page stays.
     func closePanel(from origin: ActionOrigin) {
         guard hasPanel else { return }
         if isListOpen, view != .page {
@@ -109,16 +115,25 @@ extension ShellModel {
             stage?.arrange(motion.layerSpring(.slide, from: origin))
             return focusForView()
         }
-        if isShowingTask { return showOwnPage(keepsPanel: false, from: origin) }
+        if ownPage != nil { return showOwnPage(keepsPanel: false, from: origin) }
         panel = .page
         tab?.isPanelOpen = false
         stage?.arrange(motion.layerSpring(.slide, from: origin))
         stage?.focusPage()
     }
 
+    /// Where the way back from AI's page leads: to the person's tab that was in view last, when it shows a website. Nil when
+    /// it is a chat, a new tab, or a page of Selancar.
+    var ownPage: BrowserTab? {
+        guard isShowingTask, let tab = store.tabs.lastOwn.flatMap({ store.tabs[$0] }), store.models[tab.id]?.place.view == .page,
+            let scheme = tab.url?.scheme?.lowercased(), ["http", "https", "file"].contains(scheme)
+        else { return nil }
+        return tab
+    }
+
     /// From AI's page back to the one the person came from. The task stays beside it, with its live picture.
     func showOwnPage(keepsPanel: Bool = true, from origin: ActionOrigin) {
-        guard isShowingTask, let own = store.tabs.lastOwn else { return }
+        guard let own = ownPage?.id else { return }
         if !keepsPanel {
             panel = .page
             store.models[own]?.isPanelOpen = false
@@ -152,7 +167,7 @@ extension ShellModel {
     private func readyList() {
         (taskSearch.query, taskSearch.isOpen) = ("", false)
         // The task that was open is marked, and the arrow keys begin there.
-        taskSearch.selection = hasPanel ? chatID : nil
+        taskSearch.selection = hasPanel || view == .chat ? chatID : nil
     }
 
     func searchTasks() {
@@ -171,9 +186,33 @@ extension ShellModel {
         guard isListOpen else { return }
         if panel == .page { return closePanel(from: origin) }
         panel = beneathList
-        settlePanel()
+        // It may have been closed beside a page of AI, and stays so.
+        if !isShowingTask || panel != .page { settlePanel() }
         stage?.arrange(motion.layerSpring(.slide, from: origin))
         if hasPanel { stage?.focusInput(selectingAll: false) } else { focusForView() }
+    }
+
+    /// Beside a full chat the list stays open while one chat after the other is chosen in it. Where it has no room it lies
+    /// over the chat, and goes with the choice.
+    var listStays: Bool {
+        isListOpen && view != .page && !layout(in: CGSize(width: windowWidth, height: 0)).isPanelFloating
+    }
+
+    /// The row of the chat in view, whatever brought it there.
+    func markOpenTask() {
+        guard isListOpen, view != .page, taskSearch.selection != chatID else { return }
+        taskSearch.byKeys = false
+        taskSearch.selection = chatID
+    }
+
+    /// The arrow keys went to another row. Beside a full chat its chat is there at once, and the keys stay in the list.
+    func browse(to id: ChatID) {
+        guard view == .chat, listStays, id != chatID else { return }
+        // Another window would come to the front, away from the list. Return still leads there.
+        if fullTab(of: id) == nil, profile.visible.contains(where: { $0 !== self && $0.fullTab(of: id) != nil }) { return }
+        taskSearch.isBrowsing = true
+        openInFull(id, from: .keyboard)
+        taskSearch.isBrowsing = false
     }
 
     // MARK: A task
@@ -186,7 +225,9 @@ extension ShellModel {
         if chatID == id, isAssistantOpen { return stage?.focusInput(selectingAll: false) ?? () }
         if isShowingTask, store.activeID.flatMap({ chats.owners[$0] }) != id {
             let its = chats.page(ofTask: id).flatMap { store.tabs[$0] == nil ? nil : $0 }
-            guard let next = its ?? store.tabs.lastOwn else { return openInFull(id, from: origin) }
+            // Beside a chat or a new tab there is no room for another chat.
+            let own = store.tabs.lastOwn.flatMap { store.models[$0]?.place.view == .page ? $0 : nil }
+            guard let next = its ?? own else { return openInFull(id, from: origin) }
             panel = .task(id)
             arrival = motion.layerSpring(.slide, from: origin)
             store.select(next, from: origin)
@@ -202,12 +243,40 @@ extension ShellModel {
     }
 
     /// One of the pages of a task takes the place of the person's own, with its chat beside it.
+    ///
+    /// It always leads somewhere: a page that is gone opens again from its address.
     func showPage(ofTask tab: TabID, from origin: ActionOrigin) {
-        guard let shell = profile.shell(of: tab) else { return }
-        shell.arrival = shell.motion.layerSpring(.page, from: origin)
-        shell.store.select(tab, from: origin)
-        shell.arrival = nil
-        if shell !== self { (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil) }
+        guard let shell = profile.shell(of: tab), let model = shell.store.models[tab] else {
+            guard let chats, let id = chats.owners[tab] ?? chatID else { return }
+            // AI never got to a page, so there is only the chat.
+            guard let url = chats.book[id]?.lastPage else { return openChat(id, from: origin) }
+            return reopen(url, of: id, from: origin)
+        }
+        if shell.store.activeID == tab {
+            // A chat that began on a new tab has its first page in its own tab, behind the text.
+            model.page == nil ? shell.wakePage(of: model) : shell.showPage(from: origin)
+        } else {
+            if model.place.view != .page { (model.isPanelOpen, _) = (true, model.place.show(.page)) }
+            shell.arrival = shell.motion.layerSpring(.page, from: origin)
+            shell.store.select(tab, from: origin)
+            shell.arrival = nil
+        }
+        if shell !== self { shell.comeForward() }
+        shell.stage?.focusPage()
+    }
+
+    private func wakePage(of tab: TabModel) {
+        tab.isPanelOpen = true
+        tab.place.show(.page)
+        store.wakeActive()
+        stage?.arrange(nil)
+    }
+
+    /// Its window, also out of the Dock, and this profile in it.
+    private func comeForward() {
+        if windows?.bringForward(space.profile.id, from: self) == nil {
+            (stage as? NSView)?.window?.makeKeyAndOrderFront(nil)
+        }
     }
 
     func openInFull(from origin: ActionOrigin) {
@@ -218,7 +287,7 @@ extension ShellModel {
     func openInFull(_ id: ChatID, from origin: ActionOrigin) {
         guard let chats, chats.models[id] != nil else { return }
         picker.close()
-        if isListOpen || view == .page { panel = .page }
+        if !listStays { panel = .page }
         // Another window may have it.
         for shell in [self] + profile.visible.filter({ $0 !== self }) {
             guard let tab = shell.fullTab(of: id) else { continue }
@@ -226,7 +295,8 @@ extension ShellModel {
             if shell.store.activeID != tab { shell.store.select(tab, from: origin) }
             if let input = shell.input { shell.bringTyped(for: id, to: input) }
             shell.stage?.arrange(motion.layerSpring(.slide, from: origin))
-            shell.stage?.focusInput(selectingAll: false)
+            shell.markOpenTask()
+            if !taskSearch.isBrowsing { shell.stage?.focusInput(selectingAll: false) }
             if shell !== self { (shell.stage as? NSView)?.window?.makeKeyAndOrderFront(nil) }
             return
         }
@@ -239,7 +309,8 @@ extension ShellModel {
         bringTyped(for: id, to: tab.input)
         chats.returnUnsent(of: id, to: tab.input)
         if view == .start { beginChat(in: tab) } else { stage?.arrange(motion.layerSpring(.slide, from: origin)) }
-        stage?.focusInput(selectingAll: false)
+        markOpenTask()
+        if !taskSearch.isBrowsing { stage?.focusInput(selectingAll: false) }
     }
 
     /// The person's tab that is this chat, and not a page with the chat beside it.
@@ -287,7 +358,11 @@ extension ShellModel {
 
     /// Its tab was closed meanwhile.
     func reopenPage(of task: ChatID, from origin: ActionOrigin) {
-        guard let chats, let url = chats.closedPage(of: task) else { return }
+        if let url = chats?.closedPage(of: task) { reopen(url, of: task, from: origin) }
+    }
+
+    private func reopen(_ url: URL, of task: ChatID, from origin: ActionOrigin) {
+        guard let chats else { return }
         let tab = store.open(url, activate: false, task: chats.task(of: task), from: origin)
         chats.attach(tab, to: task)
         showPage(ofTask: tab, from: origin)
@@ -414,12 +489,19 @@ extension ShellModel {
     /// The same page, where there is no room for its picture: then a button leads there.
     var watchable: TabID? { view == .chat && !hasRoomForPicture ? pageOfWork : nil }
 
+    /// The row of the list that the picture is of. Beside a full chat that is only one that has a page now.
+    var taskUnderPointer: ChatID? {
+        guard isListOpen, let id = hoveredTask, view != .chat || chats?.places[id] != nil && chats?.models[id]?.isRunning == true
+        else { return nil }
+        return id
+    }
+
     private var hasRoomForPicture: Bool {
         layout(in: CGSize(width: windowWidth, height: 0)).chatPictureWidth != nil
     }
 
     private var pageOfWork: TabID? {
-        guard let chats, hasPanel || view == .chat, let id = isListOpen ? hoveredTask : chatID,
+        guard let chats, hasPanel || view == .chat, let id = taskUnderPointer ?? (isListOpen && view != .chat ? nil : chatID),
             let tab = chats.places[id], chats.models[id]?.isRunning == true, tab != store.activeID || view != .page,
             store.tabs.split(of: store.activeID)?.open.contains(tab) != true,
             let page = profile.model(tab)?.page, page.failure == nil, chats.checks.open?.tab != tab, allPages == nil

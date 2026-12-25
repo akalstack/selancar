@@ -587,8 +587,7 @@ final class CoreChats {
         appIDs[core] = nil
         gone.insert(core)
         hands.forget(core)
-        let files = center.shared.replays.files, profile = host.id
-        Task { await files?.remove(chat: core, in: profile) }
+        center.shared.replays.forget(core, in: host.id)
         Task { [host, controller] in
             defer { keep(host, controller) }
             try? await center.engine?.deleteChat(chat: core)

@@ -8,9 +8,8 @@ import SwiftUI
 struct ReplayView: View {
     let shell: ShellModel
     @Bindable var model: ReplayModel
-    @State private var isWriting = false
-    @State private var note = ""
     @FocusState private var isFocused: Bool
+    @FocusState private var isTyping: Bool
     @Environment(MotionSettings.self) private var motion
 
     /// Narrower than this, the list of steps goes and the picture stays.
@@ -37,10 +36,13 @@ struct ReplayView: View {
         .onAppear { isFocused = true }
         .onDisappear { model.pause() }
         .task(id: model.replays.changes) { await model.read() }
+        // However the writing ended, the keys are for the steps again.
+        .onChange(of: model.draft == nil) { _, isOver in if isOver { isFocused = true } }
+        .onChange(of: model.isGone) { _, isGone in if isGone { shell.closeReplay() } }
     }
 
     private func press(_ body: () -> Void) -> KeyPress.Result {
-        guard !isWriting else { return .ignored }
+        guard model.draft == nil else { return .ignored }
         body()
         return .handled
     }
@@ -148,32 +150,31 @@ struct ReplayView: View {
                 }
             }
             .words(12).foregroundStyle(Theme.quiet)
-            if isWriting {
+            if model.draft?.step == frame.id {
                 writing
             } else if let note = frame.kept?.note {
                 Label(note, sign: "note.text").words(13).foregroundStyle(Theme.ink).textSelection(.enabled)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onChange(of: frame.id) { isWriting = false }
     }
 
     private var writing: some View {
         HStack(spacing: 8) {
-            PromptField(say("What went wrong"), text: $note, prompt: say("What went wrong")).quietField().onSubmit(keep)
-            Button(say("Cancel")) { close() }.keyboardShortcut(.cancelAction)
-            Button(say("Save"), action: keep).buttonStyle(.main)
+            PromptField(
+                say("What went wrong"),
+                text: Binding {
+                    model.draft?.text ?? ""
+                } set: {
+                    model.draft?.text = $0
+                },
+                prompt: say("What went wrong")
+            )
+            .quietField().focused($isTyping).onSubmit(model.keepDraft)
+            .onAppear { isTyping = true }
+            Button(say("Cancel")) { model.draft = nil }.keyboardShortcut(.cancelAction)
+            Button(say("Save"), action: model.keepDraft).buttonStyle(.main)
         }
-    }
-
-    private func keep() {
-        model.note(note)
-        close()
-    }
-
-    private func close() {
-        isWriting = false
-        isFocused = true
     }
 
     private func controls(_ frame: ReplayFrame) -> some View {
@@ -203,15 +204,11 @@ struct ReplayView: View {
     }
 
     @ViewBuilder private func actions(_ frame: ReplayFrame) -> some View {
-        if let url = frame.url { Button(say("Open Page")) { shell.openFromReplay(url) } }
+        if let url = frame.url { Button(say("Open Page")) { shell.openFromReplay(url, model) } }
         if model.canMakeMacro, shell.canUseMacros {
-            Button(say("Make a Macro…")) { if let macro = model.macro { shell.makeMacro(macro) } }
+            Button(say("Make a Macro…")) { shell.makeMacro(from: model) }
         }
-        Button(say("What Went Wrong…")) {
-            model.pause()
-            note = frame.kept?.note ?? ""
-            isWriting = true
-        }
+        Button(say("What Went Wrong…"), action: model.beginDraft)
     }
 }
 
@@ -270,6 +267,19 @@ struct ReplaySettings: View {
     }
 }
 
+extension PanelWindow {
+    static func ofReplay() -> PanelWindow { PanelWindow(title: say("Replay")) { $0.leaveReplay() } }
+
+    /// The browser window shows and closes its Replay here.
+    func takeReplay(of shell: ShellModel) {
+        shell.showReplay = { [unowned self, unowned shell] in
+            guard let model = shell.replay else { return }
+            show(ReplayView(shell: shell, model: model).environment(shell.motion), about: shell)
+        }
+        shell.closeReplay = { [weak self, unowned shell] in self?.close(about: shell) }
+    }
+}
+
 extension ShellModel {
     /// There is something to look at: a chat of the core, not a private window, and a step on a page.
     func canReplay(_ chat: ChatModel) -> Bool {
@@ -281,16 +291,50 @@ extension ShellModel {
 
     func replay(_ chat: ChatModel) {
         guard let core = chats?.core?.core(chat.id), let center else { return }
+        replay?.leave()
         replay = ReplayModel(chat: core, profile: profile.id, title: chat.title, replays: center.shared.replays) { [center] in
             try await center.open()
         }
         showReplay()
     }
 
-    func openFromReplay(_ url: URL) { store.open(url, from: .pointer) }
+    /// The window was closed, or shows something else.
+    func leaveReplay() {
+        replay?.leave()
+        replay = nil
+    }
 
-    func makeMacro(_ macro: Macro) {
-        editMacro(macro)
-        macros.draft?.note = say("These are the steps AI did. Read them, and save them if they are right.")
+    /// The page comes to the front, in the profile of the chat: in the tab that still shows it, or in one new tab.
+    func openFromReplay(_ url: URL, _ model: ReplayModel) {
+        let page = url.samePage
+        // The person's own tab comes first, then those of this task.
+        func tab(in shell: ShellModel) -> TabID? {
+            let tabs = shell.store.tabs, all = tabs.tabs + tabs.aside.sorted { $0.task == model.chat && $1.task != model.chat }
+            return ([tabs.active].compactMap { $0 } + all).first { $0.url?.samePage == page }?.id
+        }
+        guard let shell = endReplay(model, with: { tab(in: $0) != nil }) else { return }
+        if let tab = tab(in: shell) {
+            shell.store.select(tab, from: .keyboard)
+            if shell.view != .page { shell.showPage(from: .keyboard) }
+        } else {
+            shell.store.open(url, from: .keyboard)
+        }
+        shell.stage?.focusPage()
+    }
+
+    func makeMacro(from model: ReplayModel) {
+        guard let macro = model.macro, let shell = endReplay(model) else { return }
+        shell.editMacro(macro)
+        shell.macros.draft?.note = say("These are the steps AI did. Read them, and save them if they are right.")
+    }
+
+    /// A button in there leads to a window of the browser, so Replay does not stay in front of it.
+    /// - Returns: The window in front, with the profile of the chat. Nil after a second click.
+    private func endReplay(_ model: ReplayModel, with wanted: (ShellModel) -> Bool = { _ in false }) -> ShellModel? {
+        guard replay === model else { return nil }
+        closeReplay()
+        leaveReplay()
+        guard let windows, !isLinkWindow else { return self }
+        return windows.bringForward(space.profile.id, from: self, with: wanted)
     }
 }

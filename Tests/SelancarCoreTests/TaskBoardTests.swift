@@ -20,6 +20,13 @@ struct TaskBoardTests {
         #expect(TaskBoard([]).parts.isEmpty)
     }
 
+    @Test func `a task keeps its place in the list by its own name, whatever part it is in`() {
+        let before = TaskBoard([item("a", .working), item("b", .working)]).lines
+        let after = TaskBoard([item("a", .past), item("b", .working)]).lines
+        #expect(before.map(\.id) == [.heading(.working), .task(ChatID("a")), .task(ChatID("b"))])
+        #expect(after.map(\.id) == [.heading(.working), .task(ChatID("b")), .heading(.past), .task(ChatID("a"))])
+    }
+
     @Test func `running tasks keep the order they were dragged into`() throws {
         let items = ["a", "b", "c"].map { item($0, .working) }
         let order = try #require(TaskBoard(items).order(moving: ChatID("c"), to: 0))

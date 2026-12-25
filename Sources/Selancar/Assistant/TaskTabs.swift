@@ -39,19 +39,9 @@ struct TaskTabs: View {
             let isOpen = chat.folds.isOpen(Self.fold)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
-                    line(tabs, isOpen: isOpen)
+                    line(tabs, isOpen: isOpen).fixedSize().layoutPriority(1)
                     Spacer(minLength: 0)
-                    if shell.view == .page, shell.isShowingTask, shell.store.tabs.lastOwn != nil {
-                        Button {
-                            shell.showOwnPage(from: .pointer)
-                        } label: {
-                            Label(say("Back to my page"), sign: "arrow.uturn.backward").words(12, .medium)
-                                .foregroundStyle(Theme.accent).padding(.horizontal, 8).frame(height: 26)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(PressStyle(scale: 0.97))
-                        .help(say("The task goes on beside it"))
-                    }
+                    if shell.view == .page, let page = shell.ownPage { WayBack(shell: shell, page: page) }
                 }
                 if isOpen {
                     FadingScroll {
@@ -102,6 +92,33 @@ struct TaskTabs: View {
         .onHover { isHovering = $0 }
         .accessibilityLabel(say(tabs.count, "1 tab of this task", "\(tabs.count) tabs of this task"))
         .accessibilityValue(isOpen ? say("Open") : say("Closed"))
+    }
+}
+
+/// From AI's page to the one the person came from. It says which one that is.
+struct WayBack: View {
+    let shell: ShellModel
+    let page: BrowserTab
+
+    /// Written by the page, so without signs that turn text around.
+    private var name: String {
+        let site = page.url?.siteName ?? ""
+        return AddressTitle.shown(page.displayTitle, beside: site) ?? site
+    }
+
+    var body: some View {
+        Button {
+            shell.showOwnPage(from: .pointer)
+        } label: {
+            HStack(spacing: 6) {
+                TabIcon(shell: shell, id: page.id, name: name, size: 15)
+                Text(say("Back to \(name)")).words(12, .medium).foregroundStyle(Theme.accent).lineLimit(1)
+            }
+            .padding(.horizontal, 8).frame(height: 26)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.97))
+        .help(say("The task goes on beside it"))
     }
 }
 

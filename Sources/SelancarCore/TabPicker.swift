@@ -81,7 +81,7 @@ extension URL {
     }
 
     /// The same for two addresses of one page: with or without "www", "http" and a slash at the end.
-    var samePage: String {
+    public var samePage: String {
         guard let scheme, ["http", "https"].contains(scheme.lowercased()), host() != nil else { return absoluteString }
         var rest = path()
         while rest.hasSuffix("/") { rest.removeLast() }

@@ -37,6 +37,23 @@ public struct TaskBoard: Equatable, Sendable {
     public private(set) var parts: [Part]
     public var items: [TaskItem] { parts.flatMap(\.items) }
 
+    /// The list from top to bottom. A task has one place in it whatever part it is in, so its row is the same one when it
+    /// goes from one part to another.
+    public enum Line: Equatable, Sendable, Identifiable {
+        case heading(Section)
+        case task(TaskItem)
+
+        public enum ID: Hashable, Sendable { case heading(Section), task(ChatID) }
+        public var id: ID {
+            switch self {
+            case .heading(let section): .heading(section)
+            case .task(let item): .task(item.id)
+            }
+        }
+    }
+
+    public var lines: [Line] { parts.flatMap { [.heading($0.section)] + $0.items.map(Line.task) } }
+
     /// What needs an answer, what works, then everything else with the newest first.
     /// - Parameters:
     ///   - order: How the person dragged the running ones. Those that are not in it come after them, as they began.

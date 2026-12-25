@@ -102,6 +102,9 @@ SCENES = [
     ("sign me in", [
         {"call": "read_page", "args": {}}, {"call": "your_turn", "args": {"task": "Sign in to your account and stop before you pay"}},
         {"call": "read_page", "args": {}}, {"text": "You are signed in. Your plan is ready.", "slow": 0.04}]),
+    ("then it is my turn", [
+        {"call": "open_page", "args": {"url": CLUB + "/signin/plain"}}, {"call": "read_page", "args": {}},
+        {"call": "your_turn", "args": {"task": "Sign in to the club"}}, {"text": "You are in.", "slow": 0.02}]),
     # With a login the person saved. The page behind it says the password again.
     ("into the surf club", [
         {"call": "open_page", "args": {"url": CLUB + "/signin/plain"}}, {"call": "read_page", "args": {}},

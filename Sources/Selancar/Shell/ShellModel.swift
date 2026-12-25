@@ -204,6 +204,7 @@ final class ShellModel {
     @ObservationIgnored var showLibrary: (LibraryPage) -> Void = { _ in }
     @ObservationIgnored var showRoutines: () -> Void = {}
     @ObservationIgnored var showReplay: () -> Void = {}
+    @ObservationIgnored var closeReplay: () -> Void = {}
     /// What the window of Replay shows.
     @ObservationIgnored var replay: ReplayModel?
     /// The menu bar and the window title follow these.
@@ -499,11 +500,12 @@ final class ShellModel {
         }
         lastID = store.tabs.activeID
         settlePanel(arrives: true)
+        markOpenTask()
         chats?.viewChanged(in: self)
         stage?.arrange(arrival)
         center?.hands.viewChanged()
         // The view went along with AI. The keyboard stays with the person.
-        if chats?.isFollowing != true { focusForView() }
+        if chats?.isFollowing != true, !taskSearch.isBrowsing { focusForView() }
     }
 
     /// Another profile comes into view in this window. Everything that is only open for a moment closes.
@@ -722,14 +724,27 @@ final class ShellModel {
         guard let chats, let tab else { return }
         switch view {
         case .page:
-            if isShowingTask { showOwnPage(keepsPanel: false, from: .keyboard) }
+            if isShowingTask {
+                // A chat of the person's own never begins beside the page of a task.
+                guard ownPage != nil else { return beginInNewTab() }
+                showOwnPage(keepsPanel: false, from: .keyboard)
+            }
             if view == .page, let id = store.activeID { chats.release(id) }
             showPagePanel(from: .keyboard)
             arrangePanel(from: .keyboard)
         case .chat where !tab.place.isFromChat: chats.detach(tab.id)
-        case .start, .chat: store.openNewTab(from: .keyboard)
+        case .start, .chat: return beginInNewTab()
         }
-        self.tab?.input.choose(.ask)
+        beginToAsk()
+    }
+
+    private func beginInNewTab() {
+        store.openNewTab(from: .keyboard)
+        beginToAsk()
+    }
+
+    private func beginToAsk() {
+        tab?.input.choose(.ask)
         stage?.focusInput(selectingAll: false)
     }
 
@@ -880,7 +895,7 @@ final class ShellModel {
     /// Escape steps back one thing at a time.
     func escapeInput() {
         guard let tab else { return }
-        if isListOpen { return closeList(from: .keyboard) }
+        if isListOpen, view != .chat || !listStays { return closeList(from: .keyboard) }
         if let input, input.editing != nil { return input.endEditing() }
         if input?.placeQuestion != nil { return answerPlace(nil) }
         if let chat, chat.isRunning, view != .start { return stopAnswer() }

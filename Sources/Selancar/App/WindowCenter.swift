@@ -464,6 +464,24 @@ final class WindowCenter {
         profileAIs[id]?.chats?.tasks.contains { $0.state == .needsAnswer } == true
     }
 
+    /// The profile comes to the front, also out of the Dock, from behind another window or from another space.
+    /// - Parameters:
+    ///   - shell: Its window comes first, when it still has this profile.
+    ///   - wanted: The one that has this comes before all others.
+    func bringForward(_ id: Profile.ID, from shell: ShellModel, with wanted: (ShellModel) -> Bool = { _ in false }) -> ShellModel?
+    {
+        let all = windows.filter { $0.isOf(id) }.reversed().sorted { $0.shell === shell && $1.shell !== shell }
+        guard !shell.space.isPrivate else { return nil }
+        guard let open = all.first(where: { wanted($0.shell) }) ?? all.first else {
+            return profiles[id].map { self.open($0).shell }
+        }
+        if !open.isInView { show(id, in: open.window, from: .keyboard) }
+        let window = open.window
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        window.makeKeyAndOrderFront(nil)
+        return open.shell
+    }
+
     // MARK: Opening something in another profile
 
     /// Only for an address the person chose. The page they are on stays, and nothing of it goes along.

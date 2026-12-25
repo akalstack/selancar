@@ -13,6 +13,7 @@
     "Web address": "Alamat web"
   },
   "texts": {
+    "Back to {0}": "Kembali ke {0}",
     "Click to open it": "Klik untuk membukanya",
     "Fold Page": "Lipat Halaman",
     "Needs an answer": "Perlu jawaban",
@@ -356,7 +357,6 @@
     "Back": "Mundur",
     "Back 10 Seconds": "Mundur 10 Detik",
     "Back to how it was when you opened this": "Kembali seperti saat Anda membuka ini",
-    "Back to my page": "Kembali ke halaman saya",
     "Back to the Macro": "Kembali ke Makro",
     "Back to the Original": "Kembali ke Aslinya",
     "Back to the usual keys": "Kembali ke tombol biasa",

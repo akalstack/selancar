@@ -3,6 +3,7 @@ import SelancarAI
 import SelancarCore
 import SelancarEngine
 import SelancarWebKit
+import SwiftUI
 import Testing
 
 @testable import Selancar
@@ -61,6 +62,9 @@ extension AppTests {
             shell.input?.includesPage = true
             shell.ask("Look around")
             let chat = try #require(shell.chat)
+            // The page of the person goes on without it, and it is one task in the list.
+            shell.newChat()
+            shell.openTask(chat.id, from: .keyboard)
             try await until("AI is on a page") { chats.places[chat.id] != nil && chat.isRunning }
             let page = try #require(chats.places[chat.id])
             try await until("the page is there") { store.models[page]?.page?.engine.state.isLoading == false }
@@ -226,7 +230,7 @@ extension AppTests {
             #expect(!stage.layout.card.intersects(stage.layout.assistantPanel))
             let id = try #require(chats.recentIDs.first)
             shell.openChat(id, from: .pointer)
-            #expect(shell.view == .chat && shell.chat?.id == id && !shell.isListOpen)
+            #expect(shell.view == .chat && shell.chat?.id == id && shell.isListOpen, "it stays open for the next one")
             await finish()
         }
 
@@ -294,6 +298,120 @@ extension AppTests {
             #expect(store.activeID == mine && !shell.hasPanel && chat.isRunning)
             await window.rest()
             #expect(picture.isHidden && !picture.isLive, "out of sight nothing of it is left to do")
+            await finish()
+        }
+
+        /// The way of a real click, from the window on.
+        private func click(_ picture: LivePicture) throws {
+            let place = picture.convert(picture.bounds.center, to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                window.sendEvent(
+                    try #require(
+                        NSEvent.mouseEvent(
+                            with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+        }
+
+        /// Its first page is in the tab of the chat itself, so there is no other tab to go to.
+        @Test func `in a chat that began on a new tab, a click on the picture shows its first page, ready to type`() async throws
+        {
+            window.setContentSize(CGSize(width: 1500, height: 800))
+            store.openNewTab(from: .keyboard)
+            let home = try #require(store.activeID)
+            try await ai.will(
+                .call("open_page", ["url": ai.pages.appending(path: "page/2").absoluteString]), .call("read_page", [:]), .endless)
+            shell.ask("Look at \(ai.pages.appending(path: "page/2").absoluteString)")
+            let chat = try #require(shell.chat), picture = try #require(stage.picture)
+            try await until("the picture") { picture.isLive && !picture.isHidden && chat.isRunning }
+            // AI shows its page by itself when nobody is in the text. The person goes back to it.
+            try await until("the page") { shell.view == .page }
+            shell.showFullChat(from: .pointer)
+            try await until("the picture again") { picture.isLive && !picture.isHidden }
+            #expect(shell.view == .chat && picture.tab == home && store.activeID == home && chat.isRunning)
+            try click(picture)
+            #expect(shell.view == .page && store.activeID == home && shell.isAssistantOpen && shell.chatID == chat.id)
+            let page = try #require(store.models[home]?.page?.engine.view)
+            #expect((window.firstResponder as? NSView)?.isDescendant(of: page) == true, "the keyboard is in the page")
+            // The full chat, and Watch where the picture has no room.
+            shell.showFullChat(from: .pointer)
+            #expect(shell.view == .chat)
+            shell.showPage(ofTask: home, from: .keyboard)
+            #expect(shell.view == .page && shell.isAssistantOpen)
+            await finish()
+        }
+
+        @Test func `a page that is gone opens again from its address`() async throws {
+            _ = try await open("page/1")
+            let (chat, page) = try await beginTask()
+            let url = try #require(store.tabs[page]?.url)
+            try await until("the step") { chats.book[chat.id]?.lastPage != nil }
+            shell.stopAnswer()
+            try await until("the end") { !chat.isRunning }
+            shell.closeTabs([page], from: .keyboard)
+            shell.showPage(ofTask: page, from: .pointer)
+            let again = try #require(store.activeID)
+            #expect(again != page && store.tabs[again]?.url == url, "the page it was on")
+            #expect(shell.isShowingTask && shell.chatID == chat.id)
+            await finish()
+        }
+
+        /// A chat, a new tab and Settings are no page to go back to.
+        @Test(arguments: ["chat", "new tab", "settings"])
+        func `beside AI's page without a page of the person, closing takes only the panel away`(last: String) async throws {
+            _ = try await open("page/1")
+            let (chat, page) = try await beginTask()
+            switch last {
+            case "chat": shell.openInFull(chat.id, from: .pointer)
+            case "new tab": store.openNewTab(from: .pointer)
+            default: shell.openSettings()
+            }
+            let own = try #require(store.activeID)
+            for close in ["the button", "Escape", "the shortcut"] {
+                shell.showPage(ofTask: page, from: .pointer)
+                #expect(shell.isShowingTask && shell.isAssistantOpen && store.tabs.lastOwn == own)
+                #expect(shell.ownPage == nil, "so no button says there is a way back")
+                switch close {
+                case "the button": shell.pressAssistantButton()
+                case "Escape": shell.closePanel(from: .keyboard)
+                default: shell.toggleAssistant(from: .keyboard)
+                }
+                #expect(store.activeID == page && shell.view == .page && !shell.hasPanel, "\(close)")
+                // The list over it changes nothing about that.
+                shell.openList(from: .pointer)
+                shell.closeList(from: .pointer)
+                #expect(store.activeID == page && !shell.hasPanel)
+                shell.pressAssistantButton()
+                #expect(shell.chatID == chat.id && shell.isAssistantOpen && !shell.isListOpen, "its chat is there again")
+                store.select(own, from: .keyboard)
+            }
+            await finish()
+        }
+
+        @Test func `the way back says which page it leads to, and fits into the narrowest panel`() async throws {
+            let mine = try await open("page/1")
+            let (chat, page) = try await beginTask()
+            shell.showPage(ofTask: page, from: .pointer)
+            #expect(shell.ownPage?.id == mine)
+            let url = store.tabs[mine]?.url, width = ShellLayout.assistantWidths.lowerBound
+            for title in ["A document with a very long name that goes on and on", "Docs"] {
+                store.arrange { $0.update(mine, url: url, title: title) }
+                let row = NSHostingView(
+                    rootView: TaskTabs(shell: shell, chats: chats, chat: chat).environment(shell.motion).frame(width: width))
+                row.frame = CGRect(x: 0, y: 0, width: width, height: 40)
+                row.layoutSubtreeIfNeeded()
+                #expect(row.fittingSize.width <= width && row.fittingSize.height < 34, "\(title): \(row.fittingSize)")
+            }
+            await finish()
+        }
+
+        @Test func `a new chat beside AI's page without a page of the person begins in a new tab`() async throws {
+            _ = try await open("page/1")
+            let (chat, page) = try await beginTask()
+            shell.openInFull(chat.id, from: .pointer)
+            shell.showPage(ofTask: page, from: .pointer)
+            shell.newChat()
+            #expect(shell.view == .start && shell.chat == nil && chats.models[chat.id] != nil)
             await finish()
         }
 
@@ -393,7 +511,7 @@ extension AppTests {
             #expect(shell.input?.text == "" && shell.input?.includesPage == false)
             shell.input?.text = "For the task"
             shell.openList(from: .keyboard)
-            #expect(shell.input?.text == "")
+            #expect(shell.input?.text == "For the page", "the page has no chat yet, so a question from the list is about it")
             shell.closeList(from: .keyboard)
             #expect(shell.input?.text == "For the task")
             shell.closePanel(from: .keyboard)

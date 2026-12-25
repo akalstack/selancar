@@ -11,6 +11,8 @@ final class Replays {
     private(set) var size: Int?
     /// Counts up with each kept step, so an open Replay reads again.
     private(set) var changes = 0
+    /// Chats that were deleted. A picture that is still being made for one comes to nothing.
+    @ObservationIgnored private var gone: Set<String> = []
 
     init(home: AICenter.Home) {
         files = home.isPrivate ? nil : ReplayFiles(folder: home.folder.appending(path: "replays"))
@@ -24,9 +26,24 @@ final class Replays {
 
     func keep(_ step: ReplayStep, _ picture: Data?, of chat: String, in profile: String) async {
         // It may have been turned off while the picture was made.
-        guard isOn, let files else { return }
+        guard isOn, !gone.contains(chat), let files else { return }
         await files.keep(step, picture, of: chat, in: profile)
         changes += 1
+    }
+
+    func note(_ text: String, on step: String, of chat: String, in profile: String) async {
+        guard !gone.contains(chat) else { return }
+        await files?.note(text.isEmpty ? nil : text, on: step, of: chat, in: profile)
+        changes += 1
+    }
+
+    func isGone(_ chat: String) -> Bool { gone.contains(chat) }
+
+    /// The chat was deleted, and all that Replay has of it goes too.
+    func forget(_ chat: String, in profile: String) {
+        gone.insert(chat)
+        changes += 1
+        Task { await files?.remove(chat: chat, in: profile) }
     }
 
     func measure() async { size = await files?.size() }
@@ -100,6 +117,14 @@ final class ReplayModel {
     private(set) var index = 0
     private(set) var isPlaying = false
     private(set) var picture: (step: String, data: Data)?
+    /// What the person is writing down, and the step it is about.
+    var draft: Draft?
+    struct Draft: Equatable {
+        let step: String
+        var text: String
+    }
+    /// Its chat was deleted while it was open.
+    private(set) var isGone = false
     @ObservationIgnored private var clock: Task<Void, Never>?
 
     /// Long enough to read a line.
@@ -114,11 +139,18 @@ final class ReplayModel {
     var macro: Macro? { ReplayFrame.macro(frames, named: title) }
 
     func read() async {
+        if replays.isGone(chat) {
+            pause()
+            (frames, index, picture, draft, isGone) = ([], 0, nil, nil, true)
+            return
+        }
         guard let core = try? await engine(), let chat = try? await core.chat(chat: chat) else { return hasRead = true }
         let kept = await replays.files?.steps(of: self.chat, in: profile) ?? []
         let next = ReplayFrame.all(of: chat, kept)
+        // Steps can come in between, so it stays at the step and not at its number.
+        let here = frame?.id
         if next != frames { frames = next }
-        index = min(index, max(0, frames.count - 1))
+        index = frames.firstIndex { $0.id == here } ?? min(index, max(0, frames.count - 1))
         await show()
         hasRead = true
     }
@@ -140,6 +172,7 @@ final class ReplayModel {
 
     private func move(to index: Int) {
         guard frames.indices.contains(index), index != self.index else { return }
+        keepDraft()
         self.index = index
         Task { await show() }
     }
@@ -168,12 +201,29 @@ final class ReplayModel {
         if isPlaying { isPlaying = false }
     }
 
-    func note(_ text: String) {
+    // MARK: What went wrong
+
+    func beginDraft() {
         guard let frame else { return }
-        let text = text.trimmed
+        pause()
+        draft = Draft(step: frame.id, text: frame.kept?.note ?? "")
+    }
+
+    /// Also when somebody goes on to another step or leaves while writing: only Cancel throws words away.
+    func keepDraft() {
+        guard let draft else { return }
+        self.draft = nil
+        let text = draft.text.trimmed
+        guard text != frames.first(where: { $0.id == draft.step })?.kept?.note ?? "" else { return }
         Task {
-            await replays.files?.note(text.isEmpty ? nil : text, on: frame.id, of: chat, in: profile)
+            await replays.note(text, on: draft.step, of: chat, in: profile)
             await read()
         }
+    }
+
+    /// The window is closed, or shows another Replay.
+    func leave() {
+        pause()
+        keepDraft()
     }
 }

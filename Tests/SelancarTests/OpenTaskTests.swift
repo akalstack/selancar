@@ -164,7 +164,7 @@ extension AppTests {
             #expect(shell.view == .chat && shell.chatID == a && !shell.isShowingTask)
             for id in [b, past, a] {
                 try await click(id)
-                #expect(shell.view == .chat && shell.chatID == id && !shell.hasPanel && isReadyToType)
+                #expect(shell.view == .chat && shell.chatID == id && shell.isListOpen && isReadyToType)
             }
             try await click(b)
             shell.showPage(ofTask: try #require(pageB), from: .pointer)
@@ -183,7 +183,7 @@ extension AppTests {
             shell.openInFull(from: .pointer)
             let count = store.tabs.tabs.count
             try await click(id)
-            #expect(shell.view == .chat && shell.chatID == id && !shell.isListOpen && isReadyToType)
+            #expect(shell.view == .chat && shell.chatID == id && shell.isListOpen && isReadyToType)
             #expect(store.tabs.tabs.count == count && page != nil)
             await shell.profile.end()
         }
@@ -265,7 +265,155 @@ extension AppTests {
             await shell.profile.end()
         }
 
+        // MARK: What a row says
+
+        enum End: CaseIterable { case done, stopped, failed, answered }
+
+        /// What the rows of the list say, compared with what their tasks do.
+        private func wrongRows() -> [String] {
+            guard let list = stage.list else { return ["no list"] }
+            list.layoutSubtreeIfNeeded()
+            let rows = AccessibilityTree(list).items.filter { $0.role == "Button" }
+            var wrong = chats.tasks.compactMap { task -> String? in
+                let said = rows.filter { $0.name == task.title }.map(\.value)
+                return said.count == 1 && said[0].hasPrefix(task.state.words) ? nil : "\(task.title) \(task.state) says \(said)"
+            }
+            func arcs(_ view: NSView) -> Int {
+                view.isHidden ? 0 : (view is WorkArcView ? 1 : 0) + view.subviews.reduce(0) { $0 + arcs($1) }
+            }
+            let turning = arcs(list), running = chats.tasks.count { $0.state == .working || $0.state == .paused }
+            if turning != running { wrong.append("\(turning) arcs for \(running) tasks") }
+            return wrong
+        }
+
+        private func end(_ id: ChatID, _ how: End) throws {
+            var chat = try #require(chats.book[id])
+            switch how {
+            case .done: chat.finish(failure: nil, at: .now)
+            case .stopped: chat.stop(at: .now)
+            case .failed: chat.finish(failure: "No connection", at: .now)
+            case .answered:
+                chat.request(ChatRequest(.question, "Which?", options: ["A", "B"]), at: .now)
+                chats.put(chat)
+                chat.answerRequest("A")
+                chat.finish(failure: nil, at: .now)
+            }
+            chats.put(chat)
+        }
+
+        @Test(arguments: End.allCases, [true, false])
+        func `a row says what its task does, also after it went to another part of the list`(how: End, inFull: Bool) async throws
+        {
+            let ids = ["Alder", "Birch", "Cedar"].map { task($0, page: false).chat }
+            _ = task("Elder", page: false, running: false)
+            if inFull { shell.openInFull(ids[0], from: .pointer) }
+            shell.openList(from: .pointer)
+            try await until("the rows", sees: { wrongRows() }) { wrongRows().isEmpty }
+            for (index, id) in ids.enumerated() {
+                // The last one ends while the list is closed.
+                if index == 2 { shell.closeList(from: .pointer) }
+                try end(id, how)
+                if index == 2 { shell.openList(from: .pointer) }
+                try await until("the rows after \(index + 1) ended", sees: { wrongRows() }) { wrongRows().isEmpty }
+                #expect(shell.sign == .init(chats.tasks))
+            }
+            await shell.profile.end()
+        }
+
+        // MARK: Beside a full chat
+
+        @Test func `beside a full chat the list stays as it is while one task after the other is chosen`() async throws {
+            let ids = (0..<30).map { task("Alder\($0)", page: false, running: false).chat }
+            shell.openInFull(ids[0], from: .pointer)
+            shell.openList(from: .pointer)
+            shell.taskSearch.query = "alder"
+            await window.rest()
+            let list = try #require(stage.list), place = list.frame
+            func scroll(_ view: NSView) -> NSScrollView? { view as? NSScrollView ?? view.subviews.lazy.compactMap(scroll).first }
+            let clip = try #require(scroll(list)).contentView
+            clip.scroll(to: CGPoint(x: 0, y: 300))
+            await window.rest()
+            let offset = clip.bounds.minY
+            #expect(offset > 100)
+            for id in [ids[14], ids[12], ids[16]] {
+                press(try #require(row(chats.models[id]!.title)))
+                #expect(shell.view == .chat && shell.chatID == id && isReadyToType)
+                await window.rest()
+                #expect(shell.isListOpen && list.frame == place && clip.bounds.minY == offset, "\(clip.bounds.minY) \(offset)")
+                #expect(shell.taskSearch.query == "alder" && shell.taskSearch.isOpen && shell.taskSearch.selection == id)
+            }
+            // Also when a chat in another tab comes into view. The row goes along.
+            shell.openInFull(ids[2], from: .keyboard)
+            store.openNewTab(from: .keyboard)
+            #expect(shell.isListOpen && shell.taskSearch.selection == nil)
+            // Escape in the input is for the chat, and in the search first for its words.
+            shell.openInFull(ids[2], from: .keyboard)
+            shell.escapeInput()
+            #expect(shell.isListOpen)
+            shell.endTaskSearch()
+            #expect(!shell.isListOpen && shell.chatID == ids[2] && isReadyToType)
+            await shell.profile.end()
+        }
+
+        @Test func `the arrow keys look through the chats and stay in the list, and Return goes to the input`() async throws {
+            let ids = (0..<3).map { task("Alder\($0)", page: false, running: false).chat }
+            shell.openInFull(ids[0], from: .keyboard)
+            shell.openList(from: .keyboard)
+            try await until("the field") { window.firstResponder is NSTextView && !isReadyToType }
+            let order = TaskBoard(chats.tasks).items.map(\.id), start = try #require(order.firstIndex(of: ids[0]))
+            func key(_ code: UInt16, _ sign: Int) throws {
+                let words = String(UnicodeScalar(UInt32(sign))!)
+                window.sendEvent(
+                    try #require(
+                        NSEvent.keyEvent(
+                            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: window.windowNumber, context: nil, characters: words,
+                            charactersIgnoringModifiers: words,
+                            isARepeat: false, keyCode: code)))
+            }
+            let down = start < 2, next = order[start + (down ? 1 : -1)]
+            try key(down ? 125 : 126, down ? NSDownArrowFunctionKey : NSUpArrowFunctionKey)
+            try await until("the next chat") { shell.chatID == next }
+            #expect(
+                shell.isListOpen && shell.taskSearch.selection == next && !isReadyToType && window.firstResponder is NSTextView)
+            try key(36, 13)
+            try await until("the input") { isReadyToType }
+            #expect(shell.isListOpen && shell.chatID == next)
+            await shell.profile.end()
+        }
+
+        @Test func `where the list has no room beside the chat it goes with the choice`() async throws {
+            window.setContentSize(CGSize(width: 620, height: 600))
+            let ids = (0..<2).map { task("Alder\($0)", page: false, running: false).chat }
+            shell.openInFull(ids[0], from: .pointer)
+            shell.openList(from: .pointer)
+            #expect(shell.isListOpen && !shell.listStays)
+            shell.openChat(ids[1], from: .pointer)
+            #expect(!shell.isListOpen && shell.view == .chat && shell.chatID == ids[1] && isReadyToType)
+            await shell.profile.end()
+        }
+
         // MARK: Two windows
+
+        @Test func `a chat that is in full in another window opens there, and the list here stays`() async throws {
+            let (a, _) = task("Alder", page: false), (b, _) = task("Birch", page: false)
+            shell.openInFull(a, from: .pointer)
+            let second = ShellModel(
+                store: BrowserStore(engine: BlankEngine(), motion: shell.motion), motion: shell.motion, profile: shell.profile)
+            let other = BrowserWindow(shell: second)
+            other.setContentSize(CGSize(width: 1100, height: 700))
+            other.orderFrontRegardless()
+            second.store.openNewTab(from: .keyboard)
+            second.openInFull(b, from: .pointer)
+            shell.openList(from: .pointer)
+            shell.browse(to: b)
+            #expect(shell.chatID == a, "the keys do not bring another window to the front")
+            shell.openChat(b, from: .pointer)
+            #expect(second.chatID == b && second.view == .chat && shell.chatID == a && shell.isListOpen)
+            #expect(shell.taskSearch.selection == a)
+            other.close()
+            await shell.profile.end()
+        }
 
         @Test func `a task opens in the window where it was clicked, though its page is in another one`() async throws {
             let (id, page) = task("Alder")

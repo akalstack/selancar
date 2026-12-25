@@ -412,7 +412,7 @@ final class StageView: NSView, ShellStage {
         let above = layout.picture(aboveInput: shell.inputHeight).offsetBy(
             dx: 0, dy: -status - (hasPages ? PageIcons.height + 6 : 0))
         var frame = layout.chatPicture ?? above
-        if shell.isListOpen {
+        if shell.isListOpen, layout.view != .chat || shell.taskUnderPointer != nil {
             let row = shell.hoveredTask.flatMap { list?.rows.frames[$0] }
             let height = (300 / above.width * above.height).rounded()
             let middle = layout.assistantPanel.minY + (row?.midY ?? 0)
