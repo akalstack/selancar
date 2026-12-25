@@ -179,7 +179,7 @@ nonisolated struct OwnPictures: Sendable {
         let name = scene.painting(place, isDark: isDark)
         // In tests there is no app around the code.
         return Bundle.main.url(forResource: name, withExtension: "heic", subdirectory: "Themes")
-            ?? URL(filePath: #filePath).appending(path: "../../../../Resources/Themes/\(name).heic").standardized
+            ?? sourceFile().appending(path: "../../../../Resources/Themes/\(name).heic").standardized
     }
 
     @concurrent func ready(_ scene: ThemeScene) async throws(Problem) -> BrowserTheme {

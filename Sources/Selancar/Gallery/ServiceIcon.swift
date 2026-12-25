@@ -58,7 +58,7 @@ struct ServiceIcon: View {
         if let image = images[name] { return image }
         let brought = Bundle.main.url(forResource: name, withExtension: "svg", subdirectory: "Services")
         // In tests there is no app around the code.
-        let place = brought ?? URL(filePath: #filePath).appending(path: "../../../../Resources/Services/\(name).svg").standardized
+        let place = brought ?? sourceFile().appending(path: "../../../../Resources/Services/\(name).svg").standardized
         images[name] = NSImage(contentsOf: place)
         return images[name]
     }

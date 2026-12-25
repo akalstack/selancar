@@ -47,10 +47,16 @@ let package = Package(
         // Development tool: records a window and the time of every frame. Not part of the app.
         .executableTarget(name: "FrameMeter", path: "Tools/FrameMeter"),
         .testTarget(name: "SelancarCoreTests", dependencies: ["SelancarCore", "SelancarLanguage"]),
+        // Arithmetic over pictures for the tests of the window, optimized in every build.
+        .target(
+            name: "PictureMaths", path: "Tests/PictureMaths",
+            swiftSettings: [.unsafeFlags(["-O"], .when(configuration: .debug))]),
         // Opens the real window with a fake engine and goes through the interface.
         .testTarget(
             name: "SelancarTests",
-            dependencies: ["Selancar", "SelancarCore", "SelancarEngine", "SelancarAssistant", "SelancarWebKit"],
+            dependencies: [
+                "Selancar", "SelancarCore", "SelancarEngine", "SelancarAssistant", "SelancarWebKit", "PictureMaths",
+            ],
             swiftSettings: mainActorByDefault),
     ]
 )

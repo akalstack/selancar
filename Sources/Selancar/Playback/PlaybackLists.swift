@@ -40,7 +40,7 @@ final class PlaybackLists {
         let name = "protected-playback"
         let inApp = Bundle.main.url(forResource: name, withExtension: "json")
         // Tests and a build without its app read the file itself.
-        let inSources = URL(filePath: #filePath).appending(path: "../../../../lists/\(name).json").standardized
+        let inSources = sourceFile().appending(path: "../../../../lists/\(name).json").standardized
         return try? Data(contentsOf: inApp ?? inSources)
     }
 

@@ -5,7 +5,7 @@ import Testing
 
 /// Against Tools/demo/apple_helper.py, which has its own mathematics. The real one is never started here.
 @Suite struct ApplePasswordTests {
-    private static let demo = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    private static let demo = sourceFile().deletingLastPathComponent().deletingLastPathComponent()
         .deletingLastPathComponent().appending(path: "Tools/demo/apple_helper.py")
 
     private struct Pretend {
