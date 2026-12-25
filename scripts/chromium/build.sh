@@ -11,6 +11,9 @@ case "$arch" in arm64|x64) ;; *) echo "error: unknown architecture $arch" >&2; e
 jobs="${JOBS:-4}"
 out="out/$arch"
 cd "$src"
+if is_building; then echo "error: this source is being built already." >&2; exit 1; fi
+echo $$ > "$CHROMIUM_ROOT/building"
+trap 'rm -f "$CHROMIUM_ROOT/building"' EXIT
 
 mkdir -p "$out"
 {
@@ -20,7 +23,8 @@ mkdir -p "$out"
 } > "$out/args.gn.new"
 cmp -s "$out/args.gn.new" "$out/args.gn" && rm "$out/args.gn.new" || mv "$out/args.gn.new" "$out/args.gn"
 
-rm -f "$out/selancar-bridge-version"
+rm -f "$out/selancar-made-from"
+held="$(held_code)"
 started=$(date +%s)
 [ -f "$out/build.ninja" ] || gn gen "$out"
 # A stop by the guard is not a failure of the build. It goes on by itself, with fewer compilers or once
@@ -34,9 +38,11 @@ for attempt in 1 2 3 4 5 6 7 8; do
   [ "$(cat "$logs/stopped-by-guard")" != swap ] || jobs=4
   for minute in $(seq 1 120); do check_space "$CONTINUE_ABOVE" 2>/dev/null && break; sleep 60; done
 done
-# Says which app fits to it. scripts/dev.sh reads this. While it is built, none does.
+# Says from which code it is. scripts/chromium/fit.sh reads this. While it is built, and after a failure, it is from none.
+# Somebody may have edited the source meanwhile, and nobody knows then what went in.
 if [ "$target" = chrome ] && [ $code -eq 0 ]; then
-  sed -n 's/^#define SELANCAR_BRIDGE_VERSION //p' selancar/public/selancar_bridge.h > "$out/selancar-bridge-version"
+  if [ "$held" = "$(held_code)" ]; then echo "$held" > "$out/selancar-made-from"
+  else echo "The source changed during the build, so run it once more." >&2; code=1; fi
 fi
 minutes=$(( ($(date +%s) - started) / 60 ))
 printf '%s %s %s %s exit=%s minutes=%s jobs=%s out=%sGB\n' "$(date '+%F %T')" "$CHROMIUM_VERSION" "$arch" "$target" \

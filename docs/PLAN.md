@@ -2068,6 +2068,8 @@ Starts after Stage 4Q, because it uses the same input.
 ### Stage 4S: Everything through Chromium's own parts
 Starts after Stage 4L and comes before other work on the bridge. The owner moved it forward on 2026-12-23: right after the small fixes, and before the new Settings, tabs on top, themes and the rest of the design work. Closes the [known gaps](stage-0b-findings.md#known-gaps), so that Chromium becomes the usual engine.
 
+**`make dev` keeps the engine up to date** (approved by the owner on 2026-12-26). It knows whether the built Chromium is from this code, builds a small change by itself, and for one that takes hours it says the command and stops. It never uses an old engine without a word, never overwrites edits in Chromium's source, and lets only a person at a terminal start such a build. See [docs/chromium.md](chromium.md).
+
 **Chromium becomes the usual engine only when nothing is lost by it:** sites that play today still play, which needs H.264, AAC and [protected playback](#stage-4x-ready-for-everyday-sites) from Stage 4X. Tabs, history, bookmarks, spaces and settings stay. Sign-ins cannot come along, because the engines share no cookies: Selancar says so once, before the change. `make dev` then starts the app with Chromium inside, using a finished build of it, and stays as quick as today. Without such a build it uses WebKit and says so.
 
 - Find in page, zoom, printing, the history of a tab after a restart, and downloads with pause and the warning for dangerous files

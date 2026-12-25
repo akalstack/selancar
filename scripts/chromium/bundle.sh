@@ -46,7 +46,7 @@ main() {
     id="$(plutil -extract CFBundleIdentifier raw "$part" 2>/dev/null)" || continue
     case "$id" in org.chromium.Chromium*) plutil -replace CFBundleIdentifier -string "com.akalstack.selancar${id#org.chromium.Chromium}" "$part" ;; esac
   done
-  SELANCAR_SIGN_SKIP="${keeps:+Chromium Framework.framework}" scripts/sign.sh "$app"
+  SELANCAR_SIGN_SKIP="${keeps:+Chromium Framework.framework}" HOME="${SELANCAR_OWN_HOME:-$HOME}" scripts/sign.sh "$app"
   echo "Built $app"
 }
 main "$@"; exit

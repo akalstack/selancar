@@ -26,7 +26,20 @@ For plain Chromium, leave out `patch.sh` and start `src/out/arm64/Chromium.app`.
 
 An app with Chromium inside uses it. `--webkit` makes it use WebKit instead. An app made with `make build` has no Chromium and always uses WebKit.
 
-**`make dev` uses a finished build.** It looks in `CHROMIUM_ROOT` for one with the bridge version of this code, joins it with the new app in `build/chromium-dev`, and starts that. It never builds Chromium itself. When nothing changed, a start took 6.0 to 6.5 seconds on an M4, and 4.3 with `--webkit`. The first one after a new Chromium takes about 15 seconds longer, because all of it is copied and signed.
+**`make dev` uses a finished build, and knows whether it is from this code.** It looks in `CHROMIUM_ROOT`, joins the build with the new app in `build/chromium-dev`, and starts that. Before that it compares `chromium/VERSION`, `args`, `patches` and `selancar` with what the build was made from (`scripts/chromium/fit.sh`, a tenth of a second when it fits):
+
+| What it finds | What it does |
+| --- | --- |
+| It is from this code | Starts |
+| A small change, up to 300 build steps, about a quarter of an hour | Says so in one line, builds it, starts |
+| Another version, other settings, or more steps | Builds nothing. Says the command, because it can take hours |
+| Edits in the source that no checkout has | Touches nothing. `patch.sh --export` saves them |
+| Another build runs, a patch does not fit, or the build fails | Says so and stops |
+| No Chromium at all | Says so and uses WebKit |
+
+An old engine is never used without a word. `make dev ARGS=--webkit` never looks at Chromium. Only a person at a terminal starts a build this way, as with `--my-data`: a script or an AI is told the command instead, because a build keeps the whole Mac busy. A build from before 2026-12-26 does not say what it is from. Run `patch.sh` and `build.sh` once, which has nothing to compile.
+
+When nothing changed, a start took 6.0 to 6.5 seconds on an M4, and 4.3 with `--webkit`. The first one after a new Chromium takes about 15 seconds longer, because all of it is copied and signed.
 
 **Going from one to the other keeps tabs, history, bookmarks, spaces, settings, chats and saved passwords,** in both directions. Cookies are not copied, so sites ask to sign in again, and Selancar says that once.
 
@@ -58,7 +71,7 @@ chromium/args/common.gn     build settings
 - Change the number in `selancar_bridge.h` with every change to that header. The app refuses to start with a Chromium built from another version.
 
 ## Change our code or a patch
-Edit in `CHROMIUM_ROOT/src`, run `build.sh`, then `scripts/chromium/patch.sh --export` brings the changes back here. Or edit here and run `patch.sh`. A change to our own files builds in minutes.
+Edit in `CHROMIUM_ROOT/src`, run `build.sh`, then `scripts/chromium/patch.sh --export` brings the changes back here. Or edit here and run `make dev`, or `patch.sh --renew` and `build.sh`. `--renew` gives the source exactly what is here and touches only files that differ, so little is built. It overwrites edits made in the source. A change to our own files builds in minutes.
 
 Keep each patch as small as a hook. Our own logic belongs in `chromium/selancar`.
 

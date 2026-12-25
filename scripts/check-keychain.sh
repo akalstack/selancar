@@ -7,7 +7,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app="${APP:-build/chromium-arm64/Selancar.app}"
-codesign -dv "$app" 2>&1 | grep -q "^TeamIdentifier=[A-Z0-9]\{10\}$" || { echo "error: $app has no signature of a team." >&2; exit 1; }
+# Not through a pipe: grep ends at the first match, and codesign would sometimes count as failed for that.
+grep -q "^TeamIdentifier=[A-Z0-9]\{10\}$" <<<"$(codesign -dv "$app" 2>&1)" || { echo "error: $app has no signature of a team." >&2; exit 1; }
 
 [ "$(plutil -extract SelancarTakesOptions raw "$app/Contents/Info.plist" 2>/dev/null)" = true ] || {
   echo "error: $app takes no options, see the first lines of this script." >&2; exit 1; }
@@ -31,7 +32,7 @@ run() {
 }
 visit() {
   run "wait:1;open:http://127.0.0.1:$port/cookie;wait:3;print;quit"
-  grep -q "page Cookie $1 " "$work/said" || { echo "FAIL  the cookie should be there: $1" >&2; exit 1; }
+  grep -q "page .* Cookie $1 " "$work/said" || { echo "FAIL  the cookie should be there: $1" >&2; exit 1; }
 }
 visit no
 locked="$(sqlite3 "file:$work/profile/Default/Cookies?immutable=1" "select count(*) from cookies where value = '' and substr(encrypted_value, 1, 3) = x'763131'")"

@@ -23,6 +23,9 @@ if [ ! -d "$(dirname "$CHROMIUM_ROOT")" ]; then
 fi
 mkdir -p "$CHROMIUM_ROOT/home" "$CHROMIUM_ROOT/tmp" "$logs"
 
+# Signing needs the home of the person: Apple's profile lies there, and macOS reads it only with their keychains.
+export SELANCAR_OWN_HOME="${SELANCAR_OWN_HOME:-$HOME}"
+
 # The tools write caches into HOME (cipd, vpython, siso, gsutil). This one is on the work drive, and
 # it also keeps the person's own git name and email out of every request.
 export HOME="$CHROMIUM_ROOT/home"
@@ -36,6 +39,42 @@ export DEPOT_TOOLS_METRICS=0 DEPOT_TOOLS_COLLECT_METRICS=0 DEPOT_TOOLS_REPORT_BU
 export DEPOT_TOOLS_UPDATE=0
 export GIT_TERMINAL_PROMPT=0
 export PATH="$CHROMIUM_ROOT/depot_tools:/usr/bin:/bin:/usr/sbin:/sbin"
+
+# Projects inside the source with a git of their own. Their patches are in a folder with their name.
+inside=(third_party/ffmpeg)
+
+# Which code an engine was built from. "wanted" is what this repository says, "held" is what lies in the source now.
+# patch.sh writes down which two belong together, build.sh which "held" it built, and fit.sh compares them.
+pairs="$CHROMIUM_ROOT/put-in"
+wanted_code() {
+  (cd "$repo/chromium" && find VERSION args patches selancar -type f ! -name .DS_Store -print0 | LC_ALL=C sort -z |
+    xargs -0 shasum -a 256 | shasum -a 256 | cut -d' ' -f1)
+}
+held_code() {
+  local project
+  (cd "$src" && {
+    cat chrome/VERSION "$repo/chromium/args/common.gn"
+    for project in . "${inside[@]}"; do
+      [ ! -e "$project/.git" ] || git -C "$project" diff --ignore-submodules=all --no-ext-diff --no-color --full-index
+    done
+    [ ! -d selancar ] || find selancar -type f ! -name .DS_Store -print0 | LC_ALL=C sort -z | xargs -0 shasum -a 256
+  } | shasum -a 256 | cut -d' ' -f1)
+}
+belong_together() { # <wanted> <held>
+  { grep -vx "$1 $2" "$pairs" 2>/dev/null | tail -50 || true; echo "$1 $2"; } >"$pairs.new.$$"
+  mv "$pairs.new.$$" "$pairs"
+}
+# Whether something builds in this source, also when it was started by hand.
+is_building() {
+  local one
+  one="$(cat "$CHROMIUM_ROOT/building" 2>/dev/null || true)"
+  if [ -n "$one" ] && [ "$one" != $$ ] && kill -0 "$one" 2>/dev/null; then return 0; fi
+  # Only one that works in this folder: there may be another Chromium on this Mac.
+  for one in $(pgrep -x siso); do
+    case "$(lsof -a -p "$one" -d cwd -Fn 2>/dev/null)" in *"n$src"*) return 0 ;; esac
+  done
+  return 1
+}
 
 free_mb() { df -m "$1" | awk 'NR==2 {print $4}'; }
 
@@ -96,7 +135,8 @@ guarded() {
   set -m; watch_space $job & watcher=$!; set +m
   trap 'kill -INT -$job 2>/dev/null; kill -CONT -$job 2>/dev/null; kill $watcher 2>/dev/null; exit 130' INT TERM
   code=0; wait $job || code=$?
-  kill $watcher 2>/dev/null || true
+  # With its whole group, or this waits until its last sleep is over.
+  kill -- -$watcher 2>/dev/null || true
   wait $watcher 2>/dev/null || true
   trap - INT TERM
   return $code
@@ -104,7 +144,7 @@ guarded() {
 
 # Makes Apple's Metal compiler available from the saved disk image. Prints the folder with the tools.
 metal_tools() {
-  tools=/Volumes/MetalToolchainCryptex/Metal.xctoolchain/usr/bin
+  tools="${METAL_TOOLS:-/Volumes/MetalToolchainCryptex/Metal.xctoolchain/usr/bin}"
   [ -x "$tools/metal" ] || diskutil image attach --readOnly --mountOptions nobrowse \
     "$(ls "$CHROMIUM_ROOT"/metal-download/*/Restore/*.dmg | head -1)" >/dev/null
   [ -x "$tools/metal" ] || { echo "error: the Metal compiler is missing. Run scripts/chromium/fetch.sh." >&2; return 1; }

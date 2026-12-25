@@ -1,29 +1,26 @@
 #!/bin/sh
 # Builds a debug app and runs it. Quit with Cmd+Q or Ctrl+C.
 #
-# With a finished Chromium in CHROMIUM_ROOT that fits to this code, the app runs on it. Otherwise, and with --webkit, it
-# uses WebKit. This never builds Chromium.
+# With a finished Chromium in CHROMIUM_ROOT the app runs on it. When that is not from this code, a small change is built
+# first, and for a large one this says what to run and stops, see scripts/chromium/fit.sh. Without a Chromium, and with
+# --webkit, the app uses WebKit. An old engine is never used without a word.
 #
 # "--my-data" opens the data of the person, and only when a person typed this into a terminal. A script or an AI gets an
 # empty folder, see Sources/SelancarCore/Storage/Starter.swift.
 set -eu
 cd "$(dirname "$0")/.."
-scripts/build.sh --debug
-
 plain=build/Selancar.app/Contents/MacOS/Selancar
-for word in "$@"; do [ "$word" != --webkit ] || exec "$plain" --my-data "$@"; done
+webkit() { scripts/build.sh --debug; exec "$plain" --my-data "$@"; }
+for word in "$@"; do [ "$word" != --webkit ] || webkit "$@"; done
 out="${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/src/out/arm64"
-wanted="$(sed -n 's/^#define SELANCAR_BRIDGE_VERSION //p' chromium/selancar/public/selancar_bridge.h)"
-has="$(cat "$out/selancar-bridge-version" 2>/dev/null || true)"
-if [ "$has" != "$wanted" ]; then
-  if [ -d "$out/Chromium.app" ]; then
-    echo "The Chromium in $out does not fit to this code (it has bridge ${has:-from an unfinished build}, this needs $wanted)."
-  else
-    echo "There is no Chromium in $out."
-  fi
+fits=0; scripts/chromium/fit.sh arm64 || fits=$?
+if [ "$fits" = 3 ]; then
   echo "So pages are shown with WebKit. How to get one: docs/chromium.md"
-  exec "$plain" --my-data "$@"
+  webkit "$@"
 fi
+[ "$fits" = 0 ] || exit "$fits"
+scripts/build.sh --debug
+wanted="$(cat "$out/selancar-made-from")"
 
 app=build/chromium-dev/Selancar.app
 mark=build/chromium-dev/made-from

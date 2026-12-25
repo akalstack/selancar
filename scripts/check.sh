@@ -20,8 +20,9 @@ for path in sys.argv[1:]: compile(open(path).read(), path, "exec")' scripts/*.py
   python3 -B scripts/gallery.py --check >"$said/2" 2>&1 & two=$!
   python3 -B scripts/languages.py --check >"$said/3" 2>&1 & three=$!
   python3 -B scripts/testing/test_run.py >"$said/4" 2>&1 & four=$!
+  python3 -B scripts/chromium/test_fit.py >"$said/5" 2>&1 & five=$!
   failed=0
-  for check in $one $two $three $four; do wait "$check" || failed=1; done
+  for check in $one $two $three $four $five; do wait "$check" || failed=1; done
   cat "$said"/*
   exit "$failed"
 fi

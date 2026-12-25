@@ -20,7 +20,7 @@ make dev
 
 `make dev` builds from source and starts the app. The first build takes a few minutes, most of it for the AI part. After that only what changed is built. Open a page straight away with `make dev ARGS="https://example.com"`.
 
-With a finished build of our Chromium in `CHROMIUM_ROOT`, the app runs on it. It takes hours to build, so `make dev` never does that by itself: see [docs/chromium.md](docs/chromium.md). Without one, pages show with WebKit, which comes with macOS, and `make dev` says so. `make dev ARGS="--webkit"` always uses that.
+With a finished build of our Chromium in `CHROMIUM_ROOT`, the app runs on it. The first build takes hours, so `make dev` never starts that by itself. It only builds small changes to it: see [docs/chromium.md](docs/chromium.md). Without one, pages show with WebKit, which comes with macOS, and `make dev` says so. `make dev ARGS="--webkit"` always uses that.
 
 | Command | What it does |
 | --- | --- |

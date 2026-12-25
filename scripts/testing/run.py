@@ -25,6 +25,7 @@ import glob
 import hashlib
 import json
 import os
+import plistlib
 import re
 import shutil
 import signal
@@ -944,6 +945,15 @@ def free_port():
         return probe.getsockname()[1]
 
 
+def is_locked():
+    """macOS draws no window then, and gives no drag to any view."""
+    said = subprocess.run(["ioreg", "-n", "Root", "-d1", "-a"], capture_output=True).stdout
+    try:
+        return bool(plistlib.loads(said).get("IOConsoleLocked"))
+    except Exception:
+        return False
+
+
 def report(results, quarantine, start):
     failures = [(result, failure) for result in results for failure in result.failures]
     real = [pair for pair in failures if pair[1].name.split("(")[0] not in quarantine]
@@ -958,6 +968,8 @@ def report(results, quarantine, start):
             say(f"    again: {failure.again}")
         if failure.more:
             say(f"    {failure.more}")
+    if failures and any(result.name in ("window", "movement", "ai") or ".swift" in str(result.name) for result in results) and is_locked():
+        say("\nThe screen is locked. Films and drags fail then, whatever the code does, so run those again when it is not.")
     say()
     return not real
 
