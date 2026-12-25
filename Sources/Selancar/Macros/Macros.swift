@@ -36,6 +36,9 @@ final class Macros {
     /// One that is being made or changed.
     var draft: Draft?
     @ObservationIgnored private let file: SavedFile<MacroChoices>
+    /// What AI did again and again here, as marks nobody can read.
+    @ObservationIgnored var habits: MacroHabits { didSet { if habits != oldValue { habitFile.save(habits) } } }
+    @ObservationIgnored private let habitFile: SavedFile<MacroHabits>
     let changed = Signal()
 
     struct Draft: Identifiable {
@@ -50,6 +53,11 @@ final class Macros {
         self.library = other?.library ?? library
         file = SavedFile(url)
         isPrivate = other != nil
+        let place = url?.deletingLastPathComponent().appending(path: "macro-habits.json")
+        habitFile = SavedFile(place)
+        habits =
+            place.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(MacroHabits.self, from: $0) }
+            ?? MacroHabits()
         choices =
             other?.choices ?? url.flatMap { try? Data(contentsOf: $0) }.flatMap {
                 try? JSONDecoder().decode(MacroChoices.self, from: $0)
@@ -65,7 +73,10 @@ final class Macros {
         file.save(new)
         changed()
     }
-    func flush() async { await file.flush() }
+    func flush() async {
+        await file.flush()
+        await habitFile.flush()
+    }
 
     var all: [Macro] { library.shelf.macros }
     subscript(id: Macro.ID) -> Macro? { library.shelf[id] }

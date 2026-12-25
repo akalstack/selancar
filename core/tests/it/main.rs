@@ -8,6 +8,7 @@ mod encryption;
 mod hostile;
 mod installed;
 mod keys;
+mod macros;
 mod more_apps;
 mod open_code;
 mod page_offers;

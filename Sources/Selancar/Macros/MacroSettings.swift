@@ -20,6 +20,7 @@ struct MacroSettings: View {
                     Button("Edit…") { macros.draft = .init(macro: macro, isNew: false) }.accessibilityLabel("Edit \(macro.name)")
                     Menu {
                         Button("Save as a File…") { shell.export(macro) }
+                        if shell.ai.isOn(.browsing) { Button("Make a Routine…") { shell.makeRoutine(of: macro) } }
                         Button("Remove") { shell.remove(macro) }
                     } label: {
                         Sign("ellipsis")
@@ -55,14 +56,8 @@ struct MacroSettings: View {
                     }
                     Spacer(minLength: 8)
                     if mine == nil {
-                        Button("Add") {
-                            if ready.sites.isEmpty {
-                                macros.draft = .init(macro: ready.macro(), isNew: true)
-                            } else {
-                                macros.save(ready.macro(), isOn: true)
-                            }
-                        }
-                        .accessibilityLabel("Add \(ready.title)")
+                        Button("Add") { shell.add(ready) }
+                            .accessibilityLabel("Add \(ready.title)")
                     } else {
                         Text("Added").words(12).foregroundStyle(Theme.quiet)
                     }

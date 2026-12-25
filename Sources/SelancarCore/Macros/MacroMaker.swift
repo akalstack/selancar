@@ -42,7 +42,9 @@ public struct MacroMaker: Equatable, Sendable {
             }
         case .click: if let target = event.target, !target.isEmpty { put(.click(target), event.thing) }
         case .choose:
-            if let target = event.target, !target.isEmpty { put(.choose(target, option: Self.plain(event.text)), event.thing) }
+            if let target = event.target, !target.isEmpty {
+                put(.choose(target, option: MacroText.plain(event.text)), event.thing)
+            }
         case .type:
             guard let target = event.target, !target.isEmpty else { return }
             // Neither the words nor that there were some.
@@ -51,7 +53,7 @@ public struct MacroMaker: Equatable, Sendable {
                 return
             }
             let isAgain = things.last == event.thing && steps.last?.act.target != nil
-            var text = Self.plain(event.text)
+            var text = MacroText.plain(event.text)
             if event.privacy == .personal {
                 let name = blankName(for: target)
                 if !blanks.contains(where: { $0.name == name }) { blanks.append(Macro.Blank(name: name)) }
@@ -99,14 +101,11 @@ public struct MacroMaker: Equatable, Sendable {
         return name.isEmpty ? "Text" : String(name.prefix(40))
     }
 
-    /// Braces mean a blank, and nobody who types them on a page means one.
-    private static func plain(_ text: String) -> String {
-        String(text.replacing("{", with: "(").replacing("}", with: ")").prefix(MacroRules.mostText))
-    }
+    private static func short(_ url: URL) -> String? { address(url).map { String($0.prefix { $0 != "?" }) } }
 
-    private static func short(_ url: URL) -> String? {
+    /// Without what only counts for one visit or one person.
+    public static func address(_ url: URL) -> String? {
         var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
-        parts?.query = nil
         parts?.fragment = nil
         parts?.user = nil
         parts?.password = nil

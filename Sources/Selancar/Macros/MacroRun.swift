@@ -14,6 +14,8 @@ struct MacroStop: Error, Equatable {
     }
     var kind: Kind
     var text: String
+    /// Where it stopped, from 0.
+    var step = 0
 }
 
 /// One run of a macro on a page: finds, checks and does one step after the other. It knows no AI but for the step that
@@ -23,8 +25,8 @@ final class MacroRun: Identifiable {
     /// Who started it. What it may do hangs on that.
     enum Start {
         case itself, person
-        /// The core asks for each step that counts, by the rules of that chat.
-        case ai(may: (BrowserAction, Facts) async -> Bool)
+        /// The core judges each step by the rules of that chat, and says why one may not be done.
+        case ai(may: (BrowserAction, Facts) async -> String?)
         var isItself: Bool { if case .itself = self { true } else { false } }
         var isPerson: Bool { if case .person = self { true } else { false } }
     }
@@ -96,7 +98,8 @@ final class MacroRun: Identifiable {
             } onCancel: {
                 task.cancel()
             }
-        } catch let stop as MacroStop {
+        } catch var stop as MacroStop {
+            stop.step = index
             throw stop
         } catch is CancellationError {
             throw MacroStop(kind: .cancelled, text: "It was stopped.")
@@ -175,7 +178,7 @@ final class MacroRun: Identifiable {
             guard let url = MacroText.address(address, values), macro.covers(url) else {
                 throw MacroStop(kind: .refused, text: "It wants to open an address that is not on its sites.")
             }
-            try await open(url)
+            try await open(url, of: macro)
         case .close:
             guard let last = opened.popLast() else { return }
             // First away from it: a run ends with the page it is on.
@@ -219,10 +222,18 @@ final class MacroRun: Identifiable {
         return page
     }
 
-    private func open(_ url: URL) async throws {
+    private func open(_ url: URL, of macro: Macro) async throws {
         // It never takes the page the person is on. AI has pages of its own.
-        if case .ai = start {
+        if case .ai(let may) = start {
+            if let no = await may(.openAddress(tab: tab.text, url: url.absoluteString), Facts(targetSignedIn: true)) {
+                throw MacroStop(kind: .refused, text: no)
+            }
+            let page = try page(), old = page.guardian, watch = MacroGuard(macro, start, isAllowed: false)
+            page.guardian = watch
+            defer { if page.guardian === watch { page.guardian = old } }
             place.store.load(url, in: tab)
+            try await Task.sleep(for: .milliseconds(130))
+            try await waitUntilLoaded(watch)
         } else if opened.last == tab {
             place.store.load(url, in: tab)
         } else {
@@ -344,22 +355,22 @@ final class MacroRun: Identifiable {
         switch checkMacroStep(action: action, facts: facts, byItself: start.isItself, sites: macro.sites) {
         case .never(let reason): throw MacroStop(kind: .refused, text: reason)
         case .free:
-            if case .ai(let may) = start, !(await may(action, facts)) {
-                throw MacroStop(kind: .refused, text: "This step was not allowed.")
-            }
+            if case .ai(let may) = start, let no = await may(action, facts) { throw MacroStop(kind: .refused, text: no) }
         case .asks(let question, let details):
             guard thing.isSure else {
                 throw MacroStop(
                     kind: .missing,
                     text: "The page changed, and Selancar does not press “\(thing.facts.label.prefix(60))” without being sure.")
             }
-            let isYes: Bool =
+            let no: String? =
                 switch start {
-                case .itself: false
-                case .person: await place.ask(MacroQuestion(macro: macro.name, text: question, details: details))
+                case .itself: "Nobody was asked."
+                case .person:
+                    await place.ask(MacroQuestion(macro: macro.name, text: question, details: details))
+                        ? nil : "You did not allow this step."
                 case .ai(let may): await may(action, facts)
                 }
-            guard isYes else { throw MacroStop(kind: .refused, text: "You did not allow this step.") }
+            if let no { throw MacroStop(kind: .refused, text: no) }
             isAllowed = true
         }
         try Task.checkCancellation()

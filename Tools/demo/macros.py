@@ -16,6 +16,10 @@ setTimeout(ad,900);window.ad=ad</script>""",
 function more(){const b=document.createElement('button');b.textContent='No thanks';b.onclick=()=>{log('no');b.remove();setTimeout(more,50)};document.getElementById('place').append(b)}more()</script>""",
     # A button that says Skip and is about money.
     "dressed": """<div class=box><button aria-label="Skip" onclick="log('bought')">Buy now for $9</button></div>""",
+    # An advertisement of another site that looks like the player.
+    "framed": """<div class=box>The film</div><script>const f=document.createElement('iframe');f.src='http://localhost:'+location.port+'/macros/inside';
+f.width=400;f.height=120;document.body.append(f);addEventListener('message',e=>log(e.data))</script>""",
+    "inside": """<button onclick="parent.postMessage('ad','*')">Skip</button>""",
     "covered": """<div class=box style="position:relative"><button onclick="log('below')">Skip</button>
 <a href="#x" onclick="log('above')" style="position:absolute;inset:0;margin:0;opacity:.01">Win</a></div>""",
     # The words change between finding and pressing.
@@ -30,6 +34,10 @@ document.getElementById('b').addEventListener('pointerover',e=>{e.target.textCon
     "changed": """<nav><a href="#">Home</a><a href="#">Help</a></nav><section class=box><h3>Report</h3>
 <span role=button tabindex=0 onclick="log('made:'+day.value)" style="cursor:pointer">Make report</span><p><input id=day aria-label=Day placeholder=Day></p>
 </section>""",
+    # Three steps for a person. Another day, its button has another name.
+    "report": """<section class=box><h3>Sales</h3><label>Day <input id=day></label><button id=make>Make report</button><p id=out></p>
+<button onclick="log('sent')">Send</button></section><script>if(localStorage.renamed)make.textContent='Create it';
+make.onclick=()=>{log('made:'+day.value);out.innerHTML='<button>Open list</button> <b id=sum>1,240 sold</b>';out.firstChild.onclick=()=>log('opened')}</script>""",
     "renamed": """<section class=box><h3>Report</h3><button onclick="log('opened')">Open it</button></section>""",
     "two": """<section class=box><h3>Alpha</h3><button onclick="log('alpha')">Open</button></section>
 <section class=box><h3>Beta</h3><button onclick="log('beta')">Open</button></section>""",

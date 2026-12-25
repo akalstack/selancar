@@ -529,7 +529,7 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
         | A::FindQuickLinks { .. }
         | A::ReadDownload { .. } => Level::Find,
         A::OpenAddress { .. } | A::Search { .. } | A::GoBack { .. } => Level::Navigate,
-        A::Click { .. } | A::TypeText { .. } | A::Choose { .. } | A::FillIn { .. } | A::Upload { .. } | A::UseOffer { .. } => Level::Act,
+        A::Click { .. } | A::TypeText { .. } | A::Choose { .. } | A::FillIn { .. } | A::Upload { .. } | A::UseOffer { .. } | A::RunMacro { .. } => Level::Act,
         _ => Level::Selancar,
     };
 
@@ -626,6 +626,12 @@ pub fn needs(action: &BrowserAction, facts: &Facts, gate: &Gate) -> Check {
         A::UseOffer { input, .. } => match &facts.offer {
             Some(offer) => use_offer(offer, input, &page_site, &mut needs),
             None => needs.push(Need::Never("The page no longer offers this. List its actions again.".into())),
+        },
+
+        // The person made these steps for these sites. What each of them does is checked when its turn comes.
+        A::RunMacro { .. } => match &facts.person_macro {
+            Some(_) => needs.push(Need::Act(page_site.clone())),
+            None => needs.push(Need::Never("The person has no such macro any more.".into())),
         },
 
         A::FindHistory { .. } => needs.push(Need::History),
@@ -992,6 +998,13 @@ pub fn question(action: Option<&BrowserAction>, facts: &Facts, needs: &[Need]) -
         }
         Some(BrowserAction::ReadDownload { .. }) => details.push(say!("From your Downloads. Its words go to the AI of this chat.")),
         Some(BrowserAction::Search { query, .. } | BrowserAction::FindHistory { query }) => details.push(say!("Search for {query}", query = quote(query))),
+        Some(BrowserAction::RunMacro { name, blanks, .. }) => {
+            details.push(say!("Run your macro {name}", name = quote(name)));
+            let mut filled: Vec<_> = blanks.iter().map(|(blank, text)| format!("{}: {}", quote(blank), quote(text))).collect();
+            filled.sort();
+            details.extend(filled);
+            details.extend(facts.person_macro.iter().flat_map(|m| m.steps.iter().take(12).cloned()));
+        }
         Some(BrowserAction::UseOffer { input, .. }) => {
             if let Some(offer) = &facts.offer {
                 details.push(say!("The page offers the action {name}: {about}", name = quote(&offer.name), about = quote(&offer.description)));

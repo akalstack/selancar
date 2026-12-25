@@ -374,7 +374,7 @@ impl Engine {
                 for way in &ways {
                     let known = way.connector.as_ref().map(|id| inner.connector(id)).transpose()?;
                     if known.is_some() != (way.kind == SkillWayKind::Connector) {
-                        return Err(other("A way of this skill does not fit.".to_owned()));
+                        return Err(other(say!("A way of this skill does not fit.")));
                     }
                     if way.kind != SkillWayKind::Missing {
                         only_sites.extend(way.sites.iter().filter_map(|s| crate::routines::site_name(s)));
@@ -382,7 +382,7 @@ impl Engine {
                 }
                 if ways.iter().all(|w| w.kind == SkillWayKind::Missing) {
                     // Without any, nothing would hold it anywhere.
-                    return Err(other("This skill has none of its services here.".to_owned()));
+                    return Err(other(say!("This skill has none of its services here.")));
                 }
                 // From here on the person sees them in this chat, and in no other.
                 let session = inner.session(&chat)?;
@@ -617,6 +617,13 @@ impl Engine {
     pub async fn page_may(&self, chat: String, tab: TabFacts, event: PageEvent) -> bool {
         let Some(session) = self.opened(&chat) else { return false };
         self.on_core(async move { Ok(session.state.page_event(tab, event).await) }).await.unwrap_or(false)
+    }
+
+    /// The app asks this before each step of a macro that a chat runs. It may show a card.
+    /// - Returns: Why the step may not be done, or none when it may.
+    pub async fn macro_step_may(&self, chat: String, action: BrowserAction, facts: Facts) -> Option<String> {
+        let Some(session) = self.opened(&chat) else { return Some("The chat is closed.".into()) };
+        self.on_core(async move { Ok(session.state.macro_step(action, facts).await) }).await.unwrap_or_else(|_| Some("The chat is closed.".into()))
     }
 
     // What the AI did

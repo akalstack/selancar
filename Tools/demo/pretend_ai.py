@@ -51,6 +51,10 @@ def change(name, path, value):
         {"version": "1.0", "updateDataModel": {"surfaceId": name, "path": path, "value": value}}]}}}
 
 
+def macro(name, blanks, goes_on=False):
+    return {"call": "use_tool", "args": {"tool": "run_macro", "arguments": {"macro": name, "blanks": blanks, "go_on": goes_on}}}
+
+
 SCENES = [
     # What the editor of a routine asks.
     ("turn the description into json", [
@@ -125,6 +129,22 @@ SCENES = [
     *((f"order at the {name} store", [
         {"call": "open_page", "args": {"url": f"{PAGES}/shop/{name}"}}, {"call": "read_page", "args": {}},
         {"call": "click", "args": {"element": "Place your order"}}, {"text": "That was it.", "slow": 0.02}]) for name in ("plain", "turns", "later")),
+    # The same work three times, then as a macro, then on the day its button has another name.
+    *((f"report for {day}", [
+        {"call": "open_page", "args": {"url": f"{PAGES}/macros/report"}}, {"call": "read_page", "args": {}},
+        {"call": "type_text", "args": {"element": "Day", "text": day}}, {"call": "read_page", "args": {}},
+        {"call": "click", "args": {"element": "Make report"}}, {"call": "read_page", "args": {}},
+        {"call": "click", "args": {"element": "Open list"}}, {"text": "The list is open.", "slow": 0.02}])
+      for day in ("monday", "tuesday", "wednesday")),
+    ("run the report of", [
+        {"call": "open_page", "args": {"url": PAGES + "/macros/report"}},
+        macro("Sales report", {"Day": "friday"}), {"text": "The list is open.", "slow": 0.02}]),
+    ("report that moved", [
+        {"call": "open_page", "args": {"url": PAGES + "/macros/report"}}, macro("Sales report", {"Day": "sunday"}),
+        {"call": "read_page", "args": {}}, {"call": "click", "args": {"element": "Create it"}},
+        macro("Sales report", {}, True), {"text": "The list is open.", "slow": 0.02}]),
+    ("send the sales", [
+        {"call": "open_page", "args": {"url": PAGES + "/macros/report"}}, macro("Send it", {}), {"text": "That was it.", "slow": 0.02}]),
     # Ready cards. The second one offers a site by its name, which gives that site nothing.
     ("card of this page", [
         {"call": "read_page", "args": {}},

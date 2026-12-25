@@ -16,8 +16,10 @@ final class MacroDesk {
     /// Goes through a macro one step at a time.
     var trial: MacroTrial?
     var isOpen = false
-    /// One that asks AI how to go on after it got stuck.
-    var isRepairing = false
+    /// Macros that found nothing at a step, by the tab. What is done instead may repair them.
+    var stuck: [TabID: StuckMacro] = [:]
+    /// A change that waits for a yes.
+    var repair: MacroRepair?
 
     struct Asked: Identifiable {
         let question: MacroQuestion
@@ -31,6 +33,16 @@ final class MacroDesk {
         let tab: TabID
         var values: [String: String]
     }
+}
+
+struct StuckMacro {
+    let macro: Macro
+    let index: Int
+    /// What the steps before it found out.
+    var values: [String: String] = [:]
+    /// What was done instead.
+    var did: [MacroAct] = []
+    var canBeRepaired = true
 }
 
 /// A trial waits before each step.
@@ -104,7 +116,7 @@ extension ShellModel {
             Notice(
                 text: "“\(macro.name)” does not work on this page: \(stop.text)", kind: "macro",
                 action: canRepairMacros
-                    ? ("Ask AI", { [weak self] in self?.askAboutMacro(macro, stop) })
+                    ? ("Ask AI", { [weak self] in self?.askAboutMacro(macro, stop, at: stop.step) })
                     : ("Edit…", { [weak self] in self?.editMacro(macro) })))
     }
 
@@ -381,13 +393,78 @@ extension ShellModel {
 
     // MARK: With AI
 
+    /// Saved only after a yes.
+    func offer(_ repair: MacroRepair) {
+        withAnimation(motion.fade) { macroDesk.repair = repair }
+        announce("Repair the macro \(repair.old.name)?")
+        guard view != .page else { return }
+        notify(
+            Notice(
+                text: "“\(repair.old.name)” can be repaired", kind: "macro", lasts: 20,
+                action: (
+                    "See the Change",
+                    { [weak self] in
+                        self?.answer(repair, saves: false)
+                        self?.edit(repair)
+                    }
+                )))
+    }
+    private func edit(_ repair: MacroRepair) {
+        editMacro(repair.new)
+        macros.draft?.note =
+            "Step \(repair.index + 1) was “\(repair.before)” and is “\(repair.after)” now. It changes when you save it."
+    }
+    var macroRepair: MacroRepair? { view == .page ? macroDesk.repair : nil }
+
+    func answer(_ repair: MacroRepair, saves: Bool) {
+        withAnimation(motion.fade) { macroDesk.repair = nil }
+        // Changed by hand meanwhile: that wins.
+        guard saves, macros[repair.old.id] == repair.old else { return }
+        macros.save(repair.new)
+        notify(
+            Notice(
+                text: "“\(repair.old.name)” is repaired", kind: "macro",
+                action: ("Undo", { [weak self] in self?.macros.save(repair.old) })))
+    }
+
+    /// AI did the same steps some times. It is offered once, and is nothing before the person read and saved it.
+    func offer(_ macro: Macro) {
+        notify(
+            Notice(
+                text: "AI did these \(macro.steps.count) steps \(MacroHabits.enough) times. They can be a macro", kind: "macro",
+                lasts: 25,
+                action: (
+                    "See the Steps",
+                    { [weak self] in
+                        self?.editMacro(macro)
+                        self?.macros.draft?.note =
+                            "AI did these steps for you. As a macro they run without AI. Read them, and save them if they are right."
+                    }
+                ), other: ("Not for This", {})))
+    }
+
+    /// A routine runs with AI, which starts the macro as one step.
+    func makeRoutine(of macro: Macro) {
+        guard hasRoutines, let center, let site = macro.sites.first else { return }
+        let blanks = macro.blanks.isEmpty ? "" : " Fill in \(macro.blanks.map { "“\($0.name)”" }.formatted(.list(type: .and)))."
+        var plan = Routines.empty
+        plan.title = macro.name
+        plan.task = "Open https://\(site)\(macro.path) and run my macro “\(macro.name)”.\(blanks) Tell me what it gave back."
+        plan.sites = macro.sites
+        // A macro presses buttons. The form shows this, and nothing is on before the person saves it.
+        plan.mayAct = true
+        showRoutines()
+        center.routines.draft = RoutineDraft(plan: plan)
+    }
+
     var canRepairMacros: Bool { ai.isOn(.chat) && center != nil && !space.isPrivate }
 
     /// The person asks, so the chat gets the page in view and what the step looked for.
-    func askAboutMacro(_ macro: Macro, _ stop: MacroStop, at index: Int = 0) {
+    func askAboutMacro(_ macro: Macro, _ stop: MacroStop, at index: Int) {
+        if let tab = store.activeID { macroDesk.stuck[tab] = StuckMacro(macro: macro, index: index) }
         let step = macro.steps.indices.contains(index) ? macro.steps[index].words(names: macros.name) : ""
         ask(
-            "The macro “\(macro.name)” stopped at step \(index + 1), “\(step)”: \(stop.text) Look at this page, do that step for me, and then suggest a repair of the macro."
+            "The macro “\(macro.name)” stopped at step \(index + 1), “\(step)”: \(stop.text) Look at this page and do only that step for me."
         )
     }
 }

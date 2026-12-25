@@ -2,6 +2,7 @@
 
 use crate::say::say;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 
 /// How somebody wants the browser to look. What is nil stays as it is. The app reads each value like one from a stranger.
 #[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
@@ -183,6 +184,15 @@ pub enum BrowserAction {
         name: String,
         input: String,
     },
+    /// Runs steps that the person keeps for this site. The gate is asked again for each one that touches a page.
+    RunMacro {
+        tab: String,
+        id: String,
+        name: String,
+        blanks: HashMap<String, String>,
+        /// After the step where it stopped the last time in this chat.
+        goes_on: bool,
+    },
     /// Until `TakeBack`, the person works in this tab. Nothing may read it or take a picture of it.
     HandOver {
         tab: String,
@@ -358,6 +368,20 @@ pub struct Facts {
     /// The action of the page, as it is offered now.
     #[uniffi(default)]
     pub offer: Option<Offer>,
+    /// The macro as it is now.
+    #[uniffi(default)]
+    pub person_macro: Option<MacroFacts>,
+}
+
+/// Steps that the person keeps for a site.
+#[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]
+pub struct MacroFacts {
+    pub id: String,
+    pub name: String,
+    /// Each as a sentence.
+    pub steps: Vec<String>,
+    /// What has to be filled in.
+    pub blanks: Vec<String>,
 }
 
 /// One piece of a page, in reading order.
@@ -424,6 +448,9 @@ pub struct Outcome {
     /// After reading a page as well, so that an AI hears that there are some.
     #[uniffi(default)]
     pub offers: Vec<Offer>,
+    /// Those of the person that fit this page and can be started.
+    #[uniffi(default)]
+    pub macros: Vec<MacroFacts>,
     /// PNG or JPEG. The app covers password and card fields before taking it.
     #[uniffi(default)]
     pub picture: Option<Vec<u8>>,

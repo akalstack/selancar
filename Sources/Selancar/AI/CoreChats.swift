@@ -91,6 +91,7 @@ final class CoreChats {
     }
 
     func isWorking(_ core: String) -> Bool { app(core).flatMap { transcripts[$0]?.isWorking } ?? false }
+    func title(of core: String) -> String? { app(core).flatMap { controller.book[$0]?.title } }
     func isPaused(_ core: String) -> Bool { app(core).flatMap { transcripts[$0]?.isPaused } ?? false }
 
     // MARK: The list
@@ -627,6 +628,7 @@ final class CoreChats {
             case .ended(_, let ending):
                 isOver = true
                 isDone = ending == .done && !controller.isOfRoutine(id)
+                if ending == .done { hands.offerMacros(after: core) }
                 hands.didEnd(core)
                 controller.didEnd(id, ending, tellsAlways: hands.telling.remove(core) != nil)
                 if controller.isOfRoutine(id) { hands.closeTabs(ofRun: core) }

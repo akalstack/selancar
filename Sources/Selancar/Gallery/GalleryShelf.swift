@@ -95,7 +95,7 @@ struct GalleryShelf {
     func of(_ part: GalleryAddress.Part) -> [GalleryEntry] {
         switch part {
         case .discover: entries
-        case .themes, .packages: []
+        case .themes, .packages, .macros: []
         case .skills: entries.filter { !$0.isConnector && $0.item != nil }
         case .connectors: entries.filter { $0.isConnector && $0.item != nil }
         case .added: entries.filter(\.isAdded).sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }

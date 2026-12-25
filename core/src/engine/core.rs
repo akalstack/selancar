@@ -262,9 +262,11 @@ impl House {
     }
 
     fn theirs(&self, kind: AiKind) -> Option<PathBuf> {
-        let chosen = lock(&self.programs).get(&kind).cloned();
+        if let Some(chosen) = lock(&self.programs).get(&kind).cloned() {
+            return chosen.is_file().then_some(chosen);
+        }
         // The program of Grok Build is a Node with the maker's SDK, and only the one Selancar got is used.
-        chosen.or_else(|| if kind == AiKind::GrokBuild { None } else { process::find_program(apps::program_name(kind)?) })
+        if kind == AiKind::GrokBuild { None } else { process::find_program(apps::program_name(kind)?) }
     }
 
     /// The one Selancar got.

@@ -148,6 +148,7 @@ final class Space {
         if kinds.contains(.history) {
             await library.deleteHistory(since: start)
             if range == .all { await icons.removeAll() }
+            macros.habits = MacroHabits()
         }
         if kinds.contains(.siteData) { await engine.clearData(since: start) }
         if kinds.contains(.downloads) { downloads.clear(since: start) }

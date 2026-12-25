@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3
 """A made-up Antigravity or Muse Code, or the helper that runs the SDK for Grok Build. It speaks their protocols and uses
 no model of its own.
 

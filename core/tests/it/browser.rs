@@ -4,9 +4,12 @@ use selancar_ai::actions::*;
 use selancar_ai::engine::Engine;
 use selancar_ai::gate::PageEvent;
 use selancar_ai::site;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::Duration;
+
+/// A macro, and the elements it presses or types a blank into.
+pub type Kept = (MacroFacts, Vec<(u64, Option<String>)>);
 
 #[derive(Clone, Default)]
 pub struct Page {
@@ -21,6 +24,8 @@ pub struct Page {
     pub person_check: Option<String>,
     /// Actions that it offers to AI.
     pub offers: Vec<Offer>,
+    /// Of the person.
+    pub macros: Vec<Kept>,
 }
 
 pub fn page(title: &str, parts: Vec<PagePart>) -> Page {
@@ -120,6 +125,31 @@ impl Pretend {
         state.busy.remove(place);
     }
 
+    async fn go_through(&self, chat: &str, tab: &str, id: &str, blanks: &HashMap<String, String>) -> Result<(), BrowserError> {
+        let does = {
+            let state = self.state();
+            let from = state.find(tab)?;
+            state.page(&from.url).macros.into_iter().find(|(m, _)| m.id == id).unwrap().1
+        };
+        let engine = self.engine.get().and_then(Weak::upgrade).unwrap();
+        for (element, blank) in does {
+            let tab = tab.to_owned();
+            let text = blank.map(|b| blanks[&b].clone());
+            let step = match &text {
+                Some(text) => BrowserAction::TypeText { tab, element, text: text.clone(), submit: false },
+                None => BrowserAction::Click { tab, element },
+            };
+            let facts = self.facts(chat.into(), step.clone()).await?;
+            let label = facts.elements[0].label.clone();
+            if let Some(why) = engine.macro_step_may(chat.into(), step, facts).await {
+                return Err(BrowserError::NotPossible { reason: why });
+            }
+            let words = text.map_or_else(|| format!("click {label}"), |t| format!("type {t} into {label}"));
+            self.state().log.push(words + " on shop.test");
+        }
+        Ok(())
+    }
+
     pub fn log(&self) -> Vec<String> {
         self.state().log.clone()
     }
@@ -176,6 +206,7 @@ impl Browser for Pretend {
             | A::GoBack { tab }
             | A::PageProblems { tab }
             | A::FindOffers { tab }
+            | A::RunMacro { tab, .. }
             | A::UseOffer { tab, .. } => (Some(tab), vec![]),
             A::OpenAddress { tab, .. } | A::Search { tab, .. } => (tab.as_ref(), vec![]),
             A::Click { tab, element } | A::TypeText { tab, element, .. } | A::Choose { tab, element, .. } | A::Upload { tab, element, .. } => {
@@ -189,6 +220,9 @@ impl Browser for Pretend {
             if let A::UseOffer { offer, .. } = &action {
                 let found = state.page(&tab.url).offers.into_iter().find(|o| o.id == *offer);
                 facts.offer = Some(found.ok_or(BrowserError::NotFound { what: "this action".into() })?);
+            }
+            if let A::RunMacro { id, .. } = &action {
+                facts.person_macro = state.page(&tab.url).macros.into_iter().map(|(m, _)| m).find(|m| m.id == *id);
             }
             facts.elements = elements.into_iter().map(|e| state.element(&tab, e)).collect::<Result<_, _>>()?;
             facts.tab = Some(tab);
@@ -234,6 +268,9 @@ impl Browser for Pretend {
             }
         }
         self.work(&action).await;
+        if let A::RunMacro { tab, id, blanks, .. } = &action {
+            self.go_through(&chat, tab, id, blanks).await?;
+        }
         let mut state = self.state();
         let site = expected.tab.as_ref().and_then(|t| site::site_of_text(&t.url)).unwrap_or_default();
         let label = |i: usize| expected.elements[i].label.clone();
@@ -243,7 +280,11 @@ impl Browser for Pretend {
                 let tab = state.find(&tab)?;
                 (out.page, out.person_check) = (state.page(&tab.url).parts, state.page(&tab.url).person_check);
                 out.offers = state.page(&tab.url).offers;
+                out.macros = state.page(&tab.url).macros.into_iter().map(|(m, _)| m).collect();
                 out.tab = Some(tab);
+            }
+            A::RunMacro { tab, .. } => {
+                out.tab = Some(state.find(&tab)?);
             }
             A::FindOffers { tab } => {
                 let tab = state.find(&tab)?;

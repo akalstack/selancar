@@ -33,6 +33,7 @@ struct MacroCards: View {
         let desk = shell.macroDesk
         return [
             shell.showsMacros ? min(MacroCard.height(shell), limit) : nil,
+            shell.macroRepair.map { min(MacroRepairCard.height($0), limit) },
             shell.macroQuestion.map { min(MacroQuestionCard.height($0.question), limit) },
             shell.showsBlanks ? desk.asks.map { min(MacroBlanksCard.height($0), limit) } : nil,
             shell.showsRecorder ? MacroRecorderCard.height : nil,
@@ -43,6 +44,9 @@ struct MacroCards: View {
     var body: some View {
         let desk = shell.macroDesk
         if shell.showsMacros { MacroCard(shell: shell).frame(height: min(MacroCard.height(shell), limit)) }
+        if let repair = shell.macroRepair {
+            MacroRepairCard(shell: shell, repair: repair).frame(height: min(MacroRepairCard.height(repair), limit)).id(repair.id)
+        }
         if let asked = shell.macroQuestion {
             MacroQuestionCard(shell: shell, asked: asked).frame(height: min(MacroQuestionCard.height(asked.question), limit))
                 .id(asked.id)
@@ -213,6 +217,49 @@ private struct MacroQuestionCard: View {
         .environment(\.isFloating, true)
         .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
         .accessibilityElement(children: .contain).accessibilityLabel("Selancar asks. \(asked.question.text)")
+    }
+}
+
+/// The old step and the new one. Nothing is saved before a yes.
+private struct MacroRepairCard: View {
+    let shell: ShellModel
+    let repair: MacroRepair
+
+    private static let about = "The new step was tried on the page and found what it means."
+    private static func lines(_ repair: MacroRepair) -> [(String, String)] { [("Before", repair.before), ("Now", repair.after)] }
+    private static let width = PageCardSize.width - 28
+    static func height(_ repair: MacroRepair) -> CGFloat {
+        12 + 38 + lines(repair).reduce(0) { $0 + 18 + PageCardSize.text($1.1, width: width) + 8 }
+            + PageCardSize.text(about, width: width) + 8 + 44
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Repair step \(repair.index + 1) of “\(repair.old.name)”?").words(13, .semibold).foregroundStyle(Theme.ink)
+                .lineLimit(1).frame(height: 38).accessibilityAddTraits(.isHeader)
+            ForEach(Self.lines(repair), id: \.0) { title, words in
+                Text(title).words(12, .medium).foregroundStyle(Theme.quiet).frame(height: 18, alignment: .top)
+                Text(words).font(Font(PageCardSize.font)).foregroundStyle(Theme.ink)
+                    .fixedSize(horizontal: false, vertical: true).padding(.bottom, 8)
+            }
+            Text(Self.about).font(Font(PageCardSize.font)).foregroundStyle(Theme.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 8)
+            HStack(spacing: 8) {
+                ChoiceButton(title: "Save the Repair", isMain: true) { shell.answer(repair, saves: true) }
+                ChoiceButton(title: "Edit…", isMain: false) {
+                    shell.answer(repair, saves: false)
+                    shell.editMacro(repair.new)
+                }
+                ChoiceButton(title: "Don’t", isMain: false) { shell.answer(repair, saves: false) }
+            }
+            .frame(height: 44)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 6)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(FloatingPanel(shape: Rounded(Theme.sheetRadius)))
+        .onExitCommand { shell.answer(repair, saves: false) }
+        .accessibilityElement(children: .contain).accessibilityLabel("A repair of the macro \(repair.old.name)")
     }
 }
 

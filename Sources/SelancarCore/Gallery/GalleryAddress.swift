@@ -3,7 +3,7 @@ import Foundation
 /// The Gallery is a page in a tab too, so each part of it has an address: "selancar:gallery/skills". Like Settings it has
 /// no host, so nothing that is kept for sites can take it for one.
 public enum GalleryAddress: Hashable, Sendable {
-    public enum Part: String, CaseIterable, Sendable { case discover, packages, skills, connectors, themes, added }
+    public enum Part: String, CaseIterable, Sendable { case discover, packages, skills, connectors, macros, themes, added }
 
     case part(Part)
     /// A package: everything for one app, or for a kind of work.

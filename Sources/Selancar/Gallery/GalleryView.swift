@@ -126,6 +126,7 @@ private struct GalleryPages: View {
             case .part(.discover): GalleryDiscover(shell: shell, model: model, shelf: shelf, layout: layout)
             case .part(.added): GalleryAdded(shell: shell, model: model, shelf: shelf, layout: layout)
             case .part(.packages): PackageList(shell: shell, model: model, layout: layout)
+            case .part(.macros): GalleryMacros(shell: shell, layout: layout)
             case .part(.themes): GalleryThemes(shell: shell, model: model, layout: layout)
             case .part(let part): list(part, layout)
             case .theme(let id):
@@ -223,6 +224,7 @@ extension GalleryAddress.Part {
         case .packages: "shippingbox"
         case .skills: "book"
         case .connectors: "powerplug"
+        case .macros: "play.square"
         case .themes: "paintpalette"
         case .added: "checkmark.circle"
         }
@@ -242,7 +244,7 @@ private struct GalleryList: View {
 
     private var parts: [GalleryAddress.Part] {
         GalleryAddress.Part.allCases.filter {
-            $0 == .discover || $0 == .added || $0 == .themes || ($0 == .packages && !skills.packages.isEmpty)
+            $0 == .discover || $0 == .added || $0 == .themes || $0 == .macros || ($0 == .packages && !skills.packages.isEmpty)
                 || !shelf.of($0).isEmpty
         }
     }

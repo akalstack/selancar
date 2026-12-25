@@ -83,6 +83,11 @@ public enum MacroText {
 
     public static func names(in text: String) -> [String] { text.matches(of: blank).map { String($0.1) } }
 
+    /// Braces mean a blank, and nobody who types them on a page means one.
+    static func plain(_ text: String) -> String {
+        String(text.replacing("{", with: "(").replacing("}", with: ")").prefix(MacroRules.mostText))
+    }
+
     public static func fill(_ text: String, _ values: [String: String]) -> String {
         text.replacing(blank) { values[String($0.1)] ?? String($0.0) }
     }

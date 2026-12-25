@@ -9,6 +9,7 @@ use crate::say::{count, say};
 use crate::skills::SkillText;
 use crate::words;
 use serde_json::{Value, json};
+use std::collections::HashMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ToolSet {
@@ -55,7 +56,10 @@ pub const GROUPS: [(&str, &str); 5] = [
         "show_card for a product, a comparison, choices, a place or a trip, make_card for any other card, tables with sources, save a file, read a download, tell the person when it is done",
     ),
     ("memory", "remember things about the person, past chats, the person's notes"),
-    ("page", "actions that a page itself offers, a field that only the person fills in, such as a password, and what is wrong with a page"),
+    (
+        "page",
+        "run a macro of the person, actions that a page itself offers, a field that only the person fills in, such as a password, and what is wrong with a page",
+    ),
 ];
 
 fn group_of(tool: &str) -> Option<&'static str> {
@@ -64,7 +68,7 @@ fn group_of(tool: &str) -> Option<&'static str> {
         "make_routine" | "remind" | "save_skill" | "change_skill" | "set_up_connector" => "make",
         "show_card" | "make_card" | "collect" | "save_result" | "read_download" | "tell_when_done" => "results",
         "remember" | "find_chats" | "find_notes" | "read_note" | "save_note" => "memory",
-        "private_entry" | "page_problems" | "page_actions" | "use_page_action" => "page",
+        "private_entry" | "page_problems" | "page_actions" | "use_page_action" | "run_macro" => "page",
         _ => return None,
     })
 }
@@ -417,6 +421,17 @@ fn all_tools(set: ToolSet) -> Vec<Tool> {
         ),
         (
             (false, true, false),
+            "run_macro",
+            "Runs a macro: steps that the person keeps for this site. One call does all of them, quicker than doing them yourself.",
+            object(
+                json!({"macro": text("Its exact name."),
+                "blanks": {"type": "object", "description": "What to fill in, by the name of the blank.", "additionalProperties": {"type": "string"}},
+                "go_on": {"type": "boolean", "description": "True after you did the step where it stopped, to do the rest."}, "tab": tab}),
+                &["macro"],
+            ),
+        ),
+        (
+            (false, true, false),
             "make_routine",
             "Suggests a task that runs again by itself. The person reads it first. Only when they ask for one.",
             object(
@@ -533,7 +548,7 @@ pub fn lane(name: &str, args: &Value, numbers: &Numbers) -> Lane {
     }
     let (on_page, may_open) = match name {
         "read_page" | "take_picture" | "find_in_page" | "scroll" | "go_back" | "click" | "type_text" | "fill_in" | "choose_option" | "upload_file"
-        | "page_problems" | "page_actions" | "use_page_action" => (true, false),
+        | "page_problems" | "page_actions" | "use_page_action" | "run_macro" => (true, false),
         "open_page" | "web_search" => (true, true),
         _ => (false, false),
     };
@@ -637,6 +652,12 @@ pub enum Request {
         text: String,
     },
     /// The page's action still has to be looked up.
+    RunMacro {
+        tab: String,
+        name: String,
+        blanks: HashMap<String, String>,
+        goes_on: bool,
+    },
     UsePageAction {
         tab: String,
         name: String,
@@ -783,6 +804,17 @@ pub fn parse(name: &str, args: &Value, numbers: &Numbers) -> Result<Request, Str
         "use_page_action" => {
             let input = crate::offers::checked_input(&inner_arguments(args)?)?;
             return Ok(Request::UsePageAction { tab: numbers.tab(args)?, name: string(args, "action")?, input });
+        }
+        "run_macro" => {
+            let blanks = match args.get("blanks") {
+                None | Some(Value::Null) => HashMap::new(),
+                Some(Value::Object(all)) if all.len() <= 12 => {
+                    all.iter().map(|(name, text)| (name.clone(), clip(&text.as_str().map_or_else(|| text.to_string(), str::to_owned), 2_000))).collect()
+                }
+                Some(_) => return Err("\"blanks\" has to be an object with at most 12 texts.".into()),
+            };
+            let goes_on = args.get("go_on").and_then(Value::as_bool).unwrap_or(false);
+            return Ok(Request::RunMacro { tab: numbers.tab(args)?, name: string(args, "macro")?, blanks, goes_on });
         }
         "tell_when_done" => return Ok(Request::TellWhenDone),
         "remind" => {

@@ -17,7 +17,7 @@ use crate::store::{Record, Settings, Store};
 use crate::tools::{self, Numbers, Request};
 use crate::{now, random_id, site};
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -163,6 +163,10 @@ pub struct ChatState {
     person_checks: Mutex<HashMap<String, u32>>,
     /// What each tab offered when the AI last looked.
     offers: Mutex<HashMap<String, Vec<Offer>>>,
+    /// Macros of the person, by the tab they fit.
+    macros: Mutex<HashMap<String, Vec<MacroFacts>>>,
+    /// Tabs where one runs right now.
+    in_macro: Mutex<HashSet<String>>,
     /// Cards that were put together and can still change.
     pub surfaces: Mutex<crate::a2ui::Surfaces>,
     /// How often each step gave the same result in this answer.
@@ -284,6 +288,8 @@ impl ChatState {
             no_pictures: AtomicBool::new(false),
             person_checks: Mutex::default(),
             offers: Mutex::default(),
+            macros: Mutex::default(),
+            in_macro: Mutex::default(),
             surfaces: Mutex::default(),
             same: Mutex::default(),
         })
@@ -555,6 +561,16 @@ impl ChatState {
                 Err(why) => return Reply::mistake(why),
             },
             Ok(Request::Do { action, part }) => (action, part),
+            Ok(Request::RunMacro { tab, name, blanks, goes_on }) => {
+                let known = lock(&self.macros).get(&tab).and_then(|all| all.iter().find(|m| m.name == name).cloned());
+                match known {
+                    Some(it) => match it.blanks.iter().find(|b| !goes_on && !blanks.contains_key(*b)) {
+                        Some(blank) => return Reply::mistake(format!("Fill in the blank {}.", tools::clip(blank, 80))),
+                        None => (BrowserAction::RunMacro { tab, id: it.id, name, blanks, goes_on }, 1),
+                    },
+                    None => return Reply::mistake("The person has no macro with that name for the page in this tab. Do the steps yourself."),
+                }
+            }
             Ok(Request::UsePageAction { tab, name, input }) => {
                 let known = lock(&self.offers).get(&tab).and_then(|all| all.iter().find(|o| o.name == name)).map(|o| o.id.clone());
                 match known {
@@ -643,7 +659,9 @@ impl ChatState {
             });
             let tab = facts.tab.clone();
             self.allow_for_a_moment(tab.as_ref().map(|t| t.id.clone()), check.needs.clone(), is_opening);
+            let of_macro = if let BrowserAction::RunMacro { tab, .. } = &action { Some(InMacro::new(self, tab)) } else { None };
             let result = self.browser_call(self.shared.browser.perform(self.id.clone(), action.clone(), facts)).await;
+            drop(of_macro);
             if let Some(it) = lock(&self.just_allowed).iter_mut().find(|a| a.tab == tab.as_ref().map(|t| t.id.clone())) {
                 it.at = Instant::now();
             }
@@ -888,6 +906,36 @@ impl ChatState {
         }
     }
 
+    /// The app asks this before each step of a macro that this chat runs. The same rules hold as if AI did it itself.
+    /// - Returns: Why not, or none when it may.
+    pub async fn macro_step(self: &Arc<Self>, action: BrowserAction, facts: Facts) -> Option<String> {
+        let tab = facts.tab.as_ref().map(|t| t.id.clone()).unwrap_or_default();
+        if !lock(&self.in_macro).contains(&tab) || matches!(action, BrowserAction::RunMacro { .. }) {
+            return Some("No macro runs here.".into());
+        }
+        let stop = lock(&self.running).as_ref().map(|r| r.stop.clone()).unwrap_or_default();
+        let check = self.needs(&action, &facts);
+        let rules = self.shared.rules();
+        let verdict = lock(&self.gate).check(&check, &rules, &[], now());
+        let (needs, choices) = match verdict {
+            Verdict::Allow => {
+                self.allow_for_a_moment(Some(tab), check.needs, false);
+                return None;
+            }
+            Verdict::Deny(why) => return Some(why),
+            Verdict::Ask { needs, choices } => (needs, choices),
+        };
+        let decision = tokio::select! {
+            _ = stop.stopped() => return Some("The task was stopped.".into()),
+            decision = self.ask(Some(&action), &facts, &needs, choices, false) => decision,
+        };
+        if decision != Decision::Yes {
+            return Some(if decision == Decision::Change { WANTS_TO_CHANGE } else { SAID_NO }.into());
+        }
+        self.allow_for_a_moment(Some(tab), check.needs, false);
+        None
+    }
+
     fn asks_about(&self, tab: &str) -> bool {
         // One without a page is about the whole task.
         let is_it = |of: &Option<String>| of.as_deref().is_none_or(|t| t == tab);
@@ -963,6 +1011,22 @@ impl ChatState {
             }
             return Reply { text, ..Default::default() };
         }
+        // Said once for each page, not after every step.
+        let are_new = outcome.tab.as_ref().is_some_and(|t| lock(&self.macros).insert(t.id.clone(), outcome.macros.clone()).as_ref() != Some(&outcome.macros));
+        if let (BrowserAction::RunMacro { name, .. }, Some(tab)) = (action, &outcome.tab) {
+            let said: Vec<&str> = outcome.page.iter().filter_map(|p| if let PagePart::Text { text } = p { Some(text.as_str()) } else { None }).collect();
+            let room = (self.part_chars.load(Ordering::Relaxed) as usize).clamp(500, 8_000);
+            let said = tools::clip(&tools::visible_lines(&said.join("\n")), room);
+            let mut text = match &outcome.note {
+                Some(note) => tools::untrusted("the browser", &tools::clip(&tools::visible(note), 1_000)),
+                None => format!("The macro {} is done, all of its steps.", tools::clip(&tools::visible(name), 80)),
+            };
+            text.push_str(&format!(" The tab shows {}.", tools::clip(&tab.url, 300)));
+            if !said.is_empty() {
+                text.push_str(&format!(" It gave back:\n{}", tools::untrusted("the page", &said)));
+            }
+            return Reply { text, ..Default::default() };
+        }
         let mut text = Vec::new();
         if let Some(note) = &outcome.note {
             text.push(tools::untrusted("the browser", &tools::clip(&tools::visible(note), 400)));
@@ -985,6 +1049,12 @@ impl ChatState {
                 text.push(format!("Done. Tab {n} now shows {}", tools::clip(&tab.url, 300)));
             }
             None => {}
+        }
+        if are_new && !outcome.macros.is_empty() && self.tool_set().browsing && lock(&self.gate).mode_now() != Mode::ReadOnly {
+            let list: Vec<_> = outcome.macros.iter().take(12).map(macro_line).collect();
+            let list = tools::untrusted("the person's macros", &list.join("\n"));
+            let how = if self.tool_set().small { "run_macro" } else { "use_tool, the tool run_macro and the arguments macro and blanks" };
+            text.push(format!("The person has macros for this site. When one does what is asked, run it with {how} instead of doing its steps:\n{list}"));
         }
         if let Some(tab) = &outcome.opened {
             let mut numbers = lock(&self.numbers);
@@ -1066,10 +1136,41 @@ impl ChatState {
     }
 }
 
+fn macro_line(it: &MacroFacts) -> String {
+    let name = tools::clip(&tools::visible(&it.name), 80);
+    if it.blanks.is_empty() {
+        return name;
+    }
+    let blanks: Vec<_> = it.blanks.iter().map(|b| tools::clip(&tools::visible(b), 40)).collect();
+    format!("{name} (blanks: {})", blanks.join(", "))
+}
+
+/// For as long as the app goes through the steps of a macro.
+struct InMacro<'a>(&'a ChatState, String);
+
+impl<'a> InMacro<'a> {
+    fn new(of: &'a ChatState, tab: &str) -> Self {
+        lock(&of.in_macro).insert(tab.into());
+        Self(of, tab.into())
+    }
+}
+
+impl Drop for InMacro<'_> {
+    fn drop(&mut self) {
+        lock(&self.0.in_macro).remove(&self.1);
+    }
+}
+
 /// Whether two looks at a page show the same target. Its scroll position or title may differ.
 fn same_thing(a: &Facts, b: &Facts) -> bool {
     let tab = |f: &Facts| f.tab.as_ref().map(|t| (t.id.clone(), t.url.clone()));
-    tab(a) == tab(b) && a.elements == b.elements && a.target_url == b.target_url && a.changes == b.changes && a.setting == b.setting && a.offer == b.offer
+    tab(a) == tab(b)
+        && a.elements == b.elements
+        && a.target_url == b.target_url
+        && a.changes == b.changes
+        && a.setting == b.setting
+        && a.offer == b.offer
+        && a.person_macro == b.person_macro
 }
 
 fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
@@ -1133,6 +1234,11 @@ fn new_step(action: &BrowserAction, facts: &Facts) -> Step {
             let offer = name(offer, 60);
             let with = |site: &str| step!("Using “{offer}” of {site}", "Used “{offer}” of {site}", "Could not use “{offer}” of {site}", offer, site);
             (StepKind::Click, on_site(&with, step!("Using “{offer}”", "Used “{offer}”", "Could not use “{offer}”", offer)))
+        }
+        A::RunMacro { name: it, .. } => {
+            let it = name(it, 60);
+            let with = |site: &str| step!("Running “{it}” on {site}", "Ran “{it}” on {site}", "Could not run “{it}” on {site}", it, site);
+            (StepKind::Click, on_site(&with, step!("Running “{it}”", "Ran “{it}”", "Could not run “{it}”", it)))
         }
         A::FillIn { fields, .. } => {
             let n = fields.len();

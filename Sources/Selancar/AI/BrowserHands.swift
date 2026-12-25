@@ -13,7 +13,13 @@ nonisolated final class CoreBrowser: Browser {
         try await hands.whileOpen { try await $0.facts(chat, action) }
     }
     func perform(chat: String, action: BrowserAction, expected: Facts) async throws -> Outcome {
-        try await hands.whileOpen { try await $0.perform(chat, action, expected) }
+        try await hands.whileOpen { hands in
+            let did = await hands.note(action, expected)
+            var outcome = try await hands.perform(chat, action, expected)
+            hands.keep(did, of: action, chat)
+            if let tab = outcome.tab.flatMap({ TabID(text: $0.id) }) { outcome.macros = hands.macros(in: tab) }
+            return outcome
+        }
     }
     func undo(token: String) async throws { try await hands.whileOpen { try $0.undo(token) } }
     func checkPage(routine: String, url: String) async throws -> PageLook {
@@ -43,6 +49,8 @@ struct AgentWork {
     /// Tabs AI does more in than reading. Only these are marked, guarded, and given back by a click of the person.
     var touched: Set<TabID> = []
     var watches: [TabID: PageWatch] = [:]
+    /// What it did in the answer under way, as steps of a macro. Nil when that is no list of steps.
+    var trail: [MacroHabits.Did]? = []
     /// Where it worked last, also when none of its tabs is left.
     weak var place: ShellModel?
 }
@@ -54,7 +62,7 @@ struct AgentWork {
 /// another profile, because all it knows comes from the windows of its own.
 final class BrowserHands {
     unowned let host: ProfileAI
-    private unowned let center: AICenter
+    unowned let center: AICenter
     private weak var openHost: ProfileAI?
     private weak var openCenter: AICenter?
     var chats: ChatController? { host.chats }
@@ -197,7 +205,9 @@ final class BrowserHands {
             work.isWatched = watches
             work.touched = []
             // A message that joins a running answer changes nothing about its pages.
-            if chats?.isWorking(chat) != true { (work.pages, work.choice, work.paused) = (TaskPages(), PageChoice(), []) }
+            if chats?.isWorking(chat) != true {
+                (work.pages, work.choice, work.paused, work.trail) = (TaskPages(), PageChoice(), [], [])
+            }
             if let shell { work.place = shell }
         }
         if watches, let tab { chats?.watchedID = chats?.owners[tab] }
@@ -468,6 +478,11 @@ final class BrowserHands {
             facts.offer = try await self.offer(offer, in: id(tab))
             facts.targetSignedIn = facts.tab?.signedIn ?? true
             return facts
+        case .runMacro(let tab, let macro, _, _, _):
+            facts = try await self.facts(tab)
+            facts.personMacro = macroFacts(macro, in: try id(tab))
+            facts.targetSignedIn = facts.tab?.signedIn ?? true
+            return facts
         case .readDownload(let name):
             guard let file = download(named: name) else { throw BrowserError.NotFound(what: "that file in the downloads") }
             return Facts(tab: nil, targetSignedIn: false, ownFile: isOwn(file, of: chat))
@@ -530,7 +545,7 @@ final class BrowserHands {
         switch action {
         case .scroll(let tab, _), .goBack(let tab), .click(let tab, _), .typeText(let tab, _, _, _), .fillIn(let tab, _),
             .choose(let tab, _, _), .upload(let tab, _, _, _), .openAddress(.some(let tab), _), .search(.some(let tab), _),
-            .useOffer(let tab, _, _, _):
+            .useOffer(let tab, _, _, _), .runMacro(let tab, _, _, _, _):
             if let tab = TabID(text: tab) { change(chat) { $0.touched.insert(tab) } }
         default: break
         }
@@ -547,6 +562,8 @@ final class BrowserHands {
         case .readPage(let tab): return try await read(id(tab), expected, chat)
         case .findOffers(let tab): return try await findOffers(id(tab), expected, chat)
         case .useOffer(let tab, let offer, _, let input): return try await use(offer, input, in: id(tab), expected, chat)
+        case .runMacro(let tab, let macro, _, let blanks, let goesOn):
+            return try await runMacro(macro, blanks, goesOn: goesOn, in: id(tab), expected, chat)
         case .takePicture(let tab): return try await takePicture(id(tab), expected, chat)
         case .findInPage(let tab, let text): return try await find(text, id(tab), expected, chat)
         case .scroll(let tab, let to): return try await scroll(id(tab), to, expected, chat)
@@ -595,7 +612,7 @@ final class BrowserHands {
             .openAddress(.some(let tab), _), .search(.some(let tab), _), .goBack(let tab), .scroll(let tab, _):
             TabID(text: tab).map { ($0, .reading) }
         case .click(let tab, _), .typeText(let tab, _, _, _), .fillIn(let tab, _), .choose(let tab, _, _),
-            .upload(let tab, _, _, _), .useOffer(let tab, _, _, _):
+            .upload(let tab, _, _, _), .useOffer(let tab, _, _, _), .runMacro(let tab, _, _, _, _):
             TabID(text: tab).map { ($0, .acting) }
         default: nil
         }

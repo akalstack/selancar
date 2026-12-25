@@ -194,4 +194,98 @@ struct MacroTests {
         for ready in ReadyMacro.allCases { #expect(problem(ready.macro(on: ["example.com"])) == nil, "\(ready)") }
         #expect(ReadyMacro.skip.macro().awaited?.names.contains("Lewati") == true)
     }
+
+    // MARK: Repairs
+
+    private var report: Macro {
+        macro(.type(field("Day"), text: "{Day}", sends: false), .click(button), blanks: [.init(name: "Day")])
+    }
+
+    @Test func `a repair changes one step, and keeps the old name beside the new one`() throws {
+        let now = MacroTarget(role: "button", names: ["Go on"], near: "Film")
+        let repair = try #require(MacroRepair(report, at: 1, did: [.click(now)]))
+        #expect(repair.before == "Press “Skip”")
+        #expect(repair.after == "Press “Go on”")
+        #expect(repair.new.steps[0] == repair.old.steps[0])
+        #expect(repair.new.steps[1].act == .click(MacroTarget(role: "button", names: ["Go on", "Skip"], near: "Film")))
+    }
+
+    @Test func `a menu that has to be opened first becomes a step before it`() throws {
+        let menu = MacroTarget(role: "button", names: ["More"])
+        let repair = try #require(MacroRepair(report, at: 1, did: [.click(menu), .click(button)]))
+        #expect(repair.new.steps.map(\.act) == [report.steps[0].act, .click(menu), .click(button)])
+        #expect(repair.after == "Press “More”, then Press “Skip”")
+    }
+
+    @Test func `what somebody typed instead is not taken over, only where`() throws {
+        let repair = try #require(MacroRepair(report, at: 0, did: [.type(field("Date"), text: "made-up", sends: false)]))
+        #expect(
+            repair.new.steps[0].act == .type(MacroTarget(role: "textField", names: ["Date", "Day"]), text: "{Day}", sends: false))
+    }
+
+    @Test func `nothing is suggested when something else was done, or nothing would change`() {
+        #expect(MacroRepair(report, at: 1, did: [.type(field("Day"), text: "x", sends: false)]) == nil)
+        #expect(MacroRepair(report, at: 1, did: [.click(button)]) == nil)
+        #expect(MacroRepair(report, at: 1, did: Array(repeating: .click(button), count: 4)) == nil)
+        #expect(MacroRepair(report, at: 5, did: [.click(button)]) == nil)
+        #expect(MacroRepair(report, at: 1, did: []) == nil)
+    }
+
+    // MARK: Habits
+
+    private func work(_ day: String, button name: String = "Export") -> [MacroHabits.Did] {
+        [
+            .init(.open("https://example.com/report?for=\(day)"), on: "example.com"),
+            .init(.type(field("Day"), text: day, sends: false), on: "example.com"),
+            .init(.type(field("Kind"), text: "long", sends: false), on: "example.com"),
+            .init(.click(MacroTarget(role: "button", names: [name])), on: "example.com"),
+        ]
+    }
+
+    @Test func `the third time the same steps are a macro, and what differed is a blank`() throws {
+        var habits = MacroHabits()
+        let first = habits.add(work("monday"), named: "Report"), second = habits.add(work("tuesday"), named: "Report")
+        let third = habits.add(work("friday"), named: "Report")
+        #expect(first == nil)
+        #expect(second == nil)
+        let macro = try #require(third)
+        #expect(macro.blanks == [.init(name: "Day")])
+        #expect(macro.sites == ["example.com"])
+        #expect(macro.origin == .ai)
+        #expect(
+            macro.steps.map(\.act) == [
+                .open("https://example.com/report"), .type(field("Day"), text: "{Day}", sends: false),
+                .type(field("Kind"), text: "long", sends: false), .click(MacroTarget(role: "button", names: ["Export"])),
+            ])
+    }
+
+    @Test func `other steps are not counted together, and an offer comes once`() {
+        var habits = MacroHabits()
+        for day in ["monday", "tuesday"] { _ = habits.add(work(day), named: "") }
+        let other = habits.add(work("friday", button: "Print"), named: "")
+        #expect(other == nil)
+        let third = habits.add(work("friday"), named: "Report")
+        #expect(third != nil)
+        habits.end(work("friday"))
+        let again = habits.add(work("sunday"), named: "Report")
+        #expect(again == nil)
+    }
+
+    @Test func `personal words are a blank also when they were always the same`() throws {
+        var habits = MacroHabits(), found: Macro?
+        var steps = work("monday")
+        steps[2].isPersonal = true
+        for _ in 0..<MacroHabits.enough { found = habits.add(steps, named: "Report") }
+        let macro = try #require(found)
+        #expect(macro.blanks.map(\.name) == ["Kind"])
+    }
+
+    @Test func `what is kept to compare has no word of it`() throws {
+        var habits = MacroHabits()
+        _ = habits.add(work("monday"), named: "Secret plan")
+        let kept = String(decoding: try JSONEncoder().encode(habits), as: UTF8.self).lowercased()
+        for word in ["monday", "example", "export", "secret", "day", "long"] { #expect(!kept.contains(word), "\(word)") }
+        let read = try JSONDecoder().decode(MacroHabits.self, from: JSONEncoder().encode(habits))
+        #expect(read == habits)
+    }
 }

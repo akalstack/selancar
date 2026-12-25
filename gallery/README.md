@@ -30,7 +30,7 @@ An entry in `connectors.json` with the public address from the maker's own docum
 
 ## A macro
 
-A file `macros/<id>.json`. Macros come with a later version. Until then there are none, and this is what an entry has:
+A file `macros/<id>.json`. The ready macros come with Selancar itself for now (`ReadyMacros.swift`), so there are none here yet. This is what an entry has, and `macro` is what **Save as a File** in Settings writes:
 
 ```json
 {

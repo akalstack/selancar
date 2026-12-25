@@ -210,6 +210,11 @@ How they work is in [testing.md](testing.md).
 ## Stage 4AA
 - [ ] One real task with a real AI and a real plan that compares a few pages, and a look at the icons below the live picture and at **Show all**
 
+## Stage 4E
+- [ ] **Turn on Press Skip on YouTube** (Gallery, Macros) and watch something with an ad. Selancar was only tried with made-up players
+- [ ] Turn on **Refuse optional cookies** on two or three sites you visit. The words of their buttons differ, and one that is missing can be added under Edit
+- [ ] Record one macro of your own work, and let AI run it once with a real plan
+
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
 - [ ] Make Selancar the default browser of this Mac and click a link in another app, such as a chat: it should open in a small window. The checks hand Selancar the same event of macOS without changing your default browser

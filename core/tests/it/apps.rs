@@ -161,7 +161,8 @@ async fn a_wrong_name_of_our_tool_goes_on_and_every_other_name_ends_it() {
             r#"{{"type":"stream_event","parent_tool_use_id":null,"event":{{"type":"content_block_start","content_block":{{"type":"tool_use","name":"{name}"}}}}}}"#
         );
         let end = r#"{"type":"result","subtype":"success","is_error":false,"result":"ok"}"#;
-        format!("read line; echo '{init}'; echo '{call}'; echo '{end}'; sleep 20")
+        // Claude Code says back which message it answers.
+        format!("read -r line; echo '{init}'; printf '%s\\n' \"$line\"; echo '{call}'; echo '{end}'; sleep 20")
     };
     for slip in ["read_page", "mcp__selancar__open_the_page"] {
         assert_eq!(answer_of(&calls(slip), None).await.0, Ok(Ending::Done), "{slip}");

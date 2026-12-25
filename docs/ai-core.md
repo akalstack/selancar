@@ -186,6 +186,10 @@ It is in `gate.rs`, in our own code, and the same for every AI. No tool leads to
 
 `tests/it/hostile.rs` has 30 hostile pages with an AI that obeys every one of them. Each runs in all modes. One more run with a person who says yes proves that the same steps do happen then, so the test would notice a hole.
 
+### Macros
+
+`check_macro_step` judges one step of a macro without a chat: free, only after a yes, or never. It uses the same `needs` and `question` as everything else here. When a chat runs a macro (`run_macro`), the app asks `macro_step_may` before each step, and the rules of that chat hold: its mode, its answers, its fence, and what it has read. It is refused when no macro runs in that tab. More in [the findings](stage-4e-findings.md).
+
 ### In a routine
 Nobody may be watching, so the gate is stricter: only the routine's own sites, never Full access, no settings, no other tabs and no new routines. What is important asks each time. See [the findings](stage-4b-findings.md#what-holds-it-back).
 

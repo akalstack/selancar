@@ -104,7 +104,7 @@ async fn after_stop_the_list_goes_on_only_when_the_person_says_so() {
     let read = world.until(&chat, |c| !c.working && c.waiting_paused).await;
     assert_eq!(texts(&read), ["One", "Two", "Three"]);
     // Another question does not wake the list.
-    world.service.will([Say::Text("Hello."), Say::Text("1"), Say::Text("2"), Say::Text("3")]);
+    world.service.will_instead([Say::Text("Hello."), Say::Text("1"), Say::Text("2"), Say::Text("3")]);
     world.send(&chat, "Hi").await;
     let read = world.until(&chat, |c| !c.working && c.messages.last().is_some_and(|m| m.text() == "Hello.")).await;
     assert!(read.waiting_paused && read.waiting.len() == 3);
@@ -131,6 +131,9 @@ async fn an_error_and_a_plan_limit_pause_the_list() {
 async fn they_stay_through_a_restart_and_wait_for_the_person() {
     let (mut world, chat, _) = at_work(Mode::Auto).await;
     wait_with(&world, &chat, &["One", "Two"]).await;
+    // A chat is written a moment after it changed.
+    let file = world.folder.path().join(format!("ai/profiles/first/chats/{chat}/chat.json"));
+    eventually("the file with both", async || std::fs::read_to_string(&file).is_ok_and(|text| text.contains("\"Two\""))).await;
     world.reopen(std::sync::Arc::new(selancar_ai::routines::time::SystemClock::default()), Default::default()).await;
     let read = world.read(&chat).await;
     assert!(!read.working && read.waiting_paused);
@@ -156,9 +159,10 @@ async fn a_message_counts_as_read_once_the_ai_has_it() {
     world.engine.answer(chat.clone(), question.id, Choice::DontAllow);
     let read = world.until(&chat, |c| !c.working).await;
     assert!(read.messages.iter().all(|m| !m.unread));
-    let events = world.person.events.lock().unwrap();
-    let id = &read.messages.iter().find(|m| m.text() == "Size 42").unwrap().id;
-    assert_eq!(events.iter().filter(|e| matches!(e, ChatEvent::Read { message } if message == id)).count(), 1);
+    let id = read.messages.iter().find(|m| m.text() == "Size 42").unwrap().id.clone();
+    let count = || world.person.events.lock().unwrap().iter().filter(|e| matches!(e, ChatEvent::Read { message } if *message == id)).count();
+    eventually("the news of it", async || count() > 0).await;
+    assert_eq!(count(), 1);
 }
 
 #[tokio::test]
