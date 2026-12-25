@@ -1046,6 +1046,21 @@ Asked for by the owner on 2026-12-25. Built in, so nobody needs an extension for
 - **Pages of AI** are treated the same. AI, macros and sites cannot turn it off.
 - Lists and code of others are used only under a license that fits GPL-3.0, with their names under About.
 
+### One click does one thing
+Asked for by the owner on 2026-12-25: a site with many ads opens a new tab, or changes the page itself, when a person clicks an ad to close it. Belongs to **Block ads and trackers** and is on with it, also off for one site with the same switch.
+
+- **What others do** (looked up on 2026-12-25). Usual pop-up blockers stop windows that open without a click. One that uses the click of a person passes, because it looks wanted. Chromium also stops a page that goes elsewhere by itself, but only in the background after it opened a window. Extensions such as Popup Blocker (strict) and TabLock go further. So the idea is not new. New here is that it is built in, needs no list of sites, and brings the person back.
+- **The rule:** a click does what the thing under the pointer says, and only that. Selancar holds back what comes on top:
+  1. **A new tab or window** of another site that the person did not click a link to, such as from an invisible layer over the page, from a script of an ad, or as the second one of the same click.
+  2. **The page itself going to another site** after a click that was not on a link there, such as on the X of an ad, or right after that click opened a tab.
+- **Signs, not guesses.** It is held back only when at least one strong sign is there: the script or frame belongs to an ad (Chromium marks these), the address is on the lists, an invisible layer took the click, or one click wanted two things. Another site alone is never enough.
+- **Never held back:** a link whose address the person could see, Command-click and the menu, sending a form, sign-in and payment windows, a site the person allowed, and what AI or a macro opens under its own rules.
+- **What the person sees:** the page stays where it is and nothing comes to the front. A short line under the toolbar says "Stopped a page from opening: example.com" with **Open** and **Always Allow on This Site**, and leaves by itself. Several in a row are one line with a number. The menu of the site keeps them until the page is left.
+- **When one got through:** if a page was swapped all the same, Back leads to the page the person was on in one step, past every page in between that sent them on. A tab that an ad opened and that the person closes leads back to the page it came from.
+- **It closes nothing for the person** and clicks on no ad. Ads inside the page are the work of the lists.
+- **On this Mac.** Nothing about it is sent, and no list of what was stopped is kept after the page is left.
+- **Honest limits:** sites find new ways, and one that breaks its own real buttons this way needs **Open**. Without Selancar's own engine only new tabs can be held back.
+
 ### Passwords
 Decided on 2026-12-23. One setting with three choices, so that two lists or two save questions never appear for the same form.
 
@@ -2182,6 +2197,14 @@ Needs the Chromium version and follows Stage 4AD. See **Blocking ads and tracker
 - The switch in Settings and setup, and the one for a single site
 
 **Pass when:** made-up pages show that listed requests are blocked, also from frames, workers and redirects, while the site's own stay; a switch for one site holds after a restart and touches no other site; twenty well-known sites, looked at without an account, load and scroll, with a note of any that breaks; pages do not load slower than without it, and the lists add no more than 60 MB of memory for the whole browser; a broken or missing new list keeps the old one; protected playback and sign-in windows work; no address leaves the Mac; and licenses are checked and named.
+
+### Stage 4AN: One click does one thing
+After the one build with Stages 4AD to 4AM is on main. Needs Stage 4AF. See **One click does one thing**.
+
+- First a look at what Chromium's own parts give: the pop-up blocker, the check for a page that goes elsewhere in the background, and its marks for frames and scripts of ads. A patch of its source only where they do not reach
+- The signs, the line under the toolbar, the menu of the site, and Back past pages that only sent the person on
+
+**Pass when:** made-up pages try an invisible layer, a false X, an ad in a frame, a script that opens a tab after a delay, two tabs from one click, a tab together with a swapped page, a chain of redirects, and a page that fills Back, and the person stays on the page each time; sign-in in a window and by redirect, payment, a shared document, a download, a link in a new tab, Command-click, a form and a map opened by a button all still work, on made-up pages and on twenty well-known sites without an account; a wrong stop costs one click on **Open**, and **Always Allow on This Site** holds after a restart and for no other site; nothing slows a click that can be felt or measured; AI cannot allow a site; and VoiceOver reads the line without losing its place.
 
 ### Stage 4AK: Replay as a film
 After Stage 4AF and before the one build at the end. See **Replay**.
