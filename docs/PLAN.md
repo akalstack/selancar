@@ -1654,12 +1654,15 @@ Decided on 2026-12-24, asked for by the owner: "customize whole browser, for exa
 | Part | What can change |
 |---|---|
 | Colors | As above, light and dark together |
-| Pictures | The sidebar, the new tab, behind an empty chat, and the bar with tabs on top. Each with its place, size and strength |
+| Pictures | The sidebar, the new tab, behind an empty chat, and the bar with tabs on top. Each with its place, size and opacity |
 | A figure | One picture with a clear ground, small at the bottom of the sidebar or the new tab. It takes no clicks |
 | Font | Any font on this Mac, or one of a few open ones that come with Selancar. For the browser itself, never for websites |
 | Icons | Ready sets: Standard, Thin, Bold, Filled and Pixel, or a drawn set for the main buttons. A missing one falls back to Standard |
 | Shape | Corners from square to round |
 
+- **Pictures lie back, and their slider is called Opacity** (the owner, 2026-12-25: "picture on theme should have opacity right? now its not"). It was called Strength and began at 100%, so a picture stood at full power behind the tabs.
+  - A picture begins at 50% in the sidebar, the bar and behind an empty chat, and at 80% on a new tab, in ready themes and with an own picture. The person can take each place from 15% to 100%, and the slider shows the number.
+  - A saved theme that holds no value of its own takes the new beginning. A value that somebody chose stays, also when the picture is changed for another.
 - **Ready ones** come with Selancar and are in the Gallery under **Themes**. **Use** changes the browser at once, with Undo.
   - **Their pictures are painted, not drawn from shapes** (the owner, 2026-12-25: "our theme is not good that use vector as image, use antigravity for it"). They are made once with Antigravity's picture tool, chosen by eye, and shipped as finished pictures, so nobody needs an AI to use them.
   - The light and the dark side show the same scene at another time of day. Each place has a picture made for its shape: the sidebar tall, with a calm part behind the tabs, and the new tab wide, with a calm middle behind the input.
