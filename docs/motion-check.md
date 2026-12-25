@@ -63,7 +63,8 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | The toolbar takes the color of the page | `StageView.showTint`, `PageHost.showTint` | test written, not measured yet | One step, no fade. With another tab it waits for the picture of the new page. On a page that loads it follows the first picture by the time one small look at the page takes | |
 | The title of the next page comes | `PageModel.heading` | test written, not measured yet | There at once, without a fade, and never beside the domain of another site | |
 | The command window opens and closes | `CommandBarView` | measured | The box crossed the page on its way, which showed once the veil got lighter. It appears where it belongs now. Closed at once, the veil jumped to its darkest | 2026-12-25 |
-| The command window becomes the address or the first message | `MessageFlight` | measured | None | |
+| The command window becomes the first message | `MessageFlight` | measured | None | |
+| An address or a search opens, from there or from a new tab | `ShellModel.load`, `StageView.keepGround` | tests written, not measured yet | The box flew to the address bar and pulled the eye away from the page (the owner, 2026-12-25). Nothing travels now, and the ground of the new tab stays until the page is painted | |
 | The address lights up below the pointer | `AddressBarView` | measured | It lit together with a button that lay over it | 71a67d5 |
 | The panel of the site | `SitePanel` | measured | None | |
 | Find in the page | `PageTools` | measured | None | |

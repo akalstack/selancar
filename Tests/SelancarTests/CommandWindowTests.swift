@@ -54,25 +54,52 @@ extension AppTests {
             try await until("the letters") { shell.bar.text == "wave" }
         }
 
-        @Test func `an address is on its way before anything moves, and nothing stays behind`() async throws {
+        /// The box flew to the address bar until the owner found that it pulls the eye away from the page.
+        @Test func `an address opens in the same step, and nothing travels`() async throws {
             await page()
             shell.openBar(.commands, from: .keyboard)
             let next = ai.pages.appending(path: "tide")
             shell.bar.text = next.absoluteString
             try await until("the rows") { shell.bar.search.isReady }
-            shell.run(.go(.open(next)), from: .keyboard)
+            let parts = stage.subviews.count
+            shell.run(.go(.open(next)), from: .pointer)
             #expect(shell.store.activePage?.url == next || shell.store.activePage?.isLoading == true)
-            #expect(stage.hasFlight && !shell.bar.isOpen)
-            try await until("it has arrived") { !stage.hasFlight }
+            #expect(!shell.bar.isOpen && shell.bar.progress == 0, "the box is gone and does not fade")
+            #expect(stage.subviews.count == parts, "nothing lies over the page")
         }
 
-        @Test func `what is typed in a new tab goes up to the address`() async throws {
+        @Test func `the ground of a new tab stays until its page has something to show`() async throws {
             shell.store.openNewTab(from: .keyboard)
             await window.rest()
+            let page = BlankPage()
+            page.begin()
+            let model = PageModel(engine: page), backdrop = try #require(stage.subviews.first { $0 is StartBackdrop })
             shell.input?.text = ai.pages.appending(path: "tide").absoluteString
             shell.submitInput()
-            #expect(shell.view == .page && stage.hasFlight)
-            try await until("it has arrived") { !stage.hasFlight }
+            stage.keepGround(until: model)
+            stage.arrange(nil)
+            #expect(shell.view == .page && stage.input.isHidden, "the input is gone at once")
+            #expect(!stage.address.isHidden && !backdrop.isHidden && backdrop.alphaValue == 1 && stage.pages.alphaValue == 0)
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(stage.pages.alphaValue == 0, "also with a slow page")
+            page.finish()
+            page.load(try #require(URL(string: "https://tide.example/")))
+            model.refresh()
+            try await until("the page") { stage.pages.alphaValue == 1 && backdrop.isHidden }
+        }
+
+        @Test func `another tab does not wait for the page of a new one`() async throws {
+            await page()
+            let mine = shell.store.activeID
+            shell.store.openNewTab(from: .keyboard)
+            let slow = BlankPage()
+            slow.begin()
+            shell.input?.text = ai.pages.appending(path: "tide").absoluteString
+            shell.submitInput()
+            stage.keepGround(until: PageModel(engine: slow))
+            stage.arrange(nil)
+            shell.store.select(try #require(mine), from: .keyboard)
+            #expect(stage.pages.alphaValue == 1)
         }
 
         @Test func `a question over a page becomes the bubble in the panel`() async throws {
@@ -85,14 +112,6 @@ extension AppTests {
             try await until("it has arrived") { stage.deck.isEmpty }
         }
 
-        @Test func `with less motion nothing flies`() async throws {
-            await page()
-            shell.motion.override(.reduced)
-            shell.openBar(.commands, from: .keyboard)
-            shell.run(.go(.open(ai.pages.appending(path: "tide"))), from: .keyboard)
-            #expect(!stage.hasFlight && !shell.bar.isOpen)
-        }
-
         @Test func `ten quick commands leave nothing on the screen`() async throws {
             await page()
             let before = stage.subviews.count
@@ -100,8 +119,7 @@ extension AppTests {
                 shell.openBar(.commands, from: .keyboard)
                 shell.run(.go(.open(ai.pages.appending(path: "page/\(path)"))), from: .keyboard)
             }
-            #expect(stage.subviews.count <= before + 1, "only the last one is on its way")
-            try await until("all are gone") { !stage.hasFlight && stage.subviews.count == before }
+            #expect(stage.subviews.count == before)
         }
 
         @Test func `a click beside it only closes it, and Escape gives the keyboard back`() async throws {

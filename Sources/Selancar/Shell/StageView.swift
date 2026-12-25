@@ -208,7 +208,7 @@ final class StageView: NSView, ShellStage {
     override var isFlipped: Bool { true }
 
     /// A chat keeps the light under its input. Only the new tab has other backgrounds.
-    private var isGlowOff: Bool { layout.view == .start && shell.space.look.look.newTab.background != .glow }
+    private var isGlowOff: Bool { (layout.view == .start || newTab != nil) && shell.space.look.look.newTab.background != .glow }
 
     // MARK: Another profile is in view
 
@@ -585,7 +585,8 @@ final class StageView: NSView, ShellStage {
         // What is open already is there at once when somebody goes to it. Only what opens and closes may fade.
         let isOtherTab = tabBefore != shell.store.activeID
         tabBefore = shell.store.activeID
-        if isOtherTab { endFlight() }
+        if isOtherTab { showsPage() }
+        let staysNew = newTab != nil && layout.view == .page && layout.split == nil
         // Nothing moves then, and only the ink of two bars says it.
         if isOtherTab, let split = layout.split, split.id == old.split?.id, let id = layout.activePane {
             shell.name(ofPage: id).map(shell.announce)
@@ -690,7 +691,8 @@ final class StageView: NSView, ShellStage {
 
         sheet.move(to: layout.sheet, with: spring)
         // Tabs on top have no sheet around the page, and several pages lie on the ground there.
-        sheet.isHidden = layout.tabs == .horizontal && !(layout.view == .start || (layout.view == .chat && !layout.hasPage))
+        sheet.isHidden =
+            layout.tabs == .horizontal && !(layout.view == .start || staysNew || (layout.view == .chat && !layout.hasPage))
         sheetGround.move(to: layout.sheet, with: spring)
         sheetGround.keepGround(with: spring)
         sheetGround.isHidden = sheet.isHidden
@@ -739,10 +741,13 @@ final class StageView: NSView, ShellStage {
         if let edge { input.dissolve(over: edge.duration, .middle) }
         glow.isReduced = motion.effects == .reduced
         if isOtherTab, spring == nil { glow.jump() }
-        backdrop.arrange(layout, with: spring)
+        backdrop.arrange(layout, stays: staysNew, with: spring)
+        pages.alphaValue = staysNew ? 0 : 1
         customizing.arrange(layout, with: spring)
         glow.isPlain = isGlowOff
-        glow.arrange(layout, input: layout.input(height: shell.inputHeight), with: edge ?? spring, behind: edge)
+        if !staysNew {
+            glow.arrange(layout, input: layout.input(height: shell.inputHeight), with: edge ?? spring, behind: edge)
+        }
 
         if let edge {
             let current = generation
@@ -764,6 +769,30 @@ final class StageView: NSView, ShellStage {
         } else {
             rest()
         }
+    }
+
+    // MARK: From a new tab to its page
+
+    /// It is over when its page has something to show, or when another tab is in view.
+    private var newTab: Task<Void, Never>?
+
+    /// The logo and the input are gone and the address bar says where it goes, but its ground stays: a page that has nothing yet
+    /// would be a white flash.
+    func keepGround(until page: PageModel) {
+        showsPage()
+        // The pages of Selancar itself are there at once.
+        guard !(page.engine is OwnTab) else { return }
+        newTab = Task { [weak self] in
+            await page.hasFirstPicture()
+            guard !Task.isCancelled, let self else { return }
+            showsPage()
+            arrange(nil)
+        }
+    }
+
+    private func showsPage() {
+        newTab?.cancel()
+        newTab = nil
     }
 
     // MARK: Between a page and the full chat
@@ -951,7 +980,7 @@ final class StageView: NSView, ShellStage {
     /// The toolbar has the color of the page right below it. With tabs on top those are in between, so there it keeps the
     /// theme, and side by side each bar has the color of its own page.
     func showTint() {
-        let isOne = layout.view == .page && layout.split == nil && layout.tabs == .vertical
+        let isOne = layout.view == .page && layout.split == nil && layout.tabs == .vertical && newTab == nil
         let color = isOne ? shell.barColor(pages.tint) : nil
         if shell.toolbarTint != color { shell.toolbarTint = color }
         tint.color = color
@@ -1145,25 +1174,11 @@ final class StageView: NSView, ShellStage {
 
     // MARK: Where a command goes
 
-    private lazy var flight = CommandFlight(on: self, motion: motion)
-
-    /// The box the person typed in, as large as its text needs it.
-    var boxOfCommand: CGRect? {
-        if shell.bar.isOpen { return CommandBarView.inputFrame(in: layout, shell: shell) }
-        return input.isHidden ? nil : input.frame
-    }
-
     /// Where the first letter of a command stands.
     var wordsInCommands: CGPoint? {
         guard motion.effects != .reduced else { return nil }
         let box = CommandBarView.inputFrame(in: layout, shell: shell)
         return CGPoint(x: box.minX + CommandBarView.textStart, y: (box.midY - 9).rounded())
-    }
-
-    func sendToAddress(_ text: String, from box: CGRect, origin: ActionOrigin) -> Bool {
-        let goal = layout.addressBar
-        return flight.leave(
-            text, from: box, to: goal, origin: origin, below: labelArea)
     }
 
     func sendCommand(_ text: String, from words: CGPoint) {
@@ -1172,9 +1187,6 @@ final class StageView: NSView, ShellStage {
             text, from: .words(words), width: bubbleWidth, chat: shell.view == .start ? nil : shell.chatID,
             after: shell.chat?.entries.last?.id ?? -1, origin: isKey ? .keyboard : .pointer, above: input)
     }
-
-    func endFlight() { flight.end() }
-    var hasFlight: Bool { !flight.isEmpty }
 
     // MARK: Messages on their way
 

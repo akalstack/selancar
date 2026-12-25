@@ -30,10 +30,11 @@ final class StartBackdrop: NSView {
     override var wantsUpdateLayer: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    func arrange(_ layout: ShellLayout, with spring: LayerSpring?) {
+    /// - Parameter stays: The page of the new tab has nothing to show yet.
+    func arrange(_ layout: ShellLayout, stays: Bool = false, with spring: LayerSpring?) {
         move(to: layout.card, with: spring)
         layer?.maskedCorners = layout.tabs == .vertical ? .lower : .all
-        isShown = layout.view == .start
+        isShown = layout.view == .start || stays
         fade(to: isShown ? 1 : 0, over: spring == nil ? nil : isShown ? 0.24 : 0.12)
         if isShown { isHidden = false }
     }

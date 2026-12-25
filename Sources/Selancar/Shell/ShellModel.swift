@@ -39,13 +39,8 @@ protocol ShellStage: AnyObject {
     /// - Parameter words: Where the first letter stood, see `wordsInCommands`.
     func sendCommand(_ text: String, from words: CGPoint)
     var wordsInCommands: CGPoint? { get }
-    /// The box in which the person typed where to go.
-    var boxOfCommand: CGRect? { get }
-    /// It travels to the address bar.
-    /// - Returns: False when it cannot, and is only gone.
-    func sendToAddress(_ text: String, from box: CGRect, origin: ActionOrigin) -> Bool
-    /// The person does something else, and nothing is on its way any more.
-    func endFlight()
+    /// The ground of the new tab in view stays until its page has something to show.
+    func keepGround(until page: PageModel)
     /// The person chose this answer in a card.
     /// - Parameter place: Of its button, in the chat.
     func sendChosen(_ text: String, from place: CGRect, entry: Int)
@@ -924,7 +919,6 @@ final class ShellModel {
         if bar.isOpen, bar.mode == mode { return closeBar(from: origin) }
         if mode == .address, view == .start { stage?.focusInput(selectingAll: true); return }
         closeSitePanel(returnsKeyboard: false)
-        stage?.endFlight()
         if !bar.isOpen { stage?.releaseFocus() }
         let address = ShownAddress(view == .page && mode == .address ? store.activePage?.url : nil)
         // From rest it changes places with `AddressBarView` in one step, before anything moves.
@@ -993,7 +987,7 @@ final class ShellModel {
     func run(_ action: CommandBarItem.Action, from origin: ActionOrigin) {
         switch action {
         case .go(let destination): go(to: destination, from: origin)
-        case .openPage(let url): load(url, named: url.shortAddress, from: origin)
+        case .openPage(let url): load(url, from: origin)
         case .switchTo(let id):
             closeBar(from: origin)
             // The new tab was only used to find the other one.
@@ -1052,7 +1046,7 @@ final class ShellModel {
         case .search(_, let url): load(url, from: origin)
         case .link(let match):
             if let id = tab?.id { space.quickLinks.isOpening(match, in: id) }
-            load(match.url, named: match.title, from: origin)
+            load(match.url, from: origin)
         case .ask(let question):
             // The words leave the box and become the bubble, and the box fades around them.
             let words = bar.isOpen && bar.mode == .commands ? stage?.wordsInCommands : nil
@@ -1072,10 +1066,8 @@ final class ShellModel {
     /// A site of the new tab.
     func openSite(_ url: URL) { load(url, from: .pointer) }
 
-    /// - Parameters:
-    ///   - name: What was chosen in the list, where that is not what was typed.
-    ///   - staysHere: The person said so, although the site has another profile.
-    private func load(_ url: URL, named name: String? = nil, staysHere: Bool = false, from origin: ActionOrigin) {
+    /// - Parameter staysHere: The person said so, although the site has another profile.
+    private func load(_ url: URL, staysHere: Bool = false, from origin: ActionOrigin) {
         guard let tab else { return }
         let page = view == .page ? tab.page?.url : nil
         if !staysHere, let windows,
@@ -1086,26 +1078,20 @@ final class ShellModel {
             return tab.input.clear()
         }
         let begins = view == .start
-        // An address is typed where it is shown, so there is nothing to move.
         let isCommand = bar.isOpen && bar.mode == .commands
-        let typed = name ?? (isCommand ? bar.text : tab.input.text)
-        let box = isCommand || (begins && !bar.isOpen) ? stage?.boxOfCommand : nil
         if begins {
             chats?.detach(tab.id)
             tab.isPanelOpen = false
         }
         store.load(url, in: tab.id, fresh: begins)
-        let wasChat = view == .chat
-        if wasChat { tab.isPanelOpen = true; stage?.arrange(nil) }
+        if view == .chat { tab.isPanelOpen = true }
         tab.place.openPage()
         tab.input.clear()
-        stage?.arrange(wasChat ? motion.layerSpring(.page, from: origin) : nil)
-        let flies = box.map { stage?.sendToAddress(typed.isEmpty ? url.siteName : typed, from: $0, origin: origin) == true }
-        if bar.isOpen {
-            // The picture that flies is the box. Without one the box itself fades.
-            let usual = origin == .keyboard ? nil : motion.morph(.commandBar)
-            shutBar(with: flies == true ? nil : isCommand ? motion.fade : usual)
-        }
+        // Nothing travels: the box is gone, and the address bar says where it goes, in the same picture.
+        if begins, let page = tab.page { stage?.keepGround(until: page) }
+        stage?.arrange(nil)
+        // An address is typed where it is shown, and that box becomes the bar again.
+        if bar.isOpen { shutBar(with: isCommand || origin == .keyboard ? nil : motion.morph(.commandBar)) }
         if isCommand { announce(say("Opening \(url.siteName)")) }
         stage?.focusPage()
     }
