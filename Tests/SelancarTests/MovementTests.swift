@@ -77,7 +77,8 @@ extension AppTests {
             let ids = await open(12)
             let sum = await work { store.select(ids[4], from: .pointer) }
             expect("another tab", sum, views: 45, animating: ["TabArea"])
-            #expect((sum.views["TabCell"] ?? 0) <= 12, "\(sum.views)")
+            // The one that was open and the one that is, each on its way.
+            #expect((sum.views["TabCell"] ?? 0) <= 4, "\(sum.views)")
         }
 
         @Test func `the command bar opens without building its rows on the way`() async {

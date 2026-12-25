@@ -174,7 +174,9 @@ extension AppTests {
             _ = try await work.center?.open()
             let id = try await add(.every(minutes: 120), in: host, title: "Work mail")
             await background.enter()
-            #expect(background.now.sign == .none && background.now.words().hasPrefix("Next: Work mail, today at"))
+            // In two hours. Late in the evening that is tomorrow.
+            let day = Calendar.current.isDateInToday(.now.addingTimeInterval(120 * 60)) ? "today" : "tomorrow"
+            #expect(background.now.sign == .none && background.now.words().hasPrefix("Next: Work mail, \(day) at"))
             try await ai.will(
                 .call("open_page", ["url": mail]), .call("read_page", [:]), .call("click", ["element": "Delete all"]),
                 .say("Done."))

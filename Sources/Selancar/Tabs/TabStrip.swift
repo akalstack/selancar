@@ -324,10 +324,11 @@ struct TabStrip: View {
         let isAway = held?.isAway == true && held?.tabs.contains(tab.id) == true
         let badge = held.flatMap { $0.isInList && $0.unit.last == tab.id && $0.tabs.count > $0.unit.count ? $0.tabs.count : nil }
         return TabCell(
-            shell: shell, model: model, tab: tab, isActive: tab.id == store.activeID,
+            shell: shell, model: model, tab: tab, group: tab.groupID.flatMap { store.tabs[group: $0]?.displayName },
+            isActive: tab.id == store.activeID,
             isDragging: held?.isDragging == true, reach: frames.reach(of: tab.id, in: row),
             isPart: frame.width < unit.width || frame.height < unit.height, badge: badge, hover: hover,
-            place: { [place] in CGRect(origin: place.inWindow(frame.origin), size: frame.size) }
+            frame: frame, list: place
         )
         .frame(width: frame.width, height: frame.height)
         .background {
@@ -915,7 +916,9 @@ private struct SharedChatGroups: View {
 private struct TabCell: View {
     let shell: ShellModel
     let model: TabModel
+    /// Asked instead of the list, which changes with every tab that opens or is chosen. Each row would be built again for that.
     let tab: BrowserTab
+    let group: String?
     let isActive: Bool
     let isDragging: Bool
     let reach: EdgeReach
@@ -924,12 +927,15 @@ private struct TabCell: View {
     /// How many tabs are held together.
     let badge: Int?
     let hover: TabHover
-    /// Where it is in the window right now.
-    let place: () -> CGRect
+    /// In the list. A closure would be a new one each time, and SwiftUI would build every tab again for that.
+    let frame: CGRect
+    let list: ListPlace
     @State private var isHovering = false
     @Environment(MotionSettings.self) private var motion
     @Environment(\.tabCorner) private var corner
 
+    /// Where it is in the window right now.
+    private func place() -> CGRect { CGRect(origin: list.inWindow(frame.origin), size: frame.size) }
     private var isPinned: Bool { tab.isPinned }
     /// A tile has more room than a row.
     static func iconSize(isPinned: Bool) -> CGFloat { isPinned ? 20 : 16 }
@@ -1103,7 +1109,7 @@ private struct TabCell: View {
         if let driver = page?.driver, driver.state == .began { facts.append(say("\(driver.name) is controlling this tab")) }
         if let mark { facts.append(mark.label) }
         if tab.isApp { facts.append(say("App")) } else if isPinned { facts.append(say("Pinned")) }
-        if let group = tab.groupID.flatMap({ shell.store.tabs[group: $0] }) { facts.append(say("In group \(group.displayName)")) }
+        if let group { facts.append(say("In group \(group)")) }
         if isPart { facts.append(say("Side by side")) }
         if tab.isEarlier { facts.append(say("Earlier")) }
         if let use = page?.use { facts.append(use.label) }
@@ -1167,7 +1173,7 @@ private struct TabCell: View {
         hasClose(in: width) && (isHovering && !isDragging || !isInSidebar && isActive)
     }
 
-    private var isMuted: Bool { shell.store.isMuted(model.id) }
+    private var isMuted: Bool { shell.store.isMuted(tab) }
     /// Also silent when the person muted it, so there is a way back. AI's tabs are silent without a word.
     private var showsSound: Bool { showsPage && (model.isMutedByHand == true || (page?.hasSound == true && !isMuted)) }
     private var page: PageModel? { model.page }
@@ -1180,8 +1186,10 @@ private struct TabCell: View {
         // An App keeps its name while its page changes.
         if tab.isApp, isPinned { return tab.home?.siteName ?? tab.displayTitle }
         if showsPage { return page?.displayTitle ?? "" }
-        return isAsleep ? shell.store.tabs[model.id]?.title ?? "" : say("New Tab")
+        return isAsleep ? tab.title : say("New Tab")
     }
+
+    private var picture: NSImage? { shell.store.icon(of: tab) }
 
     @ViewBuilder private var icon: some View {
         if model.place.view == .chat, let chat {
@@ -1193,11 +1201,11 @@ private struct TabCell: View {
                 .frame(width: 20, height: 20)
         } else if showsPage, let page {
             LoadingGlyph(
-                icon: shell.store.icon(of: model.id), isLoading: page.isLoading, progress: page.progress,
+                icon: picture, isLoading: page.isLoading, progress: page.progress,
                 hasFailed: page.failure != nil, size: iconSize)
         } else if isAsleep {
             Group {
-                if let icon = shell.store.icon(of: model.id) {
+                if let icon = picture {
                     LoadingGlyph(icon: icon, isLoading: false, progress: 0, size: iconSize)
                 } else {
                     SiteTile(name: title, size: iconSize).frame(width: 20, height: 20)

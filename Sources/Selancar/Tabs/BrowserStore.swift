@@ -450,8 +450,9 @@ final class BrowserStore {
     }
 
     /// Also for a tab without a page: the icon its site had last.
-    func icon(of id: TabID) -> NSImage? {
-        models[id]?.page?.favicon ?? tabs[id]?.url.flatMap { space.icons[$0.siteName] }
+    func icon(of id: TabID) -> NSImage? { models[id]?.page?.favicon ?? tabs[id].flatMap(icon) }
+    func icon(of tab: BrowserTab) -> NSImage? {
+        models[tab.id]?.page?.favicon ?? tab.url.flatMap { space.icons[$0.siteName] }
     }
 
     // MARK: Opening
@@ -1069,7 +1070,7 @@ final class BrowserStore {
 
     /// A tab AI opened begins without sound, so nothing plays in a page nobody looks at.
     func isMuted(_ id: TabID) -> Bool { tabs[id].map(isMuted) ?? false }
-    private func isMuted(_ tab: BrowserTab) -> Bool { models[tab.id]?.isMutedByHand ?? (tab.task != nil) }
+    func isMuted(_ tab: BrowserTab) -> Bool { models[tab.id]?.isMutedByHand ?? (tab.task != nil) }
 
     private func mute(_ tab: BrowserTab) {
         guard let engine = models[tab.id]?.page?.engine else { return }
