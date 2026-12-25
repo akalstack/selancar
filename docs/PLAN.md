@@ -408,7 +408,10 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - It opens on the page used last, and changing the page is instant. Back and forward go through the pages that were open.
   - It is a tab like the others: it can stand beside a page, so a change of the look is seen at once. It is not in the history, asks no AI by itself, and a private window shows the settings of its profile.
   - AI does not read this tab and cannot click in it. It can still offer changes through the cards it has today.
-- **Chromium's own settings, for the rare things** (looked at on 2026-12-24, Dia does it in a similar way): Selancar's Settings has everything people need often. The last row of Privacy, **More engine settings**, opens Chromium's own page in the same tab, and Back returns, for things such as certificates, languages, fonts, text size and permissions that are seldom changed.
+- **Chromium's own settings, for the rare things** (looked at on 2026-12-24, Dia does it in a similar way): Selancar's Settings has everything people need often. The last row of Privacy, **More engine settings**, opens Chromium's own page in a new tab, for things such as certificates, languages, fonts, text size and permissions that are seldom changed.
+  - **In a tab of its own** (the owner, 2026-12-25), right beside the tab of Settings and in front at once. Settings stays open behind it as it was: same page, scroll position and search. Closing the new tab leads back to it.
+  - There is only one such tab in a window. Opening another rare setting shows it there instead of adding a tab. The rows and the results of the search have a small arrow that says that they open a tab.
+  - A link on that page to something Selancar does itself brings the tab of Settings to the front, on the right page.
   - Every value exists once. Where both show the same setting, both change Chromium's own, so they never disagree.
   - What Selancar does itself or does not use is hidden there, or leads to Selancar's Settings: Google sign-in and sync, passwords, search engine, new tab, look, start, extensions, and Google's AI.
   - The search in Settings also finds these rare settings by name and opens the right place.
