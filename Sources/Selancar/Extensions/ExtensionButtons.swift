@@ -152,8 +152,10 @@ struct ExtensionButtons: View {
     var body: some View {
         let _ = WorkCount.built("ExtensionButtons")
         let extensions = shell.extensions
-        let row = extensions.row(
-            places: shell.layout(in: CGSize(width: shell.windowWidth, height: 0)).visibleExtensions)
+        // Without any, no panel and no other width of the window is of interest.
+        let places =
+            extensions.buttons.isEmpty ? 0 : shell.layout(in: CGSize(width: shell.windowWidth, height: 0)).visibleExtensions
+        let row = extensions.row(places: places)
         // Each button brings half of the gap.
         HStack(spacing: 0) {
             ForEach(row.shown) { button in
