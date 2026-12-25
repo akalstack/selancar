@@ -776,11 +776,13 @@ private struct JoiningIcons: View {
         .transition(.opacity)
     }
 
+    private func size(of id: TabID) -> CGFloat { TabCell.iconSize(isPinned: shell.store.tabs[id]?.isPinned == true) }
+
     @ViewBuilder private func icon(of id: TabID) -> some View {
         if let icon = shell.store.icon(of: id) {
-            LoadingGlyph(icon: icon, isLoading: false, progress: 0)
+            LoadingGlyph(icon: icon, isLoading: false, progress: 0, size: size(of: id))
         } else {
-            SiteTile(name: shell.store.tabs[id]?.displayTitle ?? "", size: 16)
+            SiteTile(name: shell.store.tabs[id]?.displayTitle ?? "", size: size(of: id))
         }
     }
 }
@@ -929,6 +931,11 @@ private struct TabCell: View {
     @Environment(\.tabCorner) private var corner
 
     private var isPinned: Bool { tab.isPinned }
+    /// A tile has more room than a row.
+    static func iconSize(isPinned: Bool) -> CGFloat { isPinned ? 20 : 16 }
+    private var iconSize: CGFloat { Self.iconSize(isPinned: isPinned) }
+    /// A mark sits at the corner of the icon, not of the place around it.
+    private func markOffset(_ out: CGFloat) -> CGFloat { out - (20 - iconSize) / 2 }
 
     var body: some View {
         let _ = WorkCount.built("TabCell")
@@ -943,19 +950,19 @@ private struct TabCell: View {
                     if let driver = page?.driver, driver.state == .began {
                         DriverMark(shell: shell, driver: driver)
                             .padding(1.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
-                            .offset(x: 4, y: 4).transition(.opacity)
+                            .offset(x: markOffset(4), y: markOffset(4)).transition(.opacity)
                     } else if let mark, showsPage || mark != .working {
                         AgentMarkView(mark: mark)
                             .padding(1.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
-                            .offset(x: 3.5, y: 3.5).transition(.opacity)
+                            .offset(x: markOffset(3.5), y: markOffset(3.5)).transition(.opacity)
                     } else if let use = page?.use {
                         Sign(use.symbol).font(.system(size: 7.5, weight: .bold)).foregroundStyle(Theme.warning)
                             .padding(2).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
-                            .offset(x: 4.5, y: 4.5).transition(.opacity)
+                            .offset(x: markOffset(4.5), y: markOffset(4.5)).transition(.opacity)
                     } else if isProtected {
                         Sign("play.fill").font(.system(size: 6.5, weight: .bold)).foregroundStyle(Theme.symbol)
                             .padding(2.5).background(Circle().fill(isActive ? Theme.surface : Theme.panel))
-                            .offset(x: 4.5, y: 4.5).transition(.opacity)
+                            .offset(x: markOffset(4.5), y: markOffset(4.5)).transition(.opacity)
                     }
                 }
                 Text(title)
@@ -1187,13 +1194,13 @@ private struct TabCell: View {
         } else if showsPage, let page {
             LoadingGlyph(
                 icon: shell.store.icon(of: model.id), isLoading: page.isLoading, progress: page.progress,
-                hasFailed: page.failure != nil)
+                hasFailed: page.failure != nil, size: iconSize)
         } else if isAsleep {
             Group {
                 if let icon = shell.store.icon(of: model.id) {
-                    LoadingGlyph(icon: icon, isLoading: false, progress: 0)
+                    LoadingGlyph(icon: icon, isLoading: false, progress: 0, size: iconSize)
                 } else {
-                    SiteTile(name: title, size: 16).frame(width: 20, height: 20)
+                    SiteTile(name: title, size: iconSize).frame(width: 20, height: 20)
                 }
             }
             .opacity(isFaded ? 0.55 : 1)

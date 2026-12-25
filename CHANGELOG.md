@@ -24,6 +24,7 @@
 - **Night City and Cherry Blossom have painted pictures:** each shows one scene by day and by night, tall in the sidebar and wide on a new tab, painted with AI and calm where text stands. If you use one already, it changes by itself
 - **Between a page and the full chat the lines stay where they are** while they fade, instead of showing up beside the new ones. **The toolbar goes straight from the color of one page to the next,** also when a tab wakes up or opens
 - **No empty strip any more when the sidebar, the chat or the list of tasks opens or closes:** it comes in over the page as it was and leaves over the finished page. A new tab and a full chat make room as one piece, in step with it
+- **Icons of websites are a little smaller:** 16 points in tabs, in the address bar and in lists, as in other browsers. On pinned tiles they stay as large as they were
 - **Pictures of a theme lie back,** so tabs and chats are easier to read: at 50% in the sidebar, the bar on top and behind an empty chat, and at 80% on a new tab. Customize has a slider for each place, now called **Opacity**, with its number. What you choose stays, also for the next picture
 - **Before AI works on a page for the first time,** five short lines say what to know: it acts as you, and Stop does not undo. They come once, ask nothing, and stay in Settings beside **AI browsing**
 - **After Stop, the chat says how far AI came,** such as “Stopped after 3 steps. What was done stays.”, and **Show steps** opens them

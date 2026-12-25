@@ -58,6 +58,10 @@ The system's font in 11, 12, 13, 15 and 20, always with `.words(size, weight)`, 
 
 A title that is too long fades out at its end. It has no dots.
 
+## Icons of websites
+
+16 points in tabs, in the address bar and in rows of a list, 20 on a pinned tile (`LoadingGlyph`, `TabCell.iconSize`). The place around it is 20 in both, so names, crosses and the address stand where they are whatever the icon. A small mark sits at the corner of the icon, and the ring of a loading page ends where the icon does. The picture of a website is never cut or changed. One that would vanish on its ground gets a small tile (`SitePicture`).
+
 ## Color
 
 Every surface, line and symbol takes its color from a role in `Theme`, and never writes one. That is how a theme can color everything.

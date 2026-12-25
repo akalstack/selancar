@@ -273,7 +273,8 @@ private struct TabRow: View {
         // A page can tell its name while the list is open.
         let title = shell.store.tabs[row.id]?.displayTitle ?? row.title
         PickerRow(shell: shell, index: index) {
-            TabIcon(shell: shell, id: row.id, name: row.address.isEmpty ? title : row.address, size: 18)
+            TabIcon(shell: shell, id: row.id, name: row.address.isEmpty ? title : row.address, size: 16)
+                .frame(width: 18, height: 18)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).words(13).foregroundStyle(Theme.ink)
                 Text(row.address).words(11).foregroundStyle(Theme.quiet)

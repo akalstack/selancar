@@ -381,17 +381,17 @@ struct CommandBarRow: View, Equatable {
         switch item.action {
         case .go(let destination):
             if case .link(let match) = destination {
-                SiteIcon(site: match.url.siteName, size: 18, store: shell.store)
+                SiteIcon(site: match.url.siteName, size: 16, store: shell.store)
             } else if destination.kind == .search {
-                EngineIcon(engine: shell.space.search.engine, size: 18)
+                EngineIcon(engine: shell.space.search.engine, size: 16)
             } else {
                 symbol(destination.kind.symbol)
             }
-        case .searchWith(let engine): EngineIcon(engine: engine, size: 18)
-        case .addQuickLink(let link): SiteIcon(site: link.example?.siteName ?? link.host, size: 18, store: shell.store)
+        case .searchWith(let engine): EngineIcon(engine: engine, size: 16)
+        case .addQuickLink(let link): SiteIcon(site: link.example?.siteName ?? link.host, size: 16, store: shell.store)
         case .askAbout: symbol(Destination.Kind.ask.symbol)
-        case .switchTo(let id): TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? item.title, size: 18)
-        case .openPage(let url): SiteIcon(site: url.siteName, size: 18, store: shell.store)
+        case .switchTo(let id): TabIcon(shell: shell, id: id, name: shell.store.tabs[id]?.url?.siteName ?? item.title, size: 16)
+        case .openPage(let url): SiteIcon(site: url.siteName, size: 16, store: shell.store)
         case .run(let command): symbol(command.symbol)
         case .makeRoutine: symbol(BrowserCommand.newRoutine.symbol)
         case .openChat: symbol(Destination.Kind.ask.symbol)
@@ -400,7 +400,7 @@ struct CommandBarRow: View, Equatable {
         case .useSkill: symbol(BrowserCommand.showSkills.symbol)
         case .openSettings: symbol("gearshape")
         case .switchProfile(let id):
-            if let profile = shell.windows?.profiles[id] { ProfileMark(profile: profile, size: 18) }
+            if let profile = shell.windows?.profiles[id] { ProfileMark(profile: profile, size: 16) }
         case .moveToGroup(let id):
             Rounded(3.5)
                 .fill(Theme.group(shell.store.tabs[group: id]?.color ?? .blue)).frame(width: 10, height: 10)

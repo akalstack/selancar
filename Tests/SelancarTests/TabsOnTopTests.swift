@@ -54,7 +54,57 @@ extension AppTests {
                 let first = (Int(y * scale) * width + Int(x * scale)) * 4
                 return bytes[first..<first + 3].map(Int.init)
             }
+            /// Every area of a loud pink, which no theme has, in points.
+            func pink() -> [CGRect] {
+                var areas: [CGRect] = []
+                for y in 0..<height {
+                    var x = 0
+                    while x < width {
+                        let start = x
+                        while x < width, isPink(x, y) { x += 1 }
+                        guard x > start else {
+                            x += 1
+                            continue
+                        }
+                        let run = CGRect(x: start, y: y, width: x - start, height: 1)
+                        if let above = areas.firstIndex(where: { $0.maxY == run.minY && $0.minX < run.maxX && run.minX < $0.maxX }
+                        ) {
+                            areas[above] = areas[above].union(run)
+                        } else {
+                            areas.append(run)
+                        }
+                    }
+                }
+                return areas.map {
+                    CGRect(x: $0.minX / scale, y: $0.minY / scale, width: $0.width / scale, height: $0.height / scale)
+                }
+            }
+            private func isPink(_ x: Int, _ y: Int) -> Bool {
+                let first = (y * width + x) * 4
+                return bytes[first] > 200 && bytes[first + 1] < 90 && bytes[first + 2] > 200
+            }
             static func far(_ one: [Int], _ other: [Int]) -> Int { zip(one, other).map { abs($0 - $1) }.max() ?? 0 }
+        }
+
+        @Test(arguments: [TabLayout.horizontal, .vertical])
+        func `the icon of a site is 16 points in a tab and in the address bar, and 20 on a pinned tile`(_ tabs: TabLayout)
+            async throws
+        {
+            shell.look.set(tabs)
+            let id = await page("reef")
+            let page = try #require(store.models[id]?.page), engine = try #require(page.engine as? PaintedPage)
+            engine.state.favicon = NSImage(size: CGSize(width: 32, height: 32), flipped: false) {
+                NSColor(srgbRed: 1, green: 0, blue: 1, alpha: 1).setFill()
+                $0.fill()
+                return true
+            }
+            engine.delegate?.pageDidChange(engine)
+            await window.rest()
+            func sizes() throws -> [CGFloat] { try Pixels(of: window).pink().map { $0.width.rounded() }.sorted() }
+            #expect(try sizes() == [16, 16], "the tab and the address bar")
+            store.setPinned(true, [id], from: .keyboard)
+            await window.rest()
+            #expect(try sizes() == [16, 20], "the address bar and the tile")
         }
 
         @Test func `the window buttons stand in the middle of the row, and beside the sidebar where they were`() async throws {

@@ -104,9 +104,9 @@ private struct SiteRow: View {
         HStack(spacing: 10) {
             Group {
                 if let icon = shell.space.icons[url.siteName] {
-                    SitePicture(icon: icon, size: 18)
+                    SitePicture(icon: icon, size: 16)
                 } else {
-                    SiteTile(name: url.siteName, size: 18)
+                    SiteTile(name: url.siteName, size: 16)
                 }
             }
             .frame(width: 18, height: 18).accessibilityHidden(true)

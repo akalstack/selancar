@@ -106,7 +106,8 @@ struct TabPreview: View {
                 Rectangle().fill(Theme.hairline).frame(height: 1)
             }
             HStack(spacing: 10) {
-                TabIcon(shell: shell, id: tab.id, name: tab.url?.siteName ?? tab.title, size: 18)
+                TabIcon(shell: shell, id: tab.id, name: tab.url?.siteName ?? tab.title, size: 16)
+                    .frame(width: 18, height: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(tab.displayTitle).words(12, .medium).foregroundStyle(Theme.ink)
                     Text(tab.url?.shortAddress ?? "").words(11).foregroundStyle(Theme.quiet)
