@@ -90,6 +90,7 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
   - **On from the start** (the owner, 2026-12-25: "default on"). The engine gets the words while they are typed, and Selancar says so: the switch stands right below the engines in setup, with that sentence and the engine's name, and in Settings beside the engine. Nothing is sent before an engine was chosen. Each profile has its own.
   - **What is sent:** only words that would go to a search, after a short pause. Never an address, a question that would go to AI, pasted text, text with an @ or a long number, or anything typed in a private window, a page, a chat or Settings. Without cookies, without a sign-in and without anything that tells who asks.
   - **How they look:** up to five rows below the first ones, with the typed words normal and what was added in bold. What the Mac finds by itself comes first and at once. Suggestions only join below: no row changes its place or its height, Return keeps its meaning, and a slow or missing answer shows nothing.
+  - **With Google, DuckDuckGo suggests and Google searches** (the owner, 2026-12-25), because Google does not open its own suggestions to other browsers. Setup and Settings say it in one sentence: "Suggestions come from DuckDuckGo. Your search goes to Google." The button still says "Google", and DuckDuckGo never gets the finished search. This holds only as long as DuckDuckGo's terms allow it.
   - An engine without such a service, or one that does not allow it, has no switch, and the row says why. For an engine of one's own a second address can be given.
   - With it off, the search engine gets the words only after Enter, as before. AI, macros and extensions cannot turn it on again.
 - A website or extension cannot change it without a clear yes.
@@ -454,7 +455,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **Settings open in a tab,** the owner's wish of 2026-12-24, instead of a window of their own as decided the day before. So there is as much room as the browser has.
   - Command-comma, the menu and the command bar open it. When it is open already, that tab comes into view, also in another window. A link to one setting opens the right page.
   - Still native and in Selancar's look, not a web page. The pages stand on the left with small icons, instead of one bar with all names, and the settings on the right.
-  - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
+  - General, Appearance and Tabs; Privacy, Passwords and Extensions; AI, Apps and Macros; Profiles and Shortcuts. **Appearance** has light or dark, themes, toolbar buttons and motion.
   - A large window gives more air, not longer lines: the settings stay in a column of at most about 760 points. Models, passwords and shortcuts may use more. In a narrow pane the list of pages becomes a menu.
   - **Choices show themselves.** Light or dark, themes, and where the tabs are, are small pictures of the Selancar window. The buttons of the toolbar are chosen from the buttons themselves. A choice changes the browser around the settings at once, so nobody has to imagine it.
   - **Calm rows.** A large title, small headings, and rows on the page with a fine line between them. No boxes around groups. Words for a choice, a switch for on and off, and one short line below only where the name is not enough.
@@ -920,14 +921,37 @@ Selancar does not have its own plugin format. It uses what already exists.
 | | What it does | Example |
 |---|---|---|
 | Chrome extensions | Add features to the browser | Password manager, ad blocker |
-| Apps | Websites used often, pinned and known to the AI | Gmail, Calendar, Notion, GitHub |
-| Connectors (MCP) | Let AI use a service without opening its page | Search Notion, create a GitHub issue |
+| Pinned sites | Websites used often, pinned and known to the AI | Gmail, Calendar, Notion, GitHub |
+| Apps (connectors, MCP) | Let AI use a service without opening its page | Search Notion, create a GitHub issue |
 
-- **Any website can be an App.** It gets its own place in the sidebar, with an unread count when the site shows one.
-- **App actions:** popular Apps come with ready AI actions, such as "summarize unread" or "draft a reply" in Gmail. They are saved prompts with a list of allowed sites, not code, so people can share them safely and read them first.
+- **Any website can be pinned.** It gets its own place in the sidebar, with an unread count when the site shows one.
+- **App actions:** popular sites come with ready AI actions, such as "summarize unread" or "draft a reply" in Gmail. They are saved prompts with a list of allowed sites, not code, so people can share them safely and read them first.
 - **Gmail:** the person signs in on the website as usual, and AI uses the open page. No direct Gmail connection at first, because Google requires a security review for apps that read email.
 - **Connectors:** the person adds existing MCP servers and chooses which ones each chat may use.
 - **Safety:** App actions are on by default and run only when chosen. A connector works only after the person adds it. When a task mixes private data, such as email, with other websites, AI asks before using that data, because a bad page could try to get it sent out.
+
+**Apps in Settings**
+Asked for by the owner on 2026-12-25, after Dia's page of the same name. It changes "Settings only links to the Gallery" from the day before.
+
+- **The word is Apps,** in Settings, in the Gallery and in the **+** list. "Connector" stays in the code and where somebody adds one by its address. A website in the sidebar is a pinned site, so the word means one thing only.
+- **A page of its own beside AI,** for the profile whose name stands at the top. One calm list with search: icon, name, one line on what AI can do there, one button. No boxes, as everywhere in Settings.
+- **Order:** first what needs the person, such as signing in again, then **Connected**, then **You use these**, then **All apps** by name. **You use these** are apps whose site is pinned or open in this profile. That is looked up on this Mac, never sent, and connects nothing.
+- **What the button says is true:**
+  - **Connect** only where Selancar can really sign in. It opens the sign-in in a tab and comes back with "Connected".
+  - **Open** where the service lets in no new apps yet. The line says "Works on its website while you are signed in", because AI uses the open page there.
+  - **Connected** shows the account when the service tells it. A click opens the app's page in the Gallery with what AI may do, **Use in new chats** and **Sign Out**.
+  - **Beta** stands behind a name until a real sign-in and one real task have worked with it.
+- **Nothing connects by itself.** Dia's switch "Automatically connect my logged-in apps" is left out: being signed in to a site is not a yes for AI to read it. Instead **You use these** makes it one click for each.
+- **One sentence at the top:** "A connected app lets AI look things up there and, after your yes, change them. What it reads goes to the AI you chose." Connecting gives no permission for changes, as said under **Gallery**.
+- **At the end of the list:** **Add by Address**, for every other MCP server, and **Request an App**, which opens a prepared issue in the public repository. It holds only the name of the app, and the person sends it.
+- **One list, two places.** The page and the Gallery read the same signed file and show the same state. The Gallery is for looking around, with packages and skills. This page is for connecting and signing out quickly.
+- **Which apps:** all of Dia's list, each with the state that is true. Seen on 2026-12-25 from the public answers of the services, without signing in:
+  - Already there: Notion, Linear, Atlassian, and GitHub with a key.
+  - They let a new app register by itself, so they come next once their rules were read: Amplitude, Granola, Miro, monday.com and GitLab.
+  - They only let in apps they approved, so Selancar has to ask: Figma, Canva, ClickUp and Dropbox. Selancar never uses the name of another app to get in.
+  - They need Selancar to be registered by hand first: Asana, HubSpot, Slack, Zoom, GitHub without a key, and Google's Gmail, Calendar, Drive and Chat, where reading mail also needs Google's review.
+  - Not clear yet: Ashby, Loom, Trello, LinkedIn, Salesforce, Outlook, Teams and SharePoint.
+  - Only official addresses, and none that was not looked up in the service's own documentation.
 
 ### Extensions in the window
 Asked for by the owner on 2026-12-25: the extensions of ChatGPT, Claude and others open on the right in Chrome, and should here too, only when they are installed. This is for every extension with a side panel, never a list of names.
@@ -1092,10 +1116,10 @@ A skill can use a macro, and a routine can run either.
 **A skill's own page** is part of the Gallery, see below. **Use** always works there: it opens a new tab with the skill in the input and the text cursor behind it. When it is off in this profile, the button is **Turn On**. **Edit** is beside it, and earlier versions are in the menu.
 
 ### Gallery
-Decided again on 2026-12-24, asked for by the owner: one good-looking place like the stores of other apps. One page in one tab, for everything that can be added and everything that was. It replaces the windows for skills and for the Gallery, and the list of connectors in Settings, which only links to it. Dia, Raycast, ClawHub and Claude were looked at. The common parts are one page, a few kinds as tabs, real icons, and one button for each row.
+Decided again on 2026-12-24, asked for by the owner: one good-looking place like the stores of other apps. One page in one tab, for everything that can be added and everything that was. It replaces the windows for skills and for the Gallery, and the list of connectors in Settings. Since 2026-12-25 Settings has the page **Apps** again, for connecting quickly, see **Apps in Settings**. Dia, Raycast, ClawHub and Claude were looked at. The common parts are one page, a few kinds as tabs, real icons, and one button for each row.
 
 **The page**
-- **A list beside the page,** as in Settings: search over everything, **Discover**, **Skills**, **Connectors**, **Themes** and **Added**, and **Add your own** for a new theme or skill, a connector by address, a file or a GitHub address. Macros get their part when there are some. In a narrow window it is a row of words above the page.
+- **A list beside the page,** as in Settings: search over everything, **Discover**, **Skills**, **Apps**, **Themes** and **Added**, and **Add your own** for a new theme or skill, a connector by address, a file or a GitHub address. Macros get their part when there are some. In a narrow window it is a row of words above the page.
 - **Discover:** three large cards that are good to start with, two themes and **Make your own**, then **For the apps you use** with their icons, then short lists by what people want to do. Chosen by hand, the same for everybody. Nothing about the person is counted or sent.
 - **An app's page is a package,** such as GitHub: its connector and its skills together, set up in one go (the owner, 2026-12-24).
   - **Set Up** shows what is in it, "1 connector and 3 skills", all ticked, with what each one may do. The person can untick any of it. One click adds the skills and then opens the sign-in of the connector.
@@ -2033,8 +2057,18 @@ Needs the Chromium version, after Stage 4AG and before 4AD. See **For people who
 
 **Pass when:** each of the four places works with tabs in the sidebar and on top, side by side, with the AI panel, in full screen and at the smallest window; going through all four keeps the chosen element, the console and breakpoints; a paused page and a crashed one leave the window usable; clicks, keys, the caret, menus, dragging and the pointer land where they are seen, also in the device toolbar and on a second screen with another scale; closing the tab, the pane or the window leaves no tools behind; the place and size return after a restart; and AI's own work in a tab goes on while they are open.
 
+### Stage 4AJ: Apps in Settings
+After Stage 4AH and before 4AI. See **Apps in Settings**.
+
+- The page, the word **Apps** everywhere, and the same state in the Gallery
+- The rules of each service on the list, read and noted with their address, and the entries that follow from them
+- **Add by Address** and **Request an App**
+- A list for the owner: where Selancar has to be registered or approved, what each asks for, and what it costs
+
+**Pass when:** with made-up services an app can be connected, signed in again and signed out from both places, and both always show the same; a service that refuses, is slow or is closed halfway says so in plain words and leaves nothing behind; no row says **Connect** where Selancar is not let in; nothing is connected and nothing is sent when the page opens; two profiles never share a sign-in; every address is in the service's own documentation; and it works in a narrow window, in both languages, light and dark, by keyboard and VoiceOver.
+
 ### Stage 4AI: Passwords and passkeys that can move
-Needs the Chromium version and the profile from Apple. After Stage 4AH and before 4AD. See **Passwords and passkeys that can move**.
+Needs the Chromium version and the profile from Apple. After Stage 4AJ and before 4AD. See **Passwords and passkeys that can move**.
 
 - A security review of the design first, then building it, then a second review of the result
 - Passkeys that Selancar keeps, the sheet for a new one, and the one list in Settings
