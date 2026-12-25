@@ -73,6 +73,7 @@ final class StageView: NSView, ShellStage {
     private let picker: HostView<AnyView>
     private let sitePanel: HostView<AnyView>
     private let labelArea: HostView<AnyView>
+    private let glanceArea: HostView<AnyView>
     var labels: HoverLabels { shell.labels }
     /// Both exist only while AI chat is on.
     private(set) var chat: ChatSurface?
@@ -149,9 +150,11 @@ final class StageView: NSView, ShellStage {
             addressHead, extensions,
         ])
         tabPlace = StillView([tabs])
+        glanceArea = host(GlanceArea(shell: shell))
         super.init(frame: .zero)
         labelArea.clickArea = { .zero }
-        for view in [notice, tools, driven, bar, picker, sitePanel, labelArea] { view.isLate = true }
+        glanceArea.clickArea = { [unowned shell] in shell.glance.isShown ? shell.glance.drawn : .zero }
+        for view in [notice, tools, driven, bar, picker, sitePanel, glanceArea, labelArea] { view.isLate = true }
         dragArea.folds = { [unowned self] in foldsPage(at: $0) }
         wantsLayer = true
         layer?.cornerCurve = .continuous
@@ -169,7 +172,7 @@ final class StageView: NSView, ShellStage {
             sidebarButton,
             tabPlace, profiles, player,
             notice, tools, driven, sitePanel, picker, veil, bar, ghost,
-            customizing, labelArea,
+            glanceArea, customizing, labelArea,
         ] {
             addSubview(view)
         }
@@ -644,6 +647,7 @@ final class StageView: NSView, ShellStage {
         picker.fill(bounds)
         sitePanel.fill(bounds)
         labelArea.fill(bounds)
+        glanceArea.fill(bounds)
         notice.fill(bounds)
         driven.fill(bounds)
         large?.fill(bounds)
@@ -993,6 +997,19 @@ final class StageView: NSView, ShellStage {
         guard event.window === window else { return false }
         let point = convert(event.locationInWindow, from: nil)
         return playerArea.contains(point) || mediaButton.frame.contains(point)
+    }
+
+    /// The person uses the card beside a tile, with the pointer or the keyboard.
+    func isInGlance(_ event: NSEvent) -> Bool {
+        guard shell.glance.isShown, event.window === window else { return false }
+        if event.type == .keyDown { return (window?.firstResponder as? NSView)?.isDescendant(of: glanceArea) == true }
+        return shell.glance.drawn.contains(convert(event.locationInWindow, from: nil))
+    }
+
+    /// Tab goes from the tile into its card.
+    func focusGlance() {
+        window?.makeFirstResponder(glanceArea)
+        window?.selectKeyView(following: glanceArea)
     }
 
     func focusPlayer() { if !isAway { window?.makeFirstResponder(player) } }

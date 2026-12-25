@@ -162,13 +162,23 @@ struct UnreadBadge: View {
             if unread.label.isEmpty {
                 Circle().fill(Theme.accent).frame(width: 7, height: 7).padding(2)
             } else {
-                Text(unread.label).words(9.5, .bold).monospacedDigit().foregroundStyle(Theme.onAccent)
-                    .padding(.horizontal, 4).frame(minWidth: 15, minHeight: 15)
-                    .background(Capsule().fill(Theme.accent))
-                    .fixedSize()
+                WordBadge(text: unread.label)
             }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// A number or two short words in the corner of a tile.
+struct WordBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(text).words(9.5, .bold).monospacedDigit().foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, 4).frame(minWidth: 15, minHeight: 15)
+            .background(Capsule().fill(Theme.accent))
+            .fixedSize()
+            .accessibilityHidden(true)
     }
 }
 

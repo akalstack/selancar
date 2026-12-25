@@ -55,11 +55,13 @@ struct MediaPlayerView: View {
     }
 }
 
-private struct MediaRow: View {
+struct MediaRow: View {
     let shell: ShellModel
     let item: MediaItem
     let isOpen: Bool
     let hangs: Bool
+    /// In a card of its own, beside the tile of its page.
+    var isAlone = false
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
     @FocusState private var isFocused: Bool
@@ -82,7 +84,7 @@ private struct MediaRow: View {
         }
         .background { glow }
         .contentShape(Rectangle())
-        .onHover { if $0 { player.pointer(on: item.id) } }
+        .onHover { if $0, !isAlone { player.pointer(on: item.id) } }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(title), \(site)")
     }

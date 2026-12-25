@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **At a glance:** rest the pointer on a pinned calendar and a small card shows your next event with **Join**, and what else is today. In the last ten minutes the tile counts down. The events come from the calendars of your Mac, after you said yes, for each profile the ones you choose. They stay on this Mac, and AI does not see them. A pinned GitHub shows the reviews and mentions that wait when it is connected, and a tile that plays shows its controls
 - **Replay is a film now, in a tab:** the pointer of AI glides, clicks and types over the pages it worked on, waiting is left out, and the steps stand beside it as a story. **Save as Video** makes a file on your Mac after you looked through it, and steps can be left out. Pages are sharp, and only what is private is covered
 - **Ads and trackers are blocked,** from the start and without an extension: what other companies on public lists put into a page is never asked for, so pages are calmer. The icon of the site in the address bar says how many were blocked and turns it off for that site alone. Settings, Privacy has the switch for the whole profile, and private windows always block. Addresses are compared on your Mac and sent nowhere. Ads of the site itself, as in many videos, stay
 - **Extensions beside the page share one place with AI:** an extension with a side panel, such as those of ChatGPT and Claude, opens where the AI panel is, as wide as that, and icons in its head change between them. Nothing you typed is lost. With AI off the place belongs to your extensions

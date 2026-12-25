@@ -977,6 +977,8 @@ private struct TabCell: View {
                 CountBadge(count: badge).offset(x: 7, y: -7)
             } else if isPinned, let unread = page?.unread {
                 UnreadBadge(unread: unread).padding(3)
+            } else if isCalendar, let minutes = shell.space.glances.countdown {
+                WordBadge(text: say("\(minutes) min")).padding(3)
             } else if isPinned, showsSound {
                 SoundBars(isMoving: page?.hasSound == true && !isMuted).padding(3)
             }
@@ -987,7 +989,13 @@ private struct TabCell: View {
         .onHover {
             isHovering = $0
             shell.store.hover(model.id, $0)
-            guard $0 else { return shell.labels.leave(model.id) }
+            guard $0 else {
+                shell.glance.leave(model.id)
+                return shell.labels.leave(model.id)
+            }
+            if !isDragging, shell.glance.enter(model.id, isBeside: isInSidebar, anchor: glanceAnchor) {
+                return shell.labels.hide()
+            }
             if let label {
                 shell.labels.enter(model.id, label, isBeside: !isPinned && isInSidebar, anchor: anchor)
             } else {
@@ -995,6 +1003,14 @@ private struct TabCell: View {
                 shell.labels.hide()
             }
         }
+        .onChange(of: hasCursor) {
+            if hasCursor {
+                _ = shell.glance.enter(model.id, isBeside: isInSidebar, isPointer: false, anchor: glanceAnchor)
+            } else {
+                shell.glance.leave(model.id)
+            }
+        }
+        .task(id: isCalendar) { if isCalendar { await shell.space.glances.follow() } }
         .accessibilityHint(isFaded ? sleeping : "")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
@@ -1042,6 +1058,10 @@ private struct TabCell: View {
         if let use = page?.use { facts.append(use.label) }
         if isProtected { facts.append(PlaybackMark.title) }
         if let unread = page?.unread { facts.append(unread.spoken) }
+        if isCalendar, let next = shell.space.glances.next {
+            facts.append(
+                "\(EventWords.when(next, at: .now)), \(EventWords.name(next, isHidden: shell.glance.hidesNames))")
+        }
         if showsSound { facts.append(isMuted ? say("Muted") : say("Plays sound")) }
         if isFaded { facts.append(sleeping) }
         return facts.joined(separator: ", ")
@@ -1075,6 +1095,20 @@ private struct TabCell: View {
         guard isInSidebar, !isPinned else { return place }
         let sidebar = shell.layout(in: CGSize(width: shell.windowWidth, height: 0)).sidebar
         return CGRect(x: sidebar.minX, y: place.minY, width: sidebar.width, height: place.height)
+    }
+
+    /// The whole width of the sidebar, so the card lies beside it and never over other tiles.
+    private func glanceAnchor() -> CGRect {
+        let place = place()
+        guard isInSidebar else { return place }
+        let sidebar = shell.layout(in: CGSize(width: shell.windowWidth, height: 0)).sidebar
+        return CGRect(x: sidebar.minX, y: place.minY, width: sidebar.width, height: place.height)
+    }
+
+    private var isCalendar: Bool { isPinned && GlanceSite(tab.isApp ? tab.home ?? tab.url : tab.url) == .calendar }
+    /// Only asked for tiles, so the other tabs are not drawn again at every arrow key.
+    private var hasCursor: Bool {
+        isPinned && shell.store.showsCursor && shell.store.selection.cursor == .unit(model.id)
     }
 
     private var showsClose: Bool { !isPinned && isHovering && !isDragging }

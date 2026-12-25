@@ -6,6 +6,7 @@
 
 use crate::say::say;
 pub mod client;
+pub mod glance;
 mod icons;
 pub mod oauth;
 

@@ -92,6 +92,7 @@ final class TabListView: NSView, StandsOnPicture {
         case .end: move(by: 100_000, flags, folds: nil)
         case .carriageReturn, .enter: shell.openCursor()
         case .delete, .deleteForward: closeChosen()
+        case .tab where shell.glance.isShown: (shell.stage as? StageView)?.focusGlance()
         case .tab, .backTab: shell.focusForView()
         default:
             switch event.characters {

@@ -254,6 +254,20 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel: shell.labels.hide()
         default: break
         }
+        if shell.glance.isShown {
+            switch event.type {
+            case .keyDown where event.keyCode == 53:
+                let wasInside = stage.isInGlance(event)
+                shell.glance.close()
+                if wasInside { makeFirstResponder(stage.tabs) }
+                return
+            // Along the tiles the arrow keys say what follows, and Tab goes into the card.
+            case .keyDown where firstResponder is TabListView: break
+            case .keyDown, .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel:
+                if !stage.isInGlance(event) { shell.glance.close() }
+            default: break
+            }
+        }
         KeyboardRing.shared.note(event)
         if [.leftMouseDown, .rightMouseDown, .otherMouseDown].contains(event.type) { stage.tabs.dropCursor() }
         guard event.type == .keyDown else { return super.sendEvent(event) }

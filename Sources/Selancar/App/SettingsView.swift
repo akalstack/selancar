@@ -14,7 +14,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     init(_ place: SettingsPlace) {
         self =
             switch place {
-            case .tabs, .sidebar, .earlier, .sleep, .tabUse: .tabs
+            case .tabs, .sidebar, .earlier, .glance, .sleep, .tabUse: .tabs
             case .privacy, .permissions: .privacy
             case .passwords: .passwords
             case .extensions: .extensions
@@ -435,6 +435,7 @@ private struct TabSettings: View {
                 .modifier(SettingsFooter())
         }
         .settings(.earlier)
+        if !shell.space.isPrivate { GlanceSettings(glances: shell.space.glances) }
     }
 }
 

@@ -27,6 +27,8 @@ final class Space {
     let passwords: Passwords
     let proxy: ProfileProxy
     let blocking: Blocking
+    /// What its pinned sites say at a glance. A test puts one with made-up calendars here.
+    @ObservationIgnored var glances: Glances
     let extensions: Extensions
     @ObservationIgnored let archive: PageArchive
     /// Nil when there is only one engine.
@@ -70,6 +72,7 @@ final class Space {
         self.proxy.lead(engine)
         self.blocking =
             blocking ?? Blocking(engine: engine.blocking, file: folder?.appending(path: "blocking.json"), isPrivate: isPrivate)
+        glances = Glances(file: folder?.appending(path: "glance.json"), isPrivate: isPrivate)
         maker.proxy = { [proxy = self.proxy] in proxy.engineProxy }
         archive = PageArchive(folder: folder?.appending(path: "Pages", directoryHint: .isDirectory))
         sites.tellPermissions(engine, isPrivate: isPrivate)

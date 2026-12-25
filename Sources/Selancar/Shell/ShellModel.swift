@@ -96,6 +96,8 @@ final class ShellModel {
     @ObservationIgnored private(set) lazy var media = MediaPlayer(shell: self)
     /// Of what the pointer rests on.
     let labels = HoverLabels()
+    /// The card beside a pinned tile.
+    @ObservationIgnored private(set) lazy var glance = Glance(self)
     /// Pages that are held over others and would land like this. The whole window shows it already.
     var heldSplit: SplitLayout?
     /// The toolbar is divided between several pages. The stage says so.

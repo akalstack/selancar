@@ -12,7 +12,11 @@ use crate::apps::{self, AppInfo, Launch, acp::Acp, claude::Claude, codex::Codex,
 use crate::backend::{Added, Backend, File, Input, Work, system};
 use crate::broker::*;
 use crate::chat::*;
-use crate::connectors::{self, Connector, ConnectorReport, Hub, NewConnector, oauth};
+use crate::connectors::{
+    self, Connector, ConnectorReport, Hub, NewConnector,
+    glance::{self, GitHubGlance},
+    oauth,
+};
 use crate::gate::{Choice, FULL_ACCESS_SECONDS, Mode, PageEvent};
 use crate::routines::time::{Clock, SystemClock};
 use crate::routines::{Pace, Routines};
@@ -712,6 +716,19 @@ impl Engine {
             });
             let needs_sign_in = trouble.as_ref().is_some_and(|t| t.needs_sign_in);
             Ok(ConnectorReport { connector: changed.ok_or_else(gone)?, problem: trouble.map(|t| t.text), needs_sign_in })
+        })
+        .await
+    }
+
+    /// What waits for the person at GitHub. Nil when it is not connected. Not for an AI: the card beside the pinned site
+    /// asks, and nobody else.
+    pub async fn glance_at_git_hub(&self) -> Result<Option<GitHubGlance>> {
+        let inner = self.inner.clone();
+        self.on_core(async move {
+            inner.connectors_must_be_on()?;
+            let found = lock(&inner.shared.settings).connectors.iter().find(|c| glance::is_github(c)).cloned();
+            let Some(connector) = found else { return Ok(None) };
+            glance::look(&inner.shared.connectors, &connector).await.map(Some).map_err(|trouble| other(trouble.text))
         })
         .await
     }

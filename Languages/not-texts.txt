@@ -336,3 +336,11 @@ card {0} {1}\n{2}
 note {0} {1}
 label {0} {1} {2}
 dots {0}
+Microsoft Teams
+Webex
+FaceTime
+Whereby
+Jitsi Meet
+Slack
+Google Meet
+Zoom

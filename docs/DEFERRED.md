@@ -272,6 +272,10 @@ Services that let Selancar in only after you registered it or asked them. Until 
 - [ ] Translate a page from a language macOS has not loaded yet, such as Thai: macOS should ask in the window, load it and then translate. Loading a language is a change of your Mac, so it was not tried
 - [ ] Try the translation on macOS 15 and on macOS 26 before 26.4, where macOS translates in another way. This Mac has only the newest
 
+## Stage 4AM
+- [ ] Pin your calendar, rest the pointer on it and choose **Show Events**: macOS asks for your calendars, and only you can answer. Then look whether the events, a repeating one and **Join** are right, also after you take the permission away in System Settings. All tests use made-up calendars
+- [ ] With GitHub connected under Settings, Gallery: rest the pointer on a pinned github.com and compare the numbers with GitHub. This needs your sign-in
+
 ## Stage 5
 - [ ] The phone app's license
 - [ ] An iPhone and an Android phone for testing, and the store accounts
