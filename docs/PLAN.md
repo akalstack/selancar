@@ -326,7 +326,7 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 
 **For people who build sites:** Chromium's developer tools, in the tab or in their own window, and the page's source.
 
-- **Docked as in Chrome** (the owner, 2026-12-25; until then they only opened in a window of their own): **right** (the first time), **bottom**, **left** or **a separate window**. The choice is where Chrome has it, in the ··· menu of the tools, and also in the menu bar and the command bar. Shift-Command-D goes back to the place before, as there.
+- **Docked as in Chrome** (the owner, 2026-12-25; until then they only opened in a window of their own): **right** (the first time), **bottom**, **left** or **a separate window**. The choice is where Chrome has it, in the ··· menu of the tools, and also in the menu bar and the command bar. Shift-Command-D goes back to the place before, as there, but only while the keyboard is in the tools: elsewhere it pins the tab.
 - **The place and the size are remembered,** for each profile, and the tools open there the next time.
 - **They belong to their page.** Another tab shows without them, and coming back shows them as they were, with the chosen element, the console and what was typed. Side by side, they stand inside the pane of their page. Moving between places keeps all of that too.
 - **They look like a part of the window:** on the sheet of the page, with the same handle between them as everywhere, and light or dark with the theme. What is inside stays Chromium's own.
