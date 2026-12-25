@@ -317,7 +317,7 @@ extension AppTests {
             try await until("it says why") { routines.problem?.text.contains("Settings") == true }
             shell.ai.set(.routines, true)
             try await until("the routine is offered again") {
-                shell.barItems.first?.action == .makeRoutine("every day at 9 read example.com")
+                shell.barItems.contains { $0.action == .makeRoutine("every day at 9 read example.com") }
             }
             shell.closeBar(from: .keyboard)
             #expect(routines[id]?.routine.on == true, "it is kept as it was")

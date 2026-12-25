@@ -61,8 +61,8 @@ extension AppTests {
             let (searches, work) = await type("report 29")
             #expect(shell.bar.text == "report 29")
             // The window can be at rest before the last search is.
-            try await until("its row", sees: { shell.barItems.first?.title ?? "" }) {
-                shell.barItems.first?.title == "Wave report 29"
+            try await until("its row", sees: { "\(shell.barItems.map(\.title))" }) {
+                shell.barItems.contains { $0.title == "Wave report 29" }
             }
             #expect(searches.isEmpty, "\(searches)")
             let others = work.views.filter { !["CommandBarView", "CommandBarRow", "DestinationButton"].contains($0.key) }
@@ -77,8 +77,8 @@ extension AppTests {
             let (searches, work) = await type("report 29")
             #expect(shell.input?.text == "report 29")
             // The window can be at rest before the last search is.
-            try await until("its row", sees: { shell.inputRows.first?.title ?? "" }) {
-                shell.inputRows.first?.title == "Wave report 29"
+            try await until("its row", sees: { "\(shell.inputRows.map(\.title))" }) {
+                shell.inputRows.contains { $0.title == "Wave report 29" }
             }
             #expect(searches.isEmpty, "\(searches)")
             #expect((work.views["InputPills"] ?? 0) <= 2 && (work.views["StartView"] ?? 0) <= 2, "\(work.views)")
@@ -117,7 +117,7 @@ extension AppTests {
             await open(5)
             shell.openBar(.address, from: .keyboard)
             shell.bar.text = "wave"
-            try await until("the rows") { shell.barItems.first?.title.hasPrefix("Wave") == true }
+            try await until("the rows") { shell.barItems.contains { $0.title.hasPrefix("Wave") } }
             shell.bar.text = "https://typed.example/now"
             shell.submitBar(from: .keyboard)
             try await until("the page") { store.activePage?.url == URL(string: "https://typed.example/now") }
@@ -127,8 +127,10 @@ extension AppTests {
             await open(30)
             shell.openBar(.address, from: .keyboard)
             shell.bar.text = "report 7"
-            try await until("the rows") { shell.barItems.first?.title == "Wave report 7" }
+            try await until("the rows") { shell.barItems.contains { $0.title == "Wave report 7" } }
             shell.bar.text = "report 23"
+            // Below the search, which is chosen, and Ask AI.
+            shell.pressInBar(.downArrow)
             shell.pressInBar(.downArrow)
             shell.submitBar(from: .keyboard)
             try await until("the tab", sees: { store.tabs.active?.title ?? "" }) { store.tabs.active?.title == "Wave report 23" }
@@ -140,9 +142,30 @@ extension AppTests {
             await window.rest()
             window.makeFirstResponder(text)
             text.insertText("report 23", replacementRange: text.selectedRange())
+            // Below the search, which is chosen, and Ask AI.
+            text.doCommand(by: #selector(NSResponder.moveDown(_:)))
             text.doCommand(by: #selector(NSResponder.moveDown(_:)))
             text.doCommand(by: #selector(NSResponder.insertNewline(_:)))
             try await until("the tab", sees: { store.tabs.active?.title ?? "" }) { store.tabs.active?.title == "Wave report 23" }
+        }
+
+        @Test func `the button and the first rows name the search engine, and Tab changes both`() async throws {
+            await open(5)
+            store.openNewTab(from: .keyboard)
+            await window.rest()
+            window.makeFirstResponder(text)
+            text.insertText("selancar", replacementRange: text.selectedRange())
+            let name = shell.space.search.engine.name
+            try await until("the rows") { shell.inputRows.count >= 2 && shell.inputKind == .search }
+            #expect(shell.inputRows.prefix(2).map(\.title) == ["selancar", "selancar"])
+            #expect(shell.inputRows.prefix(2).map(\.detail) == [name, "Ask AI"])
+            #expect(shell.returnButton(nil, shell.inputKind, shell.inputTitle).title == "Search with \(name)")
+            #expect(shell.inputRows.home(shell.inputKind) == 0)
+            let rows = shell.inputRows
+            text.doCommand(by: #selector(NSResponder.insertTab(_:)))
+            try await until("Ask AI") { shell.inputKind == .ask }
+            #expect(shell.inputRows == rows && rows.home(shell.inputKind) == 1, "no row changes its place")
+            #expect(shell.returnButton(nil, shell.inputKind, shell.inputTitle).face == .arrow)
         }
 
         @Test func `Return right after an @ adds the tab and sends nothing`() async throws {

@@ -30,6 +30,7 @@ extension ShellModel {
             default: true
             }
         }
+        sources.engine = space.search.engine
         if !space.isPrivate { sources.engines = space.search.choice.all.filter { $0 != space.search.engine } }
         let own = chat?.id
         sources.chats = chats?.recentChats.filter { $0.id != own }.map { ($0.id, $0.title) } ?? []
@@ -122,7 +123,20 @@ extension ShellModel {
     /// Open tabs and commands that match, below the input of a new tab.
     var inputRows: [CommandBarItem] {
         guard listsRows, startSearch.asked?.tab == tab?.id else { return [] }
-        return startSearch.found
+        return Array(startSearch.found.prefix(startRoom))
+    }
+
+    /// Up to three that say where the text goes, and four that were found.
+    static let mostStartRows = 7
+
+    /// What the button at the end of an input shows and says: about the chosen row, or else about the text.
+    func returnButton(_ row: CommandBarItem?, _ kind: Destination.Kind?, _ title: String) -> (face: ReturnFace, title: String) {
+        let engine = space.search.engine
+        let isSearch = if case .go(.search)? = row?.action { true } else { row == nil && kind == .search }
+        return (
+            row?.face(engine: engine) ?? ReturnFace(kind, engine: engine),
+            isSearch ? say("Search with \(engine.name)") : row?.title ?? title
+        )
     }
 
     private var listsRows: Bool {
@@ -140,7 +154,7 @@ extension ShellModel {
         let query = tab.input.text
         startSearch.ask(RowQuestion(query: query, mode: .address, tab: tab.id), again: again) { [unowned self] in
             let search = search(query, .address)
-            return { await search().map { Array($0.prefix(4)) } }
+            return { await search().map { Array($0.prefix(Self.mostStartRows)) } }
         }
     }
 

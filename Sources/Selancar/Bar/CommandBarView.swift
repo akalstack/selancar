@@ -150,7 +150,7 @@ struct CommandBarView: View {
                     .focused($isFocused)
                     .autocorrectionDisabled()
                     .onSubmit { shell.submitBar(from: .keyboard) }
-                    .onKeyPress(keys: [.downArrow, .upArrow, .tab], phases: [.down, .repeat]) { press in
+                    .onKeyPress(keys: [.downArrow, .upArrow, .tab, .backTab], phases: [.down, .repeat]) { press in
                         // An input method uses them to choose a word.
                         if Composing.isActive { return .ignored }
                         shell.pressInBar(press.key)
@@ -159,10 +159,14 @@ struct CommandBarView: View {
                     .onExitCommand { shell.closeBar(from: .keyboard) }
                     .accessibilityLabel(isAddress ? say("Address and search") : say("Commands"))
                     .accessibilityHint(bar.kind == nil ? "" : say("Return: \(bar.title). Tab changes it."))
-                if bar.isEdited, bar.selection == nil, let kind = bar.kind {
-                    DestinationButton(kind: kind, title: bar.title, size: button, hasAI: true) {
+                let row = bar.selection.flatMap { items.indices.contains($0) ? items[$0] : nil }
+                if bar.isEdited, row != nil || bar.kind != nil {
+                    let now = shell.returnButton(row, bar.kind, bar.title)
+                    DestinationButton(face: now.face, title: now.title, size: button, hasAI: true) {
                         shell.submitBar(from: .pointer)
                     }
+                    // The text gives way, not the name.
+                    .layoutPriority(1)
                 }
             }
             .padding(.leading, isAddress ? addressTextStart(in: size.width) : Self.textStart)
@@ -170,9 +174,11 @@ struct CommandBarView: View {
             // There or not, never in between: the domain and the title change places with it.
             .opacity((isAddress && !bar.isOpen) || bar.hasSent ? 0 : 1)
             .frame(height: inputHeight)
+            let chosen = bar.selection ?? items.home(bar.kind)
             rows(items, height: size.height - inputHeight) { index, item in
                 CommandBarRow(
-                    shell: shell, item: item, isSelected: index == bar.selection,
+                    shell: shell, item: item, isSelected: index == chosen,
+                    keys: items.keys(of: index, now: bar.kind, chosen: chosen),
                     // The same rows as below an input. In the rounder command window they would be capsules.
                     radius: Corner.radius(in: min(radius, Theme.inputRadius), gap: Self.padding)
                 ) {
@@ -235,12 +241,14 @@ private struct StillStyle: ButtonStyle {
 struct CommandBarRow: View, Equatable {
     /// What a click does follows from the item.
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.item == b.item && a.isSelected == b.isSelected && a.radius == b.radius
+        a.item == b.item && a.isSelected == b.isSelected && a.keys == b.keys && a.radius == b.radius
     }
 
     let shell: ShellModel
     let item: CommandBarItem
     let isSelected: Bool
+    /// Only for a row that says where the text goes.
+    var keys: String?
     let radius: CGFloat
     let action: () -> Void
     /// Where the pointer was when the row appeared. A row that comes to a pointer at rest was not pointed at.
@@ -270,7 +278,12 @@ struct CommandBarRow: View, Equatable {
             HStack(spacing: 8) {
                 icon.frame(width: 20)
                 Text(item.title).words(13).foregroundStyle(Theme.ink).lineLimit(1).layoutPriority(1)
-                if let site { Text(site).words(13).foregroundStyle(Theme.quiet).lineLimit(1) }
+                if case .go = item.action {
+                    // Where it goes is never cut for the sake of a long text.
+                    Text(item.detail).words(13).foregroundStyle(Theme.quiet).lineLimit(1).fixedSize().layoutPriority(2)
+                } else if let site {
+                    Text(site).words(13).foregroundStyle(Theme.quiet).lineLimit(1)
+                }
                 Spacer(minLength: 12)
                 end.fixedSize()
             }
@@ -316,6 +329,7 @@ struct CommandBarRow: View, Equatable {
     /// The keys of a command, a sign for what is open already, or in a word what it is.
     @ViewBuilder private var end: some View {
         switch item.action {
+        case .go: KeyCaps(keys: keys ?? "")
         case .run: KeyCaps(keys: item.detail)
         case .switchTo where isSelected || isHovering: detail
         case .switchTo:

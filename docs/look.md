@@ -101,6 +101,10 @@ Skills, Routines, Tasks and Gallery are small pictures with a word below, in one
 
 A narrow window has pictures of 34 points, and the words go last.
 
+The button at the end of the input says where Return goes (`ReturnFace`, `DestinationButton`): the name of the search engine or "Open" with a small Return sign, in a capsule as high as the round button, and the round arrow for AI. Its right edge stays, its left one is somewhere else in one step. A name longer than 14 letters is cut.
+
+The first rows below say the same in full, always in the order open, search, AI, so Tab moves the light and no row. Four that were found join below them, or as many as the window has room for.
+
 The line about the default browser stands 12 above the lower edge, in quiet ink and without a ground. It is only there while Selancar is not the default (`DefaultBrowserOffer`).
 
 ## Setup

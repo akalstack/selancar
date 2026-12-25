@@ -245,7 +245,7 @@ final class InputBarView: SurfaceView, ShapesPointer {
         if isUp || selector == #selector(NSResponder.moveDown(_:)), !shell.startSearch.isReady {
             shell.startSearch.whenReady { [weak self] in
                 guard let self else { return }
-                model?.moveRow(by: isUp ? -1 : 1, count: shell.inputRows.count)
+                moveRow(by: isUp ? -1 : 1)
             }
             return true
         }
@@ -260,12 +260,17 @@ final class InputBarView: SurfaceView, ShapesPointer {
             model?.cycle(shell.destinations(for: text.string), by: -1)
         case #selector(NSResponder.insertTab(_:)): window?.selectNextKeyView(nil)
         case #selector(NSResponder.insertBacktab(_:)): window?.selectPreviousKeyView(nil)
-        case #selector(NSResponder.moveDown(_:)) where count > 0: model?.moveRow(by: 1, count: count)
-        case #selector(NSResponder.moveUp(_:)) where count > 0: model?.moveRow(by: -1, count: count)
+        case #selector(NSResponder.moveDown(_:)) where count > 0: moveRow(by: 1)
+        case #selector(NSResponder.moveUp(_:)) where count > 0: moveRow(by: -1)
         case #selector(NSResponder.moveUp(_:)) where text.string.isEmpty: return shell.bringBackMessage()
         default: return false
         }
         return true
+    }
+
+    private func moveRow(by step: Int) {
+        let rows = shell.inputRows
+        model?.moveRow(by: step, count: rows.count, from: rows.home(shell.inputDestination?.kind))
     }
 
     /// A new tab is for addresses too, so there Return always goes.
@@ -333,6 +338,9 @@ final class InputBarView: SurfaceView, ShapesPointer {
             fullHeight = text.textHeight
         }
         if shell.inputHeight != inputHeight { shell.inputHeight = inputHeight }
+        let below = layout.window.height - layout.input(height: inputHeight).maxY - InputRows.padding - 16
+        let fitting = min(ShellModel.mostStartRows, max(2, Int(below / InputRows.rowHeight)))
+        if layout.view == .start, shell.startRoom != fitting { shell.startRoom = fitting }
         let rowCount = shell.inputRows.count
         let extra = rowCount == 0 ? 0 : CGFloat(rowCount) * InputRows.rowHeight + InputRows.padding
         var target = layout.input(height: inputHeight, slidesOut: shell.motion.effects != .reduced)
@@ -840,9 +848,14 @@ private struct InputActions: View {
         HStack(spacing: 8) {
             Spacer(minLength: 0)
             if shell.view == .start {
-                DestinationButton(
-                    kind: shell.inputKind, title: shell.inputTitle, size: button.size, hasAI: shell.ai.isOn(.chat)
-                ) { shell.submitInput() }
+                let row = shell.input?.row.flatMap { row in
+                    let rows = shell.inputRows
+                    return rows.indices.contains(row) ? rows[row] : nil
+                }
+                let now = shell.returnButton(row, shell.inputKind, shell.inputTitle)
+                DestinationButton(face: now.face, title: now.title, size: button.size, hasAI: shell.ai.isOn(.chat)) {
+                    shell.submitInput()
+                }
             } else {
                 AIItem(.chat, "send", shell.ai) { SendButtons(shell: shell, size: button.size) }
             }
@@ -852,11 +865,11 @@ private struct InputActions: View {
     }
 }
 
-/// Where Return goes, in quiet words, and the round button that goes there. The button stays where it is and only takes the
-/// accent color once there is something to send.
+/// Goes where Return goes, and says where that is: "Google ↩", "Open ↩", or the round arrow for AI. Its right edge and its
+/// height stay where they are. It only takes the accent color once there is something to send.
 struct DestinationButton: View {
-    /// Nil while nothing is typed.
-    let kind: Destination.Kind?
+    let face: ReturnFace
+    /// What it does, in full.
     let title: String
     let size: CGFloat
     /// Without AI there is only searching and opening.
@@ -864,29 +877,36 @@ struct DestinationButton: View {
     let action: () -> Void
 
     var body: some View {
-        HStack(spacing: 8) {
-            if kind != nil {
-                Text(say("Tab")).words(11, .medium).foregroundStyle(Theme.quiet)
-                    .padding(.horizontal, 6).frame(height: 18)
-                    .background(Rounded(5).fill(Theme.field))
-                    .help(say("Tab changes where Return goes"))
-                    .accessibilityHidden(true)
-            }
-            Button(action: action) {
-                HStack(spacing: 8) {
-                    if kind != nil { Text(title).words(13).foregroundStyle(Theme.ink) }
-                    Sign(hasAI ? "arrow.up" : "magnifyingglass")
-                        .modifier(SendLook(size: size, isActive: kind != nil, isMain: true))
-                }
+        let _ = WorkCount.built("DestinationButton")
+        Button(action: action) {
+            label
                 .contentShape(Rectangle())
-            }
-            .buttonStyle(PressStyle(scale: 0.96))
-            .disabled(kind == nil)
-            .accessibilityLabel(title)
-            .accessibilityHidden(kind == nil)
-            .accessibilityIdentifier(kind == .ask || (kind == nil && hasAI) ? AIMark.prefix + "destination" : "destination")
+                // Another place is there in one step. Only pressing moves.
+                .transaction(value: face) { $0.animation = nil }
         }
-        .fixedSize()
+        .buttonStyle(PressStyle(scale: 0.96))
+        .disabled(face == .quiet)
+        .help(face == .quiet ? "" : say("Tab changes where Return goes"))
+        .accessibilityLabel(title)
+        .accessibilityHidden(face == .quiet)
+        .accessibilityIdentifier(face == .arrow || (face == .quiet && hasAI) ? AIMark.prefix + "destination" : "destination")
+    }
+
+    @ViewBuilder private var label: some View {
+        switch face {
+        case .quiet: Sign(hasAI ? "arrow.up" : "magnifyingglass").modifier(SendLook(size: size, isActive: false, isMain: true))
+        case .arrow: Sign("arrow.up").modifier(SendLook(size: size, isActive: true, isMain: true))
+        case .sign: Sign("return").modifier(SendLook(size: size, isActive: true, isMain: true))
+        case .place(let name):
+            HStack(spacing: 5) {
+                Text(name).words(size < 28 ? 12 : 13, .semibold).lineLimit(1)
+                Sign("return").font(.system(size: 10, weight: .semibold)).opacity(Theme.presence(0.75))
+            }
+            .foregroundStyle(Theme.onAccent)
+            .padding(.horizontal, size * 0.4)
+            .frame(height: size)
+            .background(Rounded.circle(size).fill(Theme.accent))
+        }
     }
 }
 
@@ -1008,11 +1028,13 @@ private struct InputRows: View {
 
     var body: some View {
         let _ = WorkCount.built("InputRows")
-        let selected = shell.input?.row
+        let rows = shell.inputRows, kind = shell.inputKind
+        let selected = shell.input?.row ?? rows.home(kind)
         VStack(spacing: 0) {
-            ForEach(Array(shell.inputRows.enumerated()), id: \.element.id) { index, item in
+            ForEach(Array(rows.enumerated()), id: \.element.id) { index, item in
                 CommandBarRow(
                     shell: shell, item: item, isSelected: index == selected,
+                    keys: rows.keys(of: index, now: kind, chosen: selected),
                     radius: Corner.radius(in: Theme.inputRadius, gap: Self.padding)
                 ) { shell.run(item.action, from: .pointer) }
                 .equatable()

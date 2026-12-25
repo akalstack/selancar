@@ -107,10 +107,50 @@ struct CommandBarTests {
         #expect(CommandBar.items(query: "re", mode: .commands, destinations: [], from: sources).allSatisfy { $0.heading == nil })
     }
 
-    @Test func `typed text is not listed twice`() {
+    private func ways(_ actions: [CommandBarItem.Action]) -> [Destination.Kind] {
+        actions.compactMap { if case .go(let way) = $0 { way.kind } else { nil } }
+    }
+
+    @Test func `the first rows say where typed text can go, and what is open comes below them`() {
         let open = tabs("Example")
-        #expect(actions("example", .address, open) == [.switchTo(open[0].id)])
-        #expect(actions("weather jakarta", .address, open).isEmpty)
+        let found = actions("example", .address, open)
+        #expect(ways(found) == [.search, .ask] && found.last == .switchTo(open[0].id) && found.count == 3)
+        #expect(ways(actions("weather jakarta", .address, ai: false)) == [.search])
+        #expect(ways(actions("github.com", .address)) == [.open, .search, .ask])
+        #expect(ways(actions("", .address, open)).isEmpty)
+    }
+
+    @Test func `a question for AI is chosen without any row changing its place`() {
+        let question = "how do I reset my router"
+        #expect(EnterRouting.destinations(for: question, allowsAI: true).first?.kind == .ask)
+        #expect(ways(actions(question, .address)) == [.search, .ask])
+    }
+
+    @Test func `each of the first rows has the keys that lead to it`() {
+        func keys(_ query: String, now kind: Destination.Kind, chosen: Int? = nil) -> [String?] {
+            let rows = CommandBar.items(
+                query: query, mode: .address, destinations: EnterRouting.destinations(for: query, allowsAI: true),
+                from: CommandBar.Sources())
+            let chosen = chosen ?? rows.home(kind)
+            return rows.indices.map { rows.keys(of: $0, now: kind, chosen: chosen) }
+        }
+        #expect(keys("selancar", now: .search) == ["↩", "Tab"])
+        #expect(keys("selancar", now: .ask) == ["Tab", "↩"])
+        #expect(keys("example.com", now: .open) == ["↩", "Tab", "⇧Tab"])
+        #expect(keys("example.com", now: .search) == ["⇧Tab", "↩", "Tab"])
+        // The arrow keys are on another row. Tab still counts from where the text goes.
+        #expect(keys("example.com", now: .open, chosen: 2) == [nil, "Tab", "↩"])
+    }
+
+    @Test func `the button says where Return goes, and a long name is cut`() {
+        #expect(ReturnFace(nil, engine: .google) == .quiet && ReturnFace(.ask, engine: .google) == .arrow)
+        #expect(ReturnFace(.search, engine: .google) == .place("Google") && ReturnFace(.open, engine: .google) == .place("Open"))
+        for engine in SearchEngine.ready { #expect(ReturnFace(.search, engine: engine) == .place(engine.name)) }
+        var own = SearchEngine.google
+        own.name = "Search of the whole company"
+        guard case .place(let name) = ReturnFace(.search, engine: own) else { Issue.record("no name"); return }
+        #expect(name.count == ReturnFace.longest && name.hasPrefix("Search of") && name.hasSuffix("…"))
+        #expect(CommandBarItem(action: .run(.reload), title: "", detail: "").face(engine: .google) == .sign)
     }
 
     @Test func `commands come first in command mode`() {

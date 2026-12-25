@@ -129,6 +129,8 @@ final class ShellModel {
     var inputKind: Destination.Kind?
     /// What it says, such as "Open PROJ-300 · Jira".
     var inputTitle = ""
+    /// As many rows as the window has room for below the input.
+    var startRoom = ShellModel.mostStartRows
     /// The list of tabs or of AIs beside the input.
     let picker = PickerModel()
     let tidy = Tidy()
@@ -961,13 +963,14 @@ final class ShellModel {
 
     /// Arrow keys are about the rows for what is typed now. Tab is not, but it keeps its place among them.
     func pressInBar(_ key: KeyEquivalent) {
-        if key == .tab, !bar.search.hasKeysWaiting { return bar.cycle(destinations(for: bar.whole)) }
+        let isTab = key == .tab || key == .backTab, step = key == .backTab ? -1 : 1
+        if isTab, !bar.search.hasKeysWaiting { return bar.cycle(destinations(for: bar.whole), by: step) }
         bar.search.whenReady { [weak self] in
             guard let self else { return }
             switch key {
-            case .tab: bar.cycle(destinations(for: bar.whole))
-            case .upArrow: bar.moveSelection(by: -1, count: barItems.count)
-            default: bar.moveSelection(by: 1, count: barItems.count)
+            case .tab, .backTab: bar.cycle(destinations(for: bar.whole), by: step)
+            case .upArrow: bar.moveSelection(by: -1, count: barItems.count, from: barItems.home(bar.kind))
+            default: bar.moveSelection(by: 1, count: barItems.count, from: barItems.home(bar.kind))
             }
         }
     }
@@ -1466,20 +1469,26 @@ final class CommandBarModel {
         choice = nil
     }
 
-    func cycle(_ destinations: [Destination]) {
+    func cycle(_ destinations: [Destination], by step: Int = 1) {
         guard let current = InputModel.current(in: destinations, choice: choice), let index = destinations.firstIndex(of: current)
         else { return }
-        let next = destinations[(index + 1) % destinations.count]
+        let next = destinations[(index + step + destinations.count) % destinations.count]
         choice = next.kind
         show(next)
         selection = nil
     }
 
-    func moveSelection(by offset: Int, count: Int) {
+    /// - Parameter home: The row that says where the text goes. It is chosen as long as no other one is.
+    func moveSelection(by offset: Int, count: Int, from home: Int? = nil) {
         guard count > 0 else { return }
-        guard let selection else { return self.selection = offset > 0 ? 0 : count - 1 }
+        guard let selection = selection ?? home else { return self.selection = offset > 0 ? 0 : count - 1 }
         self.selection = (selection + offset + count) % count
     }
+}
+
+extension KeyEquivalent {
+    /// What macOS sends for Shift-Tab.
+    static let backTab = KeyEquivalent("\u{19}")
 }
 
 /// For `defer` in a task that waits: these stay until it ends, also when the window closes or AI is turned off

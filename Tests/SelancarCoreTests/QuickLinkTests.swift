@@ -253,7 +253,7 @@ struct QuickLinkTests {
         var sources = CommandBar.Sources()
         sources.links = matches
         let rows = CommandBar.items(query: "PROJ-9", mode: .address, destinations: [.link(matches[0])], from: sources)
-        #expect(rows.map(\.action) == [.go(.link(matches[1]))])
+        #expect(rows.map(\.action) == [.go(.link(matches[0])), .go(.link(matches[1]))])
         #expect(book.question("PROJ-9 what is still open?") == matches[0] && book.question("PROJ-9 open") == nil)
         #expect(book.question("waves what is still open?") == nil)
     }

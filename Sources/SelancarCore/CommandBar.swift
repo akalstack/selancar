@@ -93,6 +93,8 @@ public enum CommandBar {
         /// Groups the active tab can move to.
         public var groups: [TabGroup] = []
         public var settings: [SettingsPlace] = []
+        /// The one that searches go to.
+        public var engine = SearchEngine.duckDuckGo
         /// Those that could be used instead of the one there is.
         public var engines: [SearchEngine] = []
         /// Quick Links that fit what is typed, the best first.
@@ -114,8 +116,8 @@ public enum CommandBar {
 
     /// What the bar and the new tab list below the input.
     ///
-    /// Where Enter goes is shown inside the input, so it is not listed again. Only when commands come
-    /// first do the destinations need rows of their own.
+    /// The first rows below an address or a new tab say where the text can go: open, search, ask. They keep that order
+    /// whichever of them Return takes, so none changes its place. What is found joins below them.
     /// - Parameters:
     ///   - query: What the person typed. Pass an empty string while the current address is still untouched.
     ///   - destinations: Where the typed text can go, from `EnterRouting`.
@@ -210,7 +212,7 @@ public enum CommandBar {
             CommandBarItem(action: .openChat($0.value.id), title: $0.value.title, detail: say("Chat"))
         }
 
-        // What an open tab shows is listed there, and where Return goes is shown in the input.
+        // What an open tab shows is listed there, and where Return goes has a row of its own.
         let listed = Set(
             (others.compactMap(\.url) + [sources.page].compactMap { $0 }
                 + destinations.compactMap { if case .open(let url) = $0 { url } else { nil } }).map(\.samePage))
@@ -256,14 +258,13 @@ public enum CommandBar {
         switch mode {
         case .commands:
             guard !query.isEmpty else { return Array((links + (about ?? []) + routine + actions).prefix(limit)) }
-            var typed = destinations.map { CommandBarItem(action: .go($0), title: query, detail: $0.kind.title) }
+            var typed = destinations.map { row(to: $0, query, in: sources) }
             // An address was typed to go there, so Return does that. A site that is only known by its name waits behind what
             // is called so.
             var first: [CommandBarItem] = [], place: [CommandBarItem] = []
             switch destinations.first {
-            case .open(let url):
-                var row = typed.removeFirst()
-                row.title = name(of: url, in: sources) ?? query
+            case .open:
+                let row = typed.removeFirst()
                 if address == nil, isName(query, in: sources) { place = [row] } else { first = [row] }
             case .link: first = [typed.removeFirst()]
             default: break
@@ -277,11 +278,26 @@ public enum CommandBar {
             return Array((rows + typed).prefix(limit))
         case .address:
             // Places to go. A command is there once its name is typed.
+            let order: [Destination.Kind] = [.open, .search, .ask]
+            let ways = query.isEmpty ? [] : order.compactMap { kind in destinations.first { $0.kind == kind } }
             let items =
-                links + (about ?? []) + routine + Array(tabs.prefix(4)) + bookmarks.prefix(2) + pages.prefix(3) + chats.prefix(2)
+                ways.map { row(to: $0, query, in: sources) } + links + (about ?? []) + routine + Array(tabs.prefix(4))
+                + bookmarks.prefix(2) + pages.prefix(3) + chats.prefix(2)
                 + (actions + ofSite).prefix(query.isEmpty ? 0 : 2)
             return Array(items.prefix(visible - suggested.count)) + suggested
         }
+    }
+
+    /// "selancar, Google" and "selancar, Ask AI".
+    private static func row(to destination: Destination, _ query: String, in sources: Sources) -> CommandBarItem {
+        let words =
+            switch destination {
+            case .open(let url): (name(of: url, in: sources) ?? query, destination.kind.title)
+            case .link(let match): (match.title, destination.kind.title)
+            case .search: (query, sources.engine.name)
+            case .ask: (query, destination.kind.title)
+            }
+        return CommandBarItem(action: .go(destination), title: words.0, detail: words.1)
     }
 
     /// The address that was typed, also after a verb as in "open example.com". Nil for any other word.

@@ -108,8 +108,13 @@ final class InputModel {
         connectors = nil
     }
 
-    func moveRow(by step: Int, count: Int) {
+    /// - Parameter home: The row that says where the text goes. It is chosen as long as no other one is.
+    func moveRow(by step: Int, count: Int, from home: Int? = nil) {
         guard count > 0 else { return }
+        if let home {
+            let next = ((row ?? home) + step + count) % count
+            return row = next == home ? nil : next
+        }
         guard let row else { return self.row = step > 0 ? 0 : count - 1 }
         // Past either end, Enter goes back to what was typed.
         let next = row + step

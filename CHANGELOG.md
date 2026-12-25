@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **See where Return goes:** the button in the input names your search engine or says **Open**, and stays the round arrow for AI. The first rows below say the same, such as “selancar, Google” and “selancar, Ask AI”, each with its keys
 - **Cards that ask are tidy at every width:** the words have the whole card, and the buttons stand in one row or, where that has no room, the main one over the whole width with the others below it in equal halves. In **Your turn** the main button is **Show the Page** until the page is in view, and then **Done**
 - **A click on the live picture in a full chat always shows the page,** with the chat beside it, and you can type there at once. In a chat that began on a new tab it did nothing before. **Watch** and the small icons do the same, and a page that was closed opens again
 - **All tasks shows what is true:** the moment a task ends, its arc and "Working in the background" go, its time stands there and it moves under **Earlier**. **Beside a full chat the list stays open** while you go from one task to the next, with its search and its place. The arrow keys look through the chats, and Return goes to the input
@@ -21,7 +22,7 @@
 - **A place for pinned tabs:** an empty tile with a dashed edge shows where to drag the first one, with a short hint you can close for good. The tabs of a group lie a little further in, on one card with its name. The open tab, the one you point at and the ones you selected can be told apart in every theme
 - **Bars of pages side by side:** six dots at the start move the page, and **Fold** has a button beside the cross. Downloads and updates stand beside AI now, so back, forward and the address stay in place
 - **Going to another tab moves nothing:** its background is there with the page. The AI panel, the sidebar and the tabs beside a new one take about half the time, and the input of the panel takes your first letter at once
-- **The send button is round,** in every input, and the corners of the box follow it. The words beside it say where Return goes, the button stays in its place, and while nothing is typed its quiet circle can be seen in every theme
+- **The send button is round,** in every input, and the corners of the box follow it. It stays in its place
 - **Names of tabs stand still:** a name keeps its weight, color and place when you point at a tab, open it or wake it. Only the background changes. The letters of profiles are a little larger
 - **More engine settings open in a tab of their own,** beside Settings, which stays as you left it
 - **Replay:** look at what AI did, step by step, with a small picture of the page, a mark where it pressed and the cards you answered. Play it or use the arrow keys, open a page again, make a macro from the steps, or write down what went wrong. Passwords, cards, codes and what you typed yourself are covered before a picture is saved. The pictures stay on this Mac, no AI gets them, they go after 14 days, and one switch turns them off
