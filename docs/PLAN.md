@@ -172,7 +172,8 @@ Several tabs side by side in one window, such as a document beside a video, or s
 - **Each page has its own bar** (the owner, 2026-12-25: "when my mouse on that thing i need to wait the animation before i can drag n drop"). Side by side, the toolbar divides: above every page stand its own back, forward, reload and address, and in a grid the lower pages have the same bar. So nothing hides on top of a page, and every page always shows where it is and whether it is secure.
   - A click on the address opens it, as with one page. Moving more than 4 points with the button held takes the page along.
   - A right click on the bar, or its **···**, has Move, Equal Sizes, Take Out, Separate and Close. A small cross at the end closes the page.
-  - In a narrow page first forward and reload go into **···**, then back. The icon and the site's name stay to the last.
+  - **Six small dots** at the start of the bar show that the page can be taken from there, and **Fold** stands beside the cross at its end, both after Dia (the owner's pictures, 2026-12-25). They are quiet in the bars of the pages that are not active.
+  - In a narrow page first forward and reload go into **···**, then **Fold**, then back. The dots, the icon and the site's name stay to the last.
   - What belongs to the window, such as the sidebar and the AI button, stays at the ends and is there once. One page alone looks as always.
 - **Fold a page** (the owner, 2026-12-25, after Dia's panes that can be minimized): more room for the others without taking the split apart. Only here; a normal tab or chat has no such button, because it already waits in its list.
   - **Fold** in the **···** of its bar, a double click on the bar, the command bar, or a shortcut. The page becomes a strip 36 points wide with its icon, at its place in the row, and the others take the room in the same movement. In a grid the page beside it takes the whole row, and the strip stands at its outer edge.
@@ -366,6 +367,21 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - The handle between two parts is the same everywhere (sidebar, AI panel, pages side by side or above each other), and stands exactly in the middle of the gap that can be seen, in both directions.
   - **It does not show when the pointer only passes** (the owner, 2026-12-24). It fades in after the pointer has stayed on the gap for 0.3 seconds, or at once when the mouse is pressed there. Leaving earlier shows nothing.
   - The pointer turns into the resize arrows right away, and dragging works from the first moment, without waiting for the bar.
+
+**The best of Safari, Chrome and Dia** (the owner, 2026-12-25, with pictures of all three: "follow what is good … and make it better"). Ideas are taken, not their exact design.
+
+- **The toolbar takes the color of the page,** from Dia and Safari: with one page in view, the row with back and the address has the color of the page's upper edge, so both are one sheet.
+  - Words and symbols on it stay readable in every color, also with Increase Contrast. A page without one clear color there has the normal toolbar, and so do the new tab, chats, Settings and warnings.
+  - It changes in the same step as the page, without a fade, and not while scrolling. Side by side, each bar has the color of its own page.
+  - The sidebar, tabs and AI panel keep the theme. A page can only change this color: marks such as "Not secure" always stand out. A switch in Appearance turns it off.
+- **Pins as tiles,** from Dia: equal tiles in rows at the top of the sidebar, with the icon in the middle. Until the first pin, and while a tab is dragged, one empty tile with a dashed edge shows where it can go, with one short hint that can be dismissed for good.
+- **A group is one card,** from Dia: in the sidebar its name with the arrow and its tabs lie on one soft field, the tabs a little further in.
+- **New Tab is a row below the last tab** in the sidebar, from Chrome and Dia, and moves along with the list.
+- **Few buttons, standing together by what they do,** from Safari: the window, back and forward at one end, AI and what was kept at the other. The address stays in the middle, as chosen before.
+- **Switching shows only a background,** from Chrome: no movement and no change of the name.
+- **Better than all three:** a chosen tab, a tab under the pointer and a selected one can be told apart at a glance in every theme, and nothing in the list changes its place when the pointer comes.
+- **Not taken over:** a second row of buttons for one page, a filled button that is always in the corner, and rows of logos in an empty chat.
+
 **Tabs on top**, designed again on 2026-12-23 with Safari as a reference, not as a copy
 
 - **Order:** the row with the window buttons, back, forward, the address bar and the AI button is on top. The tabs are below it, right above the page. So the toolbar is in the same place as with tabs in the sidebar, and changing the layout moves only the tabs.
@@ -1344,16 +1360,16 @@ This is the main thing that should make Selancar feel special.
 | Action | What moves |
 |---|---|
 | Press a button | It compresses slightly, then springs back |
-| Switch tab | The highlight glides from the old tab to the new one |
-| Choose a pinned tab | It presses in and springs back. Its own background stays, and only its color changes, where it is (the owner, 2026-12-24). The highlight of the list does not travel there |
-| Open or close a tab | Neighbours make room, then settle |
+| Switch tab | Nothing moves. The background is behind the new tab at once, as in Safari, Chrome and Dia (the owner, 2026-12-25). This replaces the highlight that glided from tab to tab |
+| Choose a pinned tab | It presses in and springs back. Its own background stays, and only its color changes, where it is (the owner, 2026-12-24). |
+| Open or close a tab | Neighbours make room in under 0.2 seconds and stop without a bounce. The new tab is there at once |
 | Switch profile | By a click, the tabs fade over in place and the letters change color where they stand. By a swipe, the sidebar's tabs follow the fingers and settle on the other profile, and can go back halfway. The page changes with a short fade once it is decided. Shortcuts change at once |
 | First start | The logo's drops settle into the S, then setup opens into the window |
 | Send from a new tab | The input glides from the center to the bottom, and the transcript appears above it |
 | Send a message | The text leaves the input and becomes the person's bubble in the chat. The input is empty and ready at once |
 | Answer a question | The chosen answer lifts out of the card, travels to its place and becomes the person's bubble, while the other choices fade and the question stays. A typed answer does the same from the input |
 | AI opens a page | The edge of the chat draws back and the page is there, see **Between page and full chat** |
-| Open AI | The panel slides in from the right while the page makes room, like the sidebar on the left |
+| Open AI | The panel slides in from the right while the page makes room, like the sidebar on the left. Both take about 0.2 seconds, without a bounce, and the input can be typed in from the first moment (the owner, 2026-12-25: opening the chat should feel fast). A chat in a tab of its own is there at once |
 | Click the address | It can be typed in where it stands, and the list opens below it |
 | Send from the command window or a new tab | The box travels to where the work goes on, see "Where the command goes" |
 | Drag a tab | It follows the pointer exactly and keeps its speed when released |
@@ -1383,7 +1399,7 @@ This is the main thing that should make Selancar feel special.
 
 **Switching**, decided on 2026-12-23 after the owner saw odd movement between a page, a task's tab and its chat.
 
-Going to something that is already open is not opening it. It shows at once, finished, the way it was left. Only the highlight in the tab list glides, and only between tabs that have no background of their own.
+Going to something that is already open is not opening it. It shows at once, finished, the way it was left. In the tab list only the background changes, at once.
 
 | From and to | What happens |
 |---|---|
@@ -1424,7 +1440,7 @@ After Return, the movement shows where to look next.
 | Ask AI, over a page | The words leave the box and become the person's bubble in the AI panel, which slides in at the same time. The box fades |
 | Ask AI, in a new tab | The input glides to the bottom, as before |
 | Ask AI, in a full chat | The words become the next bubble there |
-| An open tab, a chat or a task that exists | The box closes, and that is there at once. The highlight in the list glides |
+| An open tab, a chat or a task that exists | The box closes, and that is there at once |
 | A command, such as pin tab | The box closes at once, and the change itself is what moves |
 
 - **Nothing waits for it.** The page loads, the question is sent and the command runs at Return. The movement lies on top, takes about a quarter of a second, and typing or clicking goes on at once in the new place. The next action ends it.
