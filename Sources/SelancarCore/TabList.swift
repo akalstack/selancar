@@ -117,10 +117,16 @@ public struct TabList: Equatable, Sendable {
         if let next { show(next) }
     }
 
-    /// Where to go when the tab in view closes: another page of its split view, the page that opened it, the next
+    /// Where to go when the tab in view closes: another page of its split view, Settings from the page for its rare things,
+    /// the page that opened it, the next
     /// tab in the list, or the one before.
     private func neighbor(ofClosing id: TabID, _ gone: Set<TabID>) -> TabID? {
         if let unit = tree.unit(of: id), let mate = unit.ids.first(where: { !gone.contains($0) }) { return mate }
+        if self[id]?.url?.isEngineSettings == true,
+            let settings = tabs.first(where: { $0.url?.isSettings == true && !gone.contains($0.id) })
+        {
+            return settings.id
+        }
         if let opener = self[id]?.opener, self[opener] != nil, !gone.contains(opener) { return opener }
         // From the page of a task back to the person's own.
         if self[id]?.task != nil { return lastOwn(without: gone) }

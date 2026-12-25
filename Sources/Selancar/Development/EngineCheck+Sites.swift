@@ -182,22 +182,28 @@ extension EngineCheck {
 
     // MARK: Pages that are something else
 
-    /// Chromium's own page for the rare settings, in the tab of ours.
+    /// Chromium's own page for the rare settings, in a tab beside ours.
     private func engineSettings() async {
         let before = store.activeID
         shell.openSettings(.privacy)
-        let tab = store.activeID
+        let tab = store.activeID, count = store.tabs.tabs.count
         for setting in EngineSetting.allCases {
             shell.openEngineSettings(setting)
             let shown = await wait { !self.page.isLoading && self.page.url?.scheme == "chrome" && !self.page.title.isEmpty }
             let isForAI = shell.pageIsForAI
             let address = "\(page.url?.absoluteString ?? "none") \(page.title) \(page.isLoading)"
-            shell.perform(.back, from: .keyboard)
-            let isBack = await wait { self.store.settingsTab == tab && self.store.activeID == tab }
+            let isOne = store.tabs.tabs.count == count + 1 && store.activeID != tab
             check(
-                "the engine's page for \(setting) opens, is not for AI, and Back returns", shown && !isForAI && isBack,
-                "\(shown), \(isForAI), \(isBack), \(address)")
+                "the engine's page for \(setting) opens in one tab beside Settings and is not for AI",
+                shown && !isForAI && isOne, "\(shown), \(isForAI), \(isOne), \(address)")
         }
+        _ = await say("location.href = 'chrome://settings/clearBrowserData'; return ''", page)
+        check("a link there to what Selancar does itself leads to Settings", await wait { self.store.activeID == tab })
+        if let page = store.engineSettingsTab {
+            store.select(page, from: .keyboard)
+            store.close(page, from: .keyboard)
+        }
+        check("and closing the page leads back to Settings", store.activeID == tab)
         if let tab { store.close(tab, from: .keyboard) }
         if let before { store.select(before, from: .keyboard) }
     }

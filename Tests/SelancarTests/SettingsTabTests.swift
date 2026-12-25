@@ -118,17 +118,60 @@ extension AppTests {
             #expect(!plain.description.contains(title), "\(plain.description)")
         }
 
-        @Test func `the page of the engine opens in the tab of Settings, is not for AI, and Back returns`() async throws {
+        @Test func `the page of the engine opens in one tab beside Settings, which stays as it was`() async throws {
             shell.openSettings(.privacy)
-            let tab = try #require(store.activeID)
+            _ = store.open(URL(string: "https://a.example/")!, activate: false, from: .keyboard)
+            let settings = try #require(store.activeID), model = try #require(shell.settingsTab?.model)
+            model.query = "font"
+            var opened: Set<TabID> = []
             for setting in [nil] + EngineSetting.allCases.map(Optional.some) {
                 shell.openEngineSettings(setting)
                 await window.rest()
-                #expect(store.activeID == tab && store.tabs[tab]?.url?.scheme == "chrome" && !shell.pageIsForAI)
-                shell.perform(.back, from: .keyboard)
-                await window.rest()
-                #expect(shell.settingsTab?.model.page == .privacy)
+                let tab = try #require(store.activeID), order = store.tabs.tabs.map(\.id)
+                opened.insert(tab)
+                #expect(store.tabs[tab]?.url == (setting?.address ?? EngineSetting.start) && !shell.pageIsForAI)
+                #expect(order.firstIndex(of: tab) == order.firstIndex(of: settings).map { $0 + 1 })
+                #expect(!shell.tabsForAI.contains { $0.id == tab })
+                store.select(settings, from: .keyboard)
+                #expect(shell.settingsTab?.model === model && model.page == .privacy && model.query == "font")
             }
+            #expect(opened.count == 1)
+            store.select(try #require(opened.first), from: .keyboard)
+            store.close(try #require(opened.first), from: .keyboard)
+            #expect(store.activeID == settings, "closing it leads back")
+        }
+
+        @Test func `it opens from Settings beside a page and from Settings in a group`() async throws {
+            let page = store.open(URL(string: "https://a.example/")!, from: .keyboard)
+            shell.openSettings(.privacy)
+            let settings = try #require(store.activeID)
+            shell.openSideBySide([page, settings], from: .keyboard)
+            store.select(settings, from: .keyboard)
+            shell.openEngineSettings()
+            await window.rest()
+            let beside = try #require(store.activeID)
+            #expect(shell.split == nil && store.tabs[beside]?.url == EngineSetting.start)
+            store.close(beside, from: .keyboard)
+            #expect(store.activeID == settings && store.tabs.split(of: settings) != nil)
+
+            shell.perform(.separatePages, from: .keyboard)
+            store.select(settings, from: .keyboard)
+            shell.perform(.groupTabs, from: .keyboard)
+            let group = try #require(store.tabs[settings]?.groupID)
+            shell.openEngineSettings(.fonts)
+            await window.rest()
+            let inside = try #require(store.activeID)
+            #expect(inside != settings && store.tabs[inside]?.groupID == group)
+        }
+
+        @Test func `a link there to what Selancar does itself brings Settings to the front`() async throws {
+            shell.openSettings(.privacy)
+            let settings = try #require(store.activeID)
+            shell.openEngineSettings()
+            await window.rest()
+            let page = try #require(store.activePage?.engine as? BlankPage)
+            page.load(URL(string: "chrome://settings/searchEngines")!)
+            try await until("Settings") { store.activeID == settings && shell.settingsTab?.model.page == .general }
         }
 
         @Test func `every page has its rows, also with little room`() async {

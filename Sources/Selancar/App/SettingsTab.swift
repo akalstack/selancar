@@ -81,10 +81,31 @@ extension ShellModel {
         }
     }
 
-    /// Chromium's own page for the rare things, in the tab of Settings. Back returns.
+    /// Chromium's own page for the rare things, in a tab right beside Settings, which stays as it is. Another rare thing
+    /// opens in the same tab.
     func openEngineSettings(_ setting: EngineSetting? = nil) {
-        guard let id = store.settingsTab else { return }
-        store.load(setting?.address ?? EngineSetting.start, in: id)
+        let address = setting?.address ?? EngineSetting.start
+        if let id = store.engineSettingsTab {
+            store.load(address, in: id)
+            store.select(id, from: .keyboard)
+        } else {
+            store.open(address, opener: store.settingsTab, from: .keyboard)
+        }
         stage?.focusPage()
+    }
+
+    /// A link on that page led to something that Selancar does itself. The page stays where it was.
+    /// - Returns: False for every other address.
+    func leadsToSettings(_ tab: TabID, _ url: URL) -> Bool {
+        guard let place = EngineSettingsAddress.place(in: url), store.tabs[tab]?.task == nil else { return false }
+        Task {
+            if let page = store.models[tab]?.page?.engine, page.state.url == url, page.state.canGoBack {
+                page.goBack()
+            } else {
+                store.close(tab, from: .keyboard)
+            }
+            openSettings(place)
+        }
+        return true
     }
 }

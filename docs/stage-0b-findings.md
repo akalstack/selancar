@@ -198,7 +198,7 @@ What was missing here now comes from Chromium's own parts:
 - Chromium's timer for Memory Saver was not seen running out, see [Sleeping tabs](#sleeping-tabs). The check for it takes two hours and runs at the end
 
 ### Chromium's own settings page
-The last row of Privacy opens it in the tab of Settings, and Back returns. The search of our Settings also finds nine rare things that only exist there, such as fonts, certificates and secure DNS. Two small patches hide what Selancar does itself: accounts, saved data, search engine, look, start, downloads, extensions and Google's AI. The routes of two hidden pages have to stay, because other pages need them.
+The last row of Privacy opens it in a tab of its own beside Settings (until 2026-12-25 in the same tab). There is one such tab in a window, and closing it leads back to Settings. A link there to something Selancar does itself, such as clearing data or the search engine, brings Settings to the front (`EngineSettingsAddress`). The search of our Settings also finds nine rare things that only exist there, such as fonts, certificates and secure DNS. Two small patches hide what Selancar does itself: accounts, saved data, search engine, look, start, downloads, extensions and Google's AI. The routes of two hidden pages have to stay, because other pages need them.
 
 ### What still talks to Google
 **Measured** on 2026-12-24 with Chromium's own network log, in a new profile that had one local page open for 75 seconds:

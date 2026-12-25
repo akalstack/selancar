@@ -193,7 +193,7 @@ struct PrivacySettings: View {
         if space.engine.choices != nil {
             Section {
                 SettingRow(say("More engine settings"), say("Certificates, languages, fonts and other rare things")) {
-                    Button(say("Open")) { shell.openEngineSettings() }.accessibilityLabel(say("Open more engine settings"))
+                    EngineSettingButton(label: say("Open more engine settings")) { shell.openEngineSettings() }
                 }
             }
         }

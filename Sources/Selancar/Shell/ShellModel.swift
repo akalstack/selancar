@@ -265,7 +265,7 @@ final class ShellModel {
         }
         store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
         store.arrived = { [unowned self] tab, page, isNew in
-            guard let url = page.url, center?.hands.chat(using: tab) == nil else { return }
+            guard let url = page.url, center?.hands.chat(using: tab) == nil, !leadsToSettings(tab, url) else { return }
             space.quickLinks.arrived(url, title: page.title, in: tab, isNew: isNew, besides: space.search.engine)
         }
         store.finished = { [unowned self] tab, page in

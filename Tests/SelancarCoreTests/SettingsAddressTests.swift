@@ -17,4 +17,19 @@ struct SettingsAddressTests {
         let address = SettingsAddress.of("passwords")
         #expect(!History.remembers(address) && address.host() == nil && SiteRules.origin(address) == nil)
     }
+
+    @Test(arguments: [
+        ("chrome://settings/searchEngines", SettingsPlace.search), ("chrome://settings/clearBrowserData", .privacy),
+        ("chrome://settings/downloads", .downloads), ("chrome://extensions/?id=abc", .extensions),
+        ("chrome://password-manager/passwords", .passwords),
+    ]) func `what Selancar does itself is found in its own Settings`(address: String, place: SettingsPlace) {
+        #expect(EngineSettingsAddress.place(in: URL(string: address)) == place)
+    }
+
+    @Test(arguments: [
+        "chrome://settings/privacy", "chrome://settings/content/notifications", "chrome://certificate-manager",
+        "https://settings/passwords", "https://extensions/",
+    ]) func `everything else stays where it is`(address: String) {
+        #expect(EngineSettingsAddress.place(in: URL(string: address)) == nil)
+    }
 }

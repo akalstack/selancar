@@ -69,6 +69,22 @@ enum EngineSetting: String, CaseIterable, Identifiable {
     static let start = URL(string: "chrome://settings/privacy")!
 }
 
+/// The arrow says that it opens a tab of its own.
+struct EngineSettingButton: View {
+    let label: String
+    let open: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            HStack(spacing: 5) {
+                Text(say("Open"))
+                Sign("arrow.up.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.symbol)
+            }
+        }
+        .accessibilityLabel(label).accessibilityHint(say("Opens in a new tab")).help(say("Opens in a new tab"))
+    }
+}
+
 /// They only show in a search. Without one there is a single row that leads to all of them.
 struct EngineSettingRows: View {
     let shell: ShellModel
@@ -77,7 +93,7 @@ struct EngineSettingRows: View {
         Section {
             ForEach(EngineSetting.allCases) { setting in
                 LabeledContent {
-                    Button(say("Open")) { shell.openEngineSettings(setting) }.accessibilityLabel(say("Open \(setting.title)"))
+                    EngineSettingButton(label: say("Open \(setting.title)")) { shell.openEngineSettings(setting) }
                 } label: {
                     Text(setting.title)
                     Text(setting.detail)

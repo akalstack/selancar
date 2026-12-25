@@ -14,6 +14,34 @@ public enum SettingsAddress {
     }
 }
 
+/// The pages of Chromium for the rare settings. They open in a tab beside Selancar's Settings.
+public enum EngineSettingsAddress {
+    /// What Selancar does itself is hidden there. A link that still leads to it goes to Selancar's own Settings.
+    public static func place(in url: URL?) -> SettingsPlace? {
+        guard let url, url.scheme == "chrome", let host = url.host() else { return nil }
+        switch host {
+        case "extensions": return .extensions
+        case "password-manager": return .passwords
+        case "settings": break
+        default: return nil
+        }
+        return switch url.pathComponents.dropFirst().first {
+        case "passwords", "autofill", "payments", "addresses", "yourSavedInfo": .passwords
+        case "search", "searchEngines": .search
+        case "defaultBrowser": .defaultBrowser
+        case "downloads": .downloads
+        case "onStartup": .start
+        case "people", "syncSetup", "manageProfile": .profiles
+        case "clearBrowserData": .privacy
+        case "performance": .sleep
+        case "ai": .ai
+        case "help": .updates
+        default: nil
+        }
+    }
+}
+
 extension URL {
     public var isSettings: Bool { SettingsAddress.page(in: self) != nil }
+    public var isEngineSettings: Bool { scheme == "chrome" && ["settings", "certificate-manager"].contains(host()) }
 }
