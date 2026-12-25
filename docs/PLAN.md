@@ -854,6 +854,8 @@ Chosen by the owner on 2026-12-23. One place for all of AI's work, on the right,
 
   - **Open in Full** is in the row's menu and at the top of the chat. **Show page** leads back to the page with the chat beside it.
   - The chat comes back as it was left: its scroll position and typed text. The open task is marked in the list when the list opens again.
+  - **Beside a full chat the list stays open** (the owner, 2026-12-25: "selecting other task should not close the tasks"). A click shows the other chat at once, marks its row, and the list does not move, scroll or lose what was typed in its search. It closes only by its close button, Escape in the empty search, or its shortcut, and stays open for this window until then, also when a chat in another tab comes into view. The keyboard goes to the input of the chat; after an arrow key in the list it stays in the list, so several can be looked through, and Return goes to the input.
+  - **Where there is no room for both,** the list lies over the chat and closes with the choice. Beside a page the panel has room for one of them, so the chat takes its place as today. **All tasks** at the top leads back with one click, to the same place in the list.
   - When the page was closed meanwhile, the chat still opens and offers **Open page again**.
 - **Tabs of a task:** a line such as "3 tabs" in its chat lists them, so nothing AI opened is hidden. **Keep as tab,** or dragging one to the tab list, makes it the person's own. Taking over a page keeps it too.
 - **Give AI a tab:** drag it onto the panel or a task, the same as with `@`. It shows first that AI will be able to read it.
@@ -1498,7 +1500,7 @@ This is the main thing that should make Selancar feel special.
 | Open a group of steps | The list appears at its full height with a short fade, so text does not slide around |
 | Watching the AI | The view glides to the AI's tab and scrolls with it, and stops at once when the person scrolls |
 | A task starts, ends or needs an answer | The AI button changes in place. The number and **Needs you** slide out beside its symbol, and nothing else moves |
-| Open a task | The list slides aside for its chat, and back again. The live picture is there at once |
+| Open a task | Beside a page the list slides aside for its chat, and back again. Beside a full chat the list stands still and the chat is there at once. The live picture is there at once |
 | Open the page from the live picture | Beside a page, the picture grows into the page while the panel stands still. From a full chat only the edge moves, see **Between page and full chat** |
 | The live picture shows another page | A short fade in its place. The icons below do not move, only their marks change |
 | Show all | The live picture grows into its place in the grid and the others fade in, finished. The same way back |
