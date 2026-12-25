@@ -5,6 +5,8 @@
 #
 # "utility" may use all cores, also the fast ones. "background" would keep it on the slow ones.
 export SELANCAR_GENTLE=1
+# Not a Mac: the checks in CI that need none.
+[ -x /usr/sbin/taskpolicy ] || exec "$@"
 if [ -z "${SELANCAR_JOBS:-}" ]; then
   SELANCAR_JOBS=$(sysctl -n hw.ncpu)
   # Somebody else builds already. Every compiler needs memory too, and there is none left when three checkouts take all.

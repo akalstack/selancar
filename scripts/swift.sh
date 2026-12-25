@@ -21,4 +21,16 @@ if [ "${SELANCAR_CACHE:-}" != off ]; then
   export CompilationCachingCASPath="$SELANCAR_CACHE" CompilationCachingDiskSizeLimit="${SELANCAR_CACHE_SIZE:-4G}"
   set -- "$@" -Xswiftc -scanner-prefix-map -Xswiftc "$here=/^src" -Xswiftc -file-compilation-dir -Xswiftc "/^src"
 fi
-exec swift build --disable-keychain --jobs "${SELANCAR_JOBS:-4}" "$@"
+# When two checkouts compile the same file at the same moment, the second one ends with "cache poisoned": both are fine,
+# but they are not the same to the last bit. Going on takes the one that is there.
+said="$(mktemp -t selancar-build)"
+trap 'rm -f "$said" "$said.end"' EXIT
+for turn in 1 2 3 4 5; do
+  { ended=0; swift build --disable-keychain --jobs "${SELANCAR_JOBS:-4}" "$@" 2>&1 || ended=$?; echo "$ended" >"$said.end"; } | tee "$said"
+  ended="$(cat "$said.end")"
+  if [ "$ended" = 0 ] || ! grep -q "cache poisoned" "$said"; then exit "$ended"; fi
+  # A real mistake in the code does not get better by going on.
+  if grep -E "error:" "$said" | grep -vqE "cache poisoned|SwiftCompile .* failed|Build failed|SwiftDriver"; then exit "$ended"; fi
+  echo "Another checkout compiled the same at the same moment. Going on."
+done
+exit "$ended"

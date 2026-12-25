@@ -21,7 +21,7 @@ if [ "${1:-}" = "--universal" ]; then archs="arm64 x86_64"; core=--universal; fi
 scripts/core.sh $core
 app=build/Selancar.app
 if [ "${1:-}" = "--debug" ]; then
-  swift build --disable-keychain --jobs "$SELANCAR_JOBS" --product Selancar
+  scripts/swift.sh --product Selancar
   built="$(swift build --show-bin-path)"
   binary="$built/Selancar"
 else

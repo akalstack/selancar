@@ -9,15 +9,21 @@ cd "$(dirname "$0")/.."
 
 fail() { echo "error: $1" >&2; exit 1; }
 if [ "${1:-}" = "--scripts" ]; then
-  for script in scripts/*.sh scripts/*/*.sh core/scripts/*.sh; do sh -n "$script"; done
+  for script in scripts/*.sh scripts/*/*.sh core/scripts/*.sh; do bash -n "$script"; done
   # Compiles in memory only, so nothing is written beside them.
-  for script in scripts/*.py scripts/*/*.py Tools/demo/*.py; do
-    python3 -c 'import sys; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$script"
-  done
-  python3 -B scripts/testing/run.py --check-map
-  python3 -B scripts/gallery.py --check
-  python3 -B scripts/languages.py --check
-  exec python3 -B scripts/testing/test_run.py
+  python3 -c 'import sys
+for path in sys.argv[1:]: compile(open(path).read(), path, "exec")' scripts/*.py scripts/*/*.py Tools/demo/*.py
+  # These only read, so they run at once. A check added here must not write what another one reads.
+  said="$(mktemp -d)"
+  trap 'rm -rf "$said"' EXIT
+  python3 -B scripts/testing/run.py --check-map >"$said/1" 2>&1 & one=$!
+  python3 -B scripts/gallery.py --check >"$said/2" 2>&1 & two=$!
+  python3 -B scripts/languages.py --check >"$said/3" 2>&1 & three=$!
+  python3 -B scripts/testing/test_run.py >"$said/4" 2>&1 & four=$!
+  failed=0
+  for check in $one $two $three $four; do wait "$check" || failed=1; done
+  cat "$said"/*
+  exit "$failed"
 fi
 if grep -rln "import WebKit" Sources | grep -v "^Sources/SelancarWebKit/"; then
   fail "Only SelancarWebKit may import WebKit."
@@ -36,4 +42,4 @@ if grep -rlE "import (AppKit|SwiftUI|WebKit)" Sources/SelancarCore; then
 fi
 [ "${1:-}" = "--layers" ] && exit 0
 scripts/core.sh
-swift build --disable-keychain --jobs "$SELANCAR_JOBS"
+scripts/swift.sh
