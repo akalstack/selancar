@@ -93,7 +93,7 @@ extension ShellModel {
     // MARK: On pages
 
     func followMacros() {
-        store.pageMoved = { [unowned self] in lookForMacros($0, $1) }
+        store.pageMoved = { [weak self] in self?.lookForMacros($0, $1) }
         space.macros.changed.listen(self) { [unowned self] in
             for (id, model) in store.models { if let page = model.page { lookForMacros(id, page) } }
         }

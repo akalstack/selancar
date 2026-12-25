@@ -236,20 +236,24 @@ final class ShellModel {
         self.look = look
         if store.tabs.tabs.isEmpty { store.openNewTab(from: .keyboard) }
         lastID = store.tabs.activeID
-        store.viewChanged = { [unowned self] in
+        // Weak: a page that still loads can keep the store for a moment longer than its window.
+        store.viewChanged = { [weak self] in
+            guard let self else { return }
             tabCameIntoView()
             media.viewChanged()
             pageMayHang()
             playbackMayTell()
         }
-        store.makeOwnPage = { [unowned self] url in
-            ReplayAddress.chat(in: url).map { ReplayTab(of: $0, in: self) } ?? SettingsTab(in: self)
+        store.makeOwnPage = { [weak self] url in
+            guard let self else { return nil }
+            return ReplayAddress.chat(in: url).map { ReplayTab(of: $0, in: self) } ?? SettingsTab(in: self)
         }
-        store.tookOwnPage = { [unowned self] in $0.move(to: self) }
-        store.playbackChanged = { [unowned self] in playbackMayTell() }
-        store.didHold = { [unowned self] in tellHeld($0) }
-        store.didHang = { [unowned self] in pageMayHang() }
-        store.didClose = { [unowned self] in
+        store.tookOwnPage = { [weak self] in if let self { $0.move(to: self) } }
+        store.playbackChanged = { [weak self] in self?.playbackMayTell() }
+        store.didHold = { [weak self] in self?.tellHeld($0) }
+        store.didHang = { [weak self] in self?.pageMayHang() }
+        store.didClose = { [weak self] in
+            guard let self else { return }
             chats?.core?.didClose($0)
             chats?.detach($0)
             endQuestions(of: $0)
@@ -258,35 +262,37 @@ final class ShellModel {
             media.forget($0)
             endMacros(of: $0)
         }
-        store.mediaChanged = { [unowned self] in media.changed($0) }
-        store.askToShare = { [unowned self] in ask($0, $1) }
-        store.deviceLost = { [unowned self] in deviceLost($0, $1, now: $2) }
-        store.didGiveAway = { [unowned self] in
+        store.mediaChanged = { [weak self] in self?.media.changed($0) }
+        store.askToShare = { [weak self] in self?.ask($0, $1) }
+        store.deviceLost = { [weak self] in self?.deviceLost($0, $1, now: $2) }
+        store.didGiveAway = { [weak self] in
+            guard let self else { return }
             media.forget($0)
             endQuestions(of: $0)
             endOffer(for: $0)
         }
-        store.selectionMenu = { [unowned self] in selectionMenu() + translationMenu() }
-        store.pageMenu = { [unowned self] in pageMenu() + macroMenu() }
+        store.selectionMenu = { [weak self] in self.map { $0.selectionMenu() + $0.translationMenu() } ?? [] }
+        store.pageMenu = { [weak self] in self.map { $0.pageMenu() + $0.macroMenu() } ?? [] }
         if isLinkWindow {
-            store.sendsOut = { [unowned self] in windows?.sendOut($0, of: self, $1) }
+            store.sendsOut = { [weak self] in if let self { windows?.sendOut($0, of: self, $1) } }
         }
-        store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
-        store.arrived = { [unowned self] tab, page, isNew in
-            guard let url = page.url, center?.hands.chat(using: tab) == nil, !leadsToSettings(tab, url) else { return }
+        store.keepsBehind = { [weak self] tab in self?.center?.hands.chat(using: tab) != nil }
+        store.arrived = { [weak self] tab, page, isNew in
+            guard let self, let url = page.url, center?.hands.chat(using: tab) == nil, !leadsToSettings(tab, url) else { return }
             space.quickLinks.arrived(url, title: page.title, in: tab, isNew: isNew, besides: space.search.engine)
         }
-        store.finished = { [unowned self] tab, page in
-            if let link = space.quickLinks.finished(page.url, in: tab) { checkQuickLink(link, page.engine) }
+        store.finished = { [weak self] tab, page in
+            if let self, let link = space.quickLinks.finished(page.url, in: tab) { checkQuickLink(link, page.engine) }
         }
-        store.didOpen = { [unowned self] in center?.hands.pageOpened($0, from: $1) }
-        store.takesElsewhere = { [unowned self] tab, url in
-            windows?.takesHome(
+        store.didOpen = { [weak self] in self?.center?.hands.pageOpened($0, from: $1) }
+        store.takesElsewhere = { [weak self] tab, url in
+            guard let self else { return false }
+            return windows?.takesHome(
                 url, from: self, page: self.store.tabs[tab]?.url,
                 opensHere: { [weak self] in self?.store.open(url, opener: tab, from: .pointer) }) == true
         }
-        store.placesForLink = { [unowned self] in
-            guard let windows, !space.isPrivate else { return [] }
+        store.placesForLink = { [weak self] in
+            guard let self, let windows, !space.isPrivate else { return [] }
             return windows.otherProfiles(than: space).map { profile in
                 (
                     say("Open Link in \(profile.displayName)"),
@@ -296,24 +302,26 @@ final class ShellModel {
         }
         followPeek()
         followMacros()
-        store.askPermission = { [unowned self] in await ask($0, $1, $2) }
-        store.passwordEvent = { [unowned self] in take($1, of: $0) }
-        store.needsPage = { [unowned self] id in
-            chats?.model(of: id)?.isRunning == true || chats?.presences[id] != nil || center?.hands.chat(using: id) != nil
+        store.askPermission = { [weak self] in await self?.ask($0, $1, $2) }
+        store.passwordEvent = { [weak self] in self?.take($1, of: $0) }
+        store.needsPage = { [weak self] id in
+            guard let self else { return false }
+            return chats?.model(of: id)?.isRunning == true || chats?.presences[id] != nil || center?.hands.chat(using: id) != nil
                 || macroDesk.runs.contains { $0.tab == id || $0.home == id }
         }
         space.downloads.began.listen(self) { [unowned self] in stage?.arrange(motion.panelSpring()) }
         space.downloads.ended.listen(self) { [unowned self] in downloadEnded() }
         space.downloads.asked.listen(self) { [unowned self] in downloadAsks() }
-        store.openBeside = { [unowned self] in openBeside($0, $1) }
-        store.splitChanged = { [unowned self] origin in
+        store.openBeside = { [weak self] in self?.openBeside($0, $1) }
+        store.splitChanged = { [weak self] origin in
+            guard let self else { return }
             // Without "self" it is the one given to init, and the store would hold itself for good.
             self.store.wakeActive()
             media.viewChanged()
             stage?.arrange(motion.layerSpring(.makeRoom, from: origin))
         }
-        extensions.didChange = { [unowned self] in stage?.arrange(nil) }
-        extensions.panelChanged = { [unowned self] in extensionPanelChanged($0) }
+        extensions.didChange = { [weak self] in self?.stage?.arrange(nil) }
+        extensions.panelChanged = { [weak self] in self?.extensionPanelChanged($0) }
         followExtensions()
         look.didChangeTabs.listen(self) { [unowned self] in
             isPeeking = false
@@ -791,7 +799,7 @@ final class ShellModel {
         if view == .start {
             // Without a chosen row, Return is about the text alone and waits for nothing.
             if tab.input.row != nil || startSearch.hasKeysWaiting, !startSearch.isReady {
-                return startSearch.whenReady { [unowned self] in submitInput() }
+                return startSearch.whenReady { [weak self] in self?.submitInput() }
             }
             if let row = markedRow, startSearch.isReady { return run(row.action, from: .keyboard) }
             if let destination = inputDestination { take(destination, from: .keyboard) }
@@ -945,7 +953,7 @@ final class ShellModel {
         bar.search.show(bar.rowsAtRest[mode] ?? [])
         bar.isOpen = true
         bar.handOver()
-        bar.edited = { [unowned self] in barEdited() }
+        bar.edited = { [weak self] in self?.barEdited() }
         rowsKnown = nil
         lookForBar()
         bar.show(barDestination)

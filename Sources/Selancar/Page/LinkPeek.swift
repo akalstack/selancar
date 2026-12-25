@@ -12,15 +12,19 @@ extension ShellModel {
     var peekPage: PageModel? { peek.flatMap { store.models[$0.id]?.page } }
 
     func followPeek() {
-        store.mayPeek = { [unowned self] in view == .page && stage != nil && !isInSetup && allPages == nil }
-        store.peekChanged = { [unowned self] origin in
+        store.mayPeek = { [weak self] in
+            guard let self else { return false }
+            return view == .page && stage != nil && !isInSetup && allPages == nil
+        }
+        store.peekChanged = { [weak self] origin in
+            guard let self else { return }
             peekAsks = false
             if find.isOpen { closeFind(returnsKeyboard: false) }
             stage?.showPeek(from: origin)
             if let page = peekPage { announce(say("\(page.url?.siteName ?? say("A page")) over this page")) }
         }
-        store.peekEnded = { [unowned self] origin, end in
-            guard let stage else { return end() }
+        store.peekEnded = { [weak self] origin, end in
+            guard let stage = self?.stage else { return end() }
             stage.endPeek(from: origin, then: end)
         }
     }

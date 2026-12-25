@@ -124,6 +124,31 @@ extension AppTests {
             await end()
         }
 
+        /// A page on its way can keep the store for a moment. On a slow Mac this ended the whole app.
+        @Test func `what still loads when its window is gone arrives nowhere`() async throws {
+            let first = center.open(nil)
+            weak var shell: ShellModel?
+            let store = await {
+                let open = center.open(nil)
+                shell = open.shell
+                _ = open.shell.store.open(URL(string: "https://site.example/")!, from: .keyboard)
+                await pause()
+                open.window.close()
+                return open.shell.store
+            }()
+            try await until("the window to be gone") { shell == nil }
+            let id = store.open(URL(string: "https://late.example/")!, from: .keyboard)
+            await pause(0.1)
+            store.wakeActive()
+            store.didHang()
+            store.playbackChanged()
+            #expect(store.pageMenu().isEmpty && !store.needsPage(id) && !store.mayPeek())
+            store.close(id, from: .keyboard)
+            await pause(0.1)
+            #expect(first.window.isVisible)
+            await end()
+        }
+
         @Test func `closed tabs are let go, also with a chat`() async {
             let first = center.open(nil), store = first.shell.store
             first.window.orderFrontRegardless()
