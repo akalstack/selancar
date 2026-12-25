@@ -11,6 +11,12 @@ class QuietWindow: NSWindow {
         super.sendEvent(event)
     }
 
+    /// Chromium already takes a shortcut when it is offered here, and hands it back later. Then nobody sends it as a key.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if event.type == .keyDown { lastKeyHadCommand = event.modifierFlags.contains(.command) }
+        return super.performKeyEquivalent(with: event)
+    }
+
     /// A shortcut that does not exist still sounds: there somebody waits for something to happen.
     override func noResponder(for eventSelector: Selector) {
         if eventSelector == #selector(NSResponder.keyDown(with:)), !lastKeyHadCommand { return }

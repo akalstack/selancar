@@ -284,6 +284,7 @@ private struct BackgroundChoice: View {
                 choice(say("Picture"), .picture) {
                     if let picture = look.picture(at: .newTab, Side(isDark: scheme == .dark))?.image {
                         Image(decorative: picture, scale: 1).resizable().scaledToFill()
+                            .opacity(look.look.picture(at: .newTab)?.opacity(at: .newTab) ?? 1)
                     } else {
                         Sign("photo").foregroundStyle(Theme.symbol)
                     }

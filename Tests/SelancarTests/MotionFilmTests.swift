@@ -146,13 +146,20 @@ extension AppTests {
                         view.layer?.presentation().map { (ObjectIdentifier(view), $0.frame) }
                     })
             }
+            /// What is on its way. The toolbar and the line to pull have their new place at once, as the page has.
+            func onTheirWay() -> Set<ObjectIdentifier> {
+                Set(
+                    window.stage.subviews.filter {
+                        $0.layer?.animationKeys()?.contains { $0.hasPrefix("selancar.") } == true
+                    }.map(ObjectIdentifier.init))
+            }
             for move in Move.allCases {
                 let start = layout
                 move.there(shell, others)
                 try await Task.sleep(for: .milliseconds(80))
-                let before = places()
+                let moving = onTheirWay(), before = places()
                 move.back(shell)
-                for (view, now) in places() {
+                for (view, now) in places() where moving.contains(view) {
                     guard let old = before[view] else { continue }
                     let jump = max(abs(now.midX - old.midX), abs(now.midY - old.midY))
                     // Another tab is simply there, see below.
@@ -239,10 +246,12 @@ extension AppTests {
             shell.showFullChat(from: .pointer)
             try await Task.sleep(for: .milliseconds(70))
             let before = try #require(window.stage.framesOnScreen["chat"])
-            shell.showPage(from: .pointer)
-            CATransaction.flush()
-            let after = try #require(window.stage.framesOnScreen["chat"])
-            #expect(abs(before.minX - after.minX) < 60, "it turns around where it is")
+            // While the way back is worked out it still goes on. It never begins again from the panel or from the end.
+            let back = await watch { shell.showPage(from: .pointer) }.compactMap { $0["chat"]?.minX }
+            let turn = try #require(back.first)
+            #expect(
+                turn < before.minX + 1 && turn > window.stage.pages.frameOnScreenOfActive.minX - 1, "it turns around where it is")
+            #expect(back == back.sorted(), "and goes one way")
             await window.rest()
             #expect(window.stage.framesOnScreen["chat"] == layout.assistantPanel)
         }
@@ -251,6 +260,8 @@ extension AppTests {
 
         @Test(arguments: TabLayout.allCases) func `another tab is there at once`(_ layout: TabLayout) async throws {
             shell.look.set(layout)
+            // The color of the page comes with the page, see the next one.
+            shell.look.setTakesPageColor(false)
             let same = chat("Alpha")
             var tabs: [String: TabID] = [:]
             let beside = await page("mole")
@@ -288,11 +299,39 @@ extension AppTests {
             }
         }
 
+        /// The toolbar, and the open tab on top, have the color of the page below them until the next page is drawn. The one of
+        /// the theme never shows in between, also when a page is seen for the first time.
+        @Test(arguments: TabLayout.allCases) func `the bar goes from the color of one page to the next`(
+            _ layout: TabLayout
+        ) async throws {
+            // Light pages in a dark window: the theme would be seen.
+            window.appearance = NSAppearance(named: .darkAqua)
+            shell.look.set(layout)
+            let reef = await page("reef"), bay = await page("bay"), sleeper = await page("shoal")
+            try await until("its color") { shell.toolbarTint != nil }
+            store.select(reef, from: .keyboard)
+            await window.rest()
+            #expect(await store.sleep([sleeper]).count == 1)
+            let steps: [(String, () -> Void)] = [
+                ("another tab", { store.select(bay, from: .pointer) }),
+                ("one that slept", { store.select(sleeper, from: .pointer) }),
+                ("a new one", { _ = store.open(URL(string: "https://a.example/new")!, from: .pointer) }),
+            ]
+            let bar = CGRect(
+                x: self.layout.page.minX, y: self.layout.page.minY - 34, width: self.layout.page.width, height: 28)
+            for (name, step) in steps {
+                let film = try await Film.take(of: window, seconds: 0.45, step)
+                #expect(film.flashes(in: bar, tolerance: 0.25) == [], "\(name)")
+                await window.rest()
+            }
+        }
+
         /// The background of the chosen tab never travels, also from and to a tab that has one of its own.
         @Test(arguments: TabLayout.allCases) func `a pinned tab keeps its background when it is chosen`(
             _ layout: TabLayout
         ) async throws {
             shell.look.set(layout)
+            shell.look.setTakesPageColor(false)
             var tabs: [TabID] = []
             for name in ["mole", "pier", "reef", "bay", "cove", "wave"] { tabs.append(await page(name)) }
             for id in tabs.prefix(2) { store.arrange { $0.setPinned(true, id) } }

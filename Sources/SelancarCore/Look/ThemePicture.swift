@@ -28,26 +28,33 @@ public enum PicturePlace: String, CaseIterable, Identifiable, Sendable, Codable 
         case .newTab: .surface
         }
     }
+
+    /// Where a picture begins until somebody moves the slider **Opacity**. It lies back behind what is read all day, and
+    /// is itself what a new tab shows.
+    public var usualOpacity: Double { self == .newTab ? 0.8 : 0.5 }
 }
 
 /// A picture for one place, with one of its own for the dark side when there is one.
 public struct ThemePicture: Hashable, Sendable {
     public var light: PlacedPicture
     public var dark: PlacedPicture?
-    /// How clearly it is seen, as far as text on it can still be read.
-    public private(set) var strength = 1.0
+    /// How clearly it is seen, as far as text on it can still be read. Nothing until somebody chose it.
+    public private(set) var chosenOpacity: Double?
 
-    public static let strengths = 0.15...1.0
+    public static let opacities = 0.15...1.0
 
-    public init(_ light: PlacedPicture, dark: PlacedPicture? = nil, strength: Double = 1) {
+    public init(_ light: PlacedPicture, dark: PlacedPicture? = nil, opacity: Double? = nil) {
         (self.light, self.dark) = (light, dark)
-        setStrength(strength)
+        setOpacity(opacity)
     }
 
-    public mutating func setStrength(_ strength: Double) {
-        self.strength =
-            strength.isFinite ? min(max(strength, Self.strengths.lowerBound), Self.strengths.upperBound) : 1
+    public mutating func setOpacity(_ opacity: Double?) {
+        chosenOpacity = opacity.flatMap {
+            $0.isFinite ? min(max($0, Self.opacities.lowerBound), Self.opacities.upperBound) : nil
+        }
     }
+
+    public func opacity(at place: PicturePlace) -> Double { chosenOpacity ?? place.usualOpacity }
 
     public subscript(side: Side) -> PlacedPicture {
         get { side.isDark ? dark ?? light : light }
@@ -80,7 +87,7 @@ public struct ThemeFigure: Hashable, Sendable {
 // MARK: The file
 
 extension ThemePicture: Codable {
-    private enum Key: String, CodingKey { case dark = "night", strength }
+    private enum Key: String, CodingKey { case dark = "night", opacity = "strength" }
 
     /// Written like the one picture there was before, with what is new beside it.
     public init(from decoder: any Decoder) throws {
@@ -90,14 +97,15 @@ extension ThemePicture: Codable {
         let file = try decoder.container(keyedBy: Key.self)
         self.init(
             light, dark: (try? file.decode(PlacedPicture.self, forKey: .dark))?.checked,
-            strength: (try? file.decode(Double.self, forKey: .strength)) ?? 1)
+            opacity: try? file.decode(Double.self, forKey: .opacity))
     }
 
     public func encode(to encoder: any Encoder) throws {
         try light.encode(to: encoder)
         var file = encoder.container(keyedBy: Key.self)
         try file.encodeIfPresent(dark, forKey: .dark)
-        if strength != 1 { try file.encode(strength, forKey: .strength) }
+        // Also all of it, because without a value it begins where its place does.
+        try file.encodeIfPresent(chosenOpacity, forKey: .opacity)
     }
 }
 
@@ -154,7 +162,7 @@ extension Palette {
                     own.canStand(on: $0, at: place, side)
                 }
             }.max() ?? 1
-        return max(need == 0 ? 0 : min(1, need + 0.02), 1 - picture.strength)
+        return max(need == 0 ? 0 : min(1, need + 0.02), 1 - picture.opacity(at: place))
     }
 
     /// All that is written there, also on a row that is chosen or pointed at.

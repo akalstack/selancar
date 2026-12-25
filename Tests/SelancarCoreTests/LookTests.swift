@@ -94,7 +94,7 @@ import Testing
     @Test func `a picture that needs no veil gets none`() throws {
         let night = try #require(
             PlacedPicture(file: "a.jpg", reading: PictureReading(pixels: Self.pixels { _ in Shade(0x0A1020) })))
-        #expect(Palette.selancar.veil(over: ThemePicture(night), at: .newTab, Side(isDark: true)) == 0)
+        #expect(Palette.selancar.veil(over: ThemePicture(night, opacity: 1), at: .newTab, Side(isDark: true)) == 0)
         #expect(Palette.selancar.veil(over: ThemePicture(night), at: .newTab, Side(isDark: false)) > 0.3)
     }
 
@@ -223,18 +223,55 @@ import Testing
 
     @Test func `a picture that fits its side can really be seen`() throws {
         let night = try Self.picture(0x05060F, 0x3A3266), day = try Self.picture(0xE8D8E6, 0xFFFFFF)
-        #expect(Palette.selancar.veil(over: night, at: .sidebar, Side(isDark: true)) < 0.35)
-        #expect(Palette.selancar.veil(over: day, at: .sidebar, Side(isDark: false)) < 0.35)
+        func seen(_ picture: ThemePicture) -> ThemePicture { ThemePicture(picture.light, opacity: 1) }
+        #expect(Palette.selancar.veil(over: seen(night), at: .sidebar, Side(isDark: true)) < 0.35)
+        #expect(Palette.selancar.veil(over: seen(day), at: .sidebar, Side(isDark: false)) < 0.35)
     }
 
     @Test func `pictures, their dark side and the figure come back from the file`() throws {
         var look = Look.standard
         let picture = ThemePicture(
-            try #require(PlacedPicture(file: "a.jpg", scale: 2)), dark: PlacedPicture(file: "b.jpg", x: 0.2), strength: 0.6)
+            try #require(PlacedPicture(file: "a.jpg", scale: 2)), dark: PlacedPicture(file: "b.jpg", x: 0.2), opacity: 0.6)
         PicturePlace.allCases.forEach { look.setPicture(picture, at: $0) }
         look.figure = ThemeFigure(file: "c.png", size: 0.7)
         #expect(try JSONDecoder().decode(Look.self, from: JSONEncoder().encode(look)) == look)
         #expect(look.files == ["a.jpg", "b.jpg", "c.png"])
+    }
+
+    @Test func `a picture lies back in the browser and is clearer on a new tab, until somebody chooses`() throws {
+        let file = #"{"file":"a.jpg","scale":1,"x":0,"y":0}"#
+        var picture = try JSONDecoder().decode(ThemePicture.self, from: Data(file.utf8))
+        #expect(PicturePlace.allCases.map { picture.opacity(at: $0) } == [0.5, 0.5, 0.5, 0.8])
+        let night = try #require(
+            PlacedPicture(file: "a.jpg", reading: PictureReading(pixels: Self.pixels { _ in Shade(0x0A1020) })))
+        let veil = Palette.selancar.veil(over: ThemePicture(night), at: .newTab, Side(isDark: true))
+        #expect(abs(veil - 0.2) < 0.001)
+        // All of it is a choice too, and has to be there the next time.
+        for chosen in [1, 0.5, 0.15] {
+            picture.setOpacity(chosen)
+            let kept = try JSONDecoder().decode(ThemePicture.self, from: JSONEncoder().encode(picture))
+            #expect(PicturePlace.allCases.allSatisfy { kept.opacity(at: $0) == chosen })
+        }
+    }
+
+    /// The picture is made calm where it has to be, and then lies back as far as somebody likes.
+    @Test(arguments: ReadyTheme.allCases) func `text can be read at every opacity`(theme: ReadyTheme) {
+        var chance = SeededChance(seed: 5)
+        let own = theme.palette.onPicture()
+        for place in PicturePlace.allCases {
+            for isDark in [false, true] {
+                let side = Side(isDark: isDark), veils = Veils(theme.palette, at: place, side)
+                for index in 0..<200 {
+                    let spot = Shade(index < 2 ? [0, 0xFFFFFF][index] : .random(in: 0...0xFFFFFF, using: &chance))
+                    for opacity in [0.15, 0.3, 0.5, 0.8, 1] {
+                        let seen = theme.palette[place.ground][side].opacity(1 - opacity).over(veils.over(spot))
+                        if own.canStand(on: seen, at: place, side) { continue }
+                        Issue.record("\(place) \(side) \(String(spot.hex, radix: 16)) at \(opacity)")
+                        return
+                    }
+                }
+            }
+        }
     }
 
     @Test func `the one picture of an earlier version is still there`() throws {
@@ -250,7 +287,7 @@ import Testing
             """
         let look = try JSONDecoder().decode(Look.self, from: Data(file.utf8))
         #expect(Set(look.pictures.keys) == [.chat] && look.figure == nil)
-        #expect(look.pictures[.chat]?.light.scale == 4 && look.pictures[.chat]?.strength == 1)
+        #expect(look.pictures[.chat]?.light.scale == 4 && look.pictures[.chat]?.chosenOpacity == 1)
     }
 
     // MARK: Whole themes
@@ -307,13 +344,14 @@ import Testing
         #expect(throws: problem) { try ThemeFile(Data(text.utf8)) }
     }
 
-    @Test(arguments: ThemeScene.allCases) func `every scene can be drawn, for each side and shape, and is the same each time`(
+    @Test(arguments: ThemeScene.allCases.filter { !$0.isPainted })
+    func `every scene without a painting can be drawn, for each side and shape, and is the same each time`(
         scene: ThemeScene
     ) throws {
         for place in ThemeScene.places {
             for isDark in [false, true] {
                 let size = ThemeScene.size(of: place)
-                let text = scene.drawing(width: size.width, height: size.height, isDark: isDark)
+                let text = try #require(scene.drawing(width: size.width, height: size.height, isDark: isDark))
                 #expect(text == scene.drawing(width: size.width, height: size.height, isDark: isDark))
                 let drawing = try ThemeDrawing(text)
                 #expect(drawing.shapes.count > 40 && drawing.picture(width: 80, height: 80) != nil)

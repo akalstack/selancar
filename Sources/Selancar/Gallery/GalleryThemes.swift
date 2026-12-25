@@ -204,7 +204,7 @@ struct GalleryThemePage: View {
 
     private var pictures: String {
         if ThemeScene.allCases.contains(where: { $0.theme().id == theme.id }) {
-            return say("Sidebar and new tab, drawn for Selancar")
+            return say("Sidebar and new tab, by day and by night")
         }
         let names = PicturePlace.allCases.filter { theme.look.picture(at: $0) != nil }.map(\.name)
         return names.isEmpty ? say("None") : say(all: names)

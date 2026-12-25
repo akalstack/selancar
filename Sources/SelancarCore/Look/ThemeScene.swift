@@ -1,17 +1,25 @@
 import Foundation
 
-/// The pictures of the ready themes, drawn by Selancar: shapes and colors in the same small part of SVG that a theme of
-/// anybody else may use. Each is made for the shape of its place and for the light and the dark side.
+/// The ready themes that change the whole browser, each with one scene: a tall picture for the sidebar and a wide one for
+/// the new tab, by day and by night.
 public enum ThemeScene: String, CaseIterable, Sendable, Codable {
     case nightCity = "night-city", cherryBlossom = "cherry-blossom", rainyDay = "rainy-day", arcade, paper, deepSea = "deep-sea"
 
+    /// Its paintings come with the app, in `Resources/Themes`. The others are drawn until all four of theirs are painted.
+    public var isPainted: Bool { self == .nightCity || self == .cherryBlossom }
+
+    /// The file of a painting, without its ending.
+    public func painting(_ place: PicturePlace, isDark: Bool) -> String {
+        "\(rawValue)-\(place == .newTab || place == .bar ? "wide" : "tall")-\(isDark ? "dark" : "light")"
+    }
+
+    /// Shapes and colors in the same small part of SVG that a theme of anybody else may use. None for a painted one.
     /// - Parameters:
     ///   - width: Between 300 and 1600 looks best, the height too.
-    public func drawing(width: Double, height: Double, isDark: Bool) -> String {
+    public func drawing(width: Double, height: Double, isDark: Bool) -> String? {
         var pen = ScenePen(width: width, height: height, isDark: isDark, seed: UInt64(rawValue.count) * 97)
         switch self {
-        case .nightCity: pen.nightCity()
-        case .cherryBlossom: pen.cherryBlossom()
+        case .nightCity, .cherryBlossom: return nil
         case .rainyDay: pen.rainyDay()
         case .arcade: pen.arcade()
         case .paper: pen.paper()
@@ -185,104 +193,6 @@ private struct ScenePen {
     }
 
     // MARK: Scenes
-
-    /// A big moon behind a city at the sea of lights.
-    mutating func nightCity() {
-        ground(
-            isDark
-                ? [(0, "#070719"), (0.4, "#15123A"), (0.68, "#4A2069"), (0.86, "#A83A80"), (1, "#F07F86")]
-                : [(0, "#BBDDF9"), (0.45, "#DCE8FC"), (0.72, "#FBE3E4"), (0.9, "#FFCDBB"), (1, "#FFBFA6")])
-        if isDark { stars(isTall ? 90 : 150, down: height * 0.55) }
-        let moon = (x: width * (isTall ? 0.62 : 0.72), y: height * (isTall ? 0.62 : 0.42), r: (isTall ? 62 : 96) * unit)
-        circle(moon.x, moon.y, moon.r * 3.2, light(pick("#FFC4E4", "#FFF3D6"), 0.6))
-        circle(moon.x, moon.y, moon.r, fade([(0, pick("#FFF6E4", "#FFFFFF")), (1, pick("#FFC2D4", "#FFE9C7"))]))
-        for (x, y, r) in [(-0.3, -0.25, 0.16), (0.25, 0.1, 0.22), (-0.1, 0.4, 0.12), (0.38, -0.4, 0.1)] {
-            circle(moon.x + x * moon.r, moon.y + y * moon.r, r * moon.r, pick("#F0A7C4", "#FFDDB4"), 0.35)
-        }
-        let top = pick("#8C4A9E", "#FFFFFF"), low = pick("#4A2A72", "#F3E3F0")
-        cloud(moon.x + moon.r * 0.5, moon.y + moon.r * 0.75, moon.r * 1.25, top, low, 0.85)
-        cloud(width * 0.14, height * (isTall ? 0.5 : 0.5), 120 * unit, top, low, 0.6)
-        cloud(width * 0.46, height * (isTall ? 0.4 : 0.33), 80 * unit, top, low, 0.45)
-        let base = height * (isTall ? 0.86 : 0.8)
-        let far = houses(
-            from: base, 40 * unit...120 * unit, 22 * unit...54 * unit,
-            fade([(0, pick("#3E226B", "#B7C3EA")), (1, pick("#7A3580", "#E6CFE4"))]))
-        windows(far, down: base, isDark ? ["#FF9CC6", "#C9A2FF"] : ["#FFFFFF"], share: 0.16, size: 3 * unit)
-        let middle = houses(from: base + 50 * unit, 60 * unit...170 * unit, 34 * unit...72 * unit, pick("#1D1244", "#8295CF"))
-        windows(
-            middle, down: height, isDark ? ["#FFD27A", "#FF8FB8", "#8BE3FF"] : ["#FFF6D8", "#DDE8FF"], share: 0.34,
-            size: 4.4 * unit)
-        let near = houses(from: base + 100 * unit, 40 * unit...110 * unit, 50 * unit...104 * unit, pick("#0A0722", "#4F62A5"))
-        windows(near, down: height, isDark ? ["#FFE2A0", "#79E0FF"] : ["#C9D6FF"], share: 0.18, size: 5.4 * unit)
-        // Wires in front of it all.
-        let ink = pick("#05030F", "#36437A"), pole = width * (isTall ? 0.2 : 0.3), high = height * (isTall ? 0.72 : 0.56)
-        line(
-            "M\(n(pole)) \(n(height))V\(n(high))M\(n(pole - 26 * unit)) \(n(high + 18 * unit))h\(n(52 * unit))M\(n(pole - 20 * unit)) \(n(high + 34 * unit))h\(n(40 * unit))",
-            ink, 4 * unit)
-        for (from, side) in [(-26.0, 18.0), (26, 18), (-20, 34), (20, 34)] {
-            let y = high + side * unit
-            line(
-                "M0 \(n(y + 26 * unit))Q\(n(pole / 2)) \(n(y + 48 * unit)) \(n(pole + from * unit)) \(n(y))Q\(n((pole + width) / 2)) \(n(y + 70 * unit)) \(n(width)) \(n(y - 6 * unit))",
-                ink, 1.3 * unit, 0.8)
-        }
-    }
-
-    /// A white mountain, soft hills and a branch in bloom.
-    mutating func cherryBlossom() {
-        ground(
-            isDark
-                ? [(0, "#0D0C22"), (0.45, "#241A45"), (0.75, "#5A3266"), (1, "#A35B84")]
-                : [(0, "#C9E6FA"), (0.45, "#EAF1FB"), (0.75, "#FDE9F0"), (1, "#FFD8E4")])
-        if isDark { stars(70, down: height * 0.5) }
-        let sun = (x: width * 0.26, y: height * (isTall ? 0.5 : 0.3))
-        circle(sun.x, sun.y, 150 * unit, light(pick("#FFDFF0", "#FFFFFF"), 0.8))
-        circle(sun.x, sun.y, 38 * unit, pick("#FFEFF6", "#FFFFFF"))
-        let foot = height * (isTall ? 0.86 : 0.84), peak = height * (isTall ? 0.6 : 0.36), middle = width * (isTall ? 0.62 : 0.5)
-        let wide = (foot - peak) * (isTall ? 1.35 : 1.7)
-        path(
-            "M\(n(middle - wide)) \(n(foot))C\(n(middle - wide * 0.5)) \(n(foot - (foot - peak) * 0.2)) \(n(middle - wide * 0.24)) \(n(peak + (foot - peak) * 0.3)) \(n(middle - wide * 0.07)) \(n(peak))Q\(n(middle)) \(n(peak + 8 * unit)) \(n(middle + wide * 0.07)) \(n(peak))C\(n(middle + wide * 0.24)) \(n(peak + (foot - peak) * 0.3)) \(n(middle + wide * 0.5)) \(n(foot - (foot - peak) * 0.2)) \(n(middle + wide)) \(n(foot))Z",
-            fade([(0, pick("#8A78B8", "#93AEDD")), (1, pick("#4B3170", "#E9DCEF"))]))
-        // Snow that runs down in tongues.
-        let tall = foot - peak
-        path(
-            "M\(n(middle - wide * 0.07)) \(n(peak))Q\(n(middle)) \(n(peak + 8 * unit)) \(n(middle + wide * 0.07)) \(n(peak))L\(n(middle + wide * 0.185)) \(n(peak + tall * 0.27))l\(n(-wide * 0.045)) \(n(-tall * 0.05))l\(n(-wide * 0.03)) \(n(tall * 0.13))l\(n(-wide * 0.04)) \(n(-tall * 0.13))l\(n(-wide * 0.045)) \(n(tall * 0.17))l\(n(-wide * 0.04)) \(n(-tall * 0.15))l\(n(-wide * 0.045)) \(n(tall * 0.09))l\(n(-wide * 0.03)) \(n(-tall * 0.08))L\(n(middle - wide * 0.185)) \(n(peak + tall * 0.27))Z",
-            pick("#EDE4FA", "#FFFFFF"))
-        hills(at: foot - 14 * unit, high: 40 * unit, 5, fade([(0, pick("#5D3A70", "#F6CFDF")), (1, pick("#3B2452", "#EFB6CC"))]))
-        hills(at: foot + (height - foot) * 0.4, high: 34 * unit, 4, pick("#2E1C42", "#E39DBB"))
-        hills(at: foot + (height - foot) * 0.8, high: 26 * unit, 3, pick("#190F28", "#C77397"))
-        // The branch comes in from the top right.
-        let wood = pick("#120A1A", "#6E4656"),
-            petals = isDark ? ["#FF9CC2", "#E77FB0", "#FFC4DA"] : ["#FFB3CE", "#FF9DC0", "#FFD0E0"]
-        let reach = isTall ? width * 0.9 : width * 0.42
-        func along(_ part: Double) -> (x: Double, y: Double) {
-            (width - part * reach, 14 * unit + sin(part * 2.6) * 62 * unit + part * 20 * unit)
-        }
-        var points = "M\(n(width + 10)) \(n(0))"
-        for step in 1...16 { points += "L\(n(along(Double(step) / 16).x)) \(n(along(Double(step) / 16).y))" }
-        line(points, wood, 6 * unit)
-        for part in [0.3, 0.55, 0.75] {
-            let from = along(part)
-            line("M\(n(from.x)) \(n(from.y))q\(n(-30 * unit)) \(n(26 * unit)) \(n(-66 * unit)) \(n(34 * unit))", wood, 3 * unit)
-        }
-        for _ in 0..<(isTall ? 46 : 74) {
-            let at = along(by(0.02...1)), spread = 34 * unit
-            flower(at.x + by(-spread...spread), at.y + by(-spread * 0.7...spread), by(5...10) * unit, one(of: petals))
-        }
-        for _ in 0..<(isTall ? 26 : 44) {
-            let x = by(0...width), y = by(height * 0.15...height), turn = by(0...180)
-            body +=
-                "<ellipse cx=\"\(n(x))\" cy=\"\(n(y))\" rx=\"\(n(by(3...6) * unit))\" ry=\"\(n(2.2 * unit))\" fill=\"\(one(of: petals))\" opacity=\"\(a(by(0.4...0.9)))\" transform=\"rotate(\(n(turn)) \(n(x)) \(n(y)))\"/>"
-        }
-    }
-
-    private mutating func flower(_ x: Double, _ y: Double, _ size: Double, _ color: String) {
-        let start = by(0...72)
-        for petal in 0..<5 {
-            let turn = (start + Double(petal) * 72) * .pi / 180
-            circle(x + cos(turn) * size * 0.62, y + sin(turn) * size * 0.62, size * 0.56, color, 0.92)
-        }
-        circle(x, y, size * 0.26, pick("#FFF0C2", "#FFF6D6"))
-    }
 
     /// Lights of a street behind a wet window.
     mutating func rainyDay() {

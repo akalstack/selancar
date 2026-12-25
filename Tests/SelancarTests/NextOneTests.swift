@@ -34,10 +34,10 @@ extension AppTests {
 
         /// How unevenly one picture became the other. While something only fades, every square is equally far on its way. What
         /// travels or grows is already over some squares and not yet over others.
-        private func unevenness(_ film: Film, in part: CGRect? = nil) throws -> Float {
+        private func unevenness(_ film: Film, in part: CGRect? = nil, least: Int = 3) throws -> Float {
             let (first, last) = try (#require(film.pictures.first), #require(film.pictures.last))
             let changed = film.area(in: part) { Film.difference(first.squares[$0], last.squares[$0]) > 0.02 }
-            try #require(changed.count > 2, "something is different")
+            try #require(changed.count >= least, "something is different")
             return film.pictures.reduce(0) { worst, picture in
                 let shares = (0..<film.columns * film.rows).compactMap { index -> Float? in
                     let whole = last.squares[index].x - first.squares[index].x
@@ -286,13 +286,14 @@ extension AppTests {
             chats.marks[ids[0]] = .working
             await window.rest()
             let rows = window.stage.tabs.frame
+            // A mark is as small as two squares of the film.
             for (name, step) in [
                 ("asks", { withAnimation(shell.motion.fade) { chats.marks[ids[0]] = .needsAnswer } }),
                 ("moves on", { withAnimation(shell.motion.fade) { chats.marks = [ids[1]: .needsAnswer] } }),
                 ("is over", { withAnimation(shell.motion.fade) { chats.marks = [:] } }),
             ] {
                 let film = try await Film.take(of: window, seconds: 0.4, step)
-                #expect(try unevenness(film, in: rows) < 0.35, "\(name)")
+                #expect(try unevenness(film, in: rows, least: 2) < 0.35, "\(name)")
             }
         }
     }

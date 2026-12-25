@@ -186,9 +186,9 @@ extension AppTests {
             func stop() throws -> CGRect { try #require(place("Stop")) }
             let before = try stop()
             type("Hello")
-            await window.rest()
+            // The answer is still written, word by word, so the window as a whole has no rest here.
+            try await until("the buttons to send") { place("Send now") != nil }
             #expect(try stop() == before && chat.isRunning)
-            #expect(place("Send now") != nil)
             await finish()
         }
     }
