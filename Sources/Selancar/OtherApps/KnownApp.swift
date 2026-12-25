@@ -216,6 +216,10 @@ nonisolated struct AppConnector: Sendable {
         process.executableURL = URL(filePath: program)
         process.arguments = words
         var environment = ProcessInfo.processInfo.environment
+        // They would lead the app to other settings than those the person was shown.
+        for name in ["CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "OPENCODE_CONFIG", "OPENCODE_CONFIG_DIR"] {
+            environment[name] = nil
+        }
         environment["HOME"] = home.path(percentEncoded: false)
         // Some of them are scripts, and look for their Node beside them.
         let folder = URL(filePath: program).deletingLastPathComponent().path(percentEncoded: false)

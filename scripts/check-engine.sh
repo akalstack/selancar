@@ -49,7 +49,7 @@ set -- --use-fake-device-for-media-stream=device-count=2 "$@"
 # The call of that page is with itself. It has no name on the network, which macOS would have to allow.
 case " $* " in *codecs*) set -- --disable-features=WebRtcHideLocalIpsWithMdns --allow-loopback-in-peer-connection "$@" ;; esac
 # A pretend AI, for tasks that meet a test for people.
-case " $* " in *solve* | *several* | *drafts* | *shops* | *cards* | *tasks* | *outside* | *replay* | *language*)
+case " $* " in *solve* | *several* | *drafts* | *shops* | *cards* | *tasks* | *outside* | *replay* | *claude* | *language*)
   # By a name, because AI asks before it opens an address on this Mac.
   PAGES="http://closed.example:${CHECK_PORT:-8126}" python3 -B Tools/demo/pretend_ai.py $((${CHECK_PORT:-8126} + 20)) > /dev/null & pretend=$!
   set -- --ai-api "http://127.0.0.1:$((${CHECK_PORT:-8126} + 20))/v1" "$@" ;;
@@ -58,6 +58,22 @@ esac
 case " $* " in *outside*)
   python3 -B Tools/demo/other_app.py "$home" "http://shop.example:${CHECK_PORT:-8126}" & other=$!
   set -- --other-app "$home" "$@" ;;
+esac
+# The real Claude Code with a pretend model and an empty home. It is started beside Selancar, as from a terminal.
+# macOS keeps it away from the person's own settings and from the Keychain.
+case " $* " in *claude*)
+  if [ -x "$HOME/.local/bin/claude" ]; then
+    mkdir -p "$home/.local/bin"
+    cat > "$home/.local/bin/claude" <<END
+#!/bin/sh
+exec /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny process-exec* (literal "/usr/bin/security"))(deny file-read* file-write* (subpath "$HOME/Library") (subpath "$HOME/.claude") (prefix "$HOME/.claude.json"))' "$HOME/.local/bin/claude" "\$@"
+END
+    chmod +x "$home/.local/bin/claude"
+  fi
+  python3 -B Tools/demo/pretend_claude.py "$home" $((${CHECK_PORT:-8126} + 21)) "http://shop.example:${CHECK_PORT:-8126}" & other=$!
+  set -- --other-app "$home" "$@"
+  # Selancar looks for programs there, and has to find the one behind the wall.
+  export HOME="$home" ;;
 esac
 # Another language than English: "id", or a made-up one, "eo", with every text longer and with other letters.
 case " $* " in *language*)

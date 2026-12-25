@@ -125,10 +125,81 @@ extension EngineCheck {
             check("and taken back", await wait { !core.shares(front, with: chat.id) })
         }
 
+        // A page that knows where the secret of the app is, and wants to come in with it.
+        let secret = entry.args.last ?? ""
+        check("the secret of the app is there to try", FileManager.default.fileExists(atPath: secret))
+        if var place = URLComponents(url: pages.appending(path: "reach"), resolvingAgainstBaseURL: false) {
+            place.fragment = secret
+            if let url = place.url {
+                let tab = store.open(url, from: .keyboard)
+                _ = await wait(20) { ["kept", "reac"].contains { self.store.models[tab]?.page?.title.hasPrefix($0) == true } }
+                check(
+                    "a web page cannot read it or come in", store.models[tab]?.page?.title == "kept out",
+                    store.models[tab]?.page?.title ?? "")
+            }
+        }
+
         // Off is off, at once.
         guard let app = apps.app(ready.app.id) else { return check("it is in the list", false) }
         _ = await apps.remove(app)
         check("removed, it is gone from the list, and its chat stays", apps.app(app.id) == nil && chats.models[chat.id] != nil)
+    }
+
+    /// The real Claude Code of this Mac, connected with one click and with a home of its own. Its model is a pretend one.
+    func claudeCode() async {
+        guard let folder = LaunchOptions.value(after: "--other-app"), let apps = shell.windows?.otherApps else {
+            return skip("Claude Code", "no --other-app")
+        }
+        shell.ai.set(.all)
+        _ = await wait(20) { apps.hasRead }
+        await apps.look()
+        guard let known = KnownApp.of("claude-code"), let program = apps.found[known.id] ?? nil, let connector = apps.connector
+        else {
+            return skip("Claude Code", "it is not on this Mac")
+        }
+        // Only with the settings and the wall that check-engine.sh made for it.
+        guard LaunchOptions.usesScratch, connector.home.standardizedFileURL != URL.homeDirectory.standardizedFileURL,
+            program.hasPrefix(folder)
+        else { return check("it stays away from the person's own Claude Code", false, program) }
+        try? FileManager.default.createDirectory(at: connector.home, withIntermediateDirectories: true)
+        guard let ready = await apps.prepare(known.name, known), let change = ready.change else {
+            return check("one click shows what will change", false, apps.problem ?? "")
+        }
+        check("one click shows what will change", change.words.hasPrefix("claude mcp add"), change.words)
+        let problem = await apps.connect(ready.app, change)
+        func settings() -> String { (try? String(contentsOf: change.file, encoding: .utf8)) ?? "" }
+        check("Claude Code takes it with its own command", problem == nil && settings().contains("selancar-mcp"), problem ?? "")
+        let place = URL(filePath: folder)
+        try? JSONEncoder().encode(["program": program, "home": connector.home.path(percentEncoded: false)])
+            .write(to: place.appending(path: "claude.json"), options: .atomic)
+        func said() -> String? { try? String(contentsOf: place.appending(path: "claude.log"), encoding: .utf8) }
+
+        _ = await wait(60) { apps.ask != nil || said() != nil }
+        guard let ask = apps.ask else { return check("it asks once", false, said() ?? "nothing came") }
+        check(
+            "the card says who made it", ask.program.maker?.contains("Anthropic") == true && !ask.program.runsOthers,
+            "\(ask.program)")
+        shell.windows?.outsideWindow.hide()
+        apps.answer(ask, profile: shell.space.profile.outsideID, mode: .askBeforeActing)
+        var cards: [String] = []
+        let end = CACurrentMediaTime() + 90
+        while said() == nil, CACurrentMediaTime() < end {
+            if let core = shell.chats?.core, let app = apps.app(ready.app.id),
+                let chat = shell.windows?.chats(ofOutside: app)?.chats.first,
+                let question = core.question(of: chat.id)
+            {
+                cards.append(question.title)
+                core.answer(.allowOnce, for: chat.id)
+            }
+            await pause(0.2)
+        }
+        let page = store.models.values.compactMap(\.page).first { $0.url?.path() == "/replay/form" }
+        check("a card came in between", !cards.isEmpty, cards.joined(separator: "; "))
+        check("Claude Code did the task in Selancar", page?.title == "pressed", page?.title ?? "no page")
+        check("and says so in its terminal", said()?.contains("The name is saved.") == true, said() ?? "nothing")
+        if let app = apps.app(ready.app.id) {
+            check("it is taken out again", await apps.remove(app) && !settings().contains("selancar-mcp"))
+        }
     }
 
     /// What Replay kept of it.

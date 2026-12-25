@@ -222,7 +222,7 @@ How they work is in [testing.md](testing.md).
 - [ ] The website in Indonesian, when you want it. [languages.md](languages.md) says what it needs
 
 ## Stage 4G
-- [ ] **Connect your own Claude Code:** Settings, AI, Other AI apps in Selancar, Connect… beside Claude Code. It shows the command first. Then start `claude` again and ask it to read a page in Selancar: a card asks once, with Ask before acting chosen. The same works for Codex, OpenCode, Claude and Cursor. It was tried with a pretend app, because the real one uses your plan
+- [ ] **Connect your own Claude Code:** Settings, AI, Other AI apps in Selancar, Connect… beside Claude Code. It shows the command first. Then start `claude` again and ask it to read a page in Selancar: a card asks once, with Ask before acting chosen. The same works for Codex, OpenCode, Claude and Cursor. The real Claude Code did a small task this way with a pretend model. With a real model it uses your plan, so that is yours to try
 - [ ] Let AI do something on two or three of your own sites and look at its **Replay**: is anything readable that should be covered? The checks used made-up pages
 - [ ] For Ramu and other apps, choose Another AI app and paste the text into their MCP settings
 
