@@ -107,7 +107,7 @@ private struct MacroCard: View {
                 )
                 .frame(maxWidth: .infinity, alignment: .leading).frame(height: Self.row)
             } else {
-                ScrollView {
+                FadingScroll {
                     VStack(spacing: 0) {
                         ForEach(shell.macrosHere) { macro in
                             HStack(spacing: 6) {
@@ -127,7 +127,6 @@ private struct MacroCard: View {
                         }
                     }
                 }
-                .scrollBounceBehavior(.basedOnSize)
                 .frame(height: CGFloat(min(Self.most, shell.macrosHere.count)) * Self.row)
             }
             let ready = shell.canMakeMacros ? Self.ready(shell) : []
@@ -283,7 +282,7 @@ private struct MacroBlanksCard: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(filling.macro.name).words(13, .semibold).foregroundStyle(Theme.ink).lineLimit(1).frame(height: 38)
                 .accessibilityAddTraits(.isHeader)
-            ScrollView {
+            FadingScroll {
                 VStack(spacing: 0) {
                     ForEach(filling.macro.blanks, id: \.name) { blank in
                         VStack(alignment: .leading, spacing: 4) {
@@ -298,7 +297,6 @@ private struct MacroBlanksCard: View {
                     }
                 }
             }
-            .scrollBounceBehavior(.basedOnSize)
             HStack(spacing: 8) {
                 ChoiceButton(title: say("Run"), isMain: true) { shell.answerBlanks(true) }
                 ChoiceButton(title: say("Cancel"), isMain: false) { shell.answerBlanks(false) }

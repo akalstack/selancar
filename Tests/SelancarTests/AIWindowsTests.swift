@@ -226,7 +226,7 @@ extension AppTests {
             #expect(FileManager.default.fileExists(atPath: folder.path))
             #expect(
                 center.whatGoes(with: profile.id)
-                    == "Its tabs, history, bookmarks, sign-ins, chats and routines are gone for good. Downloaded files stay.")
+                    == "Its tabs, history, bookmarks, sign-ins, chats, and routines are gone for good. Downloaded files stay.")
             await center.remove(profile.id)
             #expect(center.profiles[profile.id] == nil && center.windows.count == 1 && center.profileAIs[profile.id] == nil)
             try await until("its folder to go") { !FileManager.default.fileExists(atPath: folder.path) }

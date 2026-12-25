@@ -36,7 +36,7 @@ struct MediaPlayerView: View {
             }
             Group {
                 if player.rows.count > MediaList.mostRows {
-                    ScrollView { list }
+                    FadingScroll { list }
                         .defaultScrollAnchor(hangs ? .top : .bottom)
                         .scrollIndicators(.never)
                         .frame(height: min(room, player.open == nil ? player.closedHeight : max(room * 0.7, player.closedHeight)))

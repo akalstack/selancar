@@ -134,7 +134,7 @@ struct ComposedCardView: View {
     }
 
     private func table(_ columns: [String], _ rows: [[String]]) -> some View {
-        ScrollView(.horizontal) {
+        FadingRow {
             Grid(alignment: .topLeading, horizontalSpacing: 18, verticalSpacing: 6) {
                 GridRow {
                     ForEach(Array(columns.enumerated()), id: \.offset) { _, name in
@@ -153,7 +153,6 @@ struct ComposedCardView: View {
                 }
             }
         }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
     }
 
     /// The site always stands beside the words, since the words may say something else.

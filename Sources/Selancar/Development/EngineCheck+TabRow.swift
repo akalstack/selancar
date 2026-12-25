@@ -42,6 +42,21 @@ extension EngineCheck {
             check("a drag \(name) moves the tab", store.tabs.tabs.map(\.id) != order && store.activeID == ids[1])
             check("and not the window", held == 0 && window.frame.origin == place)
 
+            // Onto another tab, and waiting there for a moment: both are one tab then, and Undo brings the order back.
+            let before = store.tabs.tabs.map(\.id), onto = frame(ids[2]), from = frame(ids[0])
+            await drag(
+                from: CGPoint(x: from.midX, y: from.midY), to: CGPoint(x: onto.midX, y: onto.midY), aims: true,
+                lets: false
+            ) {}
+            await pause(1)
+            MotionBench.mouse(.leftMouseUp, CGPoint(x: onto.midX, y: onto.midY), in: window)
+            check("a tab let go on another opens beside it \(name)", await wait(2) { self.store.tabs.split(of: ids[2]) != nil })
+            shell.notice?.action?.run()
+            await pause(0.6)
+            check(
+                "and Undo brings the order back \(name)",
+                store.tabs.tabs.map(\.id) == before && store.tabs.split(of: ids[2]) == nil)
+
             if layout == .vertical { await pin(ids[2], from: frame(ids[2]), other: frame(ids[0])) }
 
             let count = store.tabs.tabs.count, last = store.inOrder(Set(ids))
@@ -80,10 +95,12 @@ extension EngineCheck {
     }
 
     /// In small steps, as a hand does it.
-    private func drag(from start: CGPoint, to end: CGPoint, lets: Bool = true, _ look: () -> Void) async {
+    private func drag(from start: CGPoint, to end: CGPoint, aims: Bool = false, lets: Bool = true, _ look: () -> Void) async {
         MotionBench.mouse(.leftMouseDown, start, in: window)
-        for step in 1...30 {
-            let part = CGFloat(step) / 30
+        // Slow enough to mean the tab below it and not a place between two.
+        let steps = aims ? max(30, Int(hypot(end.x - start.x, end.y - start.y) / 3)) : 30
+        for step in 1...steps {
+            let part = CGFloat(step) / CGFloat(steps)
             MotionBench.mouse(
                 .leftMouseDragged,
                 CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part), in: window)

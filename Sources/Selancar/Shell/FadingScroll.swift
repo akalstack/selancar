@@ -45,6 +45,39 @@ struct FadingScroll<Content: View>: View {
     }
 }
 
+/// The same sideways, for a table that is wider than its card. It keeps its whole height.
+struct FadingRow<Content: View>: View {
+    @ViewBuilder let content: Content
+    /// As in `HiddenEdges`, with the left one as the top.
+    @State private var hidden = HiddenEdges()
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            content
+                .onGeometryChange(for: HiddenEdges.self) { content in
+                    guard let seen = content.bounds(of: .scrollView) else { return HiddenEdges() }
+                    func soft(_ beyond: CGFloat) -> CGFloat { min(FadingEdge.height, max(0, beyond.rounded())) }
+                    return HiddenEdges(top: soft(seen.minX), bottom: soft(content.size.width - seen.maxX))
+                } action: {
+                    hidden = $0
+                }
+        }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .mask {
+            HStack(spacing: 0) {
+                edge(hidden.top, from: .leading, to: .trailing)
+                Rectangle()
+                edge(hidden.bottom, from: .trailing, to: .leading)
+            }
+        }
+    }
+
+    private func edge(_ hidden: CGFloat, from start: UnitPoint, to end: UnitPoint) -> some View {
+        LinearGradient(colors: [.black.opacity(1 - hidden / FadingEdge.height), .black], startPoint: start, endPoint: end)
+            .frame(width: FadingEdge.height)
+    }
+}
+
 private struct FadingEdge: View {
     nonisolated static let height: CGFloat = 18
     let hidden: CGFloat

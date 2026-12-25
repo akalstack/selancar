@@ -140,7 +140,7 @@ struct SelectedTranslationCard: View {
             }
             .frame(height: 38)
             if let result = asked.result {
-                ScrollView {
+                FadingScroll {
                     Text(result).words(13).foregroundStyle(Theme.ink).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
