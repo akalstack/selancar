@@ -88,6 +88,26 @@ extension AppTests {
             #expect(mac.current == "chrome" && browser.line == nil && mac.asked == ["selancar", "selancar", "chrome"])
         }
 
+        @Test func `pins chosen in setup are in the picture at once and in the window at its end`() throws {
+            let setup = SetupModel(shell: shell), sites = Array(KnownSite.all.prefix(3))
+            #expect(setup.steps.contains(.pins) && setup.pins.isEmpty, "none is chosen for them")
+            for site in sites { setup.toggle(site) }
+            setup.toggle(sites[1])
+            #expect(setup.tiles == [sites[0].name, sites[2].name])
+            shell.space.search.choose(.ecosia)
+            setup.leave()
+            #expect(shell.store.tabs.pinned.map(\.url) == [sites[0].url, sites[2].url])
+            #expect(shell.store.tabs.pinned.allSatisfy { shell.store.models[$0.id]?.page == nil }, "they sleep")
+            #expect(!SetupModel(shell: shell).steps.contains(.pins), "who has some is not asked")
+        }
+
+        @Test(arguments: [CGSize(width: 1000, height: 640), CGSize(width: 1440, height: 900), CGSize(width: 2400, height: 1300)])
+        func `the picture of the window runs off the right edge and has its shape`(size: CGSize) {
+            let picture = SetupView.picture(in: size)
+            #expect(picture.maxX > size.width && picture.minX > 376 && picture.minY > 0 && picture.maxY < size.height)
+            #expect(abs(picture.width / picture.height - size.width / size.height) < 0.001)
+        }
+
         @Test func `a test can never change the default browser of this Mac`() async {
             let before = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
             #expect(AppFolders.isApart && DefaultBrowser.System.mac.current() == nil && DefaultBrowser.shared.line == nil)

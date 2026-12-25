@@ -103,6 +103,10 @@ A narrow window has pictures of 34 points, and the words go last.
 
 The line about the default browser stands 12 above the lower edge, in quiet ink and without a ground. It is only there while Selancar is not the default (`DefaultBrowserOffer`).
 
+## Setup
+
+Words and choices lie on a sheet at the left. The picture of the window begins right beside it, runs off the right edge and fades into the ground over the last sixth of what is seen (`SetupView.picture`). It is the same picture on every step, and only its parts change. The main button has a small Return sign behind its word.
+
 ## Lists
 
 A row of a list that floats is 40 high. Its icon stands 16 from the edge of the panel and its words 44, below the words in the input above. The row lights up in one shape with 6 around it. Beside the title stands what tells two of them apart, in the quiet ink. At the end stands one thing: the keys of a command (`KeyCaps`), a small sign, or one word. There are no lines between rows: a heading or 8 points of space say what belongs together.

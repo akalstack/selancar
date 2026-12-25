@@ -71,22 +71,26 @@ struct WindowPicture: View {
     private func tabs(_ layout: ShellLayout) -> some View {
         let isVertical = layout.tabs == .vertical
         let area = layout.tabArea(contentWidth: .infinity)
-        let pins = model.arrived.count, gap = Corner.gap
+        let tiles = model.tiles, pins = tiles.count, gap = Corner.gap
         let pinWidth: CGFloat = isVertical ? (area.width - gap * 3) / 4 : 34, pinHeight: CGFloat = isVertical ? 38 : 28
         let pinRoom = pins == 0 || isVertical ? 0 : CGFloat(pins) * (pinWidth + gap) + 4
         let tabWidth = isVertical ? area.width : max(0, min(200, (area.width - pinRoom) / 4 - 2))
         let height: CGFloat = isVertical ? 34 : 28
-        let below: CGFloat = pins > 0 && isVertical ? pinHeight + 8 : 0
+        // Four in a row at the side, all of them in one on top.
+        let lines = CGFloat((pins + 3) / 4)
+        let below: CGFloat = pins > 0 && isVertical ? lines * (pinHeight + gap) + 4 : 0
         return ZStack(alignment: .topLeading) {
-            ForEach(0..<4, id: \.self) { index in
+            ForEach(0..<KnownSite.all.count, id: \.self) { index in
+                let line = isVertical ? index / 4 : 0, column = isVertical ? index % 4 : index
                 // They come from the side of the choices, one after the other.
-                SiteTile(name: model.arrived.indices.contains(index) ? model.arrived[index] : "", size: 20)
+                SiteTile(name: tiles.indices.contains(index) ? tiles[index] : "", size: 20)
                     .frame(width: pinWidth, height: pinHeight)
                     .background(Rounded(Theme.tabRadius).fill(Theme.field))
-                    .offset(x: CGFloat(index) * (pinWidth + gap))
+                    .offset(x: CGFloat(column) * (pinWidth + gap), y: CGFloat(line) * (pinHeight + gap))
                     .offset(x: index >= pins ? -260 : 0, y: index >= pins ? 120 : 0)
                     .opacity(index >= pins ? 0 : 1)
-                    .animation(model.shell.motion.move(.setupStep)?.delay(Double(index) * 0.05), value: pins)
+                    .animation(
+                        model.shell.motion.move(.setupStep)?.delay(model.step == .pins ? 0 : Double(index) * 0.05), value: pins)
             }
             ForEach(0..<4, id: \.self) { index in
                 HStack(spacing: 9) {

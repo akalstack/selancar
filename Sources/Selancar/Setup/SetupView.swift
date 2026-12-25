@@ -17,12 +17,13 @@ struct SetupView: View {
             x: margin, y: margin, width: min(448, max(376, size.width * 0.34)), height: max(0, size.height - margin * 2))
     }
 
-    /// Where the picture is. It has the shape of the window, because it becomes the window.
+    /// Where the picture is. It has the shape of the window, because it becomes the window. It runs off the right edge, as far
+    /// as the panel of AI can still be seen.
     static func picture(in size: CGSize) -> CGRect {
-        let left = sheet(in: size).maxX, room = size.width - left, edge = max(24, size.width * 0.04)
-        let width = max(0, min(room - edge * 2, (size.height - 120) * size.width / max(size.height, 1)))
+        let left = sheet(in: size).maxX + max(24, size.width * 0.025), room = max(0, size.width - left)
+        let width = min(room * 1.14, max(0, size.height - 72) * size.width / max(size.height, 1))
         let height = width * size.height / max(size.width, 1)
-        return CGRect(x: left + (room - width) / 2, y: (size.height - height) / 2, width: width, height: height)
+        return CGRect(x: left, y: (size.height - height) / 2, width: width, height: height)
     }
 
     var body: some View {
@@ -52,6 +53,7 @@ struct SetupView: View {
 
                 WindowPicture(model: model, window: size)
                     .frame(width: picture.width, height: picture.height)
+                    .mask(alignment: .leading) { SoftEdge(width: size.width - picture.minX) }
                     .offset(x: picture.minX + (isWelcome && isMoving ? 60 : 0), y: picture.minY)
                     .opacity(isWelcome ? 0 : 1)
                     .accessibilityHidden(true)
@@ -99,6 +101,7 @@ struct SetupView: View {
             case .apps: AppsStep(model: model).transition(slide)
             case .search: SearchStep(model: model).transition(slide)
             case .look: LookStep(model: model).transition(slide)
+            case .pins: PinStep(model: model).transition(slide)
             case .ready: ReadyStep(model: model).transition(slide)
             }
         }
@@ -114,6 +117,20 @@ struct SetupView: View {
         let leaves = AnyTransition.opacity.animation(.easeOut(duration: 0.08))
         return .asymmetric(
             insertion: .offset(x: distance).combined(with: arrives), removal: .offset(x: -distance).combined(with: leaves))
+    }
+}
+
+/// The picture fades into the ground before the edge of the window. Its shadow is outside its frame.
+private struct SoftEdge: View {
+    /// Of the picture, as far as the window goes.
+    let width: CGFloat
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Rectangle().frame(width: max(0, width * 0.84) + 60)
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: max(0, width * 0.16))
+        }
+        .padding(.leading, -60).padding(.vertical, -70)
     }
 }
 
@@ -167,7 +184,10 @@ private struct Buttons: View {
             // The arrow itself stands on the left edge of the words above.
             if !model.isSingle { way }
             Spacer()
-            if model.step != .ready, model.step != .search, !(model.step == .bring && model.hasImported) {
+            if model.step != .ready, model.step != .search, !(model.step == .bring && model.hasImported),
+                // What was chosen there stays.
+                !(model.step == .pins && !model.pins.isEmpty)
+            {
                 QuietButton(title: model.isSingle ? say("Cancel") : say("Skip")) { model.skip() }
             }
             MainButton(title: title) { model.next() }
@@ -211,10 +231,15 @@ private struct MainButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).words(13, .semibold).foregroundStyle(Theme.onAccent)
-                .padding(.horizontal, 16).frame(height: 32)
-                .background(Rounded(Theme.buttonRadius).fill(Theme.accent))
-                .contentShape(Rectangle())
+            HStack(spacing: 7) {
+                Text(title).words(13, .semibold)
+                // Return does the same, on every step.
+                Sign("return").font(.system(size: 10, weight: .semibold)).opacity(Theme.presence(0.75)).accessibilityHidden(true)
+            }
+            .foregroundStyle(Theme.onAccent).lineLimit(1).fixedSize()
+            .padding(.leading, 16).padding(.trailing, 13).frame(height: 32)
+            .background(Rounded(Theme.buttonRadius).fill(Theme.accent))
+            .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.96))
     }
@@ -710,16 +735,92 @@ private struct AppearanceRow: View {
     }
 }
 
+/// A few sites for somebody who brought no pinned tabs.
+private struct PinStep: View {
+    let model: SetupModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            StepText(
+                title: say("Keep a few sites at hand"),
+                detail: say("They stay at the top of your tabs. You can pin any site later, and take these out again."))
+            FadingScroll {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                    ForEach(KnownSite.all) { site in
+                        PinChoice(site: site, isChosen: model.pins.contains(site)) { model.toggle(site) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct PinChoice: View {
+    let site: KnownSite
+    let isChosen: Bool
+    let action: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        let shape = Rounded(Theme.cardRadius)
+        Button(action: action) {
+            HStack(spacing: 10) {
+                SiteTile(name: site.name, size: 22)
+                Text(verbatim: site.name).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer(minLength: 0)
+                Sign("checkmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent)
+                    .opacity(isChosen ? 1 : 0)
+            }
+            .padding(.horizontal, 11).frame(height: 44)
+            .background {
+                shape.fill(Theme.field)
+                if isHovering, !isChosen { shape.fill(Theme.hover) }
+            }
+            .overlay {
+                if isChosen {
+                    shape.strokeBorder(Theme.accent, lineWidth: 2)
+                } else if DisplayNeeds.shared.increasesContrast {
+                    shape.strokeBorder(Theme.hairline)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressStyle(scale: 0.985, radius: Theme.cardRadius))
+        .onHover { isHovering = $0 }
+        .accessibilityLabel(site.name)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
+    }
+}
+
 private struct ReadyStep: View {
     let model: SetupModel
 
     var body: some View {
-        StepText(
-            title: say("Ready"),
-            detail: model.shell.ai.isOn(.chat)
-                ? say(
-                    "Type an address, a few words to search, or a question for AI. The input shows where Return goes, and Tab changes it."
-                )
-                : say("Type an address or a few words to search. The input shows where Return goes, and Tab changes it."))
+        VStack(alignment: .leading, spacing: 0) {
+            StepText(
+                title: say("Ready"),
+                detail: model.shell.ai.isOn(.chat)
+                    ? say(
+                        "Type an address, a few words to search, or a question for AI. The input shows where Return goes, and Tab changes it."
+                    )
+                    : say("Type an address or a few words to search. The input shows where Return goes, and Tab changes it."))
+            if model.asksForDefault {
+                Text(say("Default browser")).words(13, .semibold).foregroundStyle(Theme.ink)
+                    .padding(.top, 8).padding(.bottom, 8).accessibilityAddTraits(.isHeader)
+                VStack(spacing: 6) {
+                    choice(.make, say("Make Default"), say("Links from other apps open in Selancar"))
+                    choice(.week, say("Try It for a Week"), say("After that Selancar asks once if you want to keep it"))
+                    choice(.notNow, say("Not Now"), say("You can change it in Settings"))
+                }
+            }
+        }
+    }
+
+    private func choice(_ choice: SetupModel.DefaultChoice, _ title: String, _ detail: String) -> some View {
+        SetupChoice(title: title, detail: detail, isChosen: model.defaultChoice == choice) {
+            model.choose(choice)
+        } icon: {
+            EmptyView()
+        }
     }
 }

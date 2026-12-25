@@ -3,14 +3,23 @@ import SelancarCore
 import SelancarEngine
 import SwiftUI
 
-/// The five steps before the first new tab. Every choice takes effect at once, so skipping keeps what is there:
+/// The steps before the first new tab. Every choice takes effect at once, so skipping keeps what is there:
 /// the defaults on the first start (all AI, vertical tabs, automatic light or dark, nothing imported), and the person's own
 /// choices when setup is shown again.
 @Observable
 final class SetupModel {
-    enum Step: Int, CaseIterable { case welcome, bring, passwords, ai, apps, search, look, ready }
+    enum Step: Int, CaseIterable { case welcome, bring, passwords, ai, apps, search, look, pins, ready }
     /// Without the ones that this version, or a browser without AI, has nothing for.
-    var steps: [Step] { possible.filter { $0 != .apps || aiChoice != .none && shell.center != nil } }
+    var steps: [Step] {
+        possible.filter {
+            switch $0 {
+            case .apps: aiChoice != .none && shell.center != nil
+            // Whoever brought some has them already.
+            case .pins: shell.store.tabs.pinned.isEmpty && !shell.space.isPrivate
+            default: true
+            }
+        }
+    }
     private let possible: [Step]
     enum AIChoice: CaseIterable { case all, some, none }
 
@@ -177,10 +186,56 @@ final class SetupModel {
 
     /// Ends setup from any step.
     func leave() {
-        guard engine == nil, !(isSingle && step != .search) else { return finish() }
+        guard engine == nil, !(isSingle && step != .search) else { return end() }
         guard step != .search else { return NSSound.beep() }
         isLeaving = true
         move(to: .search)
+    }
+
+    private func end() {
+        openPins()
+        finish()
+    }
+
+    // MARK: Pins
+
+    /// In the order they were chosen.
+    private(set) var pins: [KnownSite] = []
+
+    func toggle(_ site: KnownSite) {
+        withAnimation(shell.motion.morph(.setupStep)) {
+            if pins.contains(site) { pins.removeAll { $0 == site } } else { pins.append(site) }
+        }
+    }
+
+    /// They sleep until somebody opens them.
+    private func openPins() {
+        guard !pins.isEmpty, shell.store.tabs.pinned.isEmpty else { return }
+        var data = ImportedData()
+        data.tabs = pins.map { ImportedData.Tab(url: $0.url, title: $0.name, isPinned: true, isApp: true) }
+        _ = shell.store.add(data)
+        pins = []
+    }
+
+    /// The tiles in the picture of the window.
+    var tiles: [String] { step == .pins || !pins.isEmpty ? pins.map(\.name) : arrived }
+
+    // MARK: The default browser
+
+    enum DefaultChoice: CaseIterable { case make, week, notNow }
+    /// None in advance.
+    private(set) var defaultChoice: DefaultChoice?
+    /// It is not asked when Selancar is the default already.
+    @ObservationIgnored private(set) lazy var asksForDefault = shell.defaultBrowser.canAsk && !shell.defaultBrowser.isMine
+
+    /// macOS asks right away. When the answer there is no, nothing is chosen.
+    func choose(_ choice: DefaultChoice) {
+        defaultChoice = choice
+        guard choice != .notNow, !shell.defaultBrowser.isMine else { return }
+        Task {
+            if choice == .make { await shell.defaultBrowser.ask() } else { await shell.defaultBrowser.tryForAWeek() }
+            if !shell.defaultBrowser.isMine, defaultChoice == choice { defaultChoice = nil }
+        }
     }
 
     // MARK: Your AIs
@@ -294,7 +349,7 @@ final class SetupModel {
             guard let engine else { return choose(offset > 0 ? engines[0] : engines[engines.count - 1]) }
             choose(neighbor(engines, engine))
         case .look: choose(neighbor(TabLayout.allCases, shell.look.tabs))
-        case .welcome, .apps, .ready: break
+        case .welcome, .apps, .pins, .ready: break
         }
     }
 }

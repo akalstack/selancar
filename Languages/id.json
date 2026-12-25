@@ -13,10 +13,12 @@
     "Web address": "Alamat web"
   },
   "texts": {
+    "After that Selancar asks once if you want to keep it": "Setelah itu Selancar bertanya sekali apakah Anda ingin tetap memakainya",
     "Back to {0}": "Kembali ke {0}",
     "Click to open it": "Klik untuk membukanya",
     "Fold Page": "Lipat Halaman",
     "For a week, until {0}": "Selama seminggu, sampai {0}",
+    "Keep a few sites at hand": "Simpan beberapa situs agar mudah dijangkau",
     "Keep Selancar as your default browser?": "Tetap jadikan Selancar browser default Anda?",
     "Keep ‹stay with it›": "Tetap Pakai",
     "Make Default": "Jadikan Default",
@@ -3107,6 +3109,7 @@
     "They count toward your {0} plan.": "Ini mengurangi jatah paket {0} Anda.",
     "They press what you could press yourself. None of them blocks, hides or speeds up ads.": "Makro ini menekan yang bisa Anda tekan sendiri. Tidak ada yang memblokir, menyembunyikan, atau mempercepat iklan.",
     "They run while Selancar is open. A sleeping Mac is never woken. One that was missed runs once.": "Berjalan selama Selancar terbuka. Mac yang tidur tidak pernah dibangunkan. Yang terlewat dijalankan sekali.",
+    "They stay at the top of your tabs. You can pin any site later, and take these out again.": "Situs ini tetap di atas tab Anda. Situs apa pun bisa disematkan nanti, dan yang ini bisa dilepas lagi.",
     "They stay on this Mac, no AI gets them, and they go after {0} days or with their chat.": "Gambar tetap di Mac ini, tidak diberikan ke AI mana pun, dan dihapus setelah {0} hari atau bersama chatnya.",
     "Thin": "Tipis",
     "Thinking": "Berpikir",
@@ -3633,6 +3636,7 @@
     "You asked: {0}": "Anda bertanya: {0}",
     "You can add it again at any time.": "Bisa ditambahkan lagi kapan saja.",
     "You can also paste the text that a connector's guide gives for other AI apps.": "Anda juga bisa menempel teks dari panduan konektor untuk aplikasi AI lain.",
+    "You can change it in Settings": "Bisa diubah di Pengaturan",
     "You can undo each change for 30 days.": "Setiap perubahan bisa diurungkan selama 30 hari.",
     "You decide where": "Anda yang menentukan di mana",
     "You did a step on {site}": "Anda melakukan satu langkah di {site}",

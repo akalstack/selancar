@@ -39,6 +39,8 @@ final class DefaultBrowser {
     private let system: System
     private let now: () -> Date
     private(set) var isMine = false
+    /// False for a script or a test, which must not ask macOS.
+    var canAsk: Bool { system.current() != nil }
     private(set) var offer = Preferences.load("defaultBrowserOffer", DefaultBrowserOffer()) {
         didSet { if offer != oldValue { Preferences.save(offer, "defaultBrowserOffer") } }
     }

@@ -1386,7 +1386,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 8. **Ready:** the last choices (below), then the setup screen opens into the real window, ending on the new tab input.
 
 Looked at again on 2026-12-25 against Dia's setup, and agreed with the owner:
-- **The last choices** are on the Ready step: **Block ads and trackers**, on, and shown once Stage 4AF is there; **Default browser**, with **Make Default**, **Try It for a Week** and **Not Now**, none chosen in advance; and **Keep in the Dock**, off. The Dock is only offered if it works without restarting the Dock or changing its files behind the back of macOS.
+- **The last choices** are on the Ready step: **Block ads and trackers**, on, and shown once Stage 4AF is there; **Default browser**, with **Make Default**, **Try It for a Week** and **Not Now**, none chosen in advance; and **Keep in the Dock**, off. The Dock is only offered if it works without restarting the Dock or changing its files behind the back of macOS. macOS has no such way for an app (looked up on 2026-12-25), so the choice is left out. A right-click on the icon in the Dock has Options, Keep in Dock.
 - **The picture of the window is larger,** in the chosen theme. It runs off the right edge and fades softly into the ground. It stays the same picture from step to step and only its parts change.
 - **The main button shows a small Return sign.** Back and the dots for the steps stay.
 - **Not taken over:** an account, connecting apps, sharing data, opening at login, sound, and pages or tabs that open by themselves at the end.
