@@ -1370,6 +1370,9 @@ Decided on 2026-12-24, asked for by the owner: "customize whole browser, for exa
 | Shape | Corners from square to round |
 
 - **Ready ones** come with Selancar and are in the Gallery under **Themes**. **Use** changes the browser at once, with Undo.
+  - **Their pictures are painted, not drawn from shapes** (the owner, 2026-12-25: "our theme is not good that use vector as image, use antigravity for it"). They are made once with Antigravity's picture tool, chosen by eye, and shipped as finished pictures, so nobody needs an AI to use them.
+  - The light and the dark side show the same scene at another time of day. Each place has a picture made for its shape: the sidebar tall, with a calm part behind the tabs, and the new tab wide, with a calm middle behind the input.
+  - No known characters, brands, words or signatures in them, and no living artist's name in what was asked. The tool is named with the theme.
 - **Make your own:** the person says what they like, such as "an anime city at night", or starts from a picture, a color or another theme. The browser shows the result at once. Each part has **Another**, and can be changed by hand or by saying "less pink". **Keep** saves it, **Discard** brings back the look from before.
 - **One editor.** **Customize** on the new tab, Settings and the Gallery all open the same one.
 - **Without AI** everything works too, with own pictures and by hand.
