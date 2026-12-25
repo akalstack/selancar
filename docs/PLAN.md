@@ -402,6 +402,9 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - Only a bar that touches its page takes the color. With tabs on top the toolbar touches the page since the new design of 2026-12-25, so it takes the color there too, together with the open tab.
   - The sidebar, tabs and AI panel keep the theme. A page can only change this color: marks such as "Not secure" always stand out. A switch in Appearance turns it off.
 - **Pins as tiles,** from Dia: equal tiles in rows at the top of the sidebar, with the icon in the middle. Until the first pin, and while a tab is dragged, one empty tile with a dashed edge shows where it can go, with one short hint that can be dismissed for good.
+  - **The empty tile keeps its size** while a tab is dragged (decided 2026-12-25): it is exactly as large as the pin will be, so nothing jumps when the tab is let go. It does not grow with the tab or with its name.
+  - **What takes the tab is larger than what is drawn:** the whole row, so nobody has to aim at a small box. Over it the edge gets the accent color, the dragged tab becomes the icon in tile size, and the hint says "Let go to pin". With pins there already, the empty tile stands at the place where the new one will be, and the others make room.
+  - The hint and its close button are gone while a tab is dragged elsewhere in the list, so only the tile is left.
 - **A group is one card,** from Dia: in the sidebar its name with the arrow and its tabs lie on one soft field, the tabs a little further in.
 - **New Tab is a row below the last tab** in the sidebar, from Chrome and Dia, and moves along with the list.
 - **Few buttons, standing together by what they do,** from Safari: the window, back and forward at one end, AI and what was kept at the other. The address with the title begins right after back, forward and reload.
