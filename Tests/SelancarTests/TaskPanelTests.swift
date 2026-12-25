@@ -467,6 +467,7 @@ extension AppTests {
             shell.ask("Look around")
             let chat = try #require(shell.chat), picture = try #require(stage.picture)
             try await until("two pages") { chats.taskPages[chat.id]?.count == 2 && picture.isLive }
+            try await until("the icons to be there") { stage.pageIcons != nil }
             let icons = try #require(stage.pageIcons)
             try await until("the icons") { !icons.isHidden && icons.frame.minY >= picture.frame.maxY }
             // A click on an icon brings its page into the picture, and leaves the view alone.
