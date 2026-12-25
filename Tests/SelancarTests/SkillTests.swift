@@ -99,7 +99,7 @@ extension AppTests {
             try await until("the skills") { shell.picker.kind == .skills }
             #expect(shell.picker.skills.count > 5 && shell.picker.skills.first?.heading == "All skills")
             shell.pick(shell.picker.skills.count)
-            #expect(shell.gallery.address == .part(.added))
+            #expect(shell.gallery?.address == .part(.added))
             await finish()
         }
 
@@ -138,7 +138,7 @@ extension AppTests {
             // The arrow keys lead to the Gallery.
             text.doCommand(by: #selector(NSResponder.moveDown(_:)))
             text.doCommand(by: #selector(NSResponder.insertNewline(_:)))
-            #expect(shell.gallery.address == .part(.discover) && !shell.picker.isOpen)
+            #expect(shell.gallery?.address == .part(.discover) && !shell.picker.isOpen)
             shell.store.openNewTab(from: .keyboard)
             await window.rest()
             window.makeFirstResponder(text)

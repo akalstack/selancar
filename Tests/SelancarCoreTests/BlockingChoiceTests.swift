@@ -37,7 +37,8 @@ struct BlockingChoiceTests {
         choice.set(false, on: try page("https://news.example"))
         #expect(choice.off == ["news.example"], "one is enough")
         choice.set(true, on: try page("https://shop.news.example"))
-        #expect(choice.off.isEmpty && choice.blocks(on: try page("https://shop.news.example")) == true)
+        let blocks = try choice.blocks(on: page("https://shop.news.example"))
+        #expect(choice.off.isEmpty && blocks == true)
     }
 
     @Test func `it is kept, and a file that somebody changed turns off nothing else`() throws {

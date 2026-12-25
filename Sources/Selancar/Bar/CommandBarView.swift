@@ -335,7 +335,7 @@ struct CommandBarRow: View, Equatable {
         case .run(let command): command.feature != nil
         case .openChat, .useSkill, .makeRoutine: true
         case .openSettings(let place): place == .ai
-        case .switchTo, .openPage, .runMacro, .moveToGroup, .switchProfile, .searchWith, .addQuickLink: false
+        case .switchTo, .openPage, .runMacro, .pressExtension, .moveToGroup, .switchProfile, .searchWith, .addQuickLink: false
         case .askAbout: true
         }
     }

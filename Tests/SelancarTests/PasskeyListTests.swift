@@ -146,7 +146,8 @@ extension AppTests {
             #expect(asked == "move 3 passwords to another app")
             guard case .done(let done) = moving.state else { return #expect(Bool(false), "\(moving.problem ?? "no file")") }
             #expect(done.logins == 2 && done.missing == ["gone.example"])
-            #expect(moving.password.isEmpty && !String(decoding: try Data(contentsOf: file), as: UTF8.self).contains("a.example"))
+            let written = String(decoding: try Data(contentsOf: file), as: UTF8.self)
+            #expect(moving.password.isEmpty && !written.contains("a.example"))
         }
 
         @Test func `a table can be deleted again`() async throws {

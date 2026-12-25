@@ -52,7 +52,7 @@
 #include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "content/public/browser/web_contents.h"
-#include "chrome/browser/ui/tabs/tab_group.h"
+#include "components/tabs/public/tab_group.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "extensions/browser/unpacked_installer.h"
 #include "extensions/common/extension.h"

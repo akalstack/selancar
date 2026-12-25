@@ -37,9 +37,9 @@ final class FilmStage {
     private let card = CALayer()
 
     /// A picture of a page, with the signs on its covered places.
-    private final class Sheet: CALayer {
+    nonisolated private final class Sheet: CALayer {
         /// What the signs were made for.
-        var signs: (picture: String, size: CGSize)?
+        nonisolated(unsafe) var signs: (picture: String, size: CGSize)?
     }
 
     /// Words and symbols, drawn once.
@@ -461,7 +461,7 @@ struct FilmView: NSViewRepresentable {
 
         private func draw() {
             stage.colors = .init(in: self)
-            stage.scale = window?.backingScaleFactor ?? 2
+            stage.scale = Double(window?.backingScaleFactor ?? 2)
             stage.show(
                 player.film.moment(at: player.time, isCalm: isCalm), of: player.reel, in: bounds.size,
                 radius: liveColors.style.radius(10), player.pictures.image)

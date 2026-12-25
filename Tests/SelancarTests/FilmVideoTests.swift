@@ -56,7 +56,7 @@ extension AppTests {
                 / 16_000
         }
 
-        private func drawn(_ moment: Film.Moment, _ reel: FilmReel, _ pictures: FilmPictures) throws -> CGImage {
+        private func drawn(_ moment: SelancarCore.Film.Moment, _ reel: FilmReel, _ pictures: FilmPictures) throws -> CGImage {
             let stage = FilmStage(colors: colors),
                 context = try #require(
                     CGContext(
@@ -134,7 +134,8 @@ extension AppTests {
 
         @Test func `a step that is left out is gone with its page, also where the step before led to it`() throws {
             var first = frame("a", "red", .clicked), third = frame("c", "red")
-            (first.kept?.after, third.kept?.moved) = ("blue", 0.4)
+            first.kept?.after = "blue"
+            third.kept?.moved = 0.4
             let chosen = FilmSaving.chosen([first, frame("b", "blue"), third], without: ["b"])
             #expect(chosen.map(\.id) == ["a", "c"])
             #expect(!chosen.flatMap { $0.kept?.pictures ?? [] }.contains("blue") && chosen.last?.kept?.moved == nil)

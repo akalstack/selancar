@@ -60,7 +60,7 @@ extension BrowserHands {
     /// What the card offers for this page.
     func scopes(for tab: TabID) -> [SignInForAI.Scope] {
         guard let shell = host.shell(of: tab), let page = shell.store.models[tab]?.page?.engine else { return [.once] }
-        return shell.space.passwords.forAI.scopes(for: page.documentURL ?? page.state.url)
+        return shell.space.passwords.forAI.scopes(for: (page as? any PageActions)?.documentURL ?? page.state.url)
     }
 
     /// The person pressed one of the buttons. macOS asks who they are, and then it happens.

@@ -33,7 +33,8 @@ extension CommandBarItem {
         case .go(let destination): ReturnFace(destination.kind, engine: engine)
         case .openPage, .switchTo, .openChat, .openSettings: ReturnFace(.open, engine: engine)
         case .askAbout: .arrow
-        case .run, .runMacro, .useSkill, .makeRoutine, .moveToGroup, .switchProfile, .searchWith, .addQuickLink: .sign
+        case .run, .runMacro, .pressExtension, .useSkill, .makeRoutine, .moveToGroup, .switchProfile, .searchWith, .addQuickLink:
+            .sign
         }
     }
 }

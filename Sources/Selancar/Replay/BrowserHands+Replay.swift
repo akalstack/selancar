@@ -260,7 +260,7 @@ extension BrowserHands.ReplayShot {
 }
 
 extension Picture {
-    static let widest = 1_600
+    nonisolated static let widest = 1_600
 
     /// With nothing of the image left below the boxes.
     /// - Parameter size: Of the page in the measure of the boxes.

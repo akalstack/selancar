@@ -104,7 +104,9 @@ extension AppTests {
             #expect(engine.groups.first?.id == group.id.number && engine.groups.first?.pages.count == 1)
             let pages = [first, second].compactMap { store.models[$0]?.page?.engine }
             store.engineDidGroup([EngineTabGroup(id: group.id.number, name: "Sea", color: 5, isFolded: true, pages: pages)])
-            #expect(store.tabs.groups == [TabGroup(id: group.id, name: "Sea", color: .pink, isFolded: true)])
+            var changed = group
+            (changed.name, changed.color, changed.isFolded) = ("Sea", .pink, true)
+            #expect(store.tabs.groups == [changed])
             #expect(Set(store.tabs.tabs(in: group.id)) == [first, second])
         }
 

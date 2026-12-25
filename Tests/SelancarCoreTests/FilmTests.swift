@@ -115,7 +115,7 @@ struct FilmTests {
         for moment in moments(film, isCalm: true) {
             #expect(moment.sheets.count == 1 && moment.sheets[0].offset == 0 && moment.light == nil)
         }
-        #expect(Set(moments(film, isCalm: true).filter { $0.step == 2 }.map(\.pointer)).count == 1)
+        #expect(Set(moments(film, isCalm: true).filter { $0.step == 2 }.map { String(describing: $0.pointer) }).count == 1)
     }
 
     @Test func `also with Reduce Motion the page a press led to is seen`() throws {

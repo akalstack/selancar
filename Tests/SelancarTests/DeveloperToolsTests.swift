@@ -9,11 +9,11 @@ import Testing
 struct DeveloperToolsTests {
     private final class PageWithTools: BlankPage {
         let beside = NSView()
-        var place = CGRect.zero
+        var frameOfPage = CGRect.zero
         var opened: [ToolsEntry] = []
         var places: [ToolsPlace] = []
         var tools: NSView? { beside }
-        var contentPlace: CGRect { place }
+        var contentPlace: CGRect { frameOfPage }
         var hasDeveloperTools: Bool { true }
         func openTools(_ entry: ToolsEntry) { opened.append(entry) }
         func placeTools(_ place: ToolsPlace) { places.append(place) }
@@ -76,7 +76,7 @@ struct DeveloperToolsTests {
 
     @Test func `a point beside the page is not on it`() {
         let page = PageWithTools(view: NSView(frame: CGRect(x: 0, y: 0, width: 1000, height: 600)))
-        page.place = CGRect(x: 300, y: 0, width: 700, height: 600)
+        page.frameOfPage = CGRect(x: 300, y: 0, width: 700, height: 600)
         #expect(page.onPage(CGPoint(x: 100, y: 500)) == nil)
         #expect(page.onPage(CGPoint(x: 350, y: 580)) == CGPoint(x: 50, y: 20))
         #expect(page.inView(CGRect(x: 10, y: 20, width: 5, height: 5)).origin == CGPoint(x: 310, y: 20))

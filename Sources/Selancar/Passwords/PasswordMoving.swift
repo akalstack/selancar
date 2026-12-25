@@ -31,7 +31,9 @@ final class PasswordMoving: Identifiable {
 
     @ObservationIgnored let passwords: Passwords
     /// Where the file goes. Replaced only by tests, which have no panel.
-    @ObservationIgnored var chooseFile: (_ name: String, _ kind: UTType) -> URL? = PasswordMoving.askForFile
+    @ObservationIgnored var chooseFile: @MainActor (_ name: String, _ kind: UTType) -> URL? = {
+        PasswordMoving.askForFile($0, $1)
+    }
     @ObservationIgnored var writer = PasswordMoving.files
 
     /// Each file needs its own yes. Replaced only by tests, which have no person.

@@ -378,23 +378,19 @@ struct GalleryKinds: View {
 /// One of the two sides of the Gallery.
 private struct GalleryWord: View {
     let title: String
-    let count: Int
     let isOn: Bool
     let action: () -> Void
     @State private var isHovering = false
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 5) {
-                Text(title).words(13, isOn ? .medium : .regular).foregroundStyle(isOn ? Theme.ink : Theme.quiet)
-                if count > 0 { Text("\(count)").words(11).monospacedDigit().foregroundStyle(Theme.quiet) }
-            }
-            .lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 28)
-            .background(Rounded(Theme.buttonRadius).fill(isOn ? Theme.field : isHovering ? Theme.hover : .clear))
-            .contentShape(Rectangle())
+            Text(title).words(13, isOn ? .medium : .regular).foregroundStyle(isOn ? Theme.ink : Theme.quiet)
+                .lineLimit(1).fixedSize().padding(.horizontal, 10).frame(height: 28)
+                .background(Rounded(Theme.buttonRadius).fill(isOn ? Theme.field : isHovering ? Theme.hover : .clear))
+                .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.98)).onHover { isHovering = $0 }
-        .accessibilityLabel(count > 0 ? "\(title), \(count)" : title).accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityLabel(title).accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

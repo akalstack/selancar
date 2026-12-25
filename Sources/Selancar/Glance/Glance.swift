@@ -6,7 +6,7 @@ import SelancarCore
 @Observable
 final class Glance {
     enum Kind: Equatable { case player, calendar, gitHub }
-    struct Card: Equatable {
+    struct Card: Hashable {
         var tab: TabID
         var kind: Kind
     }

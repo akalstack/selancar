@@ -1,3 +1,4 @@
+import Foundation
 import CoreGraphics
 import SelancarCore
 import Testing
@@ -85,10 +86,13 @@ import Testing
         #expect(Shortcut(text: pressed)?.extensionKeys == nil)
     }
 
-    @Test(arguments: [760.0, 1100, 1600, 2600], [TabLayout.vertical, .horizontal], [true, false])
+    @Test(
+        arguments: [760.0, 1100, 1600, 2600],
+        zip([TabLayout.vertical, .vertical, .horizontal, .horizontal], [true, false, true, false]).map { $0 })
     func `an extension has the place of the AI panel, and there is never more than one`(
-        width: Double, tabs: TabLayout, hasAI: Bool
+        width: Double, _ kind: (tabs: TabLayout, hasAI: Bool)
     ) {
+        let (tabs, hasAI) = kind
         func layout(chat: Bool = false, list: Bool = false, program: Bool = false, _ view: TabPlace.View = .page) -> ShellLayout {
             ShellLayout(
                 window: CGSize(width: width, height: 700), tabs: tabs, isSidebarOpen: true, isAssistantOpen: chat,

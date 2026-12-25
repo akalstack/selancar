@@ -253,7 +253,7 @@ private struct ArrivingIcon: View {
             .scaleEffect(isThere ? 0.5 : 1).offset(y: isThere || motion.effects == .reduced ? 0 : ShellLayout.button + Corner.gap)
             .opacity(isThere ? 0 : 1).allowsHitTesting(false)
             .onAppear {
-                withAnimation(motion.move(.slide).delay(0.35)) {
+                withAnimation(motion.move(.slide)?.delay(0.35)) {
                     isThere = true
                 } completion: {
                     done()

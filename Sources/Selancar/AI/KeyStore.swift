@@ -100,7 +100,7 @@ nonisolated enum OwnSignature {
     }()
 
     /// What the seal says, with the note about the app as it was signed, and not what lies beside the program now.
-    private static let about: [CFString: Any]? = {
+    nonisolated(unsafe) private static let about: [CFString: Any]? = {
         var about: CFDictionary?
         guard let mine,
             SecCodeCopySigningInformation(mine, SecCSFlags(rawValue: kSecCSSigningInformation), &about) == errSecSuccess
@@ -109,7 +109,7 @@ nonisolated enum OwnSignature {
     }()
 
     /// The app on the disk that belongs to the program that runs, when macOS finds that both are the same.
-    private static let mine: SecStaticCode? = {
+    nonisolated(unsafe) private static let mine: SecStaticCode? = {
         var running: SecCode?, app: SecStaticCode?
         guard SecCodeCopySelf([], &running) == errSecSuccess, let running,
             SecCodeCheckValidity(running, [], nil) == errSecSuccess, SecCodeCopyStaticCode(running, [], &app) == errSecSuccess
