@@ -168,6 +168,12 @@ Several tabs side by side in one window, such as a document beside a video, or s
   - A right click on the bar, or its **···**, has Move, Equal Sizes, Take Out, Separate and Close. A small cross at the end closes the page.
   - In a narrow page first forward and reload go into **···**, then back. The icon and the site's name stay to the last.
   - What belongs to the window, such as the sidebar and the AI button, stays at the ends and is there once. One page alone looks as always.
+- **Fold a page** (the owner, 2026-12-25, after Dia's panes that can be minimized): more room for the others without taking the split apart. Only here; a normal tab or chat has no such button, because it already waits in its list.
+  - **Fold** in the **···** of its bar, a double click on the bar, the command bar, or a shortcut. The page becomes a strip 36 points wide with its icon, at its place in the row, and the others take the room in the same movement. In a grid the page beside it takes the whole row, and the strip stands at its outer edge.
+  - A click on the strip, or Return, brings it back in its old size, at the same place, with typed text and scroll position. Resting on the strip shows its name.
+  - It goes on working: video, sound, calls and AI. The strip shows a small mark for sound and one when the page or AI needs an answer. It never opens by itself.
+  - The page is not laid out for the narrow strip: it keeps its last size, so nothing in it jumps. A folded page can sleep like a tab out of view.
+  - One page always stays open. Folding the active one makes its neighbour active. Pages can be dropped beside a strip, and a strip can be dragged like a page. The layout with its strips returns after a restart.
 - **One is active:** the address bar of that page has its field and full ink, and the others only quiet words. The keyboard, the menus and AI chat follow it. Pages are never dimmed, because people read both.
   - Changing it is instant, by click or keyboard: only the ink of the two bars changes, in 0.12 s. No line runs, and no label with the site's name pops up, because the bar already says it. VoiceOver speaks the name.
   - The first click in another page makes it active and also does what it was meant for.
@@ -523,6 +529,13 @@ Decided on 2026-12-23, after long text ran over the buttons and out of the box. 
 - Text is never drawn over the buttons, the cards or outside the box. The line with the caret is always in view while typing, pasting, selecting and undoing.
 - The box grows upward, and the buttons under it stay where they are.
 - Pasting long text still makes a card (see Attachments). Shorter text goes into the input and shows its end, where the caret is.
+
+**The send button is round** (the owner, 2026-12-25, with Dia as a reference)
+- A circle in the accent color with the arrow, the same in every input: new tab, full chat, side panel, command window and the small picture in setup. **Stop**, **Save** and the second button while AI works are circles of the same size, so nothing changes its shape when AI starts or ends.
+- **The box follows it:** its corner has the radius of the button plus the gap around it, so both curves run beside each other. The gap is the same to the right and below. That makes the box a little rounder than today.
+- With an empty input the circle is quiet, without the accent color, and it takes the color when there is something to send. Nothing moves then.
+- **It is the only filled button.** **Add tabs**, the choice of AI and the mode stay words and symbols without a ground until the pointer is on them.
+- A theme with square corners also changes this button, like all others.
 
 **Keys**
 
