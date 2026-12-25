@@ -764,6 +764,15 @@ Decided on 2026-12-23. Some things are easier to see than to read. There are two
 
 **Approval cards stand out,** changed on 2026-12-24: they float above the chat with an edge and a shield in the accent color, on solid ground and in Selancar's own letters. After the answer a card folds into one line with what was decided, and a click opens all of it again. A question of AI has neither the shield nor the edge.
 
+**Space and buttons of these cards,** asked for by the owner on 2026-12-25, because three buttons stood below each other in the middle of a narrow card:
+
+- **The shield and the two heading lines** are one row. Everything below begins at the left edge of the card's content, not behind the shield, and has its whole width.
+- **The same few distances everywhere:** 16 points inside the edge, 4 between a heading and its line, 12 between two parts, 16 above the buttons, 8 between them. What the AI says and what Selancar says are two parts and look like it.
+- **The buttons are the foot of the card.** They stand in one row when they fit. When they do not, the main one has the whole width, and the two others share the row below it in equal halves. Never a stair of buttons with different widths. A label too long for its half gets a row of its own.
+- **All buttons are 32 points high,** and those that are not the main one have a ground that can be seen, in light and dark.
+- **The main button is the next thing to do.** In **Your turn** that is **Show the Page** as long as the page is not in view, and then **Done**. With the page in view **Show the Page** is gone, so two buttons are left. A button that says yes to something is only the main one where it is today, and buttons never change places under the pointer.
+- The same for every card that asks: approvals, questions of AI, plans, macros and the cards of other apps, from the narrowest panel to the full chat, in both languages.
+
 **Look and motion:** a card has its full size before it appears, so the text around it does not jump. It fades in softly, and values change in place. **An answer becomes a message,** decided on 2026-12-23: choosing an answer or typing one moves it out of the card or the input into the chat as the person's own bubble, one thing that moves instead of one that vanishes and another that appears. The question stays above it as text. Approval cards are different: they fold into what was done, such as "Sent", because a yes goes to Selancar and is not a message to AI. Every card works by keyboard and with VoiceOver, and can be copied as text.
 
 ### Watch the AI, or keep browsing
