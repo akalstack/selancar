@@ -311,7 +311,7 @@ Decided on 2026-12-23. A call, a film, a form or a PDF has to work on the first 
 
 **Signing in and devices**
 - **Passkeys,** decided on 2026-12-23, with Chromium's own parts. What works without a special permission from Apple comes first:
-  - Passkeys kept by Selancar on this Mac, unlocked with Touch ID or the Mac's password. They say clearly that they stay on this Mac.
+  - Passkeys kept by Selancar on this Mac, used with Touch ID or the Mac's password. They can be moved to another app, see **Passwords and passkeys that can move**.
   - A passkey on a phone, by scanning a code, and security keys.
   - Passkeys in Bitwarden through its extension.
   - Passkeys from Apple Passwords, once Apple has given its permission for browsers.
@@ -1002,8 +1002,22 @@ Decided on 2026-12-23. One setting with three choices, so that two lists or two 
   - **The way to talk to it is not documented by Apple,** so an update of macOS can break it. Then Apple's own extension is the backup.
 - **Bitwarden:** all of it has to work: filling in, saving, its shortcuts, passkeys, and unlocking with Touch ID through the Bitwarden app.
 - **Passkeys from Apple** need a separate permission that Apple gives only to an organization's developer account. This waits for the owner.
+- **Chromium's parts, our own look** (the owner asked on 2026-12-25 whether to use Chrome's password manager): keeping, encrypting, filling in, importing and exporting is Chromium's code, which many people have tested. The pages and questions are Selancar's. Chrome's own page is not shown: it speaks of a Google account that Selancar does not have, and there would be two places for the same thing. Selancar writes no encryption of its own.
 - **AI never gets any of it.** It cannot read the suggestions, open the extension or press its buttons. **Sign in for AI** starts with Selancar's own passwords. With Apple Passwords or Off, the person signs in through **Your turn**.
 - **Private windows** can fill in when the person asks, and never save.
+
+**Passwords and passkeys that can move**, asked for by the owner on 2026-12-25. Nobody has to install a password app first, and nobody is locked in who does it later.
+
+- **Where a new passkey goes** is asked in one small sheet: **Selancar**, **Phone or security key**, or the person's password extension, which asks by itself. Selancar says: "Kept on this Mac. You can move it to another app. If you lose this Mac before that, you need another way to sign in."
+- **How Selancar keeps it:** encrypted, with a key in the part of the Keychain that only Selancar can open. Every use asks for Touch ID or the Mac's password. Chromium's usual passkeys on a Mac are locked into its chip and can never leave it, so they are not used for new ones. The price is said openly in Settings: a passkey that can move is as safe as in a password app, but not as one that is locked into the chip.
+- **One list in Settings,** passwords and passkeys together, by site: when it was made, last used, rename and delete. Deleting says that the site still knows the passkey and that another way to sign in is needed.
+- **Move to Another App**, for all or some:
+  - **Directly**, from macOS 26 on, with the transfer that the Mac itself offers between password apps. Nothing is written to the disk. It works with apps that support it on the Mac.
+  - **A file for Bitwarden** with passwords and passkeys, in its own format and locked with a password that the person chooses.
+  - **A file with passwords only** (CSV), which most password apps read. It can be read by anyone who opens it. Selancar says so before, and offers to delete it afterwards. Passkeys that do not fit into a file are named.
+  - What was moved stays in Selancar until the person deletes it, after trying the other app once.
+- **The same way in:** passkeys and passwords come from a Bitwarden file, and by the Mac's transfer from apps that offer it.
+- **Every export asks for Touch ID or the Mac's password,** also right after another one. AI, macros, routines, skills, extensions and other apps cannot start it, see it or answer its question. Nothing of it is in Replay, logs or crash reports.
 
 ### Routines
 A routine is work that runs by itself: AI, a macro, or both. Same name and idea as in Ramu.
@@ -2017,6 +2031,16 @@ Right after Stage 4AE and before 4AD. See **Search engine**.
 Needs the Chromium version, after Stage 4AG and before 4AD. See **For people who build sites**.
 
 **Pass when:** each of the four places works with tabs in the sidebar and on top, side by side, with the AI panel, in full screen and at the smallest window; going through all four keeps the chosen element, the console and breakpoints; a paused page and a crashed one leave the window usable; clicks, keys, the caret, menus, dragging and the pointer land where they are seen, also in the device toolbar and on a second screen with another scale; closing the tab, the pane or the window leaves no tools behind; the place and size return after a restart; and AI's own work in a tab goes on while they are open.
+
+### Stage 4AI: Passwords and passkeys that can move
+Needs the Chromium version and the profile from Apple. After Stage 4AH and before 4AD. See **Passwords and passkeys that can move**.
+
+- A security review of the design first, then building it, then a second review of the result
+- Passkeys that Selancar keeps, the sheet for a new one, and the one list in Settings
+- The files for Bitwarden and for others, and the way in
+- The transfer of the Mac, which needs a small extension inside the app and Apple's right for password apps. When Apple or macOS does not allow it, the rest does not wait for it
+
+**Pass when:** a passkey made on a test page works after a restart, after an update of the app and after moving it out and in again; a file for Bitwarden was opened by Bitwarden's own importer with made-up entries, and its passkey signs in; without Touch ID nothing leaves; a second program of the same person cannot read or use a passkey; a wrong password, a broken file and a full disk lose nothing and leave no readable rest; private windows keep nothing; and no key or password is found in logs, Replay, crash reports or leftover files.
 
 ### Stage 4AD: Extensions in the window
 Needs the Chromium version and follows Stage 4AE. See **Extensions in the window**.
