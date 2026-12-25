@@ -47,6 +47,12 @@ sign() {
 } | { if [ -n "${SELANCAR_SIGN_SKIP:-}" ]; then grep -vF "/$SELANCAR_SIGN_SKIP"; else cat; fi; } |
   awk '{ print gsub("/", "/") "\t" $0 }' | sort -rn | cut -f2- | while IFS= read -r part; do sign "$part" || exit 1; done
 
+# An app that can reach what the person keeps takes no orders from the program that starts it, see LaunchOptions.swift.
+# SELANCAR_TAKES_OPTIONS=1 is only for the check of the Keychain. Sign again without it afterwards.
+if [ "$identity" != - ] && [ -z "${SELANCAR_TAKES_OPTIONS:-}" ]; then
+  plutil -remove SelancarTakesOptions "$app/Contents/Info.plist" 2>/dev/null || true
+fi
+
 # Never one of an earlier build.
 rm -f "$app/Contents/embedded.provisionprofile"
 rights=

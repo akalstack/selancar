@@ -40,7 +40,9 @@ class Rights(unittest.TestCase):
 
     def test_a_profile_that_fits_gives_the_part_and_keeps_the_usual_rights(self):
         found = rights.rights(self.profile(), b"mine", "com.akalstack.selancar", self.usual, self.now)
-        self.assertEqual(found["keychain-access-groups"], ["MADEUPTEAM.com.akalstack.selancar.sign-in"])
+        self.assertEqual(
+            found["keychain-access-groups"],
+            ["MADEUPTEAM.com.akalstack.selancar.sign-in", "MADEUPTEAM.com.akalstack.selancar.passkeys"])
         self.assertEqual(found["com.apple.application-identifier"], "MADEUPTEAM.com.akalstack.selancar")
         self.assertTrue(found["com.apple.security.device.camera"])
 

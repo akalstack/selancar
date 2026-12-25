@@ -1,13 +1,16 @@
 #!/bin/bash
 # Looks whether what Chromium locks with its key in the real Keychain can be read after a restart, without a question from
 # macOS. Then it looks whether another program gets into the part of the Keychain that holds Always Here. Needs the app signed with our certificate:
-#   SELANCAR_SIGN_TIME=none scripts/with-signature.sh scripts/chromium/bundle.sh arm64
+#   SELANCAR_TAKES_OPTIONS=1 SELANCAR_SIGN_TIME=none scripts/with-signature.sh scripts/chromium/bundle.sh arm64
 #   python3 -B scripts/testing/run.py --screen scripts/check-keychain.sh
 # The profile is made up and deleted afterwards. The key "Selancar Safe Storage" stays: it is the one of the app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app="${APP:-build/chromium-arm64/Selancar.app}"
 codesign -dv "$app" 2>&1 | grep -q "^TeamIdentifier=[A-Z0-9]\{10\}$" || { echo "error: $app has no signature of a team." >&2; exit 1; }
+
+[ "$(plutil -extract SelancarTakesOptions raw "$app/Contents/Info.plist" 2>/dev/null)" = true ] || {
+  echo "error: $app takes no options, see the first lines of this script." >&2; exit 1; }
 
 port=8127
 work="$(mktemp -d)"
@@ -35,26 +38,31 @@ locked="$(sqlite3 "file:$work/profile/Default/Cookies?immutable=1" "select count
 visit yes
 echo "ok    a cookie is locked with the key of the Keychain, and still readable after a restart"
 
-# The part that only Selancar may use. A made-up entry goes in, others try to reach it, and it has to be there unchanged.
-group="$(codesign -d --entitlements - --xml "$app" 2>/dev/null | plutil -extract keychain-access-groups.0 raw - 2>/dev/null)" || {
-  echo "FAIL  the app was signed without a part of the Keychain of its own, see docs/releasing.md" >&2; exit 1; }
-run "wait:1;guarded:write;quit"
-grep -q "^guarded Harbour$" "$work/said" || { echo "FAIL  Selancar cannot use its own part of the Keychain" >&2; exit 1; }
+# The parts that only Selancar may use. A made-up entry goes in, others try to reach it, and it has to be there unchanged.
+rights="$(codesign -d --entitlements - --xml "$app" 2>/dev/null)"
 swiftc -o "$work/stranger" scripts/keychain-stranger.swift
 stranger() {
   "$work/stranger" "$group" >"$work/tried" 2>/dev/null || true
   if grep "GOT IN" "$work/tried" >&2; then echo "FAIL  $1 got in" >&2; exit 1; fi
 }
-codesign --force --sign - "$work/stranger" 2>/dev/null
-stranger "another program"
-[ "$(grep -c "^refused" "$work/tried")" = 5 ] || { echo "FAIL  the other program did not try everything" >&2; exit 1; }
-# It says itself that it may. macOS has to end it, because it has no profile.
-plutil -create xml1 "$work/claim"
-plutil -insert keychain-access-groups -json "[\"$group\"]" "$work/claim"
-codesign --force --sign - --entitlements "$work/claim" "$work/stranger" 2>/dev/null
-stranger "a program that claims the right for itself"
-run "wait:1;guarded:read;quit"
-grep -q "^guarded Harbour$" "$work/said" || { echo "FAIL  the entry was changed" >&2; exit 1; }
-run "wait:1;guarded:remove;quit"
-grep -q "^guarded nothing$" "$work/said" || { echo "FAIL  the entry could not be removed" >&2; exit 1; }
+guarded() {
+  run "wait:1;guarded:$1,$part;quit"
+  grep -q "^guarded $2$" "$work/said" || { echo "FAIL  $part: $3" >&2; exit 1; }
+}
+for part in sign-in passkeys; do
+  group="$(plutil -extract keychain-access-groups json -o - - <<<"$rights" 2>/dev/null | tr -d '[]"' | tr ',' '\n' | grep "\.$part$")" || {
+    echo "FAIL  the app was signed without its part of the Keychain for $part, see docs/releasing.md" >&2; exit 1; }
+  guarded write Harbour "Selancar cannot use its own part of the Keychain"
+  codesign --force --sign - "$work/stranger" 2>/dev/null
+  stranger "another program"
+  [ "$(grep -c "^refused" "$work/tried")" = 5 ] || { echo "FAIL  the other program did not try everything" >&2; exit 1; }
+  # It says itself that it may. macOS has to end it, because it has no profile.
+  plutil -create xml1 "$work/claim"
+  plutil -insert keychain-access-groups -json "[\"$group\"]" "$work/claim"
+  codesign --force --sign - --entitlements "$work/claim" "$work/stranger" 2>/dev/null
+  stranger "a program that claims the right for itself"
+  guarded read Harbour "the entry was changed"
+  guarded remove nothing "the entry could not be removed"
+done
 echo "ok    another program can neither read nor write what only Selancar may use"
+echo "Now sign the app again without SELANCAR_TAKES_OPTIONS, or delete it: other programs can give this one orders."

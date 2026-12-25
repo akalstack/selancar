@@ -115,12 +115,13 @@ enum Rehearsal {
                 shell.space.sites.setPermission(!name.hasPrefix("-"), [kind], for: origin)
             }
         case "wait": await pause(Double(value) ?? 1)
-        // One made-up entry in the part of the Keychain that only Selancar may use, for scripts/check-keychain.sh.
+        // One made-up entry in a part of the Keychain that only Selancar may use, for scripts/check-keychain.sh.
         case "guarded":
-            guard let group = KeychainKeys.group("sign-in") else { return print("guarded no group") }
+            let words = value.split(separator: ",").map(String.init)
+            guard words.count == 2, let group = KeychainKeys.group(words[1]) else { return print("guarded no group") }
             let keys = KeychainKeys(service: "com.akalstack.selancar.check", label: "Selancar check", group: group)
-            if value == "write" { print("guarded write", keys.write(id: "made-up", key: "Harbour")) }
-            if value == "remove" { keys.remove(id: "made-up") }
+            if words[0] == "write" { print("guarded write", keys.write(id: "made-up", key: "Harbour")) }
+            if words[0] == "remove" { keys.remove(id: "made-up") }
             print("guarded", keys.read(id: "made-up") ?? "nothing")
         case "type":
             for character in value {

@@ -17,7 +17,9 @@ nonisolated final class KeychainKeys: KeyStorage {
 
     private var place: [CFString: Any] {
         var place: [CFString: Any] = [kSecClass: kSecClassGenericPassword, kSecAttrService: service]
-        if let group { place.merge([kSecAttrAccessGroup: group, kSecUseDataProtectionKeychain: true]) { $1 } }
+        // Said in both cases, so neither ever finds or removes what belongs to the other.
+        place[kSecUseDataProtectionKeychain] = group != nil
+        if let group { place[kSecAttrAccessGroup] = group }
         return place
     }
 
@@ -37,7 +39,7 @@ nonisolated final class KeychainKeys: KeyStorage {
     /// The group with this ending that this copy of Selancar may use, as its signature says. Nil in a build without our
     /// certificate and Apple's profile.
     static func group(_ ending: String) -> String? {
-        guard let me = SecTaskCreateFromSelf(nil),
+        guard OwnSignature.isWhole, let me = SecTaskCreateFromSelf(nil),
             let mine = SecTaskCopyValueForEntitlement(me, "keychain-access-groups" as CFString, nil) as? [String]
         else { return nil }
         return mine.first { $0.hasSuffix(".com.akalstack.selancar.\(ending)") }
@@ -75,4 +77,21 @@ nonisolated final class KeysInMemory: KeyStorage, @unchecked Sendable {
         return true
     }
     func remove(id: String) { lock.withLock { keys[id] = nil } }
+}
+
+/// Whether the app on the disk is still what was signed. Somebody could copy it, change what lies beside the program, and start
+/// that: macOS looks only at the program itself.
+nonisolated enum OwnSignature {
+    /// With everything that belongs to the app. Takes a moment, so only when it is needed.
+    static let isWhole = holds([])
+    /// The program and its note about itself. Quick.
+    static let hasOwnNote = holds(SecCSFlags(rawValue: kSecCSDoNotValidateResources))
+
+    private static func holds(_ flags: SecCSFlags) -> Bool {
+        var app: SecStaticCode?
+        guard SecStaticCodeCreateWithPath(Bundle.main.bundleURL as CFURL, [], &app) == errSecSuccess, let app else {
+            return false
+        }
+        return SecStaticCodeCheckValidity(app, flags, nil) == errSecSuccess
+    }
 }

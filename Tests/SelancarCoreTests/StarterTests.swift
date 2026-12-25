@@ -36,4 +36,13 @@ import Testing
         #expect(!opens(["SHLVL"], word: true))
         #expect(!opens(["SHLVL", mark], terminal: true, word: true))
     }
+
+    @Test func `a build for people takes no orders from the program that starts it`() {
+        let given = [
+            "Selancar", "--my-data", "--data", "/tmp/copy", "--real-keychain", "--steps", "value:document.cookie",
+            "--remote-debugging-port=9222", "--load-extension=/tmp/x", "--user-data-dir=/tmp/x", "https://example.com/",
+        ]
+        #expect(Starter.harmless(given) == ["Selancar", "--my-data", "https://example.com/"])
+        #expect(Starter.harmless([]) == [])
+    }
 }

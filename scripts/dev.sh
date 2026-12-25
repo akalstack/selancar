@@ -29,7 +29,11 @@ app=build/chromium-dev/Selancar.app
 mark=build/chromium-dev/made-from
 # Which build it is, and who signed it.
 sign="$PWD/scripts/with-signature.sh"; folder="${SELANCAR_SIGNING_FOLDER:-$HOME/.ramu-signing/apple}"
-if [ ! -r "$folder/developer-id.p12" ]; then
+# With options it is for trying something. Our certificate would take them away, and opens what the person keeps.
+for word in "$@"; do case "$word" in --scratch|--webkit|--my-data|http*) ;; *) tries=1 ;; esac; done
+if [ -n "${tries:-}" ]; then
+  sign=env app=build/chromium-try/Selancar.app mark=build/chromium-try/made-from
+elif [ ! -r "$folder/developer-id.p12" ]; then
   sign=env
   echo "Without our certificate macOS asks for the Keychain after every build. See docs/chromium.md."
 fi

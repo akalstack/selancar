@@ -24,6 +24,17 @@ public struct Starter: Equatable, Sendable {
         self.isInstalled = isInstalled
     }
 
+    /// What stays of the arguments in a build that people use. Every program of the person can start the app and give it some, and
+    /// with those for trying it, it would open pages, run scripts in them and tell what they say, all with the sign-ins of the
+    /// person. Chromium has more of that kind.
+    public static func harmless(_ arguments: [String]) -> [String] {
+        let known: Set = [word, "--scratch", "--background", "--webkit"]
+        return arguments.prefix(1)
+            + arguments.dropFirst().filter {
+                known.contains($0) || $0.hasPrefix("https://") || $0.hasPrefix("http://")
+            }
+    }
+
     public var isAPerson: Bool {
         // `open` in a shell hands on what the shell had around it. An installed app may be opened by a link in a terminal.
         if isMacOS { return isInstalled || !environment.contains("SHLVL") }

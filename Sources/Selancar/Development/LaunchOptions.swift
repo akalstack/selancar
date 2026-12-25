@@ -4,7 +4,13 @@ import SelancarCore
 
 /// Arguments for measuring and for looking at the app. None of them is needed to use it.
 enum LaunchOptions {
-    static let arguments = CommandLine.arguments
+    static let arguments = takesAll ? CommandLine.arguments : Starter.harmless(CommandLine.arguments)
+
+    /// A note in the app says that it is one for trying things. It is sealed by the signature, and scripts/sign.sh takes it out
+    /// of every app that gets our certificate, and with it the rights to what the person keeps.
+    static let takesAll =
+        !AppFolders.isTheApp || !AppFolders.isAnApp
+        || Bundle.main.object(forInfoDictionaryKey: "SelancarTakesOptions") as? Bool == true && OwnSignature.hasOwnNote
 
     static func has(_ name: String) -> Bool { arguments.contains(name) }
 

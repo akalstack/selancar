@@ -3,6 +3,8 @@ import SelancarChromium
 import SelancarEngine
 
 AppFolders.isTheApp = true
+// Chromium would write the keys of every secure connection into this file.
+if !LaunchOptions.takesAll { unsetenv("SSLKEYLOGFILE") }
 if LaunchOptions.usesScratch {
     Preferences.useScratch()
 } else if let folder = LaunchOptions.dataFolder {
@@ -17,7 +19,8 @@ if ChromiumEngine.isBundled, !LaunchOptions.has("--webkit") {
     let links = LinksFromOutside()
     links.listen()
     let code = ChromiumEngine.run(
-        folder: folder, profile: WindowCenter.firstEngineFolder(), isTest: LaunchOptions.usesPretendKeychain
+        folder: folder, profile: WindowCenter.firstEngineFolder(), isTest: LaunchOptions.usesPretendKeychain,
+        arguments: LaunchOptions.takesAll ? CommandLine.arguments : Array(CommandLine.arguments.prefix(1))
     ) {
         delegate = AppDelegate(engine: $0)
         $0.quitAsked = { delegate?.quit() }

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Other programs cannot drive Selancar:** a build with our certificate no longer takes the options for trying it, and gives Chromium none that another program started it with, such as a port for a debugger
 - **Sign in for AI, more careful:** for banks, payment, email and accounts that open others you confirm every single time, and no routine can sign in there. **Always Here** lies in a part of the Keychain that no other program can read or write
 - **One Gallery, inside Settings:** apps, skills, packages, themes and macros on one page, with a search and a menu of kinds. Connectors are called apps now, and there are more of them. **Connect** is only there when a service lets Selancar in; for the others **Open** goes to the website, where AI works with the page. Add an app by its address, or request one
 - **Developer tools beside the page:** on the right, at the bottom, on the left or in a window of their own, chosen in their **···** menu, the menu bar or the command window. They stay with their page and remember their place and size. In a narrow window they go to the bottom by themselves. Option-Command-J opens the console, Option-Command-C chooses an element

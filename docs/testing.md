@@ -158,6 +158,8 @@ make demo &   # local test pages
 make dev ARGS='--scratch --steps "open:http://127.0.0.1:8124;wait:1;shot:/tmp/page.png;quit"'
 ```
 
+With options `make dev` makes an app of its own in `build/chromium-try`, without our certificate. An app that carries the certificate opens what the person keeps, so it takes no options, whoever starts it.
+
 `film:<folder>` saves ten pictures a second of all windows of the app. Pictures and films also work without permission to record the screen and while it is locked, then without the menu bar.
 
 `python3 Tools/demo/browsers.py <folder>` makes up browsers to import from, and `--browsers <folder>` points the app at them.

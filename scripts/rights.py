@@ -14,7 +14,8 @@ import subprocess
 import sys
 
 # The parts of the Keychain that Selancar uses. The team comes from the profile.
-GROUPS = ["com.akalstack.selancar.sign-in"]
+# The first one is where a new entry goes that names none, so every entry names its own.
+GROUPS = ["com.akalstack.selancar.sign-in", "com.akalstack.selancar.passkeys"]
 USUAL = {"com.apple.application-identifier", "com.apple.developer.team-identifier", "keychain-access-groups"}
 
 

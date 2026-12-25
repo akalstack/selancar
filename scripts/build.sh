@@ -65,6 +65,7 @@ cp -R "$built/Sparkle.framework" "$sparkle"
 for part in XPCServices Headers PrivateHeaders Modules; do rm -rf "$sparkle/$part" "$sparkle/Versions/B/$part"; done
 cp .build/artifacts/*/Sparkle/LICENSE "$app/Contents/Resources/Sparkle-LICENSE.txt"
 
+plutil -replace SelancarTakesOptions -bool yes "$app/Contents/Info.plist"
 set_fact() { plutil -replace "$1" -string "$2" "$app/Contents/Info.plist"; }
 [ -z "${SELANCAR_VERSION:-}" ] || set_fact CFBundleShortVersionString "$SELANCAR_VERSION"
 [ -z "${SELANCAR_BUILD:-}" ] || set_fact CFBundleVersion "$SELANCAR_BUILD"

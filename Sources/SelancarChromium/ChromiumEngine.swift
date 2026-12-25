@@ -468,9 +468,10 @@ extension ChromiumEngine {
     /// - Parameters:
     ///   - folder: For all profiles, unless the app was started with --user-data-dir.
     ///   - profile: The folder in there of the profile to begin with. The others follow with `sibling`.
+    ///   - arguments: For Chromium, beginning with the program. An app that people use gives none of those it was started with.
     ///   - isTest: Its data is made up or thrown away, so it never touches the Keychain.
     public static func run(
-        folder: URL, profile: String, isTest: Bool, ready: @escaping (ChromiumEngine) -> Void
+        folder: URL, profile: String, isTest: Bool, arguments: [String], ready: @escaping (ChromiumEngine) -> Void
     ) -> Int32 {
         guard let library, let handle = dlopen(library, RTLD_NOW | RTLD_LOCAL | RTLD_FIRST),
             let main = dlsym(handle, "SelancarMain"), let table = dlsym(handle, "SelancarGetEngine")
@@ -492,12 +493,11 @@ extension ChromiumEngine {
         var added = isTest ? ["--use-mock-keychain"] : []
         // Without it Chromium would load a profile that nobody uses.
         added.append("--profile-directory=\(profile)")
-        if !CommandLine.arguments.contains(where: { $0.hasPrefix("--user-data-dir") }) {
+        if !arguments.contains(where: { $0.hasPrefix("--user-data-dir") }) {
             added.append("--user-data-dir=\(folder.path(percentEncoded: false))")
         }
-        let arguments: [UnsafePointer<CChar>?] =
-            (CommandLine.arguments + added).map { UnsafePointer(strdup($0)) } + [nil]
-        return withExtendedLifetime(session) { start(Int32(arguments.count - 1), arguments, &client) }
+        let all: [UnsafePointer<CChar>?] = (arguments + added).map { UnsafePointer(strdup($0)) } + [nil]
+        return withExtendedLifetime(session) { start(Int32(all.count - 1), all, &client) }
     }
 }
 
