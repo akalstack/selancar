@@ -177,7 +177,7 @@ final class AICore {
         await refreshAPIs(core)
         await skills.begin(core)
         await otherApps.begin(core)
-        for program in programs.values { await program.look() }
+        for program in programs.values { await program.look(in: core) }
     }
 
     func featuresChanged() { changeSettings { [self] in take(ai.features, &$0) } }

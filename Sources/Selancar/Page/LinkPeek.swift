@@ -28,7 +28,10 @@ extension ShellModel {
     /// - Parameter always: The person was asked already.
     func closePeek(from origin: ActionOrigin, always: Bool = false) {
         guard let peek, let page = peekPage else { return }
-        guard !always else { return store.endPeek(from: origin) }
+        guard !always else {
+            peekAsks = false
+            return store.endPeek(from: origin)
+        }
         Task {
             let isTyped = await page.engine.activity().hasUnsentText
             guard self.peek?.id == peek.id else { return }

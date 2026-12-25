@@ -25,7 +25,10 @@ final class ProgramHelper {
     /// What a button says that fetches it.
     var action: String { progress.map { say("Getting \(name)… \(Int($0 * 100))%") } ?? say("Get \(name) (\(size))") }
 
-    func look() async { if let now = try? await shared.core?.programState(kind: kind) { state = now } }
+    /// - Parameter core: One that is still on its way to the others.
+    func look(in core: Core? = nil) async {
+        if let now = try? await (core ?? shared.core)?.programState(kind: kind) { state = now }
+    }
 
     /// Whoever asks while it is on its way waits for the same one.
     @discardableResult
