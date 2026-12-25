@@ -57,6 +57,8 @@ Selancar is an open source Mac browser from akalstack. It is simple like Dia, mo
 | Something unclear | Search, because it is fast and uses no AI plan |
 
 - The bar always shows **Open**, **Search** or **Ask AI** before Enter is pressed, and **Tab** switches between them.
+- **The button says where it goes** (the owner, 2026-12-25, after Dia's): for a search it has the name of the engine and the Return sign, such as "Google ↩", and for an address "Open ↩". For AI it stays the round arrow. Its right edge and its height stay where they are, only its left edge moves, in one step and without a fade. With empty text it is the quiet circle.
+- The first rows say it too: "selancar, Google" and "selancar, Ask AI", each with its shortcut at the end. The one that Return takes is chosen.
 - The choice is made on the Mac with simple rules. Nothing is sent to AI while typing.
 - With AI chat turned off, Ask AI is gone and only Open and Search remain.
 
@@ -84,7 +86,12 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
 - **One choice for everything:** the command bar, the new tab, search for selected text, and searches by AI.
 - **For each profile.** A new profile starts with the choice of the first one. A private window uses the one of its profile.
 - **Changing it** works at once, in Settings, from the command bar, or by asking AI, with Undo.
-- **Nothing is sent while typing.** The search engine gets the words only after Enter.
+- **Suggestions while typing** (the owner, 2026-12-25, after Dia's), from the chosen search engine. This changes "Nothing is sent while typing" from 2026-12-23, so it is a choice:
+  - **Off until the person turns it on,** because the engine then gets the words while they are typed. The switch stands right below the engines in setup, with that sentence and the engine's name, and in Settings beside the engine. Each profile has its own.
+  - **What is sent:** only words that would go to a search, after a short pause. Never an address, a question that would go to AI, pasted text, text with an @ or a long number, or anything typed in a private window, a page, a chat or Settings. Without cookies, without a sign-in and without anything that tells who asks.
+  - **How they look:** up to five rows below the first ones, with the typed words normal and what was added in bold. What the Mac finds by itself comes first and at once. Suggestions only join below: no row changes its place or its height, Return keeps its meaning, and a slow or missing answer shows nothing.
+  - An engine without such a service, or one that does not allow it, has no switch, and the row says why. For an engine of one's own a second address can be given.
+  - With it off, the search engine gets the words only after Enter, as before. AI, macros and extensions cannot turn it on.
 - A website or extension cannot change it without a clear yes.
 - People who used Selancar before keep DuckDuckGo, which was built in until now.
 
@@ -341,7 +348,8 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
   - The media player and the Continue card stand above the row. The tab list scrolls behind neither.
   - **With tabs on top or a hidden sidebar** the letters stand at the left of the toolbar, up to three, and with more only the one in view with its list. While the sidebar shows the row, the toolbar has no letter, so there is never one thing twice.
   - The tabs change in place with a short fade. Nothing slides, because no finger moves it.
-- **Ways to switch:** a letter in the row, the command bar, the menu, a sideways swipe with two fingers on the sidebar, or **Control-1** to **Control-9**. The shortcuts can be changed, because macOS can use the same ones for its desktops. With tabs on top there is no swipe.
+- **Ways to switch:** a letter in the row, the command bar, the menu, a sideways swipe with two fingers on the sidebar, **Shift and the wheel of a mouse** there, or **Control-1** to **Control-9**. The shortcuts can be changed, because macOS can use the same ones for its desktops. With tabs on top there is no swipe.
+  - **With a mouse** (the owner, 2026-12-25): Shift and one step of the wheel over the sidebar goes to the profile before or after, in the same direction as the swipe. The tabs slide over in about 0.2 seconds. One turn of the wheel is one profile: more steps count only after a short rest, so nobody lands two too far. A wheel that tilts sideways does the same without Shift, and a mouse with a touch surface follows the finger like a trackpad. Without Shift the wheel scrolls the list as always.
 - **Two side by side:** **Open in New Window** in the letter's menu. When a profile is already in view in another window, switching to it brings that window forward, so no tab is there twice.
 - **Clear which one it is:** a soft glow in the profile's color at the top of the sidebar, chosen by the owner on 2026-12-23. It replaces the even tint over the whole sidebar, which looked muddy in dark.
   - It begins at the top left and is gone after about a third of the height. Below it the sidebar looks as always, near black in dark.
@@ -1625,6 +1633,14 @@ Selancar gives the AI a small set of browser actions through a private local con
 
 - **Current page or its own tabs:** quick help happens on the page you are viewing. Longer tasks run in tabs of their own, listed in the task, so you can keep browsing.
 - **You stay in control:** you can see each step, and Stop always works. If you click or type in the AI's tab, it pauses.
+- **A main feature, not a mode** (the owner asked on 2026-12-25, with Dia's Autopilot in view): AI that clicks and types is part of every chat. It has no menu, no name of its own, no "beta" and no dialog to get through. Whoever does not want it turns off **AI browsing**.
+- **Said once, short:** the first time AI wants to act on a page, one card in the chat stands above the question. It fits without scrolling, blocks nothing else, and does not come again after **Got It**. The same lines are in Settings beside **AI browsing**.
+  - "**It acts as you.** On sites where you are signed in, it uses your account."
+  - "**Say how far it may go.** 'Write a draft' and 'send it' are not the same."
+  - "**Read before you say yes.** A yes lets it finish that step."
+  - "**Stop does not undo.** What is done stays done."
+  - "**AI makes mistakes.** Check what matters to you."
+- **After Stop** the chat says how far it came: "Stopped after 3 steps. What was done stays.", with **Show steps**, which opens its Replay.
 - **Logins:** the AI never sees saved passwords, and password and card fields are blocked for it.
 - **Sign in for AI,** decided on 2026-12-23. When a task meets a sign-in page, Selancar itself can fill in a saved login. AI only learns whether it worked. Until this is ready, the person signs in and AI waits.
   - **Only on the exact site it was saved for,** over a secure connection and in the page's own sign-in form. A lookalike address gets nothing and a clear warning.
@@ -1982,6 +1998,11 @@ Needs the Chromium version. Right after Stage 4J, because both touch passwords. 
 - **Allow Access** for the folder of the other browser, Safari too, and an exported file when it is refused. A made-up folder and a real one that macOS protects both count
 
 **Pass when:** made-up profiles of each browser bring all five kinds with one question of macOS; a tab that was signed in there opens signed in here without a second load; saying no, a wrong key, a locked file, a running browser and a newer format each bring the rest and name what is missing; a site with a sign-in here keeps it; cookies tied to a key are left out and named; a second import doubles nothing; 20,000 cookies do not make the window wait; another profile, private windows and protected playback get nothing; and no value is found in logs, crash reports, leftover files, chats or anything AI or another app can ask for. A security review of it comes before the push.
+
+### Stage 4AG: Suggestions from the search engine
+Right after Stage 4AE and before 4AD. See **Search engine**.
+
+**Pass when:** with the switch off nothing leaves the Mac while typing, seen from the network and not only from the code; with it on, addresses, questions for AI, pasted text, long numbers and private windows still send nothing; no cookie or name goes along; letters show in the next frame with a slow, a broken and a missing answer; no row moves when suggestions arrive, and Return pressed at that moment does what the row said; the terms of each engine were read, with a note; and the privacy page of the website says what is sent and to whom.
 
 ### Stage 4AD: Extensions in the window
 Needs the Chromium version and follows Stage 4AE. See **Extensions in the window**.
