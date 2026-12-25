@@ -212,6 +212,40 @@ extension AppTests {
             await end()
         }
 
+        /// A mouse without a touch surface: notches and no phases.
+        private func turn(_ window: BrowserWindow, by lines: Int32, shift: Bool, isSideways: Bool, at time: UInt64) throws -> Bool
+        {
+            let place = window.stage.convert(window.stage.tabs.frame.center, to: nil)
+            let event = try #require(
+                CGEvent(
+                    scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: isSideways ? 0 : lines,
+                    wheel2: isSideways ? lines : 0, wheel3: 0))
+            event.flags = shift ? .maskShift : []
+            event.timestamp = time * NSEC_PER_MSEC
+            // Without a window its place is the one on the screen, from the top.
+            let screen = window.convertPoint(toScreen: place)
+            event.location = CGPoint(x: screen.x, y: (NSScreen.screens.first?.frame.maxY ?? 0) - screen.y)
+            let turned = try #require(NSEvent(cgEvent: event))
+            return window.swipe.takes(turned, in: window, at: place)
+        }
+
+        @Test(arguments: [true, false]) func `Shift and one turn of the wheel lead to the next profile`(isSideways: Bool)
+            async throws
+        {
+            let (window, personal, work) = try await start()
+            #expect(try !turn(window, by: -1, shift: false, isSideways: isSideways, at: 1000), "without Shift the list scrolls")
+            #expect(window.shell.space.profile.id == personal.id)
+            for time: UInt64 in [2000, 2040, 2090] {
+                #expect(try turn(window, by: -1, shift: true, isSideways: isSideways, at: time))
+            }
+            #expect(window.shell.space.profile.id == work.id, "three notches are one turn")
+            #expect(try turn(window, by: -1, shift: true, isSideways: isSideways, at: 3000))
+            #expect(window.shell.space.profile.id == work.id, "it is the last one")
+            #expect(try turn(window, by: 1, shift: true, isSideways: isSideways, at: 4000))
+            #expect(window.shell.space.profile.id == personal.id)
+            await end()
+        }
+
         // MARK: The glow in the profile's color
 
         @Test func `the glow stands at the top of the sidebar, only with several profiles and while it is wanted`() async throws {

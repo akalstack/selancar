@@ -2,7 +2,8 @@ import AppKit
 import SelancarCore
 
 /// Two fingers sideways on the sidebar lead to the profile before or after. The tabs follow the hand, can turn back at any
-/// point, and the rest of the window changes in one step once the hand lets go.
+/// point, and the rest of the window changes in one step once the hand lets go. With a mouse, Shift and one turn of its wheel
+/// do the same.
 final class ProfileSwipe {
     /// The profile one step before (-1) or after (1), with its part of this window when it has one.
     var neighbor: (Int) -> (profile: Profile, stage: StageView?)? = { _ in nil }
@@ -22,12 +23,16 @@ final class ProfileSwipe {
     private var lastTime = 0.0
     private weak var stage: StageView?
     private var strip: TabsStrip?
+    private var wheel = WheelSteps()
     private var width: CGFloat { stage?.tabs.frame.width ?? 0 }
 
     // MARK: The hand
 
     /// True when the event is part of a swipe and must not scroll anything.
-    func takes(_ event: NSEvent, in window: BrowserWindow) -> Bool {
+    /// - Parameter place: In the window, for an event that a test made and that has no window.
+    func takes(_ event: NSEvent, in window: BrowserWindow, at place: CGPoint? = nil) -> Bool {
+        // A trackpad and a mouse with a touch surface say when the fingers come and go. A wheel does not.
+        if event.phase == [], event.momentumPhase == [] { return turns(event, in: window, at: place) }
         guard event.hasPreciseScrollingDeltas else { return false }
         if event.momentumPhase != [] { if case .slides = state { return true } else { return false } }
         switch event.phase {
@@ -42,6 +47,28 @@ final class ProfileSwipe {
             return true
         default: return false
         }
+    }
+
+    /// Without Shift the wheel scrolls the list as always.
+    private func turns(_ event: NSEvent, in window: BrowserWindow, at place: CGPoint?) -> Bool {
+        let point = window.stage.convert(place ?? event.locationInWindow, from: nil)
+        guard event.modifierFlags.intersection([.shift, .command, .option, .control]) == .shift,
+            canBegin(at: point, in: window.stage)
+        else { return false }
+        if case .slides = state { return true }
+        let delta = CGVector(dx: event.scrollingDeltaX, dy: event.scrollingDeltaY)
+        guard let step = wheel.take(delta, isPrecise: event.hasPreciseScrollingDeltas, at: event.timestamp),
+            neighbor(step) != nil
+        else { return true }
+        self.step(step, on: window.stage)
+        return true
+    }
+
+    /// All the way to the profile beside this one, at once.
+    func step(_ step: Int, on stage: StageView) {
+        begin(on: stage)
+        end(at: step)
+        state = .rest
     }
 
     private func canBegin(at point: CGPoint, in stage: StageView) -> Bool {
@@ -125,9 +152,10 @@ final class ProfileSwipe {
         strip.slide(to: shown)
     }
 
-    func end(isCancelled: Bool = false) {
+    /// - Parameter chosen: Where it leads, when no hand moved the tabs there.
+    func end(isCancelled: Bool = false, at chosen: Int? = nil) {
         guard case .slides = state, let stage else { return }
-        let step = isCancelled ? 0 : target, from = shown, width = width
+        let step = isCancelled ? 0 : chosen ?? target, from = shown, width = width
         let (share, beside, own) = (strip == nil ? 0 : share, colorBeside, stage.shell.profileColor)
         let spring = stage.shell.motion.layerSpring(.slide)
         // What the fingers still send after this belongs to the swipe that is over.

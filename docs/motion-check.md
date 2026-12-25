@@ -38,6 +38,7 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | The list of tasks slides aside | `TaskList` | measured | None | |
 | Another profile, by click or keyboard | `BrowserWindow.show` | measured | The old one was there for one picture with half of its light gone, and the light grew again | c785fc4 |
 | Another profile, by a letter at the bottom of the sidebar | `ProfileRowView`, `BrowserWindow.show` | measured | None. The page and the chat are there at once, the list of tabs fades in within 0.12 s | |
+| Another profile, with Shift and the wheel of a mouse | `ProfileSwipe.step`, `WheelSteps` | test written, not measured yet | The way of the trackpad from the place at rest. One turn is one profile, and 0.3 s pass before the next | |
 | Another profile, with two fingers | `ProfileSwipe` | read only | None found. Needs a real trackpad | |
 | Setup opens into the window | `BrowserWindow` | measured | Its words shone through the window | c785fc4 |
 | The steps of setup, and its small window | `SetupView`, `WindowPicture` | read only | None found | |
