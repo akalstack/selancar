@@ -302,12 +302,13 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
     }
 }
 
-/// Tabs on top: one bar as wide as the page. They share it equally, with small icons for the pinned ones.
+/// Tabs on top: one row beside the window buttons. They share it equally, with small icons for the pinned ones.
 public struct HorizontalTabArrangement: TabArrangement, Equatable {
     public var width: CGFloat
-    /// Of a tab, and not of the bar around it.
+    /// Of a tab, and not of the row around it. The open one reaches down to the toolbar.
     public var height: CGFloat
-    public var gap: CGFloat = 2
+    /// The thin line between two tabs stands in it.
+    public var gap: CGFloat = 4
     public var sectionGap: CGFloat = 8
     /// Room after the last tab, for a button.
     public var extra: CGFloat
@@ -316,8 +317,12 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
     /// How wide the tabs were before some were closed with the pointer. They stay so while it is on the bar.
     public var kept: CGFloat?
 
-    /// Between the edge of the bar and its tabs.
-    public static let inset: CGFloat = 3
+    /// The curve where the open tab meets the toolbar, on each side of it.
+    public static let flare: CGFloat = 8
+    /// Before the first tab, for that curve.
+    public static let inset: CGFloat = flare
+    /// Between the row's edge and a tab, above and below it.
+    private var above: CGFloat { (ShellLayout.tabRow - height) / 2 }
     private static let widthOfActive: CGFloat = 132
     /// A few tabs do not spread over the whole bar, so the button for a new one stays beside them.
     public static let widest: CGFloat = 240
@@ -329,9 +334,6 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
     /// What the button for a new tab takes after the last one.
     private var end: CGFloat { Self.beforeButton + height }
 
-    /// Of the bar.
-    public static func height(_ size: TabSize) -> CGFloat { size == .compact ? 28 : 34 }
-
     /// - Parameter width: Of the bar. Tabs that do not fit scroll.
     public init(
         width: CGFloat, size: TabSize = .comfortable, extra: CGFloat = 0, active: TabID? = nil, kept: CGFloat? = nil
@@ -340,7 +342,7 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
         self.extra = extra
         self.active = active
         self.kept = kept
-        height = Self.height(size) - Self.inset * 2
+        height = size == .compact ? 24 : 28
     }
 
     private func rowsLeft(_ outline: TabOutline) -> CGFloat {
@@ -348,10 +350,10 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
         return Self.inset + (count == 0 ? 0 : CGFloat(count) * (icon + gap) - gap + sectionGap)
     }
 
-    /// Wide enough for its name, which is measured roughly: names are short, and cut off when they are not.
+    /// Wide enough for its label, which is measured roughly: names are short, and cut off when they are not.
     private func headingWidth(_ row: TabOutline.Row) -> CGFloat {
         switch row {
-        case .group(_, let name, let isFolded, _): min(max(CGFloat(name.count) * 7.4 + 8, 24), 136) + (isFolded ? 60 : 36)
+        case .group(_, let name, let isFolded, _): min(max(CGFloat(name.count) * 7.4, 10), 128) + (isFolded ? 58 : 24)
         case .earlier: 104
         case .unit, .newTab: 0
         }
@@ -414,11 +416,11 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
         var frames = TabFrames()
         for (index, unit) in outline.pinned.enumerated() {
             let x = Self.inset + CGFloat(index) * (icon + gap)
-            frames.place(unit, in: CGRect(x: x, y: Self.inset, width: icon, height: height), isTile: true)
+            frames.place(unit, in: CGRect(x: x, y: above, width: icon, height: height), isTile: true)
         }
         var end = outline.pinned.isEmpty ? Self.inset : rowsLeft(outline) - sectionGap
         for (row, x, width) in places(outline) {
-            let frame = CGRect(x: x, y: Self.inset, width: width, height: height)
+            let frame = CGRect(x: x, y: above, width: width, height: height)
             frames.rows[row.id] = frame
             if row.id != .newTab { end = frame.maxX }
             switch row {
@@ -429,8 +431,13 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
             case .newTab, .earlier: break
             }
         }
-        frames.newTabButton = CGRect(x: end + Self.beforeButton, y: Self.inset, width: height, height: height)
-        frames.size = CGSize(width: frames.newTabButton.maxX + extra, height: height + Self.inset * 2)
+        frames.newTabButton = CGRect(x: end + Self.beforeButton, y: above, width: height, height: height)
+        frames.size = CGSize(width: frames.newTabButton.maxX + extra, height: ShellLayout.tabRow + ShellLayout.tabOverlap)
+        // A click counts up to the edge of the window and down to the toolbar, and nothing between two tabs is dead.
+        for (id, frame) in frames.rows {
+            frames.touch[id] = CGRect(
+                x: frame.minX - gap / 2, y: 0, width: frame.width + gap, height: ShellLayout.tabRow)
+        }
         return frames
     }
 
@@ -452,7 +459,7 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
     }
 
     public func dragBounds(contentSize: CGSize) -> CGRect {
-        CGRect(x: -Self.pull, y: Self.inset, width: contentSize.width + Self.pull, height: height)
+        CGRect(x: -Self.pull, y: above, width: contentSize.width + Self.pull, height: height)
     }
 }
 

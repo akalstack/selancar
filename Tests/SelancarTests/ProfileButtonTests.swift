@@ -82,7 +82,10 @@ extension AppTests {
             shell.toggleSidebar(from: .keyboard)
             center.look.set(TabLayout.horizontal)
             await window.rest()
-            #expect(shell.letters == inToolbar && !shell.hasProfileRow && window.stage.profiles.isHidden)
+            #expect(shell.letters == 0 && !shell.hasProfileRow && window.stage.profiles.isHidden)
+            let first = window.stage.layout.tabBadge
+            #expect(first.width == (count == 1 ? 0 : ShellLayout.button), "one letter")
+            #expect(count == 1 || first.maxX <= window.stage.tabs.frame.minX, "before the first tab")
             center.look.set(TabLayout.vertical)
             await end()
         }
@@ -114,6 +117,10 @@ extension AppTests {
             #expect(
                 !hidden.shell.hasProfileRow && hidden.shell.toolbarProfiles.isEmpty
                     && hidden.shell.letters == SpaceBadge.privatePlaces)
+            center.look.set(TabLayout.horizontal)
+            await hidden.window.rest()
+            #expect(hidden.shell.letters == 0 && hidden.stage.layout.tabBadge.width > ShellLayout.button * 2)
+            center.look.set(TabLayout.vertical)
             await end()
         }
     }

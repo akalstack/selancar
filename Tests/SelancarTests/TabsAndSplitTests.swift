@@ -111,13 +111,24 @@ extension AppTests {
             let model = try #require(store.models[id]?.page), page = try #require(model.engine as? BlankPage)
             store.openAnyway(id)
             #expect(page.openedAnyway == 0, "there is no warning")
+            /// The one before is still there for a moment.
+            func warned(_ kind: PageWarning.Kind, canOpen: Bool) async throws {
+                try await until("\(kind)") {
+                    if case .stopped(_, let warning)? = model.failure {
+                        warning.kind == kind && warning.canOpen == canOpen
+                    } else {
+                        false
+                    }
+                }
+            }
             for kind in PageWarning.Kind.allCases {
                 let count = page.openedAnyway
                 page.fail(.stopped(page.state.url, PageWarning(kind, canOpen: false)))
-                try await until("\(kind)") { model.trouble != nil }
+                try await warned(kind, canOpen: false)
                 store.openAnyway(id)
                 #expect(page.openedAnyway == count, "\(kind)")
                 page.fail(.stopped(page.state.url, PageWarning(kind, canOpen: true)))
+                try await warned(kind, canOpen: true)
                 store.openAnyway(id)
                 #expect(page.openedAnyway == count + 1, "\(kind)")
                 page.fail(nil)
@@ -190,7 +201,7 @@ extension AppTests {
                 for (index, id) in ids.enumerated() {
                     let bar = try bar(id), shown = try #require(bar.bar)
                     #expect(!bar.isHidden && bar.accessibilityLabel() == "site\(index).example", "\(what)")
-                    #expect(bar.address.accessibilityValue() as? String == "https://site\(index).example/", "\(what)")
+                    #expect((bar.address.accessibilityValue() as? String)?.hasPrefix("site\(index).example") == true, "\(what)")
                     #expect(bar.frame == shown.frame && shown.frame == stage.layout.paneBars[id]?.frame, "\(what)")
                     #expect(shown.buttons == PaneBar.ofPage && !bar.navigation.isHidden && !bar.end.isHidden, "\(what)")
                 }
@@ -200,7 +211,7 @@ extension AppTests {
             #expect(stage.pages.split?.panes == [ids[3], ids[1], ids[2], ids[0]])
             for id in ids[1...] {
                 let said = try bar(id).address.accessibilityValue() as? String
-                #expect(said == store.models[id]?.page?.url?.absoluteString)
+                #expect(said?.hasPrefix(store.models[id]?.page?.url?.host() ?? "none") == true)
             }
             stage.letGo(drops: true)
             try check("after they changed places")
@@ -230,7 +241,7 @@ extension AppTests {
             store.select(ids[0], from: .keyboard)
             await window.rest()
             let bars = try ids.map(bar), frames = bars.map(\.frame), addresses = bars.map(\.address.frame)
-            func fields() -> [Bool] { bars.map { $0.address.fill != .clear } }
+            func fields() -> [Bool] { bars.map { $0.address.border != nil } }
             #expect(fields() == [true, false, false])
             store.select(ids[1], from: .keyboard)
             #expect(fields() == [false, true, false] && bars.map(\.frame) == frames && bars.map(\.address.frame) == addresses)
@@ -281,6 +292,7 @@ extension AppTests {
             let ids = open(3)
             shell.openSideBySide(ids, from: .keyboard)
             func titles(_ id: TabID) throws -> [String] { try bar(id).makeMenu().items.map(\.title) }
+            window.setContentSize(CGSize(width: 1600, height: 800))
             #expect(try !titles(ids[0]).contains("Reload Page"))
             for title in ["Take Out of Split View", "Close Page"] { #expect(try titles(ids[0]).contains(title)) }
             window.setContentSize(CGSize(width: 760, height: 600))

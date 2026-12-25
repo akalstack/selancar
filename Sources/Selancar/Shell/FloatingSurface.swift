@@ -117,18 +117,15 @@ struct BarSurface: View {
     let isHovering: Bool
     /// False for the list of commands. It grows out of the address, which stays below it.
     let isAddress: Bool
-    /// And not on the ground of the window, where it is with tabs on top.
-    let isOnSheet: Bool
     @Environment(MotionSettings.self) private var motion
-    @Environment(\.palette) private var palette
 
     var body: some View {
         ZStack {
             if isAddress {
-                // On a picture the name of the site keeps solid ground. The page below the toolbar never shines through the part that grows over it.
-                (isOnSheet ? Theme.surface : Theme.chrome).padding(.top, palette.isOnPicture ? 0 : AddressBarView.height)
+                // The page below the toolbar never shines through the part that grows over it.
+                Theme.surface.padding(.top, AddressBarView.height)
                     .clipShape(shape).transition(.identity)
-                shape.fill(isHovering ? Theme.barHover(onSheet: isOnSheet) : .clear).animation(motion.fade, value: isHovering)
+                shape.fill(isHovering ? Theme.hover : .clear).animation(motion.fade, value: isHovering)
                     .transition(.identity)
             }
             if progress > 0 {

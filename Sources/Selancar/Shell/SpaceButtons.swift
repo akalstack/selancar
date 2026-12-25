@@ -1,7 +1,8 @@
 import SelancarCore
 import SwiftUI
 
-/// Whose window this is, in the toolbar: a private one, or one of so many profiles that their letters need a list.
+/// Whose window this is, before the tabs on top or in the toolbar: a private one, or one of several profiles whose letters
+/// need a list.
 struct SpaceBadge: View {
     let shell: ShellModel
     /// Room for the sign and the word, in buttons.

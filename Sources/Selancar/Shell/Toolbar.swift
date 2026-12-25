@@ -9,7 +9,7 @@ struct NavigationButtons: View {
         let _ = WorkCount.built("NavigationButtons")
         // Each button brings half of the gap.
         HStack(spacing: 0) {
-            ToolbarProfiles(shell: shell)
+            if shell.look.tabs == .vertical { ToolbarProfiles(shell: shell) }
             ForEach(shell.isDivided ? shell.windowButtons : shell.toolbarButtons) { button in
                 switch button {
                 case .reload: reload
@@ -25,6 +25,7 @@ struct NavigationButtons: View {
         // Also for those at the other end, which are not there before they are needed.
         .onChange(of: shell.letters + shell.endButtons) { shell.makeRoomForButtons() }
         .onChange(of: shell.hasProfileRow) { shell.stage?.arrange(nil) }
+        .onChange(of: shell.tabBadgeWidth) { shell.stage?.arrange(nil) }
         .contextMenu {
             if shell.canMakeQuickLink {
                 Button(BrowserCommand.makeQuickLink.title) { shell.makeQuickLink() }
@@ -84,8 +85,6 @@ struct TabArea: View {
 
     @State private var place = ListPlace()
     @State private var ends = SoftEnds.Ends(isAtStart: true, isAtEnd: true)
-    /// What was in view before this change.
-    @State private var last: (tab: TabID?, hasPanel: Bool) = (nil, false)
     private var scroller: ListScroller { shell.list }
 
     static func arrangement(for shell: ShellModel) -> any TabArrangement {
@@ -112,11 +111,7 @@ struct TabArea: View {
 
     var body: some View {
         let _ = WorkCount.built("TabArea")
-        let isVertical = shell.look.tabs == .vertical, tab = isVertical ? nil : shell.store.activeID
-        // With a sidebar the list does not care, and is not built for it.
-        let hasPanel = !isVertical && shell.hasPanel
-        // Another tab is there at once, and with its panel the bar has another width.
-        let jumps = !isVertical && last.tab != tab && last.hasPanel != hasPanel
+        let isVertical = shell.look.tabs == .vertical
         GeometryReader { area in
             let isCut = !isVertical && shell.windowWidth > 0 && !fits(in: area.size)
             let frames = isCut ? Self.arrangement(for: shell).frames(shell.store.outline) : nil
@@ -176,12 +171,6 @@ struct TabArea: View {
         .environment(\.profileColor, shell.profileColor)
         .onAppear { place.area = { [shell] in (shell.stage as? StageView)?.tabs.frame.origin ?? .zero } }
         .environment(\.tabCorner, Theme.tabRadius)
-        .environment(\.hasTabBar, !isVertical)
-        .transaction { if jumps { $0.animation = nil } }
-        // The panel takes room from the page, and the bar goes with the page.
-        .animation(isVertical || jumps ? nil : motion.move(.slide), value: hasPanel)
-        .onChange(of: tab, initial: true) { last = (tab, hasPanel) }
-        .onChange(of: hasPanel) { last = (tab, hasPanel) }
         .animation(isVertical ? nil : motion.move(.neighbors), value: shell.canTidy)
         .onChange(of: isVertical ? nil : Self.arrangement(for: shell).frames(shell.store.outline).size.width) {
             (shell.stage as? StageView)?.fitTabs()
@@ -258,7 +247,7 @@ final class ListScroller {
     func reveal(_ frame: @escaping () -> CGRect?) {
         DispatchQueue.main.async { [weak self] in
             guard let view = self?.view, let frame = frame() else { return }
-            view.scrollToVisible(frame.offsetBy(dx: 0, dy: self?.slide ?? 0).insetBy(dx: 0, dy: -4))
+            view.scrollToVisible(frame.offsetBy(dx: 0, dy: self?.slide ?? 0).insetBy(dx: -24, dy: -4))
         }
     }
 
@@ -332,17 +321,13 @@ private struct SoftEnded: ViewModifier {
     }
 }
 
-/// The bar behind the tabs on top. The tabs lie in a view of their own, so what is empty moves the window.
+/// The row of the tabs on top. The tabs lie in a view of their own, so what is empty moves the window.
 final class TabBarView: NSView {
     private let shell: ShellModel
-    private let ground: HostView<AnyView>
 
     init(shell: ShellModel) {
         self.shell = shell
-        ground = .of(BarGround(), shell.motion, shell.space.look) { .bar }
         super.init(frame: .zero)
-        wantsLayer = true
-        addSubview(ground)
         addTrackingArea(
             NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
         setAccessibilityHidden(true)
@@ -353,25 +338,7 @@ final class TabBarView: NSView {
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 
-    override func setFrameSize(_ newSize: NSSize) {
-        super.setFrameSize(newSize)
-        ground.frame = bounds
-    }
-
     override func mouseExited(with event: NSEvent) { shell.releaseTabWidths() }
-}
-
-/// Behind the tabs on top, and behind the buttons of the toolbar that belong together. They lie on the ground of the
-/// window. Only where that is a picture, or with Increase Contrast, something holds them together.
-struct BarGround: View {
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        Rounded(Theme.buttonRadius + 3).fill(palette.isOnPicture ? Theme.field : .clear)
-            .strokeBorder(DisplayNeeds.shared.increasesContrast ? Theme.hairline : .clear)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
 }
 
 /// Right behind the last tab on top: the plus, and the button that tidies them.

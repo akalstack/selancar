@@ -333,7 +333,7 @@ struct ShellLayoutTests {
         #expect(button.midY == layout.navigation.midY && button.midY == layout.addressBar.midY)
         // The mark macOS puts around the window buttons of a recorded window ends at 87.5.
         let first = tabs == .vertical ? layout.sidebarButton : layout.navigation
-        #expect(isFullScreen ? first.minX == ShellLayout.margin + Corner.edge : first.minX > 88)
+        #expect(isFullScreen || tabs == .horizontal ? first.minX == ShellLayout.margin + Corner.edge : first.minX > 88)
         var closed = layout
         closed.isAssistantOpen = false
         #expect(closed.assistantButton == button)
@@ -368,7 +368,6 @@ struct ShellLayoutTests {
             #expect(layout.navigation == before.navigation && layout.addressBar.minX == before.addressBar.minX)
             #expect(kept.maxX + Corner.gap == next.minX && kept.width == CGFloat(count) * 32 - 4)
             #expect(layout.addressBar.maxX + 8 <= kept.minX)
-            #expect(tabs == .vertical || layout.actionGroup.contains(kept) && layout.actionGroup.contains(layout.assistantButton))
         }
     }
 
@@ -553,26 +552,75 @@ struct SidebarLayoutTests {
         }
     }
 
-    @Test(
-        arguments: [CGSize(width: 760, height: 480), CGSize(width: 1200, height: 800), CGSize(width: 2500, height: 1300)],
-        [true, false])
-    func `with tabs on top the toolbar stays, and the bar lies right above the page`(size: CGSize, panel: Bool) {
-        for hasAssistant in [true, false] {
+    private static let sizes = [
+        CGSize(width: 760, height: 480), CGSize(width: 1200, height: 800), CGSize(width: 2500, height: 1300),
+    ]
+    private static let views = [TabPlace.View.page, .chat, .start]
+
+    @Test(arguments: sizes, views)
+    func `tabs on top are the first row, and all that belongs to the page comes below them`(size: CGSize, view: TabPlace.View) {
+        for (panel, hasAssistant, isFullScreen) in [(true, true, false), (false, true, true), (false, false, false)] {
             func layout(_ tabs: TabLayout) -> ShellLayout {
-                ShellLayout(window: size, tabs: tabs, isSidebarOpen: false, isAssistantOpen: panel, hasAssistant: hasAssistant)
+                ShellLayout(
+                    window: size, tabs: tabs, isSidebarOpen: false, isAssistantOpen: panel, hasAssistant: hasAssistant,
+                    view: view,
+                    isFullScreen: isFullScreen)
             }
-            let side = layout(.vertical), top = layout(.horizontal)
-            #expect(top.navigation.minY == side.navigation.minY && top.addressBar.minY == side.addressBar.minY)
-            #expect(top.assistantPanel == side.assistantPanel && top.assistantButton == side.assistantButton)
-            #expect(top.tabBar.minX == top.page.minX && top.tabBar.maxX == top.page.maxX)
-            #expect(top.tabBar.minY > top.addressBar.maxY && top.tabBar.maxY < top.page.minY)
-            let parts = [top.navigationGroup, top.addressBar, top.actionGroup].filter { $0.width > 0 }
-            for (left, right) in zip(parts, parts.dropFirst()) { #expect(left.maxX < right.minX, "\(size)") }
-            #expect(top.navigationGroup.minX >= 88)
-            #expect(
-                top.actionGroup.maxX
-                    <= (panel && hasAssistant && !top.isPanelFloating ? top.page.maxX : size.width - ShellLayout.margin))
+            let side = layout(.vertical), top = layout(.horizontal), row = ShellLayout.tabRow
+            #expect(top.tabBar.minY == 0 && row == 40 && top.sheet.minY == row)
+            // The sheet is the same one, only lower.
+            for part in [\ShellLayout.assistantButton, \.assistantPanel, \.sheet, \.card, \.mediaButton] {
+                #expect(top[keyPath: part].minY - side[keyPath: part].minY == row - ShellLayout.margin, "\(part)")
+                #expect(top[keyPath: part].minX == side[keyPath: part].minX, "\(part)")
+            }
+            #expect(top.addressBar.minY >= row && top.navigation.minY >= row && top.card.minY == top.toolbarBottom)
+            #expect(top.navigation.minX == top.sheet.minX + Corner.edge, "nothing is beside the first button any more")
+            #expect(top.sheet.maxY == size.height - ShellLayout.margin && top.assistantPanel.maxY == top.sheet.maxY)
+            let parts = [top.navigation, top.addressBar] + (top.hasPanel ? [] : [top.assistantButton])
+            for (left, right) in zip(parts, parts.dropFirst()) where hasAssistant { #expect(left.maxX < right.minX, "\(size)") }
         }
+    }
+
+    @Test(arguments: sizes) func `no tab on top moves when the chat, the list or an extension opens`(size: CGSize) {
+        func bar(_ change: (inout ShellLayout) -> Void) -> CGRect {
+            var layout = ShellLayout(window: size, tabs: .horizontal, isSidebarOpen: false, isAssistantOpen: false)
+            change(&layout)
+            return layout.tabBar
+        }
+        let rest = bar { _ in }
+        #expect(bar { $0.isAssistantOpen = true } == rest && bar { $0.isListOpen = true } == rest)
+        #expect(bar { $0.hasSidePanel = true } == rest && bar { $0.view = .chat } == rest)
+        #expect(bar { ($0.isAssistantOpen, $0.assistantWidth) = (true, 700) } == rest)
+        #expect(rest.maxX <= size.width - 60, "the window can always be taken behind them")
+        #expect(rest.minX + HorizontalTabArrangement.inset == ShellLayout.windowButtons, "right after the window buttons")
+    }
+
+    @Test func `the open tab joins the sheet as far as that goes, and hangs over the panel beyond it`() {
+        var layout = ShellLayout(window: window, tabs: .horizontal, isSidebarOpen: false, isAssistantOpen: true)
+        let end = layout.sheet.maxX
+        func foot(_ x: CGFloat) -> ShellLayout.TabFoot { layout.foot(ofTab: CGRect(x: x, y: 6, width: 200, height: 28)) }
+        #expect(!foot(100).isFree && !foot(100).coversCorner)
+        #expect(foot(end - 205).coversCorner && !foot(end - 205).isFree, "the corner of the sheet is below it")
+        #expect(foot(end - 100).coversCorner && foot(end - 100).end == end)
+        #expect(foot(end - 20).isFree && foot(end + 6).isFree && !foot(end + 6).coversCorner)
+        layout.isAssistantOpen = false
+        #expect(!foot(end - 20).isFree)
+        layout.window.width = 640
+        layout.isAssistantOpen = true
+        #expect(layout.isPanelFloating && foot(layout.assistantPanel.minX - 100).isFree, "it lies over the sheet")
+    }
+
+    @Test func `the letter of the profile stands before the first tab, and the edge is free for them in full screen`() {
+        var layout = ShellLayout(window: window, tabs: .horizontal, isSidebarOpen: false, isAssistantOpen: false)
+        layout.tabBadgeWidth = ShellLayout.button
+        let first = layout.tabBar.minX + HorizontalTabArrangement.inset
+        #expect(layout.tabBadge.minX == ShellLayout.windowButtons && layout.tabBadge.maxX < first)
+        #expect(layout.tabBadge.midY == ShellLayout.tabRow / 2)
+        layout.isFullScreen = true
+        #expect(layout.tabBadge.minX < 20)
+        layout.tabBadgeWidth = 0
+        let curve = layout.tabBar.minX + HorizontalTabArrangement.inset - HorizontalTabArrangement.flare
+        #expect(curve == layout.sheet.minX + Corner.sheet, "the open tab begins where the corner of the sheet ends")
     }
 
     @Test(arguments: SidebarSide.allCases) func `sliding out over the page moves nothing else`(side: SidebarSide) {

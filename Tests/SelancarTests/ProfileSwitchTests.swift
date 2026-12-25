@@ -270,13 +270,13 @@ extension AppTests {
             await end()
         }
 
-        @Test func `with tabs on top the glow lies behind the letters`() async throws {
+        @Test func `with tabs on top the glow lies behind the letter`() async throws {
             let (window, _, _) = try await start()
             center.look.set(TabLayout.horizontal)
             await window.rest()
             let glow = window.stage.barGlow
             #expect(!glow.isHidden && glow.colors.map(\.color) == [window.shell.space.profile.color])
-            #expect(glow.frame.maxX > window.stage.layout.navigation.minX && glow.frame.height == ShellLayout.toolbarHeight)
+            #expect(glow.frame.maxX > window.stage.layout.tabBadge.maxX && glow.frame.height == ShellLayout.tabRow)
             await end()
         }
 

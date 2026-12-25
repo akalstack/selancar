@@ -3,6 +3,8 @@ import CoreGraphics
 /// How a button sits in the corner of a rounded surface: the same gap on both sides, and a radius that follows
 /// the corner. Every such button takes its place and its radius from here.
 public enum Corner {
+    /// Of the sheet that the toolbar and the page lie on.
+    public static let sheet: CGFloat = 14
     /// Between two toolbar buttons.
     public static let gap: CGFloat = 4
     /// Between the edge of a sheet and a button in its corner.

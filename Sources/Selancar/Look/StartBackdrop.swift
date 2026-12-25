@@ -33,7 +33,7 @@ final class StartBackdrop: NSView {
     /// - Parameter stays: The page of the new tab has nothing to show yet.
     func arrange(_ layout: ShellLayout, stays: Bool = false, with spring: LayerSpring?) {
         move(to: layout.card, with: spring)
-        layer?.maskedCorners = layout.tabs == .vertical ? .lower : .all
+        layer?.maskedCorners = .lower
         isShown = layout.view == .start || stays
         fade(to: isShown ? 1 : 0, over: spring == nil ? nil : isShown ? 0.24 : 0.12)
         if isShown { isHidden = false }

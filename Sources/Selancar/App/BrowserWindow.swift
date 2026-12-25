@@ -91,7 +91,8 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         for glow in [next.profileGlow, next.barGlow] {
             glow.settle(from: color, share: 1, with: origin == .pointer ? ProfileGlow.fade(over: 0.12) : nil)
         }
-        if origin == .pointer { next.tabs.fadeIn(over: 0.12) }
+        // On top the open tab is one piece with the toolbar, which is there at once.
+        if origin == .pointer, next.layout.tabs == .vertical { next.tabs.fadeIn(over: 0.12) }
         shell.announce(say("Profile \(shell.space.profile.displayName)"))
     }
 
@@ -102,12 +103,18 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         return view
     }
 
-    /// An empty toolbar gives the title bar the height that centers the window buttons.
+    /// An empty toolbar gives the title bar the height that centers the window buttons: in the row of the tabs on top, or in
+    /// the one of the toolbar beside the sidebar.
     private func showTitleBarSpace() {
         let toolbar = NSToolbar()
         toolbar.showsBaselineSeparator = false
         self.toolbar = toolbar
-        toolbarStyle = .unified
+        fitTitleBar()
+    }
+
+    func fitTitleBar() {
+        let style: NSWindow.ToolbarStyle = shell.look.tabs == .horizontal && !shell.isLinkWindow ? .unifiedCompact : .unified
+        if toolbarStyle != style { toolbarStyle = style }
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

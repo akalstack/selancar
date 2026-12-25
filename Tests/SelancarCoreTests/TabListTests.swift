@@ -405,6 +405,25 @@ struct TabArrangementTests {
         #expect(widths[0] >= 132)
     }
 
+    @Test(arguments: TabSize.allCases) func `a click anywhere in the row on top is for a tab, up to the edge of the window`(
+        size: TabSize
+    ) {
+        var list = list(pinned: 2, regular: 8)
+        let ids = list.regular.map(\.id)
+        list.group([ids[1], ids[2]])
+        list.openSideBySide([ids[4], ids[5]])
+        let outline = list.outline(), frames = HorizontalTabArrangement(width: 1400, size: size, active: ids[0]).frames(outline)
+        let touch = outline.rows.filter { $0.id != .newTab }.compactMap { frames.touch[$0.id] }
+        for (left, right) in zip(touch, touch.dropFirst()) { #expect(abs(left.maxX - right.minX) < 0.01) }
+        #expect(touch.allSatisfy { $0.minY == 0 && $0.maxY == ShellLayout.tabRow })
+        for tab in frames.tabs.values { #expect(tab.midY == ShellLayout.tabRow / 2, "in the middle, as the window buttons are") }
+        let tab = frames.tabs[ids[0]]!
+        #expect(size == .compact || ShellLayout.tabRow - tab.minY == 34, "the open one with its foot on the toolbar")
+        #expect(
+            tab.minX >= HorizontalTabArrangement.flare && ShellLayout.tabRow - tab.maxY >= 6,
+            "the background of another one does not touch it")
+    }
+
     @Test func `many tabs shrink to their icons, and the one in view keeps its name`() {
         let list = list(pinned: 2, regular: 60), ids = list.regular.map(\.id)
         let bar = HorizontalTabArrangement(width: 900, active: ids[30]), frames = bar.frames(list.outline())

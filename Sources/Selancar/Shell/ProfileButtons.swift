@@ -11,10 +11,17 @@ extension ShellModel {
     /// The sidebar has a row with a letter for each profile.
     var hasProfileRow: Bool { look.tabs == .vertical && !choices.isEmpty }
 
+    /// Before the first tab on top: one letter with a list of the others, or the sign of a private window with its word.
+    var tabBadgeWidth: CGFloat {
+        guard look.tabs == .horizontal, !isLinkWindow, space.isPrivate || !choices.isEmpty else { return 0 }
+        let places = CGFloat(space.isPrivate ? SpaceBadge.privatePlaces : 1)
+        return ShellLayout.button * places + Corner.gap * (places - 1)
+    }
+
     /// The letters at the left of the toolbar, where no sidebar shows them. With more than three only the one in view.
     var toolbarProfiles: [Profile] {
         // Asked first: with one profile, nothing has to be built when the sidebar comes or goes.
-        guard !choices.isEmpty, look.tabs == .horizontal || !isSidebarOpen else { return [] }
+        guard !choices.isEmpty, look.tabs == .vertical, !isSidebarOpen else { return [] }
         return choices.count > 3 ? [space.profile] : choices
     }
 }
@@ -177,7 +184,7 @@ struct ProfileRowView: View {
     }
 }
 
-/// The same letters at the left of the toolbar, with tabs on top or without a sidebar.
+/// The same letters at the left of the toolbar, without a sidebar.
 struct ToolbarProfiles: View {
     let shell: ShellModel
 

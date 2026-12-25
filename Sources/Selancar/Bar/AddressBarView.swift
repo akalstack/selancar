@@ -166,18 +166,9 @@ final class AddressBarView: SurfaceView, StandsOnPicture {
     }
     override func isAccessibilityElement() -> Bool { alphaValue > 0 }
 
-    /// On a picture the name of the site keeps solid ground.
-    override func updateLayer() {
-        super.updateLayer()
-        guard pane?.isOnTop != false, let place = shell.barPlace, shell.space.look.isPictured(place) else { return }
-        let side = effectiveAppearance.side, palette = shell.space.look.palette, ground = palette[.chrome][side]
-        layer?.backgroundColor =
-            (isHovering ? palette[.barHover][side].over(ground) : ground).cgColor
-    }
-
     /// The pointer came or left, or another page is the active one.
     func look(over duration: Double?) {
-        fill = isHovering ? Theme.barHover(onSheet: shell.barPlace == nil) : .clear
+        fill = isHovering ? Theme.hover : .clear
         border = isActive ? Theme.hairline : nil
         guard let duration, let layer else { return }
         if pane != nil, duration == MotionToken.ink { for view in [site, reader] { view?.dissolve(over: duration) } }

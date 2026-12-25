@@ -69,8 +69,6 @@ final class PageHostView: SurfaceView {
     enum Place {
         /// The lower part of the sheet, right below the toolbar.
         case sheet
-        /// A sheet of its own, below tabs on top.
-        case alone
         /// One of several cards in the sheet.
         case card
     }
@@ -78,7 +76,7 @@ final class PageHostView: SurfaceView {
         guard place != self.place else { return }
         self.place = place
         corners = place == .sheet ? .lower : .all
-        border = place == .sheet ? nil : place == .card ? Theme.hairline : Theme.sheetEdge
+        border = place == .sheet ? nil : Theme.hairline
         round(to: place == .card ? Theme.buttonRadius : Theme.sheetRadius, with: spring)
     }
     private var place: Place?

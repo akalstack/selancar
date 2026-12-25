@@ -53,7 +53,7 @@ struct PaneBarTests {
             #expect(bar.isOnTop == (index < 2))
             #expect(abs(bar.addressInWindow.midX - page.midX) < 60)
             if bar.isOnTop {
-                #expect(bar.addressInWindow.midY == ShellLayout.rowMiddle, "in the row of the window buttons")
+                #expect(bar.addressInWindow.midY == layout.rowMiddle, "in the row of the window buttons")
             } else {
                 #expect(bar.frame.maxY == page.minY && bar.frame.minX == page.minX && bar.frame.width == page.width)
             }

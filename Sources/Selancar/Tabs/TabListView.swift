@@ -5,7 +5,7 @@ import SwiftUI
 /// Holds the tab list. SwiftUI draws it; this takes the keyboard for it, and links that are dropped on it.
 final class TabListView: NSView, StandsOnPicture {
     private let shell: ShellModel
-    private let host: NSView
+    private let host: HostView<AnyView>
     private var store: BrowserStore { shell.store }
     var placeColors: LiveColors { shell.space.look.live(at: shell.tabPlace) }
 
@@ -13,6 +13,7 @@ final class TabListView: NSView, StandsOnPicture {
         self.shell = shell
         host = HostView.of(TabArea(shell: shell), shell.motion, shell.space.look) { [unowned shell] in shell.tabPlace }
         super.init(frame: .zero)
+        host.movesWindow = false
         wantsLayer = true
         addSubview(host)
         registerForDraggedTypes([.URL, .string])
@@ -25,6 +26,8 @@ final class TabListView: NSView, StandsOnPicture {
     required init?(coder: NSCoder) { fatalError("Not used") }
 
     override var isFlipped: Bool { true }
+    /// On top the tabs lie in the title bar. A drag there is for a tab.
+    override var mouseDownCanMoveWindow: Bool { false }
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)

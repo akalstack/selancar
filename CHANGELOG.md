@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Tabs on top are the first row of the window now,** beside the window buttons, with the address below them. The open tab, the toolbar and the page are one sheet in one color. The close button is at the right, tabs are up to 240 points wide and keep their width while you close one after the other, and opening AI moves none of them
 - **Before AI works on a page for the first time,** five short lines say what to know: it acts as you, and Stop does not undo. They come once, ask nothing, and stay in Settings beside **AI browsing**
 - **After Stop, the chat says how far AI came,** such as “Stopped after 3 steps. What was done stays.”, and **Show steps** opens them
 - **The open address bar is as wide as before the click,** in every window and beside other pages. Its list shows each page once, leaves out the one you are on and pages that only sent you on, such as a sign-in

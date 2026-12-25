@@ -25,7 +25,7 @@ struct WindowPicture: View {
                         Circle().fill($0.element).frame(width: 14, height: 14)
                     }
                 }
-                .offset(x: 19, y: 19)
+                .offset(x: 19, y: layout.tabs == .vertical ? 19 : (ShellLayout.tabRow - 14) / 2)
                 toolbar(layout, showsPage: showsPage, ai)
                 tabs(layout)
                 if showsPage { page(layout, ai).transition(.opacity) } else { newTab(layout, ai).transition(.opacity) }
@@ -72,10 +72,16 @@ struct WindowPicture: View {
         let isVertical = layout.tabs == .vertical
         let area = layout.tabArea(contentWidth: .infinity)
         let tiles = model.tiles, pins = tiles.count, gap = Corner.gap
-        let pinWidth: CGFloat = isVertical ? (area.width - gap * 3) / 4 : 34, pinHeight: CGFloat = isVertical ? 38 : 28
-        let pinRoom = pins == 0 || isVertical ? 0 : CGFloat(pins) * (pinWidth + gap) + 4
-        let tabWidth = isVertical ? area.width : max(0, min(200, (area.width - pinRoom) / 4 - 2))
-        let height: CGFloat = isVertical ? 34 : 28
+        let pinWidth: CGFloat = isVertical ? (area.width - gap * 3) / 4 : 36, pinHeight: CGFloat = isVertical ? 38 : 28
+        let pinRoom =
+            isVertical ? 0 : HorizontalTabArrangement.inset + (pins == 0 ? 0 : CGFloat(pins) * (pinWidth + gap) + 4)
+        let height: CGFloat = isVertical ? 34 : 28, space: CGFloat = isVertical ? 2 : 4
+        let tabWidth =
+            isVertical
+            ? area.width
+            : max(0, min(HorizontalTabArrangement.widest, (area.width - pinRoom - height) / 4 - space))
+        // On top they stand in the middle of the row, and the open one reaches down to the toolbar.
+        let above = isVertical ? 0 : (ShellLayout.tabRow - height) / 2
         // Four in a row at the side, all of them in one on top.
         let lines = CGFloat((pins + 3) / 4)
         let below: CGFloat = pins > 0 && isVertical ? lines * (pinHeight + gap) + 4 : 0
@@ -85,8 +91,11 @@ struct WindowPicture: View {
                 // They come from the side of the choices, one after the other.
                 SiteTile(name: tiles.indices.contains(index) ? tiles[index] : "", size: 20)
                     .frame(width: pinWidth, height: pinHeight)
-                    .background(Rounded(Theme.tabRadius).fill(Theme.field))
-                    .offset(x: CGFloat(column) * (pinWidth + gap), y: CGFloat(line) * (pinHeight + gap))
+                    .background(Rounded(Theme.tabRadius).fill(isVertical ? Theme.field : .clear))
+                    .offset(
+                        x: (isVertical ? 0 : HorizontalTabArrangement.inset) + CGFloat(column) * (pinWidth + gap),
+                        y: above + CGFloat(line) * (pinHeight + gap)
+                    )
                     .offset(x: index >= pins ? -260 : 0, y: index >= pins ? 120 : 0)
                     .opacity(index >= pins ? 0 : 1)
                     .animation(
@@ -99,13 +108,23 @@ struct WindowPicture: View {
                         .frame(width: [84, 104, 70, 92][index], height: 8)
                 }
                 .padding(.leading, 9).frame(width: tabWidth, height: height, alignment: .leading).clipped()
-                .background(
-                    Rounded(Theme.tabRadius).fill(index == 0 ? Theme.highlight : .clear)
-                        .shadow(color: Theme.shadow.opacity(index == 0 ? 0.08 : 0), radius: 3, y: 1)
-                )
+                .overlay(alignment: .trailing) {
+                    if !isVertical, index == 0 {
+                        Sign("xmark").font(.system(size: 9, weight: .medium)).foregroundStyle(Theme.quiet).padding(.trailing, 14)
+                    }
+                }
+                .background {
+                    if isVertical {
+                        Rounded(Theme.tabRadius).fill(index == 0 ? Theme.highlight : .clear)
+                            .shadow(color: Theme.shadow.opacity(index == 0 ? 0.08 : 0), radius: 3, y: 1)
+                    } else if index == 0 {
+                        JoinedShape(radius: Theme.tabRadius, flare: HorizontalTabArrangement.flare, drop: above)
+                            .fill(Theme.pageLayer)
+                    }
+                }
                 .offset(
-                    x: isVertical ? 0 : pinRoom + CGFloat(index) * (tabWidth + 2),
-                    y: isVertical ? below + CGFloat(index) * (height + 2) : 0)
+                    x: isVertical ? 0 : pinRoom + CGFloat(index) * (tabWidth + space),
+                    y: isVertical ? below + CGFloat(index) * (height + space) : above)
             }
             if isVertical {
                 HStack {
@@ -116,7 +135,10 @@ struct WindowPicture: View {
                 }
                 .foregroundStyle(Theme.quiet)
                 .padding(.horizontal, 9).frame(width: area.width, height: height)
-                .offset(y: below + 4 * (height + 2))
+                .offset(y: below + 4 * (height + space))
+            } else {
+                Sign("plus").font(.system(size: 14)).foregroundStyle(Theme.quiet).frame(width: height, height: height)
+                    .offset(x: pinRoom + 4 * (tabWidth + space), y: above)
             }
         }
         .offset(x: area.minX, y: area.minY)

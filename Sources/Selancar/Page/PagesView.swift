@@ -94,8 +94,7 @@ final class PagesView: NSView {
                 tab: id, page: isPictured ? nil : shell.tab?.page, frame: area, rest: layout.pageRest,
                 offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start, movement)
             host.setPlace(
-                layout.tabs == .horizontal ? .alone : layout.hasCards && layout.view == .page ? .card : .sheet,
-                with: movement.spring)
+                layout.hasCards && layout.view == .page ? .card : .sheet, with: movement.spring)
             // The toolbar has its address now, in the same place.
             host.bar.leave()
             host.isHeld = false
@@ -105,7 +104,6 @@ final class PagesView: NSView {
         }
 
         let frames = split.frames(in: area), bars = layout.paneBars
-        let place: PageHostView.Place = layout.tabs == .vertical ? .card : .alone
         let shown = split.open.filter { store.models[$0] != nil && preview?.held.contains($0) != true }
         // Pages that are here already keep their place in the window, the others take what is free.
         // A held page only turns invisible: its bar still has the mouse, and a hidden view would lose it.
@@ -121,7 +119,7 @@ final class PagesView: NSView {
             host.arrange(
                 tab: id, page: shell.pagesTogether.contains(id) ? nil : store.models[id]?.page, frame: frame, rest: frame.size,
                 isHidden: false, isFit && !wasHere ? .none : movement)
-            host.setPlace(place, with: movement.spring)
+            host.setPlace(.card, with: movement.spring)
             if let bar = bars[id] {
                 host.bar.arrange(bar, isActive: id == store.activeID, with: movement.spring)
             }

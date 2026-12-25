@@ -11,6 +11,7 @@ final class PictureGround: NSView {
     /// In the standard look.
     private let radius: CGFloat
     private let fades = CAGradientLayer()
+    static let fade: CGFloat = 14
 
     /// - Parameter radius: Nil for the bar, which has no edge and fades into the frame of the window instead.
     init(_ look: ProfileLook, _ place: PicturePlace, radius: CGFloat?) {
@@ -47,8 +48,8 @@ final class PictureGround: NSView {
         defer { CATransaction.commit() }
         layer?.cornerRadius = look.style.radius(radius)
         fades.frame = bounds
-        // The last points above the page belong to the frame again.
-        fades.locations = [0, NSNumber(value: Double(max(0, 1 - 14 / max(bounds.height, 1)))), 1]
+        // Beside the page the last points belong to the frame again.
+        fades.locations = [0, NSNumber(value: Double(max(0, 1 - Self.fade / max(bounds.height, 1)))), 1]
         PictureGround.show(place, of: look, in: bounds, effectiveAppearance.side, picture, veil)
     }
 
@@ -103,7 +104,7 @@ struct SidebarFigure: View {
             GeometryReader { area in
                 let list = TabArea.arrangement(for: shell).frames(shell.store.outline).size.height
                 let row = shell.layout(in: area.size).hasProfileRow ? ShellLayout.profileRowHeight : 0
-                let room = area.size.height - ShellLayout.toolbarHeight - list - shell.list.room - row - 28
+                let room = area.size.height - ShellLayout.sidebarTop - list - shell.list.room - row - 28
                 let height = min(190, area.size.width * 0.85) * figure.size
                 Image(decorative: image, scale: 1).resizable().interpolation(.high).scaledToFit()
                     .frame(maxWidth: area.size.width - 24, maxHeight: height)
@@ -120,11 +121,7 @@ struct SidebarFigure: View {
 extension ShellModel {
     /// Which picture is behind the tabs. The colors of what lies there depend on it.
     var tabPlace: PicturePlace { look.tabs == .vertical ? .sidebar : .bar }
-    /// The same for the buttons at the top. Beside a sidebar they lie on the frame of the window.
-    var barPlace: PicturePlace? { look.tabs == .vertical ? nil : .bar }
-    var sidebarButtonPlace: PicturePlace? {
-        look.tabs == .horizontal ? .bar : isSidebarOpen || isPeeking ? .sidebar : nil
-    }
+    var sidebarButtonPlace: PicturePlace? { isSidebarOpen || isPeeking ? .sidebar : nil }
     /// The button that shows it then lies on the sidebar and not on the toolbar.
     var isSidebarBesideButton: Bool { look.side == .left && (isSidebarOpen || isPeeking) }
     /// Only beside a page, and only while the chat is empty.
