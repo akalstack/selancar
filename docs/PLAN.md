@@ -1209,14 +1209,24 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 
 | From | What we import | How |
 |---|---|---|
-| Chrome, Edge, Brave, Vivaldi, Opera | Bookmarks, history, open tabs, passwords, extensions list | Read from the Mac, with permission |
+| Chrome, Edge, Brave, Vivaldi, Opera | Bookmarks, history, open tabs, passwords, sign-ins, extensions list | Read from the Mac, with permission |
 | Arc, Dia | The same, plus pinned tabs and spaces where the format allows | Read from the Mac, with permission |
 | Safari | Bookmarks, history, passwords | Guided: the person exports a file from Safari, and Selancar reads it |
-| Firefox, Zen | Bookmarks, history, open tabs, passwords | Read from the Mac, with permission |
+| Firefox, Zen | Bookmarks, history, open tabs, passwords, sign-ins | Read from the Mac, with permission |
 
 - **Extensions:** installed again from the Chrome Web Store, after the person confirms. Safari and Firefox extensions cannot be moved.
-- **Passwords:** optional and off until chosen. macOS may ask for permission. An export file holds readable passwords, so Selancar offers to delete it afterwards.
-- **Sign-ins are not copied:** people sign in to websites again.
+- **Everything in one import** (the owner, 2026-12-25: "i want import work also importing session now its not, also the passwords"). The same list in setup and in **Import from Another Browser**: Bookmarks, History, Open tabs, **Passwords** and **Stay signed in**. Passwords no longer have a step or a place of their own to be found first; Settings > Passwords keeps its button and opens the same.
+  - Both are chosen at first, and one sentence below them says what comes next: macOS asks for the password of the Mac once, because one key of the other browser locks both. Selancar does not see what is typed. Whoever says no still gets the rest, and hears what is missing.
+  - With Apple Passwords or Off as the place for passwords, only the passwords are left out, and the row says why.
+  - From every browser in the table, not only Chrome. Each has a key of its own name in the Keychain. An export file holds readable passwords, so Selancar offers to delete it afterwards.
+- **Stay signed in** copies the cookies of the chosen profile into the chosen profile of Selancar, through Chromium's own cookie store and with everything that belongs to them: site, path, end, and who may read them.
+  - **Before the tabs:** they are there before an imported tab loads for the first time, so it opens signed in.
+  - **What is in Selancar wins.** A site that has cookies here already is left alone. Expired ones do not come.
+  - **What cannot come along:** sign-ins that a site has tied to the other browser with a key in the Mac's chip, which Google and others do more and more. Selancar does not try to get around that and does not copy such a key. Sites that keep the sign-in outside of cookies, and Safari, need a new sign-in too.
+  - **It says so:** "Signed in to 38 sites. Sign in again: Google, Discord", as far as it can be known, and the saved password is offered there as always.
+  - **Once, and only on a click.** It is not part of **Keep up to date**. The two browsers then share a sign-in, so signing out in one can end it in the other. This is said beside the choice.
+  - Protected playback has cookies of its own and gets none.
+  - **Values are never seen:** not in the interface, logs, crash reports, Replay or by AI. AI, macros, routines, skills and other apps cannot start an import or answer its questions. No copy stays on the disk, also not after a crash.
 - **Nothing leaves the Mac,** and the old browser is never changed.
 - **Order:** Chrome and similar browsers in Stage 1, the rest before the public beta.
 
@@ -1227,7 +1237,7 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 **Keep up to date from Chrome (optional, Stage 1)**
 - When Chrome is on the same Mac, it keeps syncing with Google, and Selancar regularly copies in new bookmarks and history.
 - It goes one way: changes in Selancar do not go back to Chrome.
-- Passwords are not included. They have their own **Import Again**, see "Passwords".
+- Passwords and sign-ins are not included. Passwords have their own **Import Again**, see "Passwords".
 - It is off until the person turns it on, and Settings shows when it last updated.
 - Something deleted in Selancar does not come back at the next update.
 
@@ -1890,8 +1900,17 @@ See **Finding and starting one** under Skills, and **Gallery**.
 
 **Pass when:** `/` shows every skill that is on, on a page that fits, on another page and on a new tab; a skill for GitHub that is chosen on another page works in the open GitHub tab, or opens the site when there is none, and nothing is opened before the message is sent; the skill still cannot leave its sites; a text such as `/usr/bin is full` can be sent; everything works with the keyboard and VoiceOver; **Use** is never grey; every service in the Gallery has its real icon, light and dark, without loading anything; a made-up connector named "GitHub" at another address gets a letter; an icon with a script or a huge size is refused; and connecting, signing in again and removing work from the one page.
 
+### Stage 4AE: Passwords and sign-ins in the import
+Needs the Chromium version. Right after Stage 4J, because both touch passwords. See **Import**.
+
+- One list for everything, in setup and in Import from Another Browser
+- Passwords from every browser in the table, not only Chrome
+- Stay signed in, with a clear list of what needs a new sign-in
+
+**Pass when:** made-up profiles of each browser bring all five kinds with one question of macOS; a tab that was signed in there opens signed in here without a second load; saying no, a wrong key, a locked file, a running browser and a newer format each bring the rest and name what is missing; a site with a sign-in here keeps it; cookies tied to a key are left out and named; a second import doubles nothing; 20,000 cookies do not make the window wait; another profile, private windows and protected playback get nothing; and no value is found in logs, crash reports, leftover files, chats or anything AI or another app can ask for. A security review of it comes before the push.
+
 ### Stage 4AD: Extensions in the window
-Needs the Chromium version and follows Stage 4L. See **Extensions in the window**.
+Needs the Chromium version and follows Stage 4AE. See **Extensions in the window**.
 
 - One place on the right for the AI panel and the panels of extensions, with the switcher
 - The one button in the toolbar with its list, access for each site, and the kept ones
