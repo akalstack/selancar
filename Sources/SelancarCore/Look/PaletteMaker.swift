@@ -176,6 +176,7 @@ public struct PaletteMaker: Sendable {
             var seen = SeenColor(palette[role][side])
             while !reads(role), move(&seen) { palette[role][side] = seen.shade() }
         }
+        palette.shareOnPicture[side] = shareOnPicture()
         // Warnings and groups never move. What lies behind them gives way instead, and only that: a card can be seen as well
         // when it is the selected tabs that are too strong.
         for _ in 0..<60 {
@@ -189,6 +190,16 @@ public struct PaletteMaker: Sendable {
             guard !washes.isEmpty else { return }
             for role in washes { palette[role][side].alpha *= 0.95 }
         }
+    }
+
+    private func shareOnPicture() -> Double {
+        var maker = self, share = 1.0
+        for _ in 0..<30 where !maker.reads(nil) {
+            share *= 0.95
+            for role in Palette.washes { maker.palette[role][side].alpha *= 0.95 }
+            if side.isDark, !isCalm { maker.palette[.barHover][side].alpha *= 0.95 }
+        }
+        return share
     }
 
     private func reads(_ role: Palette.Role?) -> Bool {

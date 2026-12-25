@@ -127,13 +127,14 @@ extension ThemeFigure: Codable {
 // MARK: Reading on a picture
 
 extension Palette {
-    /// The same theme for what stands on a picture: what usually steps back does so less.
+    /// The same theme for what stands on a picture: what usually steps back does so less, and cards are fainter.
     public func onPicture() -> Palette {
         var palette = self
         for role in [Role.quiet, .accent, .switchOn, .switchOff] {
             palette[role].light = self[role].strongLight
             palette[role].dark = self[role].strongDark
         }
+        for (side, share) in shareOnPicture { for role in Self.washes { palette[role][side].alpha *= share } }
         palette.isOnPicture = true
         return palette
     }

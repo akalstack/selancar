@@ -65,6 +65,10 @@ public struct Palette: Hashable, Sendable {
     private var tones: [Tone]
     /// What means something and is the same in every theme is then as strong as with Increase Contrast.
     public internal(set) var isOnPicture = false
+    /// How much of a card, or of the row below the pointer, is left on a picture. There all of them step back together, so
+    /// that less of the picture has to be covered. A side that is missing keeps all of it.
+    var shareOnPicture: [Side: Double] = [:]
+    static let washes = [Role.selected, .hover, .field, .bar]
     /// The colors of the frame, from one end of the window to the other. None in the standard look.
     public internal(set) var stops: [Tone] = []
     public internal(set) var direction = Blend.usualDirection
