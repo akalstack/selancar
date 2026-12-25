@@ -212,7 +212,8 @@ final class StageView: NSView, ShellStage {
         followContrast()
         observeTasks()
         shell.space.look.changed.listen(self) { [unowned self] in
-            shell.store.restyleReaders()
+            // Without "self" it is the one given to init, and a closed window would stay until the next one opens.
+            self.shell.store.restyleReaders()
             glow.isPlain = isGlowOff
         }
     }

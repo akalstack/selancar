@@ -169,8 +169,10 @@ struct GalleryFound: View {
     private static let most = 6
 
     var body: some View {
-        let entries = shell.galleryShelf.search(query), others = shell.galleryOthers(query)
-        let count = entries.count + others.count
+        // What is called like that comes first, or a package would lie behind six apps that only mention the word.
+        let all = shell.galleryOthers(query), named = all.filter { $0.title.lowercased().hasPrefix(query.lowercased()) }.prefix(3)
+        let others = all.filter { other in !named.contains { $0.id == other.id } }
+        let entries = shell.galleryShelf.search(query), count = entries.count + all.count, rest = Self.most - named.count
         VStack(alignment: .leading, spacing: 8) {
             if count > 0 {
                 HStack(alignment: .firstTextBaseline) {
@@ -186,14 +188,17 @@ struct GalleryFound: View {
                 }
                 .padding(.horizontal, 14)
                 VStack(spacing: 2) {
-                    ForEach(entries.prefix(Self.most)) { entry in
+                    if !named.isEmpty {
+                        GalleryOthers(shell: shell, model: model, others: Array(named)).padding(.horizontal, 10)
+                    }
+                    ForEach(entries.prefix(rest)) { entry in
                         GalleryRow(
                             shell: shell, model: model, entry: entry, line: entry.closedLine, place: "settings " + entry.id,
                             iconSize: 32, saysKind: true
                         ) { GalleryButton(shell: shell, model: model, entry: entry, isQuiet: true) }
                     }
                     GalleryOthers(
-                        shell: shell, model: model, others: Array(others.prefix(max(0, Self.most - entries.count)))
+                        shell: shell, model: model, others: Array(others.prefix(max(0, rest - entries.count)))
                     )
                     .padding(.horizontal, 10)
                 }

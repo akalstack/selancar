@@ -111,7 +111,6 @@ pub struct GalleryItem {
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
-#[expect(clippy::large_enum_variant, reason = "only a few live at a time, and Swift gets them as they are")]
 pub enum GalleryThing {
     Skill {
         skill: SkillText,
@@ -227,9 +226,7 @@ fn known(mut discover: Discover, items: &[GalleryItem]) -> Discover {
     shown.chain(discover.lists.iter_mut().flat_map(|l| [&mut l.title, &mut l.note])).for_each(|text| *text = said(text));
     let is_there = |id: &String| items.iter().any(|i| i.id == *id);
     // The website of a service is not a way to connect to it.
-    let connects = |id: &String| {
-        items.iter().any(|i| i.id == *id && !matches!(i.what, GalleryThing::Connector { sign_in: ConnectorSignIn::Website, .. }))
-    };
+    let connects = |id: &String| items.iter().any(|i| i.id == *id && !matches!(i.what, GalleryThing::Connector { sign_in: ConnectorSignIn::Website, .. }));
     discover.start.retain(is_there);
     for service in &mut discover.services {
         if !connects(&service.connector) {
@@ -285,7 +282,13 @@ fn item(entry: Entry) -> Option<GalleryItem> {
         "skill" => GalleryThing::Skill { skill },
         "connector" => {
             let url = url::Url::parse(&entry.address).ok().filter(|u| u.scheme() == "https" && u.host_str().is_some())?;
-            GalleryThing::Connector { address: url.into(), sign_in: entry.sign_in?, about: entry.about, note: clip(&visible(&said(&entry.note)), 300), is_beta: entry.beta }
+            GalleryThing::Connector {
+                address: url.into(),
+                sign_in: entry.sign_in?,
+                about: entry.about,
+                note: clip(&visible(&said(&entry.note)), 300),
+                is_beta: entry.beta,
+            }
         }
         "macro" => GalleryThing::Macro { json: entry.steps?.to_string(), needs_ai: entry.needs_ai },
         _ => return None,

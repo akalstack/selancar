@@ -114,7 +114,7 @@ addEventListener('message', event => {{
 
 
 WALL = """<!doctype html><title>Just a moment...</title><h1>shop.example</h1><p>Verify you are human by completing the action below.</p>
-<script>window._cf_chl_opt = {cType: 'managed'};</script><button id=human>I am human</button>
+<script>window._cf_chl_opt = {cType: 'managed'};</script><button id=human style="padding:8px">I am human</button>
 <script>human.addEventListener('click', event => { if (event.isTrusted) location.href = '/page/2'; });</script>"""
 
 

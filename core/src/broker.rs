@@ -161,6 +161,8 @@ pub struct ChatState {
     pub no_pictures: AtomicBool,
     /// How often each site tested in this chat whether a person is there.
     person_checks: Mutex<HashMap<String, u32>>,
+    /// Sites whose test the person left. Until they write again, nobody asks them a second time.
+    left_sites: Mutex<HashSet<String>>,
     /// What each tab offered when the AI last looked.
     offers: Mutex<HashMap<String, Vec<Offer>>>,
     /// Macros of the person, by the tab they fit.
@@ -287,6 +289,7 @@ impl ChatState {
             calls: AtomicU64::new(0),
             no_pictures: AtomicBool::new(false),
             person_checks: Mutex::default(),
+            left_sites: Mutex::default(),
             offers: Mutex::default(),
             macros: Mutex::default(),
             in_macro: Mutex::default(),
@@ -489,6 +492,7 @@ impl ChatState {
     pub fn count_anew(&self) {
         self.calls.store(0, Ordering::Relaxed);
         lock(&self.same).clear();
+        lock(&self.left_sites).clear();
     }
 
     /// The most often one step gave the same result in this answer.

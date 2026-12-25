@@ -24,10 +24,10 @@ extension AppTests {
         private func picture(_ color: CGColor) throws -> Data {
             let context = try #require(
                 CGContext(
-                    data: nil, width: 640, height: 400, bitsPerComponent: 8, bytesPerRow: 0,
+                    data: nil, width: 1600, height: 1000, bitsPerComponent: 8, bytesPerRow: 0,
                     space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
             context.setFillColor(color)
-            context.fill([CGRect(x: 0, y: 0, width: 640, height: 400)])
+            context.fill([CGRect(x: 0, y: 0, width: 1600, height: 1000)])
             let image = try #require(context.makeImage())
             return try #require(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
         }
@@ -119,7 +119,8 @@ extension AppTests {
             (reader.requestedTimeToleranceBefore, reader.requestedTimeToleranceAfter) = (.zero, .zero)
             for (time, color, other) in [(0.5, Self.red, Self.blue), (length - 0.3, Self.blue, Self.red)] {
                 let image = try await reader.image(at: CMTime(seconds: time, preferredTimescale: 600)).image
-                #expect(try share(of: color, in: image) > 0.6 && share(of: other, in: image) == 0)
+                let (own, foreign) = (try share(of: color, in: image), try share(of: other, in: image))
+                #expect(own > 0.6 && foreign == 0, "\(own) and \(foreign) at \(time) of \(length), \(image.width)×\(image.height)")
             }
         }
 

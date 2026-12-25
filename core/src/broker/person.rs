@@ -82,6 +82,14 @@ impl ChatState {
     /// Nobody asks for this one: the page shows a test, and only the person can do it.
     pub(super) async fn person_check(self: &Arc<Self>, tab: &TabFacts, maker: &str) -> Result<(), Reply> {
         let site = site::site_of_text(&tab.url).unwrap_or_else(|| say!("this page"));
+        let left = || {
+            Reply::error(
+                "The site asked for a person, and the person left it. Do not try this site again. Go on without it, or say at the end what is missing.",
+            )
+        };
+        if lock(&self.left_sites).contains(&site) {
+            return Err(left());
+        }
         let times = {
             let mut all = lock(&self.person_checks);
             let times = all.entry(site.clone()).or_default();
@@ -94,15 +102,14 @@ impl ChatState {
             details: if times >= 3 { vec![say!("It asks again and again. It may help to go on later.")] } else { vec![] },
             site: Some(site.clone()),
             tab: Some(tab.id.clone()),
-            kind: QuestionKind::PersonCheck { maker: one_line(maker, 40), site, times },
+            kind: QuestionKind::PersonCheck { maker: one_line(maker, 40), site: site.clone(), times },
             ..Default::default()
         };
         let facts = Facts { tab: Some(tab.clone()), ..Default::default() };
         let reply = self.hand_over(step, card, facts, "").await;
         if reply.is_error {
-            Err(Reply::error(
-                "The site asked for a person, and the person left it. Do not try this site again. Go on without it, or say at the end what is missing.",
-            ))
+            lock(&self.left_sites).insert(site);
+            Err(left())
         } else {
             Ok(())
         }
@@ -240,14 +247,15 @@ impl ChatState {
         }
         // What the reviewed list says counts, and not what the AI says about it.
         let known = self.shared.common.gallery.gallery().items.into_iter().find_map(|item| match item.what {
-            GalleryThing::Connector { address, sign_in, .. } if sign_in != ConnectorSignIn::Website && is_same(&address) => Some((item.title, item.description, sign_in)),
+            GalleryThing::Connector { address, sign_in, .. } if sign_in != ConnectorSignIn::Website && is_same(&address) => {
+                Some((item.title, item.description, sign_in))
+            }
             _ => None,
         });
         let reviewed = known.is_some();
         let (name, about, sign_in) =
             known.unwrap_or_else(|| (name, one_line(about, 300), if needs_key { ConnectorSignIn::Key } else { ConnectorSignIn::Browser }));
-        let mut step =
-            own_step(StepKind::Create, step!("Connecting the app {name}", "Connected the app {name}", "Could not connect the app {name}", name));
+        let mut step = own_step(StepKind::Create, step!("Connecting the app {name}", "Connected the app {name}", "Could not connect the app {name}", name));
         // The gate says whether this chat may change anything at all. The card comes in every mode.
         let card = Card {
             title: say!("Connect this app?"),

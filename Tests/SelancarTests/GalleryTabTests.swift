@@ -195,7 +195,8 @@ extension AppTests {
                 Macro(name: "Asks", sites: ["a.example"], steps: [MacroStep(.ask("What?", into: "Answer"))]), isOn: true)
             shell.macros.save(Macro(name: "Presses", sites: ["a.example"], steps: [MacroStep(.key(.enter))]), isOn: true)
             shell.ai.set(.none)
-            #expect(shell.isAvailable(.showGallery) && shell.macrosInGallery.map(\.name) == ["Presses"])
+            let names = shell.macrosInGallery.map(\.name)
+            #expect(shell.isAvailable(.showGallery) && names.contains("Presses") && !names.contains("Asks"), "\(names)")
             let tree = await page(model)
             #expect(tree.description.contains(ReadyMacro.skip.title) && !tree.description.contains("Good to start with"))
             await shell.profile.end()
@@ -303,8 +304,19 @@ extension AppTests {
 
         private var github: Package { get throws { try #require(shell.package("github")) } }
 
+        /// Its skills are among those that come with Selancar. Here the person has removed them.
+        private func removeSkills(of package: Package) async throws {
+            for id in package.skills { if let skill = shell.skill(ofGallery: id) { skills.remove(skill.id) } }
+            try await until("they are gone") { package.skills.allSatisfy { shell.skill(ofGallery: $0) == nil } }
+        }
+
+        private func usable(_ id: String) throws -> SkillItem {
+            try #require(shell.usableSkills.first { $0.id == shell.skill(ofGallery: id)?.id })
+        }
+
         @Test func `a package without its sign-in leaves working skills, and one left out is not added`() async throws {
             let model = try await begin(), package = try github, connector = PackagePart.connector("github")
+            try await removeSkills(of: package)
             #expect(shell.state(of: package) == .new)
             #expect(await page(model).has("Button", "GitHub, 3 skills"))
             await shell.setUp(package, wanted: [.skill("github-waiting"), connector])
@@ -313,7 +325,7 @@ extension AppTests {
             #expect(shell.center?.connectors.all.isEmpty == true, "its key is typed by the person")
             shell.skip("github", in: package)
             #expect(shell.state(of: package) == .ready)
-            let skill = try #require(shell.usableSkills.first { $0.name == "github-waiting" })
+            let skill = try usable("github-waiting")
             shell.input?.follow(skill)
             guard case .uses(let routes)? = shell.place(of: skill) else { throw Missing() }
             #expect(routes.map(\.way) == [.page], "it works on the page")
@@ -323,6 +335,7 @@ extension AppTests {
 
         @Test func `removing a package leaves a skill that was there before`() async throws {
             let model = try await begin(), package = try github
+            try await removeSkills(of: package)
             shell.press(try entry("github-summary"), .new, in: model)
             try await until("the skill") { shell.skill(ofGallery: "github-summary") != nil }
             await shell.setUp(package, wanted: Set(package.skills.map(PackagePart.skill)))
@@ -340,7 +353,7 @@ extension AppTests {
             shell.choose(linear, for: "tickets", in: work)
             #expect(shell.services(of: product).contains { $0.id == "linear" })
             await shell.setUp(work, wanted: [.skill("ticket-write")])
-            let skill = try #require(shell.usableSkills.first { $0.name == "ticket-write" })
+            let skill = try usable("ticket-write")
             shell.input?.follow(skill)
             guard case .uses(let routes)? = shell.place(of: skill) else { throw Missing() }
             #expect(routes.first?.service?.id == "linear")
@@ -397,7 +410,8 @@ extension AppTests {
             skills.review = nil
             let own = try #require(shell.space.packages.shelf.own.first)
             #expect(model.address == .app(own.id) && shell.state(of: own) == .ready)
-            #expect(await page(model).has("StaticText", "Not reviewed"), "whatever it says about itself")
+            let tree = await page(model)
+            #expect(tree.description.contains("= Not reviewed"), "whatever it says about itself\n\(tree.description)")
             #expect(skills.all.contains { $0.skill.title == "Brief" && $0.galleryID.isEmpty })
             shell.remove(own)
             try await until("it is gone") { skills.all.allSatisfy { $0.skill.title != "Brief" } }

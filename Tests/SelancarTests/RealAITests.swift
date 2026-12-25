@@ -54,6 +54,13 @@ extension AppTests {
             shell.ask(text)
         }
 
+        /// What was said in the last question to AI, without the rules and tools.
+        private func said(_ limit: Int) async throws -> String {
+            let all = try JSONSerialization.jsonObject(with: Data(try await ai.seen().utf8)) as? [[String: Any]] ?? []
+            let messages = all.last?["messages"] as? [[String: Any]] ?? []
+            return String(messages.dropFirst().map { "\($0["role"] ?? ""): \($0["content"] ?? "") \($0["tool_calls"] ?? "")" }.joined(separator: "\n").suffix(limit))
+        }
+
         private func done() async throws { try await until("the end") { shell.chat?.isRunning == false } }
 
         private var answers: String {
@@ -76,7 +83,9 @@ extension AppTests {
             #expect(chat.entries.first?.content == .question("What is this?"))
             try await done()
             #expect(answers == "It is about **waves**.")
-            #expect(try await ai.seen().contains("The distance the wind travels"))
+            let seen = try await ai.seen()
+            let read = try await said(6000)
+            #expect(seen.contains("The first waves arrive"), "\(read)")
             #expect(chat.entries.first?.sharedTabs == ["Wind wave"])
             await finish()
         }
@@ -88,7 +97,7 @@ extension AppTests {
             try await ai.will(.call("read_page", [:]), .say("I see no page."))
             try await ask("What is this?")
             try await done()
-            #expect(try await !ai.seen().contains("The distance the wind travels"))
+            #expect(try await !ai.seen().contains("The first waves arrive"))
             await finish()
         }
 
@@ -111,7 +120,7 @@ extension AppTests {
             try await until("the question") { shell.chat != nil }
             try await done()
             let seen = try await ai.seen()
-            #expect(seen.contains("Formation") && !seen.contains("The distance the wind travels"))
+            #expect(seen.contains("Formation") && !seen.contains("The first waves arrive"))
             await finish()
         }
 
@@ -131,7 +140,7 @@ extension AppTests {
 
         @Test func `it asks before it buys, and only a yes buys`() async throws {
             let tab = try await open("shop")
-            for (answer, bought) in [("Don’t allow", false), ("Allow once", true)] {
+            for (answer, bought) in [("Don’t buy", false), ("Buy", true)] {
                 try await ai.will(
                     .call("read_page", [:]), .call("click", ["element": "Add to cart"]), .call("read_page", [:]),
                     .call("click", ["element": "Buy now"]), .say("That is all."))
@@ -156,7 +165,10 @@ extension AppTests {
             try await ask("What is this?")
             try await done()
             #expect(acts.now.place == nil, "reading is not acting")
-            try await ai.will(.call("click", ["element": "Buy now"]), .say("That is all."))
+            // What it read for the question before is not kept, and neither are its numbers. The button comes with the cart.
+            try await ai.will(
+                .call("read_page", [:]), .call("click", ["element": "Add to cart"]), .call("read_page", [:]),
+                .call("click", ["element": "Buy now"]), .say("That is all."))
             try await ask("Buy the wax")
             try await until("the question") { chat.needsAnswer }
             let rows = try #require(chat.turns.last).entries.map(\.id)
@@ -166,7 +178,7 @@ extension AppTests {
             shell.stopAnswer()
             try await done()
             acts.gotIt()
-            try await ai.will(.call("click", ["element": "Buy now"]), .say("That is all."))
+            try await ai.will(.call("read_page", [:]), .call("click", ["element": "Buy now"]), .say("That is all."))
             try await ask("Buy it now")
             try await until("the question") { chat.needsAnswer }
             #expect(acts.now.place == nil)

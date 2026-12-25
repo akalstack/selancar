@@ -472,6 +472,13 @@ struct FilmView: NSViewRepresentable {
             refresh()
         }
 
+        /// Another tab came in front of it.
+        override func viewDidHide() {
+            super.viewDidHide()
+            if player.viewer === self { player.pause() }
+            stop()
+        }
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             // Nobody sees it, so it stands still.

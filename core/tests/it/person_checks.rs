@@ -80,6 +80,25 @@ async fn a_test_that_the_person_leaves_ends_the_visit() {
 }
 
 #[tokio::test]
+async fn nobody_is_asked_again_about_a_site_they_left_until_they_write_again() {
+    const OTHER: &str = "https://shop.test/sale";
+    let (world, chat) = at_the_shop(Mode::Auto, vec![text("Ombak")], Some("hCaptcha")).await;
+    world.browser.add(OTHER, Page { person_check: Some("hCaptcha".into()), ..page("Sale", vec![text("Sirip")]) });
+    let tabs = vec![world.browser.tab("s", PLACE), world.browser.tab("t", OTHER)];
+    world.engine.share_tabs(chat.clone(), tabs).await.unwrap();
+    asks(&world, &chat, vec![("read_page", json!({"tab": 1})), ("read_page", json!({"tab": 2}))]).await;
+    let open = card(&world, &chat).await;
+    world.engine.turn_done(chat.clone(), open.id, false, None);
+    world.ended(&chat).await;
+    assert!(!sent(&world).contains("Ombak") && !sent(&world).contains("Sirip"));
+    asks(&world, &chat, vec![("read_page", json!({"tab": 2}))]).await;
+    let open = card(&world, &chat).await;
+    world.engine.turn_done(chat.clone(), open.id, true, None);
+    world.ended(&chat).await;
+    assert!(sent(&world).contains("Sirip"));
+}
+
+#[tokio::test]
 async fn a_site_that_tests_again_and_again_is_better_left_for_later() {
     let (world, chat) = at_the_shop(Mode::Auto, vec![text("Ombak")], Some("reCAPTCHA")).await;
     for times in 1..=3 {

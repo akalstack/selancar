@@ -72,7 +72,10 @@ final class FilmPictures {
     func loadSmall(_ names: [String]) async {
         for name in names where small[name] == nil {
             guard !Task.isCancelled else { return }
-            guard let image = await decoded(name, widest: Self.smallWidth) else { continue }
+            let image = await decoded(name, widest: Self.smallWidth)
+            // The chat may be deleted while one is read, and then nothing of it stays.
+            guard !Task.isCancelled else { return }
+            guard let image else { continue }
             small[name] = image
             changed()
         }
