@@ -852,6 +852,45 @@ Selancar does not have its own plugin format. It uses what already exists.
 - **Connectors:** the person adds existing MCP servers and chooses which ones each chat may use.
 - **Safety:** App actions are on by default and run only when chosen. A connector works only after the person adds it. When a task mixes private data, such as email, with other websites, AI asks before using that data, because a bad page could try to get it sent out.
 
+### Extensions in the window
+Asked for by the owner on 2026-12-25: the extensions of ChatGPT, Claude and others open on the right in Chrome, and should here too, only when they are installed. This is for every extension with a side panel, never a list of names.
+
+**One place on the right.** The AI panel and the panels of extensions share it, with the same width, handle and movement. There are never two panels beside a page.
+
+- **The switcher:** the head of the panel shows a small row of icons: Selancar's AI first, then each extension that is on and has a side panel. A click changes what is below, at once. The name shows on hover. When they do not fit, the last ones are in a menu.
+- **Nothing to see without one:** with no such extension the head looks as it does today. With AI off, there is no AI icon and the place belongs to the extensions.
+- **The AI button always opens Selancar's AI.** An extension opens with its own icon, its keys, or when it asks to after a click of the person. Pressing the icon of what is open closes the panel.
+- **Changing loses nothing.** A chat keeps working, and its icon shows that. An extension keeps its page and what was typed until its panel is closed. A panel for one tab only shows with that tab, as the extension expects from Chrome.
+- **With a chat over the whole tab,** opening an extension brings the page back first, with the extension beside it. Pages side by side share the one panel. In a small window it lies over the page, as the AI panel does.
+
+**In the toolbar: one button, and what the person keeps.** Chrome shows a row of icons that grows. Here there is one **Extensions** button, only when an extension is installed.
+
+- **The list** opens on it: a search from eight on, and for each extension its icon, name and what it may do on this site ("Can read this site", "Only when clicked", "Off here"), which can be changed there. A click on the row starts it. **Keep in toolbar** is a pin in the row, and **Extension Settings** is at the end.
+- **Kept ones** stand left of the button, at most three, and can be dragged into another order. Those who already have extensions outside keep their first three.
+- **After installing,** the icon goes into the button once, and a notice says where it is, with **Keep in toolbar**. Nothing is kept by itself.
+- **Something to say:** a number or mark from an extension that is not kept shows as a dot on the button, and the number in the list. An extension that waits for an answer opens its popup at the button.
+- **Icons keep their own colors,** so people recognize them, all in the same size. One without an icon gets its first letter on a quiet tile. Themes never recolor them.
+- **Keyboard and VoiceOver** reach all of it, and the command bar finds each extension by name.
+
+**Extensions that control pages,** such as those of ChatGPT and Claude:
+
+- They need Chromium's debugger, tab groups and helper programs for extensions. Groups they make are Selancar's own groups in the tab list.
+- **It is always visible:** the tab has a mark with the icon of the extension, and a line above the page says "ChatGPT is controlling this tab", with **Stop**. Stop ends the connection at once, and closing the panel does not hide the line.
+- **One driver for each tab.** Selancar's AI does not act in a tab that an extension controls, and an extension cannot connect to a tab in which Selancar's AI is working. The person decides who goes on.
+- **Never within reach:** Settings, the Gallery, chats, cards for approval, saved passwords, other extensions and other profiles. Private windows only when allowed for that extension.
+- **What it cannot promise:** Selancar's approval cards protect what Selancar's AI does. An extension has its own rules, and the card before installing says so when it asks for the debugger.
+- Selancar's AI still cannot read or press anything in a panel of an extension.
+
+**Which ones work** (looked up on 2026-12-25; to be tried):
+
+| | |
+|---|---|
+| ChatGPT | An extension. OpenAI lists side chat for Chrome, Edge, Brave and Vivaldi ([source](https://learn.chatgpt.com/docs/chrome-extension)). Selancar is not on the list |
+| Claude | An extension. Anthropic says that it supports Chrome and no other browser with Chromium ([source](https://support.claude.com/en/articles/12012173-get-started-with-claude-in-chrome)) |
+| Gemini | Google describes a feature of Chrome that needs a profile signed in to Chrome ([source](https://support.google.com/chrome/answer/16283624)), so there is nothing to install here |
+
+Selancar never says that it is Chrome to get around such a limit. When an extension refuses, its own message is shown.
+
 ### Passwords
 Decided on 2026-12-23. One setting with three choices, so that two lists or two save questions never appear for the same form.
 
@@ -1822,6 +1861,15 @@ See **Finding and starting one** under Skills, and **Gallery**.
 - Connectors move there from Settings
 
 **Pass when:** `/` shows every skill that is on, on a page that fits, on another page and on a new tab; a skill for GitHub that is chosen on another page works in the open GitHub tab, or opens the site when there is none, and nothing is opened before the message is sent; the skill still cannot leave its sites; a text such as `/usr/bin is full` can be sent; everything works with the keyboard and VoiceOver; **Use** is never grey; every service in the Gallery has its real icon, light and dark, without loading anything; a made-up connector named "GitHub" at another address gets a letter; an icon with a script or a huge size is refused; and connecting, signing in again and removing work from the one page.
+
+### Stage 4AD: Extensions in the window
+Needs the Chromium version and follows Stage 4L. See **Extensions in the window**.
+
+- One place on the right for the AI panel and the panels of extensions, with the switcher
+- The one button in the toolbar with its list, access for each site, and the kept ones
+- Debugger, tab groups and helper programs for extensions that control pages, with the mark, the line and Stop
+
+**Pass when:** with no extension nothing looks different; three made-up extensions with panels, one for a single tab only, can be changed twenty times in a row without a jump, an empty moment or lost text, also while a chat answers; there are never two panels; it holds at the smallest window, with tabs on top, pages side by side, AI off, in both languages, light and dark, by keyboard and VoiceOver; thirty extensions do not push the address bar; a made-up extension with the debugger is seen in its tab, stops within a second, and gets nothing from Settings, chats, cards, passwords, another profile or a tab where Selancar's AI works; and the real extensions of ChatGPT and Claude were installed from the store without an account, with a note of how far each came.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
