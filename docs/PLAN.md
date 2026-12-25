@@ -350,8 +350,8 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 **Tabs on top**, designed again on 2026-12-23 with Safari as a reference, not as a copy
 
 - **Order:** the row with the window buttons, back, forward, the address bar and the AI button is on top. The tabs are below it, right above the page. So the toolbar is in the same place as with tabs in the sidebar, and changing the layout moves only the tabs.
-- **One bar for all tabs:** a quiet field as wide as the page, 34 points high, with the tabs in it. The open tab is raised in it: 28 points high, lighter, with a soft edge that also shows in dark. The other tabs are quieter text with a thin line between them, and a soft background under the pointer.
-- **Tabs share the bar equally,** up to 240 points each, changed on 2026-12-24. So a few tabs do not spread over the whole window. The close button appears at the right, over the end of the name, so nothing moves.
+- **One bar for all tabs:** a quiet field as wide as the page, 34 points high, with the tabs in it. The open tab is raised in it: 28 points high, lighter, with a soft edge that also shows in dark. The other tabs have the same text without a background, a thin line between them, and a soft background under the pointer.
+- **Tabs share the bar equally,** up to 240 points each, changed on 2026-12-24. So a few tabs do not spread over the whole window. The close button takes the place of the icon under the pointer, so nothing moves.
 - **The button for a new tab stands right beside the last tab,** asked for by the owner on 2026-12-24, as in Chrome. It moves along when tabs come and go. When there are more tabs than fit, it stays at the end of the bar while they scroll. Behind it is the button that tidies them.
 - **When tabs are closed one after the other with the pointer,** the others keep their width until the pointer leaves the bar, so the next close button is under it.
 - **The first row:** back, forward and reload, the address in the middle, and the AI button. All of it stands on the ground of the window without a box around it. The open tab is a small white card.
@@ -360,10 +360,15 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **The AI panel** stands beside all of it at full height, as with the sidebar. The toolbar and the tabs become narrower together with the page.
 - The empty part of the bar moves the window, and a double click there does what the Mac's title bar does. With one tab the bar stays, so the page does not jump.
 
+- **The name of a tab never changes its look** (the owner, 2026-12-25: "text should not change when hover or clicked just like chrome, only background change").
+  - Every tab has the same weight, size, ink and place for its name: open or not, under the pointer, pressed, selected, dragged or just clicked. Only the background says which is which, and it has to be clear enough for that alone, in every theme and with Increase Contrast.
+  - The background changes at once when the pointer comes or goes. Nothing fades across the letters.
+  - A long name fades out at the end, always at the same point. In the sidebar that is before the place of the close button, which is kept free, so the name is the same with and without it.
+  - The same holds for the rows of tasks and chats in the AI panel and for groups.
 - **Close button in a tab**, decided on 2026-12-23: a small quiet cross that belongs to the row, not a second box in it.
   - It appears when the pointer is on the tab, as large as the site's icon and as far from the right edge as the icon is from the left. Its soft round background shows only when the pointer is on the cross itself.
   - The place to click is larger than what is drawn, as high as the tab.
-  - The title does not jump or get new dots when it appears. It fades out softly below it.
+  - The title does not change when it appears: in the sidebar its place is free already, and with tabs on top it takes the place of the icon.
   - Every small button inside a row looks the same: groups, downloads, history, files in a message and lists.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
 - **Width of the address bar,** decided on 2026-12-23: it follows the window, in both layouts. It takes about half of the row above the page, at most 900 points. In a small window it takes what the buttons leave. It changes smoothly with the window, the sidebar and the AI panel, and stays in the middle.
@@ -832,7 +837,7 @@ Like Chrome's Memory Saver, so many tabs can stay open. A tab that has not been 
 - **After a restart:** restored tabs start asleep and load only when clicked. Only the tab in view loads right away.
 - **Never sleeps by itself:** the page in view, playing media, calls, screen sharing, pages with unsent text, running downloads, pages the AI is working on, and pinned tabs and Apps.
 - **Waking up:** a picture of the page shows at once while it loads, then it returns to the same scroll position where the site allows it.
-- **Clear but quiet:** a sleeping tab looks slightly faded, and pointing at it shows how much memory it saved.
+- **Clear but quiet:** the icon of a sleeping tab is slightly faded, its name is not, and pointing at it shows how much memory it saved.
 - **By hand:** **Sleep tab** and **Sleep other tabs** in the tab menu and command bar.
 - **With AI:** AI wakes a sleeping tab only when it needs to read it, and says so.
 - **Built on Chromium's own tab unloading**, not a separate system. Sleep saves memory and **Earlier** keeps the list tidy; they work separately.
