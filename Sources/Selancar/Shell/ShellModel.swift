@@ -247,6 +247,7 @@ final class ShellModel {
         }
         store.tookOwnPage = { [unowned self] in $0.move(to: self) }
         store.playbackChanged = { [unowned self] in playbackMayTell() }
+        store.didHold = { [unowned self] in tellHeld($0) }
         store.didHang = { [unowned self] in pageMayHang() }
         store.didClose = { [unowned self] in
             chats?.core?.didClose($0)

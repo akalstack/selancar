@@ -25,6 +25,7 @@
 /opener     a click opens a tab that closes itself
 /media/<kind>  song, plain, film, silent, aside, live, call or codecs, see media.py
 /articles/<name>  articles of many kinds and pages that are none, see articles.py
+/clicks/    pages where a click does more than it says, or only looks like that, see clicks.py
 /draft/     letters that are about to be sent, some with something to hide, see drafts.py
 /replay/    pages with something private, for the pictures that are kept, see replay.py
 /shop/      the last step before buying, honest and hostile, see shops.py
@@ -46,6 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import ads
 import articles
+import clicks
 import drafts
 import hands
 import languages
@@ -348,6 +350,9 @@ ASKED = []
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        # A beacon, and a form that pays: the page they lead to is the same as for everybody.
+        if self.path.startswith(("/ads/", "/clicks/")):
+            return self.do_GET()
         self.send_response(303)
         self.send_header("Location", signin.post(self.path, body.decode("utf-8", "replace")) if self.path.startswith("/signin/") else "/signed-in")
         self.send_header("Content-Length", "0")
@@ -413,6 +418,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send("<!doctype html><title>" + html.escape(json.dumps(ASKED)) + "</title>", "wave=1; HttpOnly")
         elif path.startswith("/ads/"):
             ads.answer(self, path[5:])
+        elif path.startswith("/clicks/"):
+            clicks.answer(self, path[8:])
         elif path == "/ads":
             self.send(ADS)
         elif path == "/opener":

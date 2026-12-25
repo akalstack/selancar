@@ -79,7 +79,7 @@ extension EngineCheck {
 
     func passwords() async {
         let passwords = shell.space.passwords
-        guard passwords.isPossible else { return skip("passwords", "this engine keeps none") }
+        guard passwords.isPossible else { return lacks("passwords") }
         // Nobody is here to touch the sensor. The profile is thrown away after the check.
         var mayLook = false
         passwords.identify = { mayLook }

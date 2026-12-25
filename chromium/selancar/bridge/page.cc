@@ -53,6 +53,7 @@
 #include "selancar/bridge/engine.h"
 #include "selancar/bridge/image.h"
 #include "selancar/bridge/native.h"
+#include "selancar/bridge/one_click.h"
 #include "selancar/bridge/sheets.h"
 #include "selancar/bridge/warnings.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom.h"
@@ -479,6 +480,7 @@ void Page::SendIfChanged() {
       .is_hanging = !wait_.is_null(),
       .wants_protection = wants_protection_,
       .needs_protection = needs_protection_,
+      .held = OneClick::Count(contents()),
   };
   const SelancarClient& client = Engine::Get().client();
   client.page_changed(client.context, id_, &state);

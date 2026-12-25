@@ -114,7 +114,8 @@ extension PageScript {
               if (!inside) gaps.push({ kind: 'frame', what: box.src, count: 0 });
               else if (inside.designMode === 'on' || inside.body?.isContentEditable) editor(inside.body, nameOf(box) || box.title || '', !isInSight(box));
             } else if (box.tagName === 'CANVAS' && hasBox(box)) gaps.push({ kind: 'drawing', what: '', count: 0 });
-            else if (box.localName.includes('-') && !box.shadowRoot && !box.childNodes.length && hasBox(box)) gaps.push({ kind: 'closed', what: '', count: 0 });
+            // Our engine lets this script into what a page closed, but only fields are looked for there, not other words.
+            else if (box.localName.includes('-') && (box.shadowRoot ? box.shadowRoot.mode === 'closed' : !box.childNodes.length) && hasBox(box)) gaps.push({ kind: 'closed', what: '', count: 0 });
           }
           if (!parts.some(p => p.kind === 'account')) {
             // Many sites name the account only on the button of its menu.

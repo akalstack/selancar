@@ -15,6 +15,7 @@
 #include "selancar/bridge/extension_center.h"
 #include "selancar/bridge/forms.h"
 #include "selancar/bridge/guard.h"
+#include "selancar/bridge/one_click.h"
 #include "selancar/bridge/page.h"
 #include "selancar/bridge/page_control.h"
 #include "selancar/bridge/page_menu.h"
@@ -91,6 +92,7 @@ int SelancarMain(int argc, const char** argv, const SelancarClient* client) {
                           .check_download = &selancar::Guard::CheckDownload,
                           .menu_opens = &selancar::MenuOpens,
                           .peeks_link = &selancar::Engine::PeeksLink,
+                          .holds_window = &selancar::OneClick::HoldsWindow,
                           .page_hangs = &selancar::Page::Hangs,
                           .dialog_manager = &selancar::Guard::DialogManager,
                           .password_place = &selancar::Passwords::PlaceFor,

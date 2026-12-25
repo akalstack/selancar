@@ -22,6 +22,7 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/chrome_browser_main_extra_parts.h"
+#include "chrome/browser/devtools/chrome_devtools_manager_delegate.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/profiles/keep_alive/profile_keep_alive_types.h"
 #include "chrome/browser/profiles/keep_alive/scoped_profile_keep_alive.h"
@@ -576,8 +577,8 @@ const SelancarEngine kTable = {
     .page_answer = &Page::Answer,
     .blocking_rules = [](const char* path, const char* version) { Blocking::Use(path, version); },
     .blocking_version = [](SelancarTextDone done, void* context) { done(context, true, Blocking::Version().c_str()); },
-    .blocking_set = [](SelancarProfileID id, bool on, const char* off) {
-      Engine::Get().SetBlocking(id, Blocking::Read(on, off ? off : ""));
+    .blocking_set = [](SelancarProfileID id, bool on, const char* off, const char* opens) {
+      Engine::Get().SetBlocking(id, Blocking::Read(on, off ? off : "", opens ? opens : ""));
     },
     .page_blocked = [](SelancarPageID id) -> int {
       Page* page = Engine::Get().Find(id);
@@ -1061,6 +1062,8 @@ void Engine::Quit() {
   if (downloads_) {
     downloads_->CancelAll();
   }
+  // With a port for Chromium's own tools, which only a check opens, it would stay without a window until they say so.
+  ChromeDevToolsManagerDelegate::AllowBrowserToClose();
   chrome::AttemptUserExit();
 }
 

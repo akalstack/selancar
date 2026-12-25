@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **One click does one thing:** when a site opens an advertisement on top of your click, or sends the page itself away as you close one, the page stays. A short line says what was stopped, with **Open** and **Always Allow on This Site**, and the icon of the site keeps a list until you leave. Links, forms, signing in, paying and sharing work as before
+- **Ads and trackers are really blocked now:** the switch was there, but the app never told Selancar's own engine about it, so nothing was blocked. A list that is broken or cut off no longer turns blocking off either
+- **One card for each app that wants in:** two connections of another AI app at the same moment could ask you twice
 - **Sharing in a call cannot end Selancar any more:** a window that opened or closed while a site asked to see your screen could do that
 - **Passwords come from Firefox and Zen:** Selancar damaged its own copy of their list while reading it, so it always said that they could not be read. Nothing in those browsers was changed
 - **Tabs on top are the first row of the window now,** beside the window buttons, with the address below them. The open tab, the toolbar and the page are one sheet in one color. The close button is at the right, tabs are up to 240 points wide and keep their width while you close one after the other, and opening AI moves none of them

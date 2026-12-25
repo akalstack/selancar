@@ -45,8 +45,10 @@ extension ChromiumEngine: PasskeyEngine {
 }
 
 extension ChromiumEngine: BlockingEngine {
-    public func setBlocking(isOn: Bool, off: [String]) {
-        whenReady { [bridge, id] in bridge.blocking_set(id, isOn, off.joined(separator: ",")) }
+    public func setBlocking(isOn: Bool, off: [String], opens: [String]) {
+        whenReady { [bridge, id] in
+            bridge.blocking_set(id, isOn, off.joined(separator: ","), opens.joined(separator: ","))
+        }
     }
 
     public func useBlockingRules(path: String, version: String) {

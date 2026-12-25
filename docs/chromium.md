@@ -45,9 +45,9 @@ When nothing changed, a start took 6.0 to 6.5 seconds on an M4, and 4.3 with `--
 
 Check the result with `APP=build/chromium-arm64/Selancar.app scripts/check-engine.sh chromium`, and its movements with `APP=build/chromium-arm64/Selancar.app scripts/bench.sh chromium`.
 
-**While you work, run only the parts your change touches:** add `--parts input,crash`. The parts are `loading` (always runs), `history`, `everyday`, `files`, `calls`, `video`, `pages`, `passkeys`, `data`, `failures`, `input`, `resizing`, `windows`, `control`, `actions`, `crash`, `hidden`, `sleeping`, `tabs`, `extensions`, `panel`, `passwords`, `apple`, `bitwarden`, `blocker`, `profiles`, `forms`, `warnings`, `proxy`, `media`, `codecs`, `solve`, and with `--ai` also `hands` and `offers`. The Swift tests have the same with `make test ONLY=RoutineTests`. Run everything once at the end, and after a move to a newer Chromium.
+**While you work, run only the parts your change touches:** add `--parts input,crash`. The parts are `loading` (always runs), `history`, `everyday`, `files`, `calls`, `video`, `pages`, `passkeys`, `data`, `failures`, `input`, `resizing`, `windows`, `control`, `actions`, `crash`, `hidden`, `sleeping`, `tabs`, `extensions`, `panel`, `passwords`, `apple`, `bitwarden`, `blocker`, `profiles`, `forms`, `warnings`, `proxy`, `media`, `codecs`, `solve`, `blocking`, `clicks`, and with `--ai` also `hands` and `offers`. The Swift tests have the same with `make test ONLY=RoutineTests`. Run everything once at the end, and after a move to a newer Chromium.
 
-**`SKIPPED` means a check could not look.** Four checks look at the real window. macOS shows the layers that Chromium's GPU process draws only to programs with permission to record the screen, and a terminal or a background service may not have it. Give it that permission, or run `--parts loading,crash,hidden,tabs --in-process-gpu` as well: the layers are then in our own process, and all four can look.
+**`SKIPPED` means a check could not look.** What our engine can do never counts as skipped: when the app does not find it, the check fails. Four checks look at the real window. macOS shows the layers that Chromium's GPU process draws only to programs with permission to record the screen, and a terminal or a background service may not have it. Give it that permission, or run `--parts loading,crash,hidden,tabs --in-process-gpu` as well: the layers are then in our own process, and all four can look.
 
 **Keep a Mac with 16 GB free for a full build.** On 2026-12-23 one ran with six compilers beside tests and other builds. macOS ran out of memory, its window system stopped twice for lack of an answer, and that ended the login with all open apps. The build was probably a large part of it.
 
@@ -90,6 +90,16 @@ They are patented, so the build has no decoder or encoder of its own for them. T
 ## Actions of pages (WebMCP)
 
 `bridge/offers.cc` asks a page for the actions it offers to AI and uses one. The standard is not finished: its names are only there, and its switch is in `main.cc`. Run the part `offers` after every move to a newer Chromium.
+
+## One click does one thing
+
+The plan has the rule. `selancar/click.cc` runs inside the page and looks at the press: what lay under the pointer, whose script or frame it was, and whether a real link was there. `bridge/one_click.cc` decides in the browser, for a new window in `holds_window` and for the page itself in `guard.cc`, because only there it is known which site is another one, what the person allowed, and whether an AI is at work. Chromium's own marks for ads are used, its pop-up blocker is not: it only knows windows without a click.
+
+The pages that try it are in `Tools/demo/clicks.py`. Add one there for each trick that gets through, and one for each real button that is held back. In an `onclick` say `window.open`, because `open` alone is `document.open` there and empties the page.
+
+## Take back a change to a header
+
+The build goes by the dates of files. When a header that many files include is changed and changed back, giving it its old date saves an hour, but then **everything compiled in between has to go too**: `find out/arm64/obj -newermt <time>` finds it. Otherwise some files know one layout and some another, and pages crash in places that have nothing to do with it.
 
 ## Move to a newer Chromium
 ```sh

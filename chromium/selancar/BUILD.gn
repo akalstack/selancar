@@ -44,6 +44,8 @@ source_set("bridge") {
     "bridge/native.h",
     "bridge/offers.cc",
     "bridge/offers.h",
+    "bridge/one_click.cc",
+    "bridge/one_click.h",
     "bridge/page.cc",
     "bridge/page.h",
     "bridge/page_control.cc",

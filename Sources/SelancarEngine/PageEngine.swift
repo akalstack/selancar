@@ -38,6 +38,8 @@ public struct PageState {
     public var needsProtection = false
     /// What the server said about the page that is there now.
     public var answer = SiteAnswer()
+    /// What it wanted to open on top of a click, and was held back, the last one last. Empty again when the page is left.
+    public var held: [StoppedPage] = []
     /// An extension that controls it, or wants to again.
     public var driver: PageDriver?
     public var isDriven: Bool { driver?.state == .began }
@@ -59,6 +61,16 @@ public struct SiteAnswer: Equatable, Sendable {
         self.retryAfter = retryAfter
         self.refusedParts = refusedParts
     }
+}
+
+/// A page that somebody else than the person wanted to open.
+public struct StoppedPage: Equatable, Sendable {
+    /// Nil for a window that would have got its address later.
+    public let url: URL?
+    /// False: the page itself wanted to go there.
+    public let isWindow: Bool
+
+    public init(url: URL?, isWindow: Bool) { (self.url, self.isWindow) = (url, isWindow) }
 }
 
 /// Why a page should be left alone, asked before a tab is put away.
@@ -250,6 +262,8 @@ public protocol PageEngineDelegate: AnyObject {
     func page(_ page: any PageEngine, asksToSee question: ShareQuestion)
     /// It does from now on, until `share` is over.
     func page(_ page: any PageEngine, sees share: PageShare)
+    /// One more page is in `held` of its state.
+    func pageDidHold(_ page: any PageEngine)
 }
 
 extension PageEngineDelegate {
@@ -260,6 +274,7 @@ extension PageEngineDelegate {
     public func page(_ page: any PageEngine, lostDevice gone: String, usesNow now: String) {}
     public func page(_ page: any PageEngine, asksToSee question: ShareQuestion) { question.answer(.no) }
     public func page(_ page: any PageEngine, sees share: PageShare) {}
+    public func pageDidHold(_ page: any PageEngine) {}
 }
 
 /// A file on its way.
@@ -342,8 +357,10 @@ public enum EngineAbility: CaseIterable, Sendable {
 /// Keeps requests for ads and trackers from leaving, in the pages of one profile or its private windows.
 public protocol BlockingEngine: AnyObject {
     /// For pages that open from now on, and before the first one.
-    /// - Parameter off: Sites where nothing is blocked, such as "news.example" with everything below it.
-    func setBlocking(isOn: Bool, off: [String])
+    /// - Parameters:
+    ///   - off: Sites where nothing is blocked, such as "news.example" with everything below it.
+    ///   - opens: Sites that may open pages the person did not click, named the same way. Counts at once.
+    func setBlocking(isOn: Bool, off: [String], opens: [String])
     /// The rules, for all profiles. The ones from before count until these are ready, also after a restart.
     /// - Parameter version: Another one for other rules.
     func useBlockingRules(path: String, version: String)

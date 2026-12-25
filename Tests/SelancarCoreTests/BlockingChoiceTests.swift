@@ -51,4 +51,19 @@ struct BlockingChoiceTests {
         let read = try JSONDecoder().decode(BlockingChoice.self, from: changed)
         #expect(read.isOn && read.off == ["news.example"])
     }
+
+    @Test func `a site may open pages with its parts, and nothing is asked where nothing is blocked`() throws {
+        var choice = BlockingChoice()
+        let shop = try page("https://shop.news.example"), news = try page("https://www.news.example")
+        choice.setOpens(true, on: shop)
+        choice.setOpens(true, on: news)
+        #expect(choice.opens == ["news.example"] && choice.opens(on: shop) == true)
+        #expect(choice.opens(on: try page("https://badnews.example")) == false)
+        #expect(try JSONDecoder().decode(BlockingChoice.self, from: JSONEncoder().encode(choice)) == choice)
+        choice.set(false, on: news)
+        #expect(choice.opens(on: news) == nil)
+        choice.set(true, on: news)
+        choice.setOpens(false, on: shop)
+        #expect(choice.opens.isEmpty)
+    }
 }

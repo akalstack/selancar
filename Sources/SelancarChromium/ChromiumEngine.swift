@@ -33,6 +33,7 @@ public final class ChromiumEngine: BrowserEngine {
     public var extensions: (any ExtensionEngine)? { self }
     public var passwords: (any PasswordEngine)? { self }
     public var forms: (any FormEngine)? { self }
+    public var blocking: (any BlockingEngine)? { self }
     public var passwordsChanged: () -> Void = {}
     public var extensionEvent: (ExtensionEvent) -> Void = { _ in }
 
@@ -692,6 +693,10 @@ private final class Session {
             let driver = PageDriver(
                 id: String(cString: extensionID), name: name.map { String(cString: $0) } ?? "", state: driving ?? .began)
             Session.page(context, id) { $0.driven(by: driving == nil ? nil : driver, extension: driver.id) }
+        }
+        client.page_held = { context, id, url, isWindow in
+            let url = url.map { String(cString: $0) }.flatMap { $0.isEmpty ? nil : URL(string: $0) }
+            Session.page(context, id) { $0.held(StoppedPage(url: url, isWindow: isWindow)) }
         }
         client.page_changed = { context, id, state in
             guard let state = state?.pointee else { return }

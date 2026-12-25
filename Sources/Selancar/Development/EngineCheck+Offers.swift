@@ -6,7 +6,7 @@ import SelancarEngine
 extension EngineCheck {
     func offers() async {
         guard let hands = shell.center?.hands, let tab = store.activeID, let page = page.engine as? any OfferingPage & PageActions
-        else { return skip("actions of pages", "this engine has none") }
+        else { return lacks("actions of pages") }
         let watch = PageWatch(chat: "check", tab: tab, hands: hands)
         page.guardian = watch
         defer { withExtendedLifetime(watch) { page.guardian = nil } }

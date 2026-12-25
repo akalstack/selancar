@@ -818,7 +818,9 @@ private struct ReadyStep: View {
                 VStack(spacing: 0) {
                     SwitchRow(
                         title: BlockingSettings.title,
-                        detail: say("What other companies put into a page. Ads of the site itself stay"),
+                        detail: say(
+                            "What other companies put into a page, and pages that open on top of a click. Ads of the site itself stay"
+                        ),
                         isOn: blocking.isOn, inset: 13
                     ) { blocking.set($0) }
                 }

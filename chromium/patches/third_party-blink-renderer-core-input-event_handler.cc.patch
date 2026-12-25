@@ -1,0 +1,20 @@
+diff --git a/third_party/blink/renderer/core/input/event_handler.cc b/third_party/blink/renderer/core/input/event_handler.cc
+index 5a6122e31a..a7d33f86d5 100644
+--- a/third_party/blink/renderer/core/input/event_handler.cc
++++ b/third_party/blink/renderer/core/input/event_handler.cc
+@@ -26,6 +26,7 @@
+  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+  */
+ 
++#include "selancar/click.h"
+ #include "third_party/blink/renderer/core/input/event_handler.h"
+ 
+ #include <memory>
+@@ -948,6 +949,7 @@ WebInputEventResult EventHandler::HandleMousePressEvent(
+ 
+   mouse_event_manager_->SetClickCount(mouse_event.click_count);
+   mouse_event_manager_->SetMouseDownElement(mev.InnerPossiblyPseudoElement());
++  selancar::NotePress(*frame_, mev.InnerElement());
+ 
+   if (!mouse_event.FromTouch())
+     frame_->Selection().SetCaretBlinkingSuspended(true);

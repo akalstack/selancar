@@ -114,6 +114,9 @@ struct Hooks {
   // A link wants a window of its own, for example because Shift was held. True: it opens behind, as a tab, and the
   // interface shows it over the page.
   bool (*peeks_link)(content::WebContents* source, const content::OpenURLParams& params) = nullptr;
+  // A page wants to open a window, and may as far as Chromium is concerned. True holds it back. `on_top`: there is a strong
+  // sign that it came on top of what the person clicked, see click.h.
+  bool (*holds_window)(content::RenderFrameHost* opener, const GURL& url, bool on_top) = nullptr;
   // Instead of Chromium's dialog for a page that does not answer. `wait` gives it more time.
   bool (*page_hangs)(content::WebContents* contents, base::RepeatingClosure wait) = nullptr;
   // Null for Chromium's own.

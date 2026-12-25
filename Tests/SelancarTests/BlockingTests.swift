@@ -10,7 +10,12 @@ private final class BlockingPretender: BlockingEngine {
     /// "on" or "off", with the sites where it is off.
     var said: [String] = []
     var rules: [String] = []
-    func setBlocking(isOn: Bool, off: [String]) { said.append(([isOn ? "on" : "off"] + off).joined(separator: " ")) }
+    /// Sites that may open pages on top of a click.
+    var opens: [String] = []
+    func setBlocking(isOn: Bool, off: [String], opens: [String]) {
+        said.append(([isOn ? "on" : "off"] + off).joined(separator: " "))
+        self.opens = opens
+    }
     func useBlockingRules(path: String, version: String) { rules.append(version) }
     func blockingVersion() async -> String { rules.last ?? "" }
 }
@@ -20,6 +25,10 @@ private final class BlockingPage: BlankPage {
     var reloads = 0
     override func blockedCount() -> Int? { blocked }
     override func reload() { reloads += 1 }
+    func holds(_ address: String?, isWindow: Bool = true) {
+        state.held.append(StoppedPage(url: address.flatMap(URL.init(string:)), isWindow: isWindow))
+        delegate?.pageDidHold(self)
+    }
 }
 
 private final class BlockingBrowser: BrowserEngine {
@@ -151,6 +160,86 @@ extension AppTests {
             shell.space.blocking.set(false)
             shell.toggleSitePanel(from: .keyboard)
             #expect(shell.sitePanel.blocked == nil, "no switch for a site when it is off for all")
+        }
+
+        // MARK: One click does one thing. What counts as a trick is in the engine check, part `clicks`.
+
+        private func heldWindow() async throws -> (ShellModel, BlockingPage, BlockingBrowser, NSWindow) {
+            let browser = BlockingBrowser()
+            let (shell, window) = testWindow(engine: browser)
+            shell.store.open(news, from: .keyboard)
+            await window.rest()
+            return (shell, try #require(shell.store.activePage?.engine as? BlockingPage), browser, window)
+        }
+
+        @Test func `a line says what was held back, and Open opens it beside the page`() async throws {
+            let (shell, page, _, window) = try await heldWindow()
+            let before = shell.store.tabs.tabs.count
+            page.holds("https://www.boats.example/win")
+            let notice = try #require(shell.notice)
+            #expect(notice.text == "Stopped a page from opening: boats.example" && notice.action?.title == "Open")
+            #expect(notice.other?.title == "Always Allow on This Site")
+            #expect(shell.store.tabs.tabs.count == before, "nothing opens by itself")
+            notice.action?.run()
+            await window.rest()
+            #expect(shell.store.activePage?.url?.host() == "www.boats.example" && shell.store.tabs.tabs.count == before + 1)
+            #expect(shell.notice == nil)
+        }
+
+        @Test func `what the page itself wanted opens in its place`() async throws {
+            let (shell, page, _, _) = try await heldWindow()
+            let before = shell.store.tabs.tabs.count
+            page.holds("https://boats.example/win", isWindow: false)
+            shell.notice?.action?.run()
+            try await until("the page goes there") { shell.store.activePage?.url?.host() == "boats.example" }
+            #expect(shell.store.tabs.tabs.count == before)
+        }
+
+        @Test func `several are one line with a number, and all of them are in the menu of the site`() async throws {
+            let (shell, page, _, _) = try await heldWindow()
+            page.holds("https://boats.example/")
+            page.holds(nil)
+            page.holds("https://cars.example/")
+            #expect(shell.notice?.text == "Stopped 3 pages from opening" && shell.notice?.action?.title == "Show")
+            shell.notice?.action?.run()
+            #expect(shell.sitePanel.isOpen && shell.notice == nil)
+            #expect(shell.sitePanel.held.map(\.shownName) == ["cars.example", "An empty window", "boats.example"])
+            #expect(
+                shell.sitePanel.all == [.blocking, .held(0), .held(2), .opens, .data], "an empty window has nothing to press")
+        }
+
+        @Test func `an empty window can only be allowed, not opened`() async throws {
+            let (shell, page, browser, _) = try await heldWindow()
+            page.holds(nil)
+            #expect(shell.notice?.action?.title == "Always Allow on This Site" && shell.notice?.other == nil)
+            shell.notice?.action?.run()
+            #expect(browser.blocker.opens == ["news.example"])
+        }
+
+        @Test func `a page that is not in view says nothing, and its menu still knows`() async throws {
+            let (shell, page, _, window) = try await heldWindow()
+            let tab = try #require(shell.store.activeID)
+            shell.store.open(try #require(URL(string: "https://calm.example")), from: .keyboard)
+            await window.rest()
+            page.holds("https://boats.example/")
+            #expect(shell.notice == nil)
+            shell.store.select(tab, from: .keyboard)
+            shell.toggleSitePanel(from: .keyboard)
+            #expect(shell.sitePanel.held.count == 1)
+        }
+
+        @Test func `the choice for a site is kept, counts for no other one, and its menu takes it back`() async throws {
+            defer { try? FileManager.default.removeItem(at: folder) }
+            blocking().setOpens(true, on: news)
+            #expect(engine.opens == ["news.example"] && blocking().choice.opens(on: news) == true)
+            #expect(blocking().choice.opens(on: try #require(URL(string: "https://boats.example"))) == false)
+
+            let (shell, _, browser, _) = try await heldWindow()
+            shell.space.blocking.setOpens(true, on: news)
+            shell.toggleSitePanel(from: .keyboard)
+            #expect(shell.sitePanel.all == [.blocking, .opens, .data])
+            #expect(shell.pressInSitePanel(.downArrow) && shell.pressInSitePanel(.space))
+            #expect(browser.blocker.opens.isEmpty && !shell.opensPagesOnSite)
         }
     }
 }

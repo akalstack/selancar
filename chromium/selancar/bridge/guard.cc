@@ -17,6 +17,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "selancar/bridge/engine.h"
+#include "selancar/bridge/one_click.h"
 #include "selancar/bridge/page.h"
 #include "url/gurl.h"
 #include "url/url_constants.h"
@@ -74,6 +75,9 @@ class Throttle : public content::NavigationThrottle {
     Page* page = navigation.IsInPrimaryMainFrame() && navigation.GetURL().SchemeIsHTTPOrHTTPS()
                      ? Engine::Get().Find(navigation.GetWebContents())
                      : nullptr;
+    if (OneClick::Holds(navigation)) {
+      return CANCEL_AND_IGNORE;
+    }
     if (!page) {
       return PROCEED;
     }

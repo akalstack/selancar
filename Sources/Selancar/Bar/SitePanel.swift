@@ -48,6 +48,10 @@ final class SitePanelModel {
     }
     /// How many requests for ads and trackers were blocked on the page. Nil where nothing is.
     fileprivate(set) var blocked: Int?
+    /// What the page wanted to open on top of a click, the last one first.
+    fileprivate(set) var held: [StoppedPage] = []
+    /// Whether to ask about it. Also where the person allowed it, so that they find the way back.
+    fileprivate(set) var offersOpens = false
     /// Nil where nothing can be chosen.
     fileprivate(set) var playback: PlaybackState?
     /// Nil while the page uses none.
@@ -55,9 +59,12 @@ final class SitePanelModel {
     enum PlaybackState { case normal, protected }
 
     /// What the arrow keys go through, from above.
-    enum Line: Equatable { case device(SiteDevice.Kind), permission(SitePermission), blocking, always, engine, data }
+    enum Line: Equatable {
+        case device(SiteDevice.Kind), permission(SitePermission), blocking, held(Int), opens, always, engine, data
+    }
     var all: [Line] {
         (devices?.kinds ?? []).map(Line.device) + kinds.map(Line.permission) + (blocked == nil ? [] : [.blocking])
+            + held.indices.filter { held[$0].url != nil }.map(Line.held) + (offersOpens ? [.opens] : [])
             + (playback == .protected ? [.always] : [])
             + (playback == nil ? [] : [.engine])
             + (hasData ? [.data] : [])
@@ -87,6 +94,9 @@ extension ShellModel {
         sitePanel.kept = nil
         sitePanel.reach = nil
         sitePanel.blocked = space.blocking.choice.blocks(on: site.url).flatMap { _ in sitePage?.engine.blockedCount() }
+        // Those of a while ago are still there in the count of the line, but nobody looks for them.
+        sitePanel.held = Array((sitePage?.held ?? []).reversed().prefix(5))
+        sitePanel.offersOpens = !sitePanel.held.isEmpty || space.blocking.choice.opens(on: site.url) == true
         let isPlayer = space.playback != nil && site.url.scheme == "https"
         sitePanel.playback = isPlayer ? (isPlaybackProtected ? .protected : .normal) : nil
         sitePanel.line = origin == .keyboard && sitePanel.lines > 0 ? 0 : nil
@@ -235,6 +245,8 @@ extension ShellModel {
         case .return, .space:
             switch panel.marked {
             case .blocking: setBlocksAds(!blocksAdsOnSite)
+            case .held(let index): openHeld(panel.held[index])
+            case .opens: setOpensPages(!opensPagesOnSite)
             case .always: setAlwaysProtected(!alwaysProtectsSite)
             case .engine: switchPlayback()
             case .data: if panel.kept?.isEmpty == false { panel.isAsking = true }
@@ -322,6 +334,7 @@ struct SitePanelView: View {
             ForEach(panel.kinds) { permission($0, site) }
             if panel.hasChanged { reload }
             if let count = panel.blocked { blocking(count) }
+            if panel.offersOpens { held }
             if let state = panel.playback { playback(state, site) }
             if panel.hasData { data }
         }
@@ -394,6 +407,28 @@ struct SitePanelView: View {
             )
             .toggleStyle(.switch).controlSize(.small).labelsHidden()
         }
+    }
+
+    /// Pages that did not open. There until the page is left.
+    @ViewBuilder
+    private var held: some View {
+        ForEach(Array(panel.held.enumerated()), id: \.offset) { index, page in
+            row("", page.shownName, detail: say("Stopped from opening"), isMarked: panel.marked == .held(index)) {
+                if page.url != nil {
+                    Button(say("Open")) { shell.openHeld(page) }.buttonStyle(.quiet)
+                        .accessibilityLabel(say("Open \(page.shownName)"))
+                }
+            }
+            .help(page.url?.absoluteString ?? "")
+        }
+        row("", say("Always allow on this site"), isMarked: panel.marked == .opens) {
+            Toggle(
+                say("Always allow on this site"),
+                isOn: Binding(get: { shell.opensPagesOnSite }, set: { shell.setOpensPages($0) })
+            )
+            .toggleStyle(.switch).controlSize(.small).labelsHidden()
+        }
+        gap
     }
 
     @ViewBuilder

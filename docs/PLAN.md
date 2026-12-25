@@ -1056,11 +1056,11 @@ Asked for by the owner on 2026-12-25: a site with many ads opens a new tab, or c
   2. **The page itself going to another site** after a click that was not on a link there, such as on the X of an ad, or right after that click opened a tab.
 - **Signs, not guesses.** It is held back only when at least one strong sign is there: the script or frame belongs to an ad (Chromium marks these), the address is on the lists, an invisible layer took the click, or one click wanted two things. Another site alone is never enough.
 - **Never held back:** a link whose address the person could see, Command-click and the menu, sending a form, sign-in and payment windows, a site the person allowed, and what AI or a macro opens under its own rules.
-- **What the person sees:** the page stays where it is and nothing comes to the front. A short line under the toolbar says "Stopped a page from opening: example.com" with **Open** and **Always Allow on This Site**, and leaves by itself. Several in a row are one line with a number. The menu of the site keeps them until the page is left.
+- **What the person sees:** the page stays where it is and nothing comes to the front. A short line at the bottom of the window, where Selancar says everything of this kind, reads "Stopped a page from opening: example.com" with **Open** and **Always Allow on This Site**, and leaves by itself. Several in a row are one line with a number. The menu of the site keeps them until the page is left.
 - **When one got through:** if a page was swapped all the same, Back leads to the page the person was on in one step, past every page in between that sent them on. A tab that an ad opened and that the person closes leads back to the page it came from.
 - **It closes nothing for the person** and clicks on no ad. Ads inside the page are the work of the lists.
 - **On this Mac.** Nothing about it is sent, and no list of what was stopped is kept after the page is left.
-- **Honest limits:** sites find new ways, and one that breaks its own real buttons this way needs **Open**. Without Selancar's own engine only new tabs can be held back.
+- **Honest limits:** sites find new ways, and one that breaks its own real buttons this way needs **Open**. Without Selancar's own engine nothing is held back.
 
 ### Passwords
 Decided on 2026-12-23. One setting with three choices, so that two lists or two save questions never appear for the same form.
@@ -2204,7 +2204,9 @@ Needs the Chromium version and follows Stage 4AD. See **Blocking ads and tracker
 After the one build with Stages 4AD to 4AM is on main. Needs Stage 4AF. See **One click does one thing**.
 
 - First a look at what Chromium's own parts give: the pop-up blocker, the check for a page that goes elsewhere in the background, and its marks for frames and scripts of ads. A patch of its source only where they do not reach
-- The signs, the line under the toolbar, the menu of the site, and Back past pages that only sent the person on
+- The signs, the line, the menu of the site, and Back past pages that only sent the person on
+
+All parts are built. Open from the list below: the twenty well-known sites, what a click costs, and VoiceOver.
 
 **Pass when:** made-up pages try an invisible layer, a false X, an ad in a frame, a script that opens a tab after a delay, two tabs from one click, a tab together with a swapped page, a chain of redirects, and a page that fills Back, and the person stays on the page each time; sign-in in a window and by redirect, payment, a shared document, a download, a link in a new tab, Command-click, a form and a map opened by a button all still work, on made-up pages and on twenty well-known sites without an account; a wrong stop costs one click on **Open**, and **Always Allow on This Site** holds after a restart and for no other site; nothing slows a click that can be felt or measured; AI cannot allow a site; and VoiceOver reads the line without losing its place.
 

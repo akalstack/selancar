@@ -100,7 +100,7 @@ final class EngineCheck {
             ("hidden", hiddenControl),
             ("sleeping", sleeping),
             ("tabs", manyTabs), ("tabrow", tabRow), ("extensions", tabExtension), ("blocker", adBlocker),
-            ("blocking", blocking), ("panel", panelExtension),
+            ("blocking", blocking), ("clicks", clicks), ("panel", panelExtension),
             ("together", extensionsInWindow),
             ("bitwarden", bitwarden), ("language", language),
         ]
@@ -646,6 +646,8 @@ final class EngineCheck {
     // MARK: Helpers
 
     func show(_ path: String) async {
+        // An extension or a check before this one may have closed the last page.
+        if store.activePage == nil { store.open(pages.appending(path: path), from: .keyboard) }
         page.engine.load(pages.appending(path: path))
         await pause(0.1)
         _ = await wait { !self.page.isLoading && self.page.url?.path() == "/\(path)" && self.page.title != "" }
@@ -657,6 +659,12 @@ final class EngineCheck {
         report.checks.append(Check(name: name, isFine: isFine, detail: detail))
         print(isFine ? "ok      " : "FAILED  ", name, detail.isEmpty ? "" : "(\(detail))")
         fflush(stdout)
+    }
+
+    /// The engine says that it cannot do this. Only WebKit may say so: with our own, something is not connected.
+    func lacks(_ name: String) {
+        if LaunchOptions.has("--webkit") { return skip(name, "WebKit cannot do it") }
+        check(name, false, "our own engine says that it cannot")
     }
 
     /// A check that cannot be made here. It counts neither as passed nor as failed.

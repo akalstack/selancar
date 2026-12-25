@@ -55,7 +55,7 @@ extension EngineCheck {
 
     func hands() async {
         await show("hands")
-        guard let desk = desk() else { return skip("real clicks", "this engine only takes scripts") }
+        guard let desk = desk() else { return lacks("real clicks") }
         await steps(desk, "")
         // The same behind another tab: nothing of it is on screen.
         await show("hands")

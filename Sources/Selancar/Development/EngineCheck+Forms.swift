@@ -8,7 +8,7 @@ extension EngineCheck {
     private static let number = "4111111111111111"
 
     func forms() async {
-        guard let engine = store.space.engine.forms else { return skip("forms", "this engine keeps none") }
+        guard let engine = store.space.engine.forms else { return lacks("forms") }
         func saved() async -> SavedForms { (try? await engine.savedForms()) ?? SavedForms() }
 
         var page = await visit("tides.localhost", "address")

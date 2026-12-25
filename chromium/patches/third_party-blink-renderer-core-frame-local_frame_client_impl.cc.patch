@@ -1,0 +1,23 @@
+diff --git a/third_party/blink/renderer/core/frame/local_frame_client_impl.cc b/third_party/blink/renderer/core/frame/local_frame_client_impl.cc
+index 50f61d68a1..7b5ca5a802 100644
+--- a/third_party/blink/renderer/core/frame/local_frame_client_impl.cc
++++ b/third_party/blink/renderer/core/frame/local_frame_client_impl.cc
+@@ -29,6 +29,7 @@
+  * OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+  */
+ 
++#include "selancar/click.h"
+ #include "third_party/blink/renderer/core/frame/local_frame_client_impl.h"
+ 
+ #include <utility>
+@@ -721,6 +722,10 @@ void LocalFrameClientImpl::BeginNavigation(
+             network::mojom::blink::WebSandboxFlags::kDownloads);
+     navigation_info->initiator_frame_is_ad = origin_frame->IsAdFrame();
+     navigation_info->is_ad_script_in_stack = origin_frame->IsAdScriptInStack();
++    selancar::NoteNext(
++        *origin_frame, request.Url(),
++        /*is_link=*/triggering_event_info ==
++            mojom::blink::TriggeringEventInfo::kFromTrustedEvent);
+   }
+ 
+   navigation_info->has_rel_opener = has_rel_opener;

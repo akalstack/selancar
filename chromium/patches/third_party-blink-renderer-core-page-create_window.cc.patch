@@ -1,0 +1,24 @@
+diff --git a/third_party/blink/renderer/core/page/create_window.cc b/third_party/blink/renderer/core/page/create_window.cc
+index 8dc7bc9531..e35775c059 100644
+--- a/third_party/blink/renderer/core/page/create_window.cc
++++ b/third_party/blink/renderer/core/page/create_window.cc
+@@ -31,6 +31,7 @@
+ #include "base/check.h"
+ #include "base/check_op.h"
+ #include "base/feature_list.h"
++#include "selancar/click.h"
+ #include "services/metrics/public/cpp/ukm_builders.h"
+ #include "third_party/blink/public/common/dom_storage/session_storage_namespace_id.h"
+ #include "third_party/blink/public/common/features.h"
+@@ -474,6 +475,11 @@ Frame* CreateNewWindow(LocalFrame& opener_frame,
+                                                        new_namespace_id);
+   }
+ 
++  selancar::NoteNext(
++      opener_frame, url,
++      /*is_link=*/request.GetTriggeringEventInfo() ==
++          mojom::blink::TriggeringEventInfo::kFromTrustedEvent);
++
+   bool consumed_user_gesture = false;
+   Page* page = old_page->GetChromeClient().CreateWindow(
+       &opener_frame, request, frame_name, features, sandbox_flags,

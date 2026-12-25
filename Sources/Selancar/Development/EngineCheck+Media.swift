@@ -25,7 +25,7 @@ extension EngineCheck {
     private func item(_ id: TabID) -> MediaItem? { player.items[id] }
 
     func media() async {
-        guard page.engine is any PageMediaSource else { return skip("the player", "this engine does not tell what plays") }
+        guard page.engine is any PageMediaSource else { return lacks("the player") }
         let quiet = store.activeID!
         guard let song = await begin("song") else { return }
         check("what plays in the tab in view is not in the player", player.rows.isEmpty && item(song)?.media.isPlaying == true)

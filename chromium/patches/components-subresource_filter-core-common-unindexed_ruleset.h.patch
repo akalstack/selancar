@@ -1,0 +1,22 @@
+diff --git a/components/subresource_filter/core/common/unindexed_ruleset.h b/components/subresource_filter/core/common/unindexed_ruleset.h
+index f52e94c070..de2228da2b 100644
+--- a/components/subresource_filter/core/common/unindexed_ruleset.h
++++ b/components/subresource_filter/core/common/unindexed_ruleset.h
+@@ -46,10 +46,15 @@ class UnindexedRulesetReader {
+   // ReadNextChunk is undefined befaviour.
+   bool ReadNextChunk(url_pattern_index::proto::FilteringRules* chunk);
+ 
+-  // Returns how many bytes of the |stream| have been consumed.
+-  int num_bytes_read() const { return coded_stream_.CurrentPosition(); }
++  // Returns how many bytes of the |stream| have been consumed. Selancar: never
++  // as many as the file has when a chunk is broken or cut off, because parsing
++  // may go on to the end of the file before it fails.
++  int num_bytes_read() const {
++    return is_broken_ ? -1 : coded_stream_.CurrentPosition();
++  }
+ 
+  private:
++  bool is_broken_ = false;
+   google::protobuf::io::CodedInputStream coded_stream_;
+ };
+ 

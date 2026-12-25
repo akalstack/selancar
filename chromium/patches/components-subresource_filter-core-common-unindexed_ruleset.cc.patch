@@ -1,0 +1,15 @@
+diff --git a/components/subresource_filter/core/common/unindexed_ruleset.cc b/components/subresource_filter/core/common/unindexed_ruleset.cc
+index 44b76a5e28..f96085162d 100644
+--- a/components/subresource_filter/core/common/unindexed_ruleset.cc
++++ b/components/subresource_filter/core/common/unindexed_ruleset.cc
+@@ -29,7 +29,9 @@ bool UnindexedRulesetReader::ReadNextChunk(proto::FilteringRules* chunk) {
+     return false;
+   }
+   auto limit = coded_stream_.PushLimit(chunk_size);
+-  if (!chunk->ParseFromCodedStream(&coded_stream_)) {
++  if (!chunk->ParseFromCodedStream(&coded_stream_) ||
++      (chunk_size > 0 && coded_stream_.BytesUntilLimit() != 0)) {
++    is_broken_ = true;
+     return false;
+   }
+   coded_stream_.PopLimit(limit);

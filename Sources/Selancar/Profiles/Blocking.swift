@@ -59,6 +59,12 @@ final class Blocking {
         save()
     }
 
+    /// Pages that the site opens on top of a click. Counts at once.
+    func setOpens(_ mayOpen: Bool, on url: URL) {
+        choice.setOpens(mayOpen, on: url)
+        save()
+    }
+
     private func save() {
         tell()
         guard let file, !isPrivate, let data = try? JSONEncoder().encode(choice) else { return }
@@ -68,7 +74,8 @@ final class Blocking {
 
     /// They may stand for the same one, so one word is enough.
     private func tell() {
-        engines.lazy.compactMap { $0() }.first?.setBlocking(isOn: choice.isOn, off: choice.off.sorted())
+        engines.lazy.compactMap { $0() }.first?.setBlocking(
+            isOn: choice.isOn, off: choice.off.sorted(), opens: choice.opens.sorted())
     }
 }
 
@@ -177,7 +184,9 @@ struct BlockingSettings: View {
                     title: Self.title,
                     detail: blocking.isPrivate
                         ? say("Always on in private windows")
-                        : say("What other companies put into a page. Ads of the site itself stay"),
+                        : say(
+                            "What other companies put into a page, and pages that open on top of a click. Ads of the site itself stay"
+                        ),
                     isOn: blocking.isOn, isAvailable: !blocking.isPrivate
                 ) { blocking.set($0) }
             } footer: {

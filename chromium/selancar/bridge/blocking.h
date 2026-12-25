@@ -28,12 +28,14 @@ class Blocking {
     bool is_on = true;
     // Hosts such as "news.example", which count for everything below them too.
     std::vector<std::string> off;
+    // The same, for sites that may open pages on top of a click. See OneClick.
+    std::vector<std::string> opens;
 
     bool Covers(const GURL& page) const;
   };
 
-  // `off` with a comma between the hosts.
-  static Choice Read(bool is_on, std::string_view off);
+  // Both lists with a comma between the hosts.
+  static Choice Read(bool is_on, std::string_view off, std::string_view opens);
 
   // Chromium makes its own copy of the rules and gives it to the pages, both in the background. Another version replaces
   // the one from before for all pages that open after it. One that it cannot read changes nothing.

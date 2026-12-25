@@ -39,8 +39,9 @@ bool Blocking::Choice::Covers(const GURL& page) const {
 }
 
 // static
-Blocking::Choice Blocking::Read(bool is_on, std::string_view off) {
-  return {is_on, base::SplitString(off, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)};
+Blocking::Choice Blocking::Read(bool is_on, std::string_view off, std::string_view opens) {
+  return {is_on, base::SplitString(off, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY),
+          base::SplitString(opens, ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_NONEMPTY)};
 }
 
 // static

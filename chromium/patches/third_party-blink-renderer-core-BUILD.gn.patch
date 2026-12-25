@@ -1,0 +1,16 @@
+diff --git a/third_party/blink/renderer/core/BUILD.gn b/third_party/blink/renderer/core/BUILD.gn
+index 675d962c27..0e8976f083 100644
+--- a/third_party/blink/renderer/core/BUILD.gn
++++ b/third_party/blink/renderer/core/BUILD.gn
+@@ -265,6 +265,11 @@ component("core") {
+     "core_initializer.h",
+   ]
+ 
++  # Selancar: what the person clicked.
++  sources += [
++    "//selancar/click.cc",
++    "//selancar/click.h",
++  ]
+   sources += blink_core_sources_bindings
+ 
+   # If you create a new subdirectory 'foo', make 'foo/build.gni' to define

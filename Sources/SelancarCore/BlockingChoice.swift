@@ -5,6 +5,8 @@ public struct BlockingChoice: Codable, Equatable, Sendable {
     public var isOn = true
     /// Names such as "news.example". Everything below one belongs to it, so "shop.news.example" does too.
     public private(set) var off: Set<String> = []
+    /// Sites that may open pages the person did not click, named the same way.
+    public private(set) var opens: Set<String> = []
 
     public init(isOn: Bool = true) { self.isOn = isOn }
 
@@ -13,6 +15,7 @@ public struct BlockingChoice: Codable, Equatable, Sendable {
         isOn = try values.decodeIfPresent(Bool.self, forKey: .isOn) ?? true
         // The engine gets them with commas between them. A changed file must not turn off more than it says.
         off = try values.decodeIfPresent(Set<String>.self, forKey: .off)?.filter(Self.isName) ?? []
+        opens = try values.decodeIfPresent(Set<String>.self, forKey: .opens)?.filter(Self.isName) ?? []
     }
 
     private static func isName(_ text: String) -> Bool {
@@ -34,6 +37,22 @@ public struct BlockingChoice: Codable, Equatable, Sendable {
     public func blocks(on url: URL) -> Bool? {
         guard isOn, let host = Self.name(of: url) else { return nil }
         return !off.contains { covers($0, host) }
+    }
+
+    /// Whether this site may open pages on top of a click. Nil where nothing is held back anyway.
+    public func opens(on url: URL) -> Bool? {
+        guard blocks(on: url) == true, let host = Self.name(of: url) else { return nil }
+        return opens.contains { covers($0, host) }
+    }
+
+    public mutating func setOpens(_ mayOpen: Bool, on url: URL) {
+        guard let host = Self.name(of: url) else { return }
+        if !mayOpen {
+            opens = opens.filter { !covers($0, host) }
+        } else if opens(on: url) != true {
+            opens = opens.filter { !covers(host, $0) }
+            opens.insert(host)
+        }
     }
 
     public mutating func set(_ isOn: Bool, on url: URL) {

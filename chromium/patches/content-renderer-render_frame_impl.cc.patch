@@ -1,0 +1,42 @@
+diff --git a/content/renderer/render_frame_impl.cc b/content/renderer/render_frame_impl.cc
+index 05d01edc80..4481d01400 100644
+--- a/content/renderer/render_frame_impl.cc
++++ b/content/renderer/render_frame_impl.cc
+@@ -129,6 +129,7 @@
+ #include "net/http/http_request_headers.h"
+ #include "net/http/http_response_headers.h"
+ #include "net/http/http_util.h"
++#include "selancar/click.h"
+ #include "services/metrics/public/cpp/ukm_source_id.h"
+ #include "services/network/public/cpp/content_decoding_interceptor.h"
+ #include "services/network/public/cpp/features.h"
+@@ -5756,8 +5757,8 @@ void RenderFrameImpl::OpenURL(std::unique_ptr<blink::WebNavigationInfo> info) {
+           frame_->GetSecurityOrigin()),
+       has_download_sandbox_flag, from_ad_frame, info->is_ad_script_in_stack);
+ 
+-  params->started_by_ad =
+-      info->initiator_frame_is_ad || info->is_ad_script_in_stack;
++  // Selancar: nothing is measured, so this says what came on top of a click.
++  params->started_by_ad = selancar::IsNextOnTop();
+   params->has_rel_opener = info->has_rel_opener;
+ 
+   GetFrameHost()->OpenURL(std::move(params));
+@@ -6058,7 +6059,7 @@ void RenderFrameImpl::BeginNavigationInternal(
+           /*started_with_transient_activation=*/
+           info->url_request.HasUserGesture(),
+           /*started_by_ad=*/
+-          (info->initiator_frame_is_ad || info->is_ad_script_in_stack),
++          selancar::IsNextOnTop(),  // As above.
+           info->is_container_initiated, info->has_rel_opener,
+           info->script_tool_invocation_id, info->script_injector_host.Utf8());
+ 
+@@ -6706,7 +6707,8 @@ WebView* RenderFrameImpl::CreateNewWindow(
+       is_ad_script_in_stack);
+ 
+   params->started_with_transient_activation = request.HasUserGesture();
+-  params->started_by_ad = is_ad_frame || is_ad_script_in_stack;
++  // Selancar: as in OpenURL.
++  params->started_by_ad = selancar::IsNextOnTop();
+ 
+   // We preserve this information before sending the message since |params| is
+   // moved on send.

@@ -58,6 +58,8 @@ final class PageModel {
     private(set) var use: PageUse?
     /// It does not answer.
     private(set) var isHanging = false
+    /// What it wanted to open on top of a click.
+    private(set) var held: [StoppedPage] = []
     /// An extension that controls it, or wants to again.
     private(set) var driver: PageDriver?
     /// Names for the field the person is in.
@@ -139,6 +141,7 @@ final class PageModel {
         let use = PageUse(state)
         if self.use != use { self.use = use }
         if isHanging != state.isHanging { isHanging = state.isHanging }
+        if held != state.held { held = state.held }
         if driver != state.driver { driver = state.driver }
         let ground = engine.ground.map { ThemeColor($0).shade(.selancar, Side(isDark: false)).hex } ?? 0
         if groundHex != ground { groundHex = ground }
@@ -316,6 +319,8 @@ final class BrowserStore {
     @ObservationIgnored var viewChanged: () -> Void = {}
     /// A page stopped answering, or answers again.
     @ObservationIgnored var didHang: () -> Void = {}
+    /// A page wanted to open another one that the person did not click.
+    @ObservationIgnored var didHold: (TabID) -> Void = { _ in }
     /// Something about protected playback can be said or offered now.
     @ObservationIgnored var playbackChanged: () -> Void = {}
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
@@ -1415,6 +1420,12 @@ extension BrowserStore: PageEngineDelegate {
     }
 
     func page(_ page: any PageEngine, sees share: PageShare) { space.sharing.began(share) }
+
+    func pageDidHold(_ page: any PageEngine) {
+        guard let id = id(of: page) else { return }
+        models[id]?.page?.refresh()
+        didHold(id)
+    }
 
     func pageMediaDidChange(_ page: any PageEngine) {
         guard let id = id(of: page) else { return }

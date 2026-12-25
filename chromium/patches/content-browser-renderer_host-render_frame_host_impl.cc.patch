@@ -1,5 +1,5 @@
 diff --git a/content/browser/renderer_host/render_frame_host_impl.cc b/content/browser/renderer_host/render_frame_host_impl.cc
-index d3b89b6503..fef6acea85 100644
+index d3b89b6503..fbc7e9b972 100644
 --- a/content/browser/renderer_host/render_frame_host_impl.cc
 +++ b/content/browser/renderer_host/render_frame_host_impl.cc
 @@ -267,6 +267,7 @@
@@ -34,3 +34,19 @@ index d3b89b6503..fef6acea85 100644
    if (delegate()->GetVisibility() != Visibility::VISIBLE) {
      // Don't create popups for hidden tabs. https://crbug.com/1521345
      send_did_cancel(std::move(popup_client));
+@@ -11077,6 +11095,15 @@ void RenderFrameHostImpl::CreateNewWindow(
+     return;
+   }
+ 
++  // Selancar: it came on top of what the person clicked. The click still counts
++  // for that.
++  if (const auto holds = selancar::GetHooks().holds_window;
++      holds && holds(this, params->target_url,
++                     params->started_by_ad && !params->is_form_submission)) {
++    std::move(callback).Run(mojom::CreateNewWindowStatus::kBlocked, nullptr);
++    return;
++  }
++
+   // Otherwise, consume user activation before we proceed. In particular, it is
+   // important to do this before we return from the |opener_suppressed| case
+   // below.

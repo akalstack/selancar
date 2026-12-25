@@ -154,7 +154,9 @@ extension EngineCheck {
         withExtendedLifetime(guardian) { (page.engine as? any PageActions)?.guardian = nil }
 
         shell.extensions.press(driver)
-        check("the person sees who controls the tab", await wait { self.page.driver?.name == "Driver test" })
+        check(
+            "the person sees who controls the tab", await wait { self.page.driver?.name == "Driver test" },
+            "\(page.url?.path() ?? ""): \(String(describing: page.driver)); \(title("Driver test").suffix(300))")
         let places = DrivenLines.places(in: stage.layout, shell: shell)
         check("with a line above the page", places.count == 1 && stage.layout.page.contains(places.first?.frame ?? .null))
         _ = await wait { self.title("Driver test").contains("\"file\"") || self.title("Driver test").contains("ended") }

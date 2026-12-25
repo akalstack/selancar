@@ -13,7 +13,7 @@ extension EngineCheck {
     ]
 
     func blocking() async {
-        guard let engine = store.space.engine.blocking else { return skip("ads and trackers", "the engine cannot block") }
+        guard let engine = store.space.engine.blocking else { return lacks("ads and trackers") }
         let folder = FileManager.default.temporaryDirectory.appending(path: "selancar-lists-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let list = "[Adblock Plus 2.0]\n! Version: 1\n||ads.localhost^\n/own-script\n"
@@ -62,17 +62,26 @@ extension EngineCheck {
         (came, _) = await open("waves.localhost")
         check("turned off, nothing is blocked", came == (Self.ads + Self.others).sorted(), came.joined(separator: ", "))
         store.space.blocking.set(true)
+        (came, _) = await open("news.localhost")
+        check("turned on again, all is as before", came == Self.others, came.joined(separator: ", "))
 
         let broken = folder.appending(path: "broken.rules")
         try? Data("no rules at all".utf8).write(to: broken)
         engine.useBlockingRules(path: broken.path(percentEncoded: false), version: "broken")
+        // As after a full disk: all is well up to where it ends.
+        let half = folder.appending(path: "half.rules")
+        if let whole = try? Data(contentsOf: URL(filePath: rules.path)) { try? whole.dropLast(4).write(to: half) }
+        engine.useBlockingRules(path: half.path(percentEncoded: false), version: "half")
         engine.useBlockingRules(path: folder.appending(path: "missing.rules").path(percentEncoded: false), version: "missing")
         await pause(3)
+        let version = await engine.blockingVersion()
         (came, _) = await open("news.localhost")
-        check("broken rules keep the old ones", came == Self.others, came.joined(separator: ", "))
+        check(
+            "broken rules keep the old ones", came == Self.others && version == rules.version,
+            "\(version == rules.version ? "" : version) \(came.joined(separator: ", "))")
     }
 
-    private func ready(_ engine: any BlockingEngine, _ version: String) async -> Bool {
+    func ready(_ engine: any BlockingEngine, _ version: String) async -> Bool {
         for _ in 0..<100 {
             if await engine.blockingVersion() == version {
                 // The file goes to the pages a moment later.

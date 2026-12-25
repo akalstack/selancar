@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 // Change it with every change to this file. The engine refuses an interface with another version.
-#define SELANCAR_BRIDGE_VERSION 23
+#define SELANCAR_BRIDGE_VERSION 24
 
 // The same number that extensions see as the tab's id. 0 is no page.
 typedef int32_t SelancarPageID;
@@ -229,6 +229,7 @@ typedef struct SelancarPageState {
   bool wants_protection;
   // It wanted that right after the person pressed something.
   bool needs_protection;
+  int held;  // See page_held
 } SelancarPageState;
 
 // 32 bits per pixel, blue first, alpha last and premultiplied.
@@ -494,6 +495,9 @@ typedef struct SelancarClient {
                       SelancarDriving state);
   // See extensions_list.
   void (*extensions_list_changed)(void* context, SelancarProfileID profile);
+  // A page wanted to open another one on top of what the person clicked, and that was held back. `url` is empty for a
+  // window without an address. Not `window`: the page itself wanted to go there. They count in `held` until it is left.
+  void (*page_held)(void* context, SelancarPageID page, const char* url, bool window);
 } SelancarClient;
 
 // Development only: a piece of Chromium's work on the main thread.
@@ -734,8 +738,9 @@ typedef struct SelancarEngine {
   void (*blocking_rules)(const char* path, const char* version);
   // The version that is ready, or "".
   void (*blocking_version)(SelancarTextDone done, void* context);
-  // For pages that open from now on. `off` are hosts with commas between them, each with everything below it.
-  void (*blocking_set)(SelancarProfileID profile, bool on, const char* off);
+  // For pages that open from now on. `off` are hosts with commas between them, each with everything below it. `opens` are
+  // the same, and count at once: sites that may open pages the person did not click. See page_held.
+  void (*blocking_set)(SelancarProfileID profile, bool on, const char* off, const char* opens);
   // How many requests of the page that is open were blocked.
   int (*page_blocked)(SelancarPageID page);
 

@@ -114,6 +114,15 @@ final class ChromiumPage: ReaderPage {
 
     // MARK: Changes
 
+    /// A page that opens windows all the time must not fill the memory.
+    private static let mostHeld = 50
+
+    func held(_ page: StoppedPage) {
+        state.held = (state.held.filter { $0 != page } + [page]).suffix(Self.mostHeld)
+        delegate?.pageDidHold(self)
+        delegate?.pageDidChange(self)
+    }
+
     func changed(_ new: SelancarPageState) {
         state.url = new.url.flatMap { URL(string: String(cString: $0)) } ?? state.url
         documentURL = new.document_url.flatMap { URL(string: String(cString: $0)) }
@@ -144,6 +153,8 @@ final class ChromiumPage: ReaderPage {
             refusedParts: Int(new.refused))
         state.wantsProtection = new.wants_protection
         state.needsProtection = new.needs_protection
+        // Another page is there now.
+        if new.held == 0 { state.held = [] }
         shownZoom = new.zoom
         ground = new.has_ground ? NSColor(argb: new.ground) : nil
         delegate?.pageDidChange(self)
