@@ -56,8 +56,13 @@ extension ShellModel {
     /// Keys for the page in front. The others keep their meaning.
     /// - Returns: False when it is for somebody else.
     func pressInPeek(_ event: NSEvent) -> Bool {
-        guard peek != nil, !bar.isOpen, event.type == .keyDown else { return false }
+        guard peek != nil || isLinkWindow, !bar.isOpen, event.type == .keyDown else { return false }
         let keys = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        if isLinkWindow {
+            guard event.keyCode == 36 || event.keyCode == 76, keys == .command else { return false }
+            openLinkAsTab(from: .keyboard)
+            return true
+        }
         if event.keyCode == 53, keys.isEmpty {
             // Somebody who types a question to AI, or searches, means that.
             if (stage as? NSView)?.window?.firstResponder is NSTextView { return false }

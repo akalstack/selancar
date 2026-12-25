@@ -207,7 +207,7 @@ private struct GeneralSettings: View {
     let center: WindowCenter
 
     var body: some View {
-        DefaultBrowserSettings()
+        DefaultBrowserSettings(look: shell.look)
         SearchEngineSettings(shell: shell)
         QuickLinkSettings(shell: shell)
         EverydaySettings(shell: shell, center: center)

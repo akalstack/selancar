@@ -37,6 +37,10 @@ struct SettingsCatalog {
                 key: "floating-video", title: "Float videos when their tab is left", words: "picture in picture pip window media",
                 place: .tabs, values: ["on", "off"], get: { isOn(look.floatsVideos) }, set: { look.setFloatsVideos($0 == "on") }),
             Item(
+                key: "links-from-other-apps", title: "Open links from other apps in a small window",
+                words: "mail default browser tab compact", place: .defaultBrowser, values: ["on", "off"],
+                get: { isOn(look.opensLinksSmall) }, set: { look.setOpensLinksSmall($0 == "on") }),
+            Item(
                 key: "earlier-days", title: "Days until an unused tab goes to Earlier", words: "unused old tidy never",
                 place: .earlier, values: LookSettings.earlierChoices.map { $0 == 0 ? "never" : String($0) },
                 get: { look.earlierDays == 0 ? "never" : String(look.earlierDays) },

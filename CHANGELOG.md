@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Links from other apps open in a small window** with only the page, its address and **Open as Tab**, which moves the page into your last window without loading it again. It has the profile you chose for that site, or another one with a click. Settings can open such links as tabs instead
 - **Look at a link without opening a tab:** click it with Shift, or press firmly on it, and its page opens in a panel over the one you read. **Open as Tab** or Command-Return keeps it without loading it again. Escape or a click beside it closes it, and it asks first when you typed something. In a pinned tab or an App, links to other sites open this way with a plain click
 - **See what goes out before it does:** when AI is about to send a letter or post something, the card shows all of it as it stands on the page: from whom, to whom, the subject, the whole text and the files. An address or words that the page hides are marked, and what could not be read is named. When the page changes anything after your yes, the card asks again. **Send**, **Change** and **Don't send**
 - **AI works on up to four pages of a task at once.** Small icons below the live picture show what goes on where, and **Show all** puts the pages beside each other. Taking over one page leaves the others working, and each question says which page it is about

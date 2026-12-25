@@ -209,6 +209,7 @@ How they work is in [testing.md](testing.md).
 
 ## Stage 4I
 - [ ] Press firmly on a link on a real trackpad: its page should open over the one you read, and letting go should not follow the link. A script cannot press a trackpad
+- [ ] Make Selancar the default browser of this Mac and click a link in another app, such as a chat: it should open in a small window. The checks hand Selancar the same event of macOS without changing your default browser
 
 ## Stage 5
 - [ ] The phone app's license

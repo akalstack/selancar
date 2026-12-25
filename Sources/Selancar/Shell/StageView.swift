@@ -24,6 +24,7 @@ final class StageView: NSView, ShellStage {
     let tabs: TabListView
     private let sidebarButton: NSView
     private let navigation: HostView<AnyView>
+    private var tail: HostView<AnyView>?
     /// Only with tabs on top.
     private let tabBar: TabBarView
     private let navigationGround: NSView
@@ -150,12 +151,17 @@ final class StageView: NSView, ShellStage {
             addSubview(view)
         }
         tools.clickArea = { [unowned self] in PageTools.frame(in: layout, shell: shell) }
+        if shell.isLinkWindow {
+            let view = HostView.of(LinkWindowTail(shell: shell), shell.motion, shell.space.look)
+            tail = view
+            addSubview(view, positioned: .below, relativeTo: notice)
+        }
         player.isHidden = true
         mediaButton.isHidden = true
         player.clickArea = { [unowned self] in playerArea }
         notice.clickArea = { [unowned self] in NoticeArea.frame(in: layout, shell: shell) }
         shell.store.linkCatcher = holder
-        peek.start()
+        if !shell.isLinkWindow { peek.start() }
         bar.clickArea = { [unowned self] in
             shell.bar.isOpen
                 ? CommandBarView.openFrame(in: layout, shell: shell)
@@ -342,8 +348,16 @@ final class StageView: NSView, ShellStage {
         view.close(from: origin, then: end)
     }
 
-    func growPeek(_ change: () -> Void) {
-        growsFrom = linkPeek?.pageOnStage
+    func growPeek(_ change: () -> Void) { grow(from: linkPeek?.pageOnStage, change) }
+
+    /// The page that comes with `change` was in another window.
+    /// - Parameter place: On the screen.
+    func growPage(from place: CGRect?, _ change: () -> Void) {
+        grow(from: place.flatMap { window?.convertFromScreen($0) }.map { convert($0, from: nil) }, change)
+    }
+
+    private func grow(from place: CGRect?, _ change: () -> Void) {
+        growsFrom = place
         change()
         growsFrom = nil
     }
@@ -616,6 +630,8 @@ final class StageView: NSView, ShellStage {
         let step = (ShellLayout.button + Corner.gap) * CGFloat(lettersBefore - shell.letters)
         lettersBefore = shell.letters
         navigation.move(to: Self.reach(layout.navigation), with: spring, shift: CGPoint(x: step, y: 0))
+        for view in [navigation, tabs] as [NSView] { view.isHidden = shell.isLinkWindow }
+        tail?.move(to: layout.tail, with: spring)
         address.arrange(layout, with: spring)
         addressHead.arrange(layout, with: spring)
         // What these show follows the view. SwiftUI would draw all of them on every frame of the movement for that.

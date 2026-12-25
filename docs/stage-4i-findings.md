@@ -26,3 +26,13 @@ A page can still send something that stands nowhere on it, because its own scrip
 - **A pinned tab that is no App** now also opens links to other sites this way. Before, only Apps did.
 - **Movement:** the panel is laid out once, and only its layer grows from where the link was pressed. Closed on the way, it goes back from where it is. With keys, and with Reduce Motion, nothing travels. The longest hold of the interface was 27 ms while it opens, in a debug build.
 - **A firm press** asks the page which link is there, and lets go outside the link, so that it is no click as well. The search for the link was tried. The press itself needs a real trackpad and stands in [DEFERRED](DEFERRED.md).
+
+## Small window
+`scripts/check-engine.sh chromium --parts links`, 18 checks with our Chromium. The link comes as the same event macOS sends for a click in another app, sent by Selancar to itself. The default browser of this Mac was not changed.
+
+- **A window like the others below its toolbar,** so finding, passwords and questions of a site work. It has no tabs, no AI and no sidebar.
+- **Open as Tab** moves the running page. The time at which the page began was the same before and after, and typed text was still there. The page grows from where the small window showed it, and its tab is lit for a moment.
+- **What its page opens** goes to the tabs of the other window, because this one has no list.
+- **Another profile loads the page again,** since its sign-ins are others.
+- **Several links at once,** and files, open as tabs: one window for each would be a flood.
+- **Not kept.** When only small windows are left, the tabs of the last real window are what the next start brings back.

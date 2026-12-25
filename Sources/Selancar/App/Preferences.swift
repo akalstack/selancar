@@ -114,6 +114,8 @@ final class LookSettings {
     private(set) var suggestsGroups: Bool
     /// A video goes on in a small window when its tab is left.
     private(set) var floatsVideos: Bool
+    /// A link from another app opens in a small window of its own.
+    private(set) var opensLinksSmall: Bool
     /// Automatic Tidy.
     private(set) var tidiesItself: Bool
     private(set) var memorySaving: MemorySaving
@@ -157,6 +159,7 @@ final class LookSettings {
         tidiesItself = store.bool(forKey: "tidiesItself")
         suggestsGroups = store.object(forKey: "suggestsGroups") as? Bool ?? true
         floatsVideos = store.object(forKey: "floatsVideos") as? Bool ?? true
+        opensLinksSmall = store.object(forKey: "opensLinksSmall") as? Bool ?? true
         memorySaving = saved("memorySaving", .balanced)
         sendsWhenDone = store.bool(forKey: "sendsWhenDone")
         returnMakesNewLine = store.bool(forKey: "returnMakesNewLine")
@@ -266,6 +269,11 @@ final class LookSettings {
     func setFloatsVideos(_ floats: Bool) {
         floatsVideos = floats
         Preferences.store.set(floats, forKey: "floatsVideos")
+    }
+
+    func setOpensLinksSmall(_ isSmall: Bool) {
+        opensLinksSmall = isSmall
+        Preferences.store.set(isSmall, forKey: "opensLinksSmall")
     }
 
     func setSuggestsGroups(_ suggests: Bool) {

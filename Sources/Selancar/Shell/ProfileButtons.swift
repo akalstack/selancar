@@ -20,7 +20,7 @@ extension ShellModel {
 }
 
 /// The letter of a profile. The one in view has its color filled in, the others are quiet. Only colors change.
-private struct ProfileFace: View {
+struct ProfileFace: View {
     let profile: Profile
     let isHere: Bool
     let isHovering: Bool

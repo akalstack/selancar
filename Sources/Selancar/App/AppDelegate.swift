@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         window.handleShortcut = { [unowned self] in menu?.handleShortcut($0) ?? false }
         // Somebody closed the window of setup and opens another one.
-        if isReady, !LaunchOptions.skipsSetup, !shell.space.search.isChosen {
+        if isReady, !LaunchOptions.skipsSetup, !shell.isLinkWindow, !shell.space.search.isChosen {
             Task { [weak window] in window?.showSetup(only: .search) }
         }
     }
@@ -242,8 +242,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return
         }
+        // Several at once, or a file, are something to work with. One link is something to look at.
+        if urls.count == 1, let url = urls.first, ["http", "https"].contains(url.scheme?.lowercased()),
+            center.look.opensLinksSmall
+        {
+            return _ = center.openLink(url)
+        }
         // Setup covers its window, so a sign-in that was started there needs another one.
-        let takes = { (shell: ShellModel) in !shell.space.isPrivate && !shell.isInSetup }
+        let takes = { (shell: ShellModel) in !shell.space.isPrivate && !shell.isInSetup && !shell.isLinkWindow }
         let shell = center.front.flatMap { takes($0) ? $0 : nil } ?? center.windows.last { takes($0.shell) }?.shell
         let store = (shell ?? center.open(nil).shell).store
         for url in urls {

@@ -271,6 +271,19 @@ final class BrowserStore {
     /// Something about protected playback can be said or offered now.
     @ObservationIgnored var playbackChanged: () -> Void = {}
     @ObservationIgnored var didClose: (TabID) -> Void = { _ in }
+    /// This window has no list for the pages its page opens. Another one takes them.
+    @ObservationIgnored var sendsOut: ((TabID, LinkPlacement) -> Void)?
+    /// It came from somewhere else and is lit for a moment, so that it can be found in the list.
+    private(set) var litID: TabID?
+    func light(_ id: TabID) {
+        guard tabs[id] != nil else { return }
+        litID = id
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(0.7))
+            guard let self, litID == id else { return }
+            withAnimation(.easeOut(duration: 0.4)) { self.litID = nil }
+        }
+    }
     /// Whether this window can show one, and that another one is there or none.
     @ObservationIgnored var mayPeek: () -> Bool = { false }
     @ObservationIgnored var peekChanged: (ActionOrigin) -> Void = { _ in }
@@ -1220,7 +1233,7 @@ extension BrowserStore: PageEngineDelegate {
         // What a page that is only looked at opens belongs beside the tab it lies over.
         let opener = looked?.opener ?? id(of: page)
         let source = opener.map { TabOrigin(tab: $0, url: page.state.url, title: page.state.title) }
-        let isBehind = opener.map(keepsBehind) ?? false
+        let isBehind = sendsOut != nil || opener.map(keepsBehind) ?? false
         if placement == .peek, !isBehind, let opener, let source, isInView(opener), mayPeek() {
             return beginPeek(newPage, over: opener, source)
         }
@@ -1228,6 +1241,7 @@ extension BrowserStore: PageEngineDelegate {
             newPage, url: newPage.state.url, opener: opener, source: source,
             activate: (placement == .foreground || placement == .peek) && !isBehind, from: .pointer)
         didLoad(newPage.state.url, in: id)
+        if let sendsOut { return sendsOut(id, placement) }
         if let opener { didOpen(id, opener) }
         if placement == .beside, !isBehind, let opener { openBeside(id, opener) }
     }

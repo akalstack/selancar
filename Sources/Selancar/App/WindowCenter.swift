@@ -18,7 +18,9 @@ final class WindowCenter {
             self.stage = stage
         }
         var isInView: Bool { window.shell === shell }
-        fileprivate func isOf(_ id: Profile.ID) -> Bool { !shell.space.isPrivate && shell.space.profile.id == id }
+        fileprivate func isOf(_ id: Profile.ID) -> Bool {
+            !shell.space.isPrivate && !shell.isLinkWindow && shell.space.profile.id == id
+        }
     }
 
     let motion = MotionSettings()
@@ -37,6 +39,8 @@ final class WindowCenter {
     }
     /// The window used last. Menus, Settings and the library are about it.
     private(set) var front: ShellModel?
+    /// The same among those with tabs, and never a private one.
+    @ObservationIgnored private(set) weak var lastUsed: ShellModel?
     @ObservationIgnored private let profileFile = SavedFile<ProfileList>(AppFolders.root.appending(path: "profiles.json"))
     @ObservationIgnored private let sessionFile = SavedFile<SavedSession>(AppFolders.root.appending(path: "session.json"))
     @ObservationIgnored private var session = SavedSession()
@@ -232,12 +236,26 @@ final class WindowCenter {
             frame: nil)
     }
 
+    /// For one link. It has no AI, because there is no place for a chat in it.
+    func openSmall(_ profile: Profile, frame: CGRect) -> Open {
+        open(
+            BrowserStore(space: space(of: profile), motion: motion), ai: AISettings(forPrivateWindow: .none), frame: frame,
+            isLink: true)
+    }
+
+    /// Pages of a small window, when there is no other window.
+    func openMain(_ moving: BrowserStore.Moving, of shell: ShellModel) {
+        let store = BrowserStore(space: shell.space, motion: motion)
+        store.take(moving)
+        _ = open(store, ai: ai, profile: aiOf(shell.space.profile), frame: nil)
+    }
+
     private func open(
         _ store: BrowserStore, ai: AISettings, aiHome: AICenter.Home? = nil, profile: ProfileAI? = nil, frame: CGRect?,
-        behindIn known: BrowserWindow? = nil
+        behindIn known: BrowserWindow? = nil, isLink: Bool = false
     ) -> Open {
         let shell = ShellModel(
-            store: store, motion: motion, ai: ai, look: look, aiHome: aiHome, profile: profile,
+            store: store, motion: motion, ai: ai, look: look, aiHome: aiHome, profile: profile, isLinkWindow: isLink,
             makeAssistant: { LaunchOptions.makeAssistant() })
         shell.windows = self
         store.didChange = { [weak self] in self?.saveSession() }
@@ -277,7 +295,7 @@ final class WindowCenter {
     private func place(_ window: NSWindow, _ frame: CGRect?) {
         if let frame, NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame.insetBy(dx: 60, dy: 60)) }) {
             window.setFrame(frame, display: false)
-        } else if let last = windows.last(where: { $0.window !== window })?.window {
+        } else if let last = mainWindows.last(where: { $0.window !== window })?.window {
             window.setFrame(last.frame, display: false)
             window.cascadeTopLeft(from: window.cascadeTopLeft(from: .zero))
         } else {
@@ -287,6 +305,7 @@ final class WindowCenter {
 
     private func setFront(_ shell: ShellModel) {
         shell.profile.used(shell)
+        if !shell.isLinkWindow, !shell.space.isPrivate { lastUsed = shell }
         guard front !== shell else { return }
         front = shell
         frontChanged(shell)
@@ -295,15 +314,17 @@ final class WindowCenter {
     private func closed(_ window: BrowserWindow) {
         let mine = windows.filter { $0.window === window }, others = windows.filter { $0.window !== window }
         // The last window closes with the app, and its tabs come back at the next start.
-        let isLast = others.isEmpty
-        if isLast {
+        // Small windows are not kept, so the tabs of the last other one are what the next start brings back.
+        let isSmall = mine.allSatisfy(\.shell.isLinkWindow)
+        let isLast = isSmall ? others.isEmpty : others.allSatisfy(\.shell.isLinkWindow)
+        if isLast, !isSmall {
             for open in mine { for id in open.shell.store.models.keys { open.shell.store.rememberState(of: id) } }
             keepSession()
         }
         for open in mine {
             // Who closes a window means what is in view there. The tabs of another profile go to another window.
-            if !isLast, !open.isInView, let next = others.last(where: { !$0.shell.space.isPrivate }) {
-                if let same = others.last(where: { $0.shell.space === open.shell.space }) {
+            if !isLast, !open.isInView, let next = others.last(where: { !$0.shell.space.isPrivate && !$0.shell.isLinkWindow }) {
+                if let same = others.last(where: { $0.shell.space === open.shell.space && !$0.shell.isLinkWindow }) {
                     moveAll(of: open, to: same)
                 } else {
                     open.stage.removeFromSuperview()
@@ -316,10 +337,12 @@ final class WindowCenter {
             }
             end(open, keepsUnsent: !isLast)
         }
-        if let front, mine.contains(where: { $0.shell === front }), let next = windows.last(where: \.isInView)?.shell {
+        if let front, mine.contains(where: { $0.shell === front }),
+            let next = (mainWindows.last(where: \.isInView) ?? windows.last)?.shell
+        {
             setFront(next)
         }
-        if isLast { lastClosed() } else { saveSession() }
+        if windows.isEmpty { lastClosed() } else if !isLast { saveSession() }
     }
 
     private func moveAll(of open: Open, to target: Open) {
@@ -351,7 +374,7 @@ final class WindowCenter {
 
     /// The profile comes into view as it was left: in this window, or where it is in view already.
     func show(_ id: Profile.ID, from origin: ActionOrigin = .keyboard) {
-        let here = windows.first { $0.shell === front } ?? windows.last { $0.isInView && !$0.shell.space.isPrivate }
+        let here = mainWindows.first { $0.shell === front } ?? mainWindows.last { $0.isInView && !$0.shell.space.isPrivate }
         if let here { show(id, in: here.window, from: origin) } else if let profile = profiles[id] { open(profile) }
     }
 
@@ -446,7 +469,7 @@ final class WindowCenter {
     /// A site that always opens in one profile, when the person opens it in another one.
     /// - Returns: False when the address opens here.
     func takesHome(_ url: URL, from shell: ShellModel, page: URL? = nil, opensHere: @escaping () -> Void) -> Bool {
-        guard hasSeveralProfiles, !shell.space.isPrivate, !shell.isBehind,
+        guard hasSeveralProfiles, !shell.space.isPrivate, !shell.isBehind, !shell.isLinkWindow,
             let home = profiles.home(of: url, in: shell.space.profile.id, from: page)
         else { return false }
         open(url, in: home.id, from: shell, opensHere: opensHere)
@@ -485,12 +508,12 @@ final class WindowCenter {
 
     /// Other windows with the same logins, the newest first.
     func windows(beside shell: ShellModel) -> [Open] {
-        windows.filter { $0.isInView && $0.shell !== shell && $0.shell.space === shell.space }.reversed()
+        mainWindows.filter { $0.isInView && $0.shell !== shell && $0.shell.space === shell.space }.reversed()
     }
 
     /// - Parameter target: Nil for a new window. All tabs of a window already have one.
     func canMove(_ ids: [TabID], from shell: ShellModel, to target: Open? = nil) -> Bool {
-        guard !shell.space.isPrivate, !ids.isEmpty,
+        guard !shell.space.isPrivate, !ids.isEmpty, !shell.isLinkWindow, target?.shell.isLinkWindow != true,
             ids.allSatisfy({ shell.store.tabs[$0]?.url != nil || shell.store.models[$0]?.place.view == .chat })
         else { return false }
         if let target { return target.shell !== shell && target.shell.space === shell.space }
@@ -628,9 +651,17 @@ final class WindowCenter {
         }
     }
 
+    /// For tests: what the next start would bring back.
+    var savedNow: SavedSession {
+        keepSession()
+        return session
+    }
+
     private func keepSession() {
+        // Only small ones are left. What was saved before them stays.
+        guard windows.isEmpty || !mainWindows.isEmpty else { return }
         var waiting: [Profile.ID: [Draft]] = [:]
-        session.windows = windows.filter { !$0.shell.space.isPrivate }.compactMap { open in
+        session.windows = mainWindows.filter { !$0.shell.space.isPrivate }.compactMap { open in
             let store = open.shell.store
             let drafts = store.models.mapValues(\.input.text).filter { !$0.value.isEmpty }
             let chats = open.shell.chats

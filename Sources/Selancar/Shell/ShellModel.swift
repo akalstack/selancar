@@ -56,6 +56,7 @@ protocol ShellStage: AnyObject {
 
     /// Where the pages are, one or several.
     var pageArea: CGRect { get }
+    var pageOnScreen: CGRect? { get }
     /// Behind everything else. Pages that AI uses while nobody looks at them live here.
     var backstage: NSView { get }
     /// Only the pages move, for example while a line between two of them is dragged.
@@ -172,6 +173,8 @@ final class ShellModel {
     var center: AICenter? { profile.center }
     /// No window. Runs work here while the profile has none.
     @ObservationIgnored let isBehind: Bool
+    /// A small window with one page and no tabs, see `WindowCenter.openLink`.
+    @ObservationIgnored let isLinkWindow: Bool
 
     /// Set by the stage. Tabs on top share this width.
     var windowWidth: CGFloat = 0
@@ -196,6 +199,7 @@ final class ShellModel {
     init(
         store: BrowserStore, motion: MotionSettings, ai: AISettings = AISettings(), look: LookSettings = LookSettings(),
         aiHome: AICenter.Home? = nil, profile: ProfileAI? = nil, isBehind: Bool = false,
+        isLinkWindow: Bool = false,
         makeAssistant: @escaping () -> any Assistant = { DemoAssistant() }
     ) {
         let isPrivate = store.space.isPrivate
@@ -207,6 +211,7 @@ final class ShellModel {
                 isPrivate: isPrivate, makeAssistant: makeAssistant)
         ownsProfile = profile == nil
         self.isBehind = isBehind
+        self.isLinkWindow = isLinkWindow
         self.store = store
         extensions = ExtensionsModel(engine: store.space.engine.extensions, all: store.space.extensions)
         self.motion = motion
@@ -241,6 +246,9 @@ final class ShellModel {
             endOffer(for: $0)
         }
         store.selectionMenu = { [unowned self] in selectionMenu() }
+        if isLinkWindow {
+            store.sendsOut = { [unowned self] in windows?.sendOut($0, of: self, $1) }
+        }
         store.keepsBehind = { [unowned self] tab in center?.hands.chat(using: tab) != nil }
         store.arrived = { [unowned self] tab, page, isNew in
             guard let url = page.url, center?.hands.chat(using: tab) == nil else { return }
@@ -364,6 +372,13 @@ final class ShellModel {
     func forgetReading(of chat: ChatID?) { if let chat { readings[chat] = nil } else { readings = [:] } }
 
     func layout(in window: CGSize) -> ShellLayout {
+        if isLinkWindow {
+            var layout = ShellLayout(
+                window: window, isSidebarOpen: false, toolbarButtons: 0, hasSidebarButton: false, isAssistantOpen: false,
+                hasAssistant: false, view: view, hasPage: tab?.page != nil, isFullScreen: isFullScreen)
+            layout.tailWidth = LinkWindowTail.width(self)
+            return layout
+        }
         var layout = ShellLayout(
             window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isSidebarPeeking: isPeeking, side: look.side,
             sidebarWidth: sides.sidebar, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count + extraButtons,
@@ -1062,6 +1077,7 @@ final class ShellModel {
         // The Gallery stays without AI once it has macros, which need none.
         if command == .showGallery { return gallerySkills != nil }
         if let feature = command.feature, !ai.isOn(feature) { return false }
+        if let isAvailable = isAvailableForLink(command) { return isAvailable }
         if let isAvailable = isAvailableInPeek(command) { return isAvailable }
         let page = view == .page ? store.activePage : nil
         // It has a search of its own, and is no page that can be copied, printed or kept.
@@ -1136,7 +1152,7 @@ final class ShellModel {
     }
 
     func perform(_ command: BrowserCommand, from origin: ActionOrigin) {
-        guard isAvailable(command), !performInPeek(command, from: origin) else { return }
+        guard isAvailable(command), !performInPeek(command, from: origin), !performForLink(command, from: origin) else { return }
         switch command {
         case .newTab: openNewTab(from: origin)
         case .closeTab:

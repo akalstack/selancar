@@ -88,6 +88,8 @@ public struct ShellLayout: Equatable, Sendable {
     public var hasSidePanel: Bool
     /// Several pages, or an extension's page beside the tab: smaller cards in the sheet instead of one page that fills it.
     public var hasCards = false
+    /// How wide the last buttons of a small window are.
+    public var tailWidth: CGFloat = 0
     /// The editor of the looks is open. It belongs to a new tab.
     public var isCustomizing = false
     /// The letters of the profiles stand at the bottom of the sidebar.
@@ -380,8 +382,12 @@ public struct ShellLayout: Equatable, Sendable {
     /// Of the row above the page.
     private var edge: CGFloat { (isPanelBeside ? right - assistantPanel.width - Self.margin : right) - sheetEdge }
 
+    /// Only in a small window for a link: what stands at the end of its toolbar.
+    public var tail: CGRect { CGRect(x: edge - tailWidth, y: buttonTop, width: tailWidth, height: Self.button) }
+
     /// Where the parts between the page and the buttons at the end stop.
     private var toolbarEnd: CGFloat {
+        if tailWidth > 0 { return tail.minX - 8 }
         if hasMediaButton { return mediaButton.minX - (tabs == .horizontal ? beside : 8) }
         // Under a panel that floats nothing moves.
         return isPanelBeside || !hasAssistant ? edge : assistantButton.minX - 8

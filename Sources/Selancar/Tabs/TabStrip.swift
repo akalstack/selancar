@@ -266,6 +266,9 @@ struct TabStrip: View {
             place: { [place] in CGRect(origin: place.inWindow(frame.origin), size: frame.size) }
         )
         .frame(width: frame.width, height: frame.height)
+        .background {
+            if store.litID == tab.id { Rounded(corner).fill(Theme.accent.opacity(0.24)).transition(.opacity) }
+        }
         .scaleEffect(scale(of: tab.id))
         .animation(motion.move(held == nil ? .pressUp : .pressDown), value: scale(of: tab.id))
         .opacity(isAway ? 0.35 : spot.depth > 0 ? 0 : isEarlier ? 0.72 : 1)

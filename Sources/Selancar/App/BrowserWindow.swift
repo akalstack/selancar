@@ -35,7 +35,7 @@ final class BrowserWindow: QuietWindow, NSWindowDelegate, HasLiveColors {
         titlebarAppearsTransparent = true
         isReleasedWhenClosed = false
         tabbingMode = .disallowed
-        contentMinSize = CGSize(width: 760, height: 480)
+        contentMinSize = shell.isLinkWindow ? CGSize(width: 440, height: 320) : CGSize(width: 760, height: 480)
         delegate = self
         showTitleBarSpace()
 
