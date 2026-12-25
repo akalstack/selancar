@@ -17,6 +17,20 @@ pub enum DraftKind {
     Attachment,
     /// Anything else that is filled in.
     Field,
+    /// Whose page it is, by its address and not by what it says.
+    Shop,
+    /// Something with a price.
+    Item,
+    /// A part of the sum, such as a tax or a discount.
+    Amount,
+    Delivery,
+    /// Where it goes.
+    Address,
+    Total,
+    /// How it is paid.
+    Payment,
+    /// Words that say the payment comes again.
+    Repeats,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -50,6 +64,15 @@ pub enum GapKind {
     Recipient,
     /// The page does not say who sends it.
     Account,
+    /// What it costs could not be read for sure.
+    Total,
+    /// So many different totals.
+    Totals,
+    Currencies,
+    /// So many more prices.
+    Items,
+    Address,
+    Payment,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]
@@ -78,6 +101,16 @@ pub struct DraftCard {
 pub fn forget(facts: &mut Facts) {
     for element in &mut facts.elements {
         element.draft = None;
+        element.purchase = None;
+    }
+}
+
+/// Keeps only what the card for these needs shows.
+pub fn keep(action: &BrowserAction, facts: &mut Facts, needs: &[Need]) {
+    match act_of(action, facts, needs) {
+        None => forget(facts),
+        Some(Important::Buy) => facts.elements.iter_mut().for_each(|e| e.draft = None),
+        Some(_) => facts.elements.iter_mut().for_each(|e| e.purchase = None),
     }
 }
 
@@ -89,12 +122,18 @@ pub fn act_of(action: &BrowserAction, facts: &Facts, needs: &[Need]) -> Option<I
         _ => false,
     };
     let Some(Need::Important(kind, _)) = main_need(needs) else { return None };
+    if *kind == Important::Buy {
+        return (sends && facts.elements.first().is_some_and(|e| e.purchase.is_some())).then_some(*kind);
+    }
     let shows = matches!(kind, Important::Send | Important::Post | Important::SubmitPersonalData | Important::Unsure);
     (sends && shows && facts.elements.first().is_some_and(|e| e.draft.is_some())).then_some(*kind)
 }
 
 pub fn card(action: &BrowserAction, facts: &Facts, needs: &[Need]) -> Option<DraftCard> {
     let act = act_of(action, facts, needs)?;
+    if act == Important::Buy {
+        return purchase(facts);
+    }
     let mut draft = facts.elements.first()?.draft.clone()?;
     // The words are not on the page yet. They take the place of what is in the field now.
     if let BrowserAction::TypeText { text, .. } = action {
@@ -128,9 +167,48 @@ pub fn card(action: &BrowserAction, facts: &Facts, needs: &[Need]) -> Option<Dra
     Some(DraftCard { act, parts: draft.parts, gaps: draft.gaps })
 }
 
+/// What a press would buy. The shop comes from the address, also when the button lies in a part from somebody else.
+fn purchase(facts: &Facts) -> Option<DraftCard> {
+    let element = facts.elements.first()?;
+    let mut found = element.purchase.clone()?;
+    let page = facts.tab.as_ref().and_then(|t| site::site_of_text(&t.url));
+    let part = element.frame_url.as_deref().and_then(site::site_of_text).filter(|p| Some(p) != page.as_ref());
+    let shop = |label: String, text| DraftPart { kind: DraftKind::Shop, label, text, hidden: false, own: false };
+    let mut parts: Vec<_> = page.map(|p| shop(String::new(), p)).into_iter().collect();
+    parts.extend(part.map(|p| shop(say!("Paid in a part from"), p)));
+    for mut part in found.parts.drain(..).filter(|p| p.kind != DraftKind::Shop) {
+        part.label = readable(&part.label, false);
+        part.text = readable(&part.text, false);
+        if !(part.label.trim().is_empty() && part.text.trim().is_empty()) {
+            parts.push(part);
+        }
+    }
+    for gap in &mut found.gaps {
+        gap.what = site::site_of_text(&gap.what).unwrap_or_default();
+    }
+    let has_total = parts.iter().any(|p| p.kind == DraftKind::Total);
+    if !has_total && !found.gaps.iter().any(|g| g.kind == GapKind::Total) {
+        found.gaps.push(DraftGap { kind: GapKind::Total, what: String::new(), count: 0 });
+    }
+    Some(DraftCard { act: Important::Buy, parts, gaps: found.gaps })
+}
+
+/// What it costs, when the page leaves no doubt.
+pub fn total(card: &DraftCard) -> Option<&str> {
+    if card.gaps.iter().any(|g| matches!(g.kind, GapKind::Total | GapKind::Totals)) {
+        return None;
+    }
+    let mut totals = card.parts.iter().filter(|p| p.kind == DraftKind::Total);
+    totals.next().filter(|_| totals.next().is_none()).map(|p| p.text.as_str())
+}
+
 /// The question above it. Nil keeps the usual one.
 pub fn title(card: &DraftCard, site: &str) -> Option<String> {
     match card.act {
+        Important::Buy => Some(match total(card) {
+            Some(total) => say!("Pay {total} on {site}?", total, site),
+            None => say!("Buy this on {site}?", site),
+        }),
         Important::Send => Some(say!("Send this on {site}?", site)),
         Important::Post => Some(say!("Post this on {site}?", site)),
         // A button such as "Save" in a form with a day and a name.
@@ -191,10 +269,48 @@ mod tests {
         assert_eq!(card.parts.iter().map(|p| p.text.as_str()).collect::<Vec<_>>(), ["New"]);
     }
 
+    fn shop(parts: &[(DraftKind, &str, &str)], gaps: &[GapKind]) -> Facts {
+        let parts = parts.iter().map(|(kind, label, text)| DraftPart { label: (*label).into(), ..part(*kind, text) }).collect();
+        let gaps = gaps.iter().map(|kind| DraftGap { kind: *kind, what: String::new(), count: 2 }).collect();
+        let mut facts = facts(vec![part(DraftKind::Text, "A letter")]);
+        facts.elements[0].purchase = Some(PageDraft { parts, gaps });
+        facts.elements[0].frame_url = Some("https://pay.other.example/x".into());
+        facts.tab = Some(TabFacts { url: "https://shop.example/cart".into(), ..Default::default() });
+        facts
+    }
+
     #[test]
-    fn buying_and_ordinary_steps_show_none() {
+    fn buying_names_the_shop_by_its_address_and_the_one_total() {
+        let facts = shop(&[(DraftKind::Shop, "", "bank.example"), (DraftKind::Total, "Total", "$1\u{202E}0")], &[]);
+        let card = card(&click(), &facts, &sends(Important::Buy)).unwrap();
+        let shops = card.parts.iter().filter(|p| p.kind == DraftKind::Shop).map(|p| p.text.as_str()).collect::<Vec<_>>();
+        assert_eq!(shops, ["shop.example", "other.example"]);
+        assert_eq!(title(&card, "shop.example").as_deref(), Some("Pay $10 on shop.example?"));
+    }
+
+    #[test]
+    fn a_total_that_is_missing_or_not_the_only_one_is_never_named_as_the_price() {
+        let two = shop(&[(DraftKind::Total, "Total", "$10"), (DraftKind::Total, "Total", "$90")], &[GapKind::Totals]);
+        let none = shop(&[(DraftKind::Item, "Fins", "$10")], &[]);
+        for facts in [two, none] {
+            let card = card(&click(), &facts, &sends(Important::Buy)).unwrap();
+            assert!(total(&card).is_none() && title(&card, "s").unwrap().starts_with("Buy this"));
+            assert!(card.gaps.iter().any(|g| matches!(g.kind, GapKind::Total | GapKind::Totals)));
+        }
+    }
+
+    #[test]
+    fn only_what_the_card_shows_is_compared_later() {
+        let mut facts = shop(&[(DraftKind::Total, "Total", "$10")], &[]);
+        keep(&click(), &mut facts, &sends(Important::Buy));
+        assert!(facts.elements[0].purchase.is_some() && facts.elements[0].draft.is_none());
+        keep(&click(), &mut facts, &[Need::Act("shop.example".into())]);
+        assert!(facts.elements[0].purchase.is_none());
+    }
+
+    #[test]
+    fn ordinary_steps_show_none() {
         let facts = facts(vec![part(DraftKind::Text, "Hello")]);
-        assert!(card(&click(), &facts, &sends(Important::Buy)).is_none());
         assert!(card(&click(), &facts, &[Need::Act("mail.test".into())]).is_none());
     }
 }

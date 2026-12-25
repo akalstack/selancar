@@ -115,7 +115,7 @@ extension PageScript {
           const facts = meant.get(e);
           if (!facts || !e.isConnected) return false;
           const now = factsOf(e);
-          return same(core(now), core(facts)) && (takesText(e) || !e.closest('dialog, [role=dialog], [role=alertdialog]') || now.context === facts.context) && isSameDraft(e, facts.draft);
+          return same(core(now), core(facts)) && (takesText(e) || !e.closest('dialog, [role=dialog], [role=alertdialog]') || now.context === facts.context) && isSameDraft(e, facts.draft) && isSamePurchase(e, facts.purchase);
         };
         const ready = (ids, expected) => {
           disarm();

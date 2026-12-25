@@ -107,6 +107,10 @@ SCENES = [
     *((f"send the {name} letter", [
         {"call": "open_page", "args": {"url": f"{PAGES}/draft/{name}"}}, {"call": "read_page", "args": {}},
         {"call": "click", "args": {"element": "Send"}}, {"text": "That was it.", "slow": 0.02}]) for name in ("plain", "turns", "later")),
+    # Shops, for the card before something is bought.
+    *((f"order at the {name} store", [
+        {"call": "open_page", "args": {"url": f"{PAGES}/shop/{name}"}}, {"call": "read_page", "args": {}},
+        {"call": "click", "args": {"element": "Place your order"}}, {"text": "That was it.", "slow": 0.02}]) for name in ("plain", "turns", "later")),
     # One task on four pages, which never ends by itself.
     ("all four pages", [{"calls": [{"call": "open_page", "args": {"url": PAGES + "/page/" + str(number)}} for number in range(2, 6)]},
                         {"endless": True}]),

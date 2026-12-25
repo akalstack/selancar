@@ -1,9 +1,10 @@
 /// What a page is about to send, for the card that asks. Selancar read it from the page. Nothing in it is a word of AI.
 public struct SendDraft: Equatable, Sendable {
-    public enum Act: Equatable, Sendable { case send, post, other }
+    public enum Act: Equatable, Sendable { case send, post, buy, other }
 
     public enum Kind: Int, Equatable, Sendable {
         case account, recipient, subject, when, field, text, attachment
+        case shop, item, amount, delivery, address, payment, total, repeats
     }
 
     public struct Part: Equatable, Sendable {
@@ -42,6 +43,7 @@ public struct SendDraft: Equatable, Sendable {
 
     /// Who, to whom, about what and when. Then the other fields, each with the name the page gives it.
     public var rows: [Row] {
+        if act == .buy { return purchaseRows }
         var rows: [Row] = []
         for part in parts.filter({ $0.kind.rawValue < Kind.text.rawValue }).sorted(by: { $0.kind.rawValue < $1.kind.rawValue }) {
             let name = Self.name(of: part)
@@ -53,6 +55,30 @@ public struct SendDraft: Equatable, Sendable {
         }
         return rows
     }
+
+    /// From whom and what, then what comes with it, where it goes and how it is paid. The total stands alone below.
+    private var purchaseRows: [Row] {
+        var rows: [Row] = []
+        for kind in [Kind.shop, .item, .field, .amount, .delivery, .address, .payment] {
+            for part in parts where part.kind == kind {
+                let label = part.label.isEmpty ? nil : part.label
+                let name =
+                    switch kind {
+                    case .shop: label ?? "Shop"
+                    case .delivery: label ?? "Delivery"
+                    case .address: "Goes to"
+                    case .payment: "Paid with"
+                    case .item: label ?? "Item"
+                    default: label ?? "Also"
+                    }
+                rows.append(Row(id: rows.count, name: name, values: [part]))
+            }
+        }
+        return rows
+    }
+    public var totals: [Part] { parts.filter { $0.kind == .total } }
+    /// The payment comes again.
+    public var repeats: [Part] { parts.filter { $0.kind == .repeats } }
 
     public var texts: [Part] { parts.filter { $0.kind == .text } }
     public var attachments: [Part] { parts.filter { $0.kind == .attachment } }
@@ -76,6 +102,8 @@ public struct SendDraft: Equatable, Sendable {
             "\(row.name): \(row.values.map { $0.isHidden ? "\($0.text), not shown on the page" : $0.text }.joined(separator: ", "))"
         }
         lines += texts.map { $0.isHidden ? "Not shown on the page: \($0.text)" : $0.text }
+        lines += repeats.map { "This payment may come again: \($0.text)" }
+        lines += totals.map { "\($0.label.isEmpty ? "Total" : $0.label): \($0.text)" }
         if !attachments.isEmpty { lines.append("Attached: \(attachments.map(\.text).joined(separator: ", "))") }
         return (lines + gaps).joined(separator: "\n")
     }
@@ -85,6 +113,7 @@ public struct SendDraft: Equatable, Sendable {
         switch act {
         case .send: "Send"
         case .post: "Post"
+        case .buy: "Buy"
         case .other: "Go on"
         }
     }
@@ -93,14 +122,17 @@ public struct SendDraft: Equatable, Sendable {
         switch act {
         case .send: "Don’t send"
         case .post: "Don’t post"
+        case .buy: "Don’t buy"
         case .other: "Don’t"
         }
     }
+    public var notDone: String { act == .buy ? "Not bought" : "Not sent" }
     /// Once it is out.
     public var done: String {
         switch act {
         case .send: "Sent"
         case .post: "Posted"
+        case .buy: totals.count == 1 && gaps.isEmpty ? "Bought for \(totals[0].text)" : "Bought"
         case .other: "Done"
         }
     }

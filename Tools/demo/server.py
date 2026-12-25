@@ -23,6 +23,7 @@
 /media/<kind>  song, plain, film, silent, aside, live, call or codecs, see media.py
 /articles/<name>  articles of many kinds and pages that are none, see articles.py
 /draft/     letters that are about to be sent, some with something to hide, see drafts.py
+/shop/      the last step before buying, honest and hostile, see shops.py
 /hands      controls that ignore every script, also in frames of other sites, and made-up tests for people, see hands.py
 /languages/<name>  german, german-2 or indonesian, see languages.py
 /links      new windows, background tabs and a script that closes its own tab
@@ -38,6 +39,7 @@ import drafts
 import hands
 import languages
 import media
+import shops
 
 COLORS = ["#0b7a75", "#c2492b", "#3d5a98", "#8a5a00", "#6b4d8f", "#2f7d3b", "#a23b63", "#4a5a5e"]
 NAMES = ["Tide tables", "Board shapes", "Reef map", "Wind forecast", "Travel notes", "Swell history", "Wax guide", "Beach log"]
@@ -307,6 +309,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send(by_hand)
         elif letter := drafts.answer(path, self.server.server_address[1]):
             self.send(letter)
+        elif shop := shops.answer(path, self.server.server_address[1]):
+            self.send(shop)
         elif path.startswith("/page/"):
             self.send(page(int(path[6:] or 0)))
         elif path.startswith("/media/"):

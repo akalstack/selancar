@@ -368,7 +368,7 @@ enum PageScript {
           };
           const report = ids => {
             remember();
-            return { url: hideIn(location.href), title: hide(document.title), signsIn: signsIn(), elements: ids.map(id => { const e = element(id); return { ...factsOf(e), draft: roleOf(e) === 'link' ? null : draftOf(e) }; }) };
+            return { url: hideIn(location.href), title: hide(document.title), signsIn: signsIn(), elements: ids.map(id => { const e = element(id); return { ...factsOf(e), draft: roleOf(e) === 'link' ? null : draftOf(e), purchase: purchaseOf(e) }; }) };
           };
 
           /// Compares and acts in one go, so nothing can change in between.
@@ -476,6 +476,7 @@ enum PageScript {
           \#(checkTools)
 
           \#(draftTools)
+          \#(purchaseTools)
 
           \#(inputTools)
 

@@ -33,4 +33,21 @@ import Testing
         #expect(draft.spoken.hasSuffix("Which account sends it could not be read"))
         #expect([draft.yes, SendDraft.change, draft.no, draft.done] == ["Post", "Change", "Don’t post", "Posted"])
     }
+
+    @Test func `a purchase begins with the shop, and its total stands alone`() {
+        let draft = SendDraft(
+            .buy,
+            parts: [
+                .init(.total, "Total", "$27.99"), .init(.payment, "", "Visa ending in 1234"), .init(.item, "Fins", "$24.99"),
+                .init(.shop, "", "shop.example"), .init(.repeats, "", "Renews every month"),
+            ])
+        #expect(draft.rows.map(\.name) == ["Shop", "Fins", "Paid with"])
+        #expect(draft.done == "Bought for $27.99" && draft.yes == "Buy" && draft.notDone == "Not bought")
+        #expect(draft.spoken.contains("This payment may come again: Renews every month"))
+    }
+
+    @Test func `a price that is not sure is not in the words after it`() {
+        let draft = SendDraft(.buy, parts: [.init(.total, "", "$10"), .init(.total, "", "$90")], gaps: ["Two totals"])
+        #expect(draft.done == "Bought")
+    }
 }

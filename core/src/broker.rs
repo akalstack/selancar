@@ -575,9 +575,7 @@ impl ChatState {
                 Err(e) => return self.finish(step, Err(e.to_string())),
             };
             let check = self.needs(&action, &facts);
-            if draft::act_of(&action, &facts, &check.needs).is_none() {
-                draft::forget(&mut facts);
-            }
+            draft::keep(&action, &mut facts, &check.needs);
             // A yes is for what the card showed. If that is something else now, it is asked again.
             if allowed_for.as_ref().is_some_and(|before| !same_thing(before, &facts)) {
                 allowed.clear();
@@ -629,7 +627,7 @@ impl ChatState {
             if allowed_for.is_none() {
                 draft::forget(&mut facts);
             }
-            let has_draft = facts.elements.iter().any(|e| e.draft.is_some());
+            let has_draft = facts.elements.iter().any(|e| e.draft.is_some() || e.purchase.is_some());
             shown.state = StepState::Running;
             self.put_step(shown);
             self.status(match check.level {

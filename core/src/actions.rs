@@ -301,6 +301,9 @@ pub struct ElementFacts {
     /// What pressing it would send, for a button or a field with others around it.
     #[uniffi(default)]
     pub draft: Option<crate::draft::PageDraft>,
+    /// What pressing it would buy, if it buys something.
+    #[uniffi(default)]
+    pub purchase: Option<crate::draft::PageDraft>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, uniffi::Record)]

@@ -130,9 +130,10 @@ extension PageScript {
           const now = draftOf(e), others = d => ({ parts: d.parts.filter(p => !p.own), gaps: d.gaps });
           return !!now && same(others(now), others(draft));
         };
+        const isSamePurchase = (e, purchase) => !purchase || same(purchaseOf(e), purchase);
         const isSameElement = (e, facts) => {
-          const { draft, ...rest } = facts;
-          return same(factsOf(e), rest) && isSameDraft(e, draft);
+          const { draft, purchase, ...rest } = facts;
+          return same(factsOf(e), rest) && isSameDraft(e, draft) && isSamePurchase(e, purchase);
         };
         """#
 }

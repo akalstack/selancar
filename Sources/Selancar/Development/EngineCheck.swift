@@ -83,7 +83,7 @@ final class EngineCheck {
             ("passkeys", passkeys), ("data", siteData),
             ("failures", failures),
             ("warnings", warnings), ("proxy", proxy), ("hands", hands), ("offers", offers), ("media", media), ("codecs", codecs),
-            ("solve", solve), ("several", several), ("drafts", drafts), ("peek", peeks), ("links", links),
+            ("solve", solve), ("several", several), ("drafts", drafts), ("shops", shops), ("peek", peeks), ("links", links),
             ("translate", translate),
             ("input", input),
             ("resizing", resizing),

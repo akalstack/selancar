@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Before AI buys something you see what it costs:** the card reads the shop, the things and their prices, the delivery, the address, how it is paid and the total from the page. A payment that comes again stands on top, also when the page hides it. A total that is not clear is never guessed, and when anything changes after your yes, the card asks again
 - **Translate a page where it stands:** a quiet mark in the address bar shows that a page is in a language you do not read. One click translates it on this Mac, beginning with what you see, and another one shows the original. Links, your place on the page and what you typed stay. You can always translate a language, never a site, or say that you read a language. Selected words are translated on a small card. An AI translates only when you send the page to it yourself. It needs macOS 15, before that only AI can do it
 - **Links from other apps open in a small window** with only the page, its address and **Open as Tab**, which moves the page into your last window without loading it again. It has the profile you chose for that site, or another one with a click. Settings can open such links as tabs instead
 - **Look at a link without opening a tab:** click it with Shift, or press firmly on it, and its page opens in a panel over the one you read. **Open as Tab** or Command-Return keeps it without loading it again. Escape or a click beside it closes it, and it asks first when you typed something. In a pinned tab or an App, links to other sites open this way with a plain click

@@ -2,18 +2,26 @@ import SelancarCore
 import SwiftUI
 
 /// What a page is about to send, the way it will look: who, to whom, about what, the whole text, and what is attached.
-/// What the page hides and what could not be read is said as plainly as the rest.
+/// Or what it would buy: from whom, for how much, and whether it is paid again. What the page hides and what could not be read is said as plainly as the rest.
 struct SendDraftView: View {
     let draft: SendDraft
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            // First, because it is what a page likes to say in small letters.
+            ForEach(Array(draft.repeats.enumerated()), id: \.offset) { _, part in
+                VStack(alignment: .leading, spacing: 2) {
+                    line("arrow.triangle.2.circlepath", "This payment may come again", Theme.accent)
+                    value(part)
+                }
+            }
             if !draft.rows.isEmpty {
                 Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 10, verticalSpacing: 5) {
                     ForEach(draft.rows) { row in
                         GridRow {
-                            Text(row.name).words(12).foregroundStyle(Theme.quiet).lineLimit(1).truncationMode(.tail)
-                                .frame(maxWidth: 110, alignment: .leading).gridColumnAlignment(.leading)
+                            Text(row.name).words(12).foregroundStyle(Theme.quiet).lineLimit(draft.act == .buy ? 3 : 1)
+                                .truncationMode(.tail)
+                                .frame(maxWidth: draft.act == .buy ? 170 : 110, alignment: .leading).gridColumnAlignment(.leading)
                             VStack(alignment: .leading, spacing: 3) {
                                 ForEach(Array(row.values.enumerated()), id: \.offset) { _, part in value(part) }
                             }
@@ -29,6 +37,13 @@ struct SendDraftView: View {
                     .frame(maxWidth: .infinity, alignment: .leading).padding(12)
                 }
                 .background(Rounded(8).fill(Theme.field))
+            }
+            ForEach(Array(draft.totals.enumerated()), id: \.offset) { _, part in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(part.label.isEmpty ? "Total" : part.label).words(13).foregroundStyle(Theme.quiet).lineLimit(2)
+                    Spacer(minLength: 12)
+                    Text(part.text).words(17, .semibold).foregroundStyle(Theme.ink).monospacedDigit().textSelection(.enabled)
+                }
             }
             ForEach(Array(draft.attachments.enumerated()), id: \.offset) { _, part in
                 line("paperclip", part.text, Theme.ink).truncationMode(.middle)

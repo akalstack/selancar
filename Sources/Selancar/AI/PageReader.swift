@@ -118,6 +118,7 @@ nonisolated enum PageReader {
         var context: String
         var isCheck: Bool?
         var draft: Outgoing?
+        var purchase: Outgoing?
 
         struct Outgoing: Codable {
             var parts: [Part]
@@ -139,11 +140,13 @@ nonisolated enum PageReader {
 
             static let kinds: [String: DraftKind] = [
                 "account": .account, "recipient": .recipient, "subject": .subject, "when": .when, "text": .text,
-                "attachment": .attachment, "field": .field,
+                "attachment": .attachment, "field": .field, "item": .item, "amount": .amount, "delivery": .delivery,
+                "address": .address, "total": .total, "payment": .payment, "repeats": .repeats,
             ]
             static let gapKinds: [String: GapKind] = [
                 "frame": .frame, "closed": .closed, "drawing": .drawing, "hiddenValues": .hiddenValues, "rest": .rest,
-                "fields": .fields,
+                "fields": .fields, "total": .total, "totals": .totals, "currencies": .currencies, "items": .items,
+                "address": .address, "payment": .payment,
             ]
 
             var draft: PageDraft {
@@ -195,7 +198,7 @@ nonisolated enum PageReader {
                             FormField(label: $0.label, inputType: $0.inputType, autocomplete: $0.autocomplete, filled: $0.filled)
                         })
                 }, frameUrl: frameURL, context: context, personCheck: isCheck ?? false,
-                draft: draft?.draft)
+                draft: draft?.draft, purchase: purchase?.draft)
         }
 
         init(_ facts: ElementFacts) {
@@ -218,6 +221,7 @@ nonisolated enum PageReader {
             context = facts.context
             isCheck = facts.personCheck
             draft = facts.draft.map(Outgoing.init)
+            purchase = facts.purchase.map(Outgoing.init)
         }
     }
 }

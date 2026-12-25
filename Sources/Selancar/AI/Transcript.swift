@@ -506,14 +506,14 @@ nonisolated struct Transcript: Sendable {
 
     /// "Sent" only stands there when it was. The step is written down before its card, so it comes first.
     private static func title(_ choice: ChoiceMade, of draft: SendDraft, at number: Int, in parts: [MessagePart]) -> String {
-        guard choice == .allowedOnce else { return choice == .notAllowed ? "Not sent" : title(choice) }
+        guard choice == .allowedOnce else { return choice == .notAllowed ? draft.notDone : title(choice) }
         for part in parts[(number + 1)...] {
             if case .step = part { break }
             // The page had changed it, so it was asked again.
             if case .answered = part { return "Changed by the page" }
         }
         for case .step(let step) in parts[..<number].reversed() {
-            if case .failed = step.state { return "Not sent" }
+            if case .failed = step.state { return draft.notDone }
             return step.state == .done ? draft.done : draft.yes
         }
         return draft.yes
@@ -522,7 +522,7 @@ nonisolated struct Transcript: Sendable {
     static func draft(_ question: CoreQuestion) -> SendDraft? {
         question.draft.map { draft in
             SendDraft(
-                draft.act == .send ? .send : draft.act == .post ? .post : .other,
+                draft.act == .send ? .send : draft.act == .post ? .post : draft.act == .buy ? .buy : .other,
                 parts: draft.parts.map { SendDraft.Part(kind(of: $0.kind), $0.label, $0.text, isHidden: $0.hidden) },
                 gaps: draft.gaps.map(words))
         }
@@ -537,6 +537,14 @@ nonisolated struct Transcript: Sendable {
         case .text: .text
         case .attachment: .attachment
         case .field: .field
+        case .shop: .shop
+        case .item: .item
+        case .amount: .amount
+        case .delivery: .delivery
+        case .address: .address
+        case .total: .total
+        case .payment: .payment
+        case .repeats: .repeats
         }
     }
 
@@ -551,6 +559,12 @@ nonisolated struct Transcript: Sendable {
         case .fields: "\(count) more fields are not listed here"
         case .recipient: "Who gets it could not be read"
         case .account: "Which account sends it could not be read"
+        case .total: "What it costs could not be read. Look at the page before you say yes"
+        case .totals: "The page names \(count) different totals"
+        case .currencies: "The prices are in \(count) currencies"
+        case .items: "\(count) more prices are not listed here"
+        case .address: "Where it goes could not be read"
+        case .payment: "How it is paid could not be read"
         }
     }
 
