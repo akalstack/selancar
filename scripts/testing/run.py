@@ -709,7 +709,8 @@ def snapshot():
 def tools():
     """What builds the sources, this macOS, and the AI apps some tests use."""
     rust = subprocess.run(["scripts/core.sh", "--version"], cwd=ROOT, capture_output=True, text=True).stdout
-    macos = subprocess.run(["sw_vers"], capture_output=True, text=True).stdout
+    system = ["sw_vers"] if sys.platform == "darwin" else ["uname", "-a"]
+    macos = subprocess.run(system, capture_output=True, text=True).stdout
     # In fixed folders, because PATH is another one in each terminal. The names behind the links carry the versions.
     folders = [os.path.expanduser(folder) for folder in ("~/.local/bin", "~/.opencode/bin", "/opt/homebrew/bin", "/usr/local/bin")]
     places = [os.path.join(folder, name) for folder in folders for name in ("claude", "codex", "opencode")]
