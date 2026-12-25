@@ -584,7 +584,7 @@ Decided on 2026-12-23, after long text ran over the buttons and out of the box. 
 **The send button is round** (the owner, 2026-12-25, with Dia as a reference)
 - A circle in the accent color with the arrow, the same in every input: new tab, full chat, side panel, command window and the small picture in setup. **Stop**, **Save** and the second button while AI works are circles of the same size, so nothing changes its shape when AI starts or ends.
 - **The box follows it:** its corner has the radius of the button plus the gap around it, so both curves run beside each other. The gap is the same to the right and below. That makes the box a little rounder than today.
-- With an empty input the circle is quiet, without the accent color, and it takes the color when there is something to send. Nothing moves then.
+- With an empty input the circle is quiet, without the accent color, and it takes the color when there is something to send. Nothing moves then. **The quiet circle can always be seen as one** (the owner, 2026-12-25): a little lighter than the box in dark and a little darker in light, as on the new tab, and as strong in the side panel, the full chat and with every theme. It never sinks into the box so that only the arrow is left.
 - **It is the only filled button.** **Add tabs**, the choice of AI and the mode stay words and symbols without a ground until the pointer is on them.
 - A theme with square corners also changes this button, like all others.
 
