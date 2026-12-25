@@ -314,7 +314,7 @@ impl Store {
             }
         }
         // So that it stays deleted after a power cut.
-        fs::File::open(self.root.join("chats"))?.sync_all()
+        flush(&fs::File::open(self.root.join("chats"))?)
     }
 
     pub fn attach(&self, chat: &str, attachment: &str, from: &Path) -> io::Result<()> {
@@ -356,6 +356,15 @@ pub fn write_json<T: Serialize>(path: &Path, value: &T) -> io::Result<()> {
     write_file(path, &serde_json::to_vec(value)?)
 }
 
+/// Until it lies on the disk itself, so that it is still there after a power cut. A Mac waits for all it has to write then,
+/// one after the other. Tests leave that out: they spent most of their time on it. No finished app does.
+pub fn flush(file: &fs::File) -> io::Result<()> {
+    if cfg!(debug_assertions) && std::env::var_os("SELANCAR_TESTS_NEVER_FLUSH").is_some() {
+        return Ok(());
+    }
+    file.sync_all()
+}
+
 /// Writes next to the file first, so a crash leaves the old one whole.
 pub fn write_file(path: &Path, data: &[u8]) -> io::Result<()> {
     let next = path.with_extension(format!("new-{}", crate::random_id(4)));
@@ -366,7 +375,7 @@ pub fn write_file(path: &Path, data: &[u8]) -> io::Result<()> {
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         let mut file = options.open(&next)?;
         file.write_all(data)?;
-        file.sync_data()?;
+        flush(&file)?;
         fs::rename(&next, path)
     })();
     if result.is_err() {

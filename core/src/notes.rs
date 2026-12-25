@@ -172,7 +172,8 @@ impl Notes {
         let folder = place.parent().ok_or(say!("There is no such folder."))?;
         fs::create_dir_all(folder).map_err(trouble)?;
         let next = folder.join(format!(".{}.new", crate::random_id(8)));
-        let written = fs::File::options().write(true).create_new(true).open(&next).and_then(|mut f| f.write_all(text.as_bytes()).and_then(|_| f.sync_all()));
+        let written =
+            fs::File::options().write(true).create_new(true).open(&next).and_then(|mut f| f.write_all(text.as_bytes()).and_then(|_| crate::store::flush(&f)));
         written.and_then(|_| fs::rename(&next, &place)).map_err(|e| {
             let _ = fs::remove_file(&next);
             trouble(e)

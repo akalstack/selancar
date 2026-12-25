@@ -1,0 +1,3 @@
+# For what cargo itself starts, so for the tests. See `flush` in src/store.rs.
+[env]
+SELANCAR_TESTS_NEVER_FLUSH = "1"

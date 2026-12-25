@@ -406,9 +406,13 @@ impl Visit {
 
     fn ask(&self, app: &OutsideApp) {
         let Some(house) = self.house.upgrade() else { return };
-        let is_first = !lock(&house.outside.asking).contains_key(&self.app);
+        // In one go, or two steps at the same moment show two cards. The answer may have come since `app` was read.
+        let is_first = {
+            let mut asking = lock(&house.outside.asking);
+            let waits = self.app().is_some_and(|a| a.profile.is_none() && !a.paused);
+            waits && !asking.contains_key(&self.app) && asking.insert(self.app.clone(), self.program.clone()).is_none()
+        };
         if is_first {
-            lock(&house.outside.asking).insert(self.app.clone(), self.program.clone());
             self.guard.watcher.asks(OutsideAsk { app: app.id.clone(), name: app.name.clone(), program: self.program.clone() });
         }
     }
@@ -776,7 +780,7 @@ impl Core {
         let house = self.house.clone();
         self.on_disk(move |_| {
             // The program that the card showed, and no other.
-            let program = lock(&house.outside.asking).remove(&app);
+            let program = lock(&house.outside.asking).get(&app).cloned();
             house.change_app(&app, |a| match (profile, program) {
                 (Some(profile), Some(program)) => {
                     (a.profile, a.mode, a.paused, a.stranger) = (Some(profile), mode, false, None);
@@ -784,6 +788,8 @@ impl Core {
                 }
                 _ => a.paused = true,
             });
+            // Only now, or a step at the same moment would find neither a card nor an answer, and ask again.
+            lock(&house.outside.asking).remove(&app);
             house.outside.ring();
             Ok(())
         })

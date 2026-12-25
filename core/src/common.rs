@@ -11,7 +11,7 @@ use crate::gallery::Shelf;
 use crate::now;
 use crate::site;
 use crate::skills::Skills;
-use crate::store::{CommonSettings, Settings, Store, read_json, valid_id, write_json};
+use crate::store::{CommonSettings, Settings, Store, flush, read_json, valid_id, write_json};
 use serde::{Deserialize, Serialize};
 use std::fs::{self, File};
 use std::io;
@@ -185,7 +185,7 @@ fn layout(root: &Path) -> Option<Layout> {
 }
 
 fn sync(dir: &Path) {
-    let _ = File::open(dir).and_then(|d| d.sync_all());
+    let _ = File::open(dir).and_then(|d| flush(&d));
 }
 
 fn remove(path: &Path) -> io::Result<()> {
