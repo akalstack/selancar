@@ -1,0 +1,51 @@
+name: Ask again for a Mac
+
+# GitHub sometimes has no free Mac and gives a job up without starting it, after 10 to 30 minutes. That says nothing about
+# the code, so it asks again. A job that did begin is never run again by this: a test that fails is a finding.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  again:
+    name: Ask again
+    # Eight times at most, which is two to four hours.
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt < 8 }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN: ${{ github.event.workflow_run.id }}
+      WORKFLOW: ${{ github.event.workflow_run.workflow_id }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      EVENT: ${{ github.event.workflow_run.event }}
+    steps:
+      - shell: bash
+        run: |
+          jobs="$(gh api "repos/$GH_REPO/actions/runs/$RUN/jobs?per_page=100")"
+          # "Check" only sums up the others.
+          if jq -e 'any(.jobs[]; .name != "Check" and .conclusion == "failure")' <<< "$jobs" > /dev/null; then
+            echo "Something really failed, so nothing is run again."
+            exit 0
+          fi
+          job="$(jq -r 'first(.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0) | .id) // ""' <<< "$jobs")"
+          if [ -z "$job" ] || ! gh api "repos/$GH_REPO/check-runs/$job/annotations" --jq '.[].message' | grep -q "was not acquired by Runner"; then
+            echo "No job was given up for want of a Mac, so nothing is run again."
+            exit 0
+          fi
+          # A newer run of the same branch has the newer code, and this one would take its place in the queue.
+          newest="$(gh api --method GET "repos/$GH_REPO/actions/workflows/$WORKFLOW/runs" \
+            -f branch="$BRANCH" -f event="$EVENT" -F per_page=1 --jq '.workflow_runs[0].head_sha // ""')"
+          if [ "$newest" != "$SHA" ]; then
+            echo "A newer run is there, so this one is left."
+            exit 0
+          fi
+          gh api --method POST "repos/$GH_REPO/actions/runs/$RUN/rerun-failed-jobs"
+          echo "GitHub had no Mac. Asked again."
