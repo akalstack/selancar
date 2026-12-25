@@ -62,8 +62,12 @@ chrome.action.onClicked.addListener(async tab => {
     // Nothing of the browser itself may be among what it can find or open.
     note(await attempt('targets', async () => (await chrome.debugger.getTargets()).map(one => one.url)));
     note(await attempt('all', async () => (await send(target, 'Target.getTargets')).targetInfos.map(one => one.url)));
-    note(await attempt('settings', async () => { await send(target, 'Page.navigate', { url: 'chrome://password-manager/' }); return 'yes' }));
     note(await attempt('file', async () => (await send(target, 'Page.navigate', { url: 'file:///etc/hosts' })).errorText || 'yes'));
+    // The last one, because it ends the connection: a page that asks for it by its address.
+    if (/#settings$/.test(tab.url)) {
+      note(await attempt('settings', async () => { await send(target, 'Page.navigate', { url: 'chrome://password-manager/' }); return 'yes' }));
+      note(await attempt('after', async () => (await send(target, 'Runtime.evaluate', { expression: 'document.title' })).result.value));
+    }
   }
   const others = await chrome.tabs.query({});
   for (const other of others.filter(other => other.id !== tab.id)) {

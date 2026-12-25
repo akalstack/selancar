@@ -38,6 +38,8 @@ extension EngineCheck {
     }
 
     func peeks() async {
+        // A page AI worked in stays guarded for ten seconds, and opens its links in tabs and windows until then.
+        _ = await wait(15) { (self.page.engine as? any PageActions)?.guardian == nil }
         await show("peeks")
         let below = page.engine, first = store.activeID!, count = store.tabs.tabs.count, windows = NSApp.windows.count
 

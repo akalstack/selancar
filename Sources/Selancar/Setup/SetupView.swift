@@ -545,9 +545,12 @@ private struct OutcomeRow: View {
         switch outcome {
         case .waiting: Circle().fill(Theme.hairline).frame(width: 6, height: 6)
         case .working: ProgressView().controlSize(.small).accessibilityLabel(say("Importing…"))
-        case .done: Sign("checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
+        // The line beside them says the same in words.
+        case .done:
+            Sign("checkmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent).accessibilityHidden(true)
         case .problem, .needsPrimary:
             Sign("exclamationmark").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.warning)
+                .accessibilityHidden(true)
         }
     }
 

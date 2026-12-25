@@ -225,6 +225,9 @@ final class LookSettings {
         Preferences.store.set(true, forKey: "knowsPins")
     }
 
+    /// Only for a check: the hint is there again, as for somebody who never pinned a tab.
+    func forgetPins() { knowsPins = false }
+
     func set(_ side: SidebarSide) {
         guard side != self.side else { return }
         self.side = side

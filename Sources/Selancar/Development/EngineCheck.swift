@@ -641,6 +641,10 @@ final class EngineCheck {
         if LaunchOptions.has("--linger") { await pause(8) }
         shell.extensions.press(button.id)
         check("its popup closes", await wait { self.shell.extensions.popover == nil })
+        // The next part checks our own blocking, and this one would block as well.
+        engine.removeExtension(button.id)
+        _ = await wait { !self.shell.extensions.buttons.contains { $0.id == button.id } }
+        check("removed, the advertisement comes again", await ads() == "Ads|came", page.title)
     }
 
     // MARK: Helpers
@@ -648,6 +652,7 @@ final class EngineCheck {
     func show(_ path: String) async {
         // An extension or a check before this one may have closed the last page.
         if store.activePage == nil { store.open(pages.appending(path: path), from: .keyboard) }
+        page.engine.personLeads()
         page.engine.load(pages.appending(path: path))
         await pause(0.1)
         _ = await wait { !self.page.isLoading && self.page.url?.path() == "/\(path)" && self.page.title != "" }

@@ -132,8 +132,9 @@ extension EngineCheck {
     private static let names: [String] = [
         "Selancar", "Tide tables", "macOS", "Bahasa Indonesia", "English", "Pretend", "Bing", "Brave Search", "DuckDuckGo",
         "Ecosia",
-        "Google", "Startpage", "Antigravity", "Claude", "Codex", "Grok Build", "Muse", "OpenCode", "Test model", "ombak-1", "Arc",
-        "Chrome", "Dia", "Firefox", "Safari",
+        "Google", "Startpage", "Antigravity", "Claude Code", "Claude", "Codex", "Grok Build", "Muse", "OpenCode", "Test model",
+        "ombak-1", "Arc",
+        "Brave", "Chrome", "Dia", "Edge", "Firefox", "Opera", "Safari", "Vivaldi", "Zen",
         // From the pages and the made-up browser.
         "Wind forecast", "Travel", "Work", "Reef", "Tides", "Wind", "What makes a good first wave?", ", resized 1 times",
         ", resized 2 times",

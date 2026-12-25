@@ -12,6 +12,8 @@ extension EngineCheck {
         defer { shell.look.set(TabLayout.vertical) }
         for layout in [TabLayout.vertical, .horizontal] {
             shell.look.set(layout)
+            // The empty tile is only there until something was pinned once, which a part before this one may have done.
+            shell.look.forgetPins()
             let name = layout == .vertical ? "in the sidebar" : "on top"
             let ids = (0..<4).map { store.open(pages.appending(path: "page/\($0)"), activate: false, from: .keyboard) }
             await pause(1.2)

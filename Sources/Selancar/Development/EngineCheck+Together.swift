@@ -49,7 +49,7 @@ extension EngineCheck {
         shell.pressPanel(of: sketch)
         _ = await wait { self.shell.extensions.panel?.id == sketch }
         await pause(0.5)
-        var steps = 0, moved = 0, empty = 0, doubled = 0
+        var steps = 0, moved = 0, doubled = 0, empty: [String] = []
         for round in 0..<20 {
             switch round % 3 {
             case 0 where shell.chats != nil: shell.openPanel(from: .pointer)
@@ -61,14 +61,18 @@ extension EngineCheck {
                 steps += 1
                 if stage.layout.page != page { moved += 1 }
                 let chat = stage.chat.map { !$0.isHidden && $0.frame.minX < self.stage.bounds.maxX } ?? false
+                // AI is also there with its list of tasks, when one of them waits for an answer.
+                let list = shell.isListOpen
                 let program = !stage.sidePanel.isHidden && stage.sidePanel.frame.minX < stage.bounds.maxX
-                if chat && program { doubled += 1 }
-                if !chat && !program { empty += 1 }
+                if (chat || list) && program { doubled += 1 }
+                if !chat && !list && !program {
+                    empty.append("round \(round): \(shell.extensions.panel?.name ?? "nothing"), open \(shell.isExtensionOpen)")
+                }
             }
         }
         check("changing twenty times moves nothing", moved == 0, "\(moved) of \(steps)")
         check("there are never two of them", doubled == 0, "\(doubled) of \(steps)")
-        check("and never none", empty == 0, "\(empty) of \(steps)")
+        check("and never none", empty.isEmpty, "\(empty.count) of \(steps), \(Set(empty).sorted())")
         await pause(0.5)
         check(
             "no page in a panel was loaded again, and its text is there",
@@ -163,8 +167,10 @@ extension EngineCheck {
         let said = title("Driver test")
         check(
             "nothing of the browser is within its reach",
-            !["chrome://settings", "password-manager", "selancar://", "chrome-extension://"].contains { said.contains("\"\($0)") }
-                && !said.contains("\"settings\":\"yes\""), String(said.prefix(600)))
+            said.contains("\"attach\":\"yes\"") && said.contains("\"targets\":[\"")
+                && !["chrome://", "selancar://", "file:"].contains { said.contains("\"\($0)") }
+                && !said.replacing("chrome-extension://\(driver)/", with: "").contains("chrome-extension://"),
+            String(said.prefix(900)))
         let start = CACurrentMediaTime()
         if let tab { shell.stopDriving(tab) }
         check("Stop ends it", await wait(2) { self.page.driver == nil })
@@ -174,6 +180,17 @@ extension EngineCheck {
         check("it cannot begin again by itself", await wait { self.page.driver?.state == .wanted })
         if let tab { shell.allowDriving(tab) }
         check("the person allows it again", await wait { self.page.driver == nil })
+
+        // It can lead a tab to a page of the browser, as any extension can, and there it is out.
+        await show("page/2")
+        page.engine.load(URL(string: "\(pages.appending(path: "page/1"))#settings")!)
+        _ = await wait { !self.page.isLoading && self.page.url?.fragment() == "settings" }
+        shell.extensions.press(driver)
+        _ = await wait { self.title("Driver test").contains("\"after\"") }
+        let after = title("Driver test")
+        check(
+            "on a page of the browser its control ends", after.contains("\"after\":\"no") && page.driver == nil,
+            String(after.suffix(300)))
     }
 
     /// Thirty of them do not push the address away.

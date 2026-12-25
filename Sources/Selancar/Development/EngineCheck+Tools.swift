@@ -69,7 +69,13 @@ extension EngineCheck {
         // Shift-Command-D, while the keyboard is in them and while it is not.
         if let tools = page.engine.tools {
             let pinned = store.tabs.tabs.filter(\.isPinned).count
-            window.makeFirstResponder(tools)
+            // Chromium passes on no such keys in a window that is behind, as every one is while the screen is locked.
+            let wasActive = window.pretendsToBeActive
+            window.pretendsToBeActive = true
+            defer { window.pretendsToBeActive = wasActive }
+            // The page itself, as after a click. What holds it only hands the keyboard on when Chromium asks.
+            window.makeFirstResponder(tools.subviews.first ?? tools)
+            await pause(0.3)
             key("d", 2, [.command, .shift])
             check(
                 "Shift-Command-D goes to the place before", await wait { self.side() != .right }, "\(String(describing: side()))")
@@ -118,7 +124,9 @@ extension EngineCheck {
         if let id = store.activeID { store.close(id, from: .keyboard) }
         shell.perform(.developerTools, from: .keyboard)
         check("closing them lets the page go on", await eventually { await self.width > 0 })
-        check("and gives it back its place", page.engine.contentPlace.size == page.engine.view.bounds.size)
+        check(
+            "and gives it back its place", await wait { self.page.engine.contentPlace.size == self.page.engine.view.bounds.size },
+            "\(page.engine.contentPlace) of \(page.engine.view.bounds.size)")
 
         _ = await move(.toolsRight, to: .right)
         page.engine.end()
