@@ -86,12 +86,12 @@ Decided on 2026-12-23. The person chooses it during setup, and nothing is chosen
 - **One choice for everything:** the command bar, the new tab, search for selected text, and searches by AI.
 - **For each profile.** A new profile starts with the choice of the first one. A private window uses the one of its profile.
 - **Changing it** works at once, in Settings, from the command bar, or by asking AI, with Undo.
-- **Suggestions while typing** (the owner, 2026-12-25, after Dia's), from the chosen search engine. This changes "Nothing is sent while typing" from 2026-12-23, so it is a choice:
-  - **Off until the person turns it on,** because the engine then gets the words while they are typed. The switch stands right below the engines in setup, with that sentence and the engine's name, and in Settings beside the engine. Each profile has its own.
+- **Suggestions while typing** (the owner, 2026-12-25, after Dia's), from the chosen search engine. This changes "Nothing is sent while typing" from 2026-12-23, so it is said openly and can be turned off:
+  - **On from the start** (the owner, 2026-12-25: "default on"). The engine gets the words while they are typed, and Selancar says so: the switch stands right below the engines in setup, with that sentence and the engine's name, and in Settings beside the engine. Nothing is sent before an engine was chosen. Each profile has its own.
   - **What is sent:** only words that would go to a search, after a short pause. Never an address, a question that would go to AI, pasted text, text with an @ or a long number, or anything typed in a private window, a page, a chat or Settings. Without cookies, without a sign-in and without anything that tells who asks.
   - **How they look:** up to five rows below the first ones, with the typed words normal and what was added in bold. What the Mac finds by itself comes first and at once. Suggestions only join below: no row changes its place or its height, Return keeps its meaning, and a slow or missing answer shows nothing.
   - An engine without such a service, or one that does not allow it, has no switch, and the row says why. For an engine of one's own a second address can be given.
-  - With it off, the search engine gets the words only after Enter, as before. AI, macros and extensions cannot turn it on.
+  - With it off, the search engine gets the words only after Enter, as before. AI, macros and extensions cannot turn it on again.
 - A website or extension cannot change it without a clear yes.
 - People who used Selancar before keep DuckDuckGo, which was built in until now.
 
