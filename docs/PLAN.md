@@ -4,6 +4,8 @@ Updated 2026-12-22. **Stage 0A is done, approved by the owner on 2026-12-22. Sta
 
 ## 1. Summary
 
+**In one line,** for the website and everywhere else (the owner, 2026-12-25): "The calm browser that works with your own AI. Free, open source."
+
 Selancar is an open source Mac browser from akalstack. It is simple like Dia, moves beautifully, and can use the AI already on your Mac.
 
 | Topic | Decision | Status |

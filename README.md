@@ -1,6 +1,6 @@
 # Selancar
 
-An open source browser for Mac, by akalstack.
+The calm browser that works with your own AI. Free, open source. For Mac, by akalstack.
 
 Selancar is at an early stage. The native interface, the everyday browser and the chat with a real AI work. It browses real sites with Selancar's own build of Chromium ([findings](docs/stage-0b-findings.md)), or, without that build, with the engine that comes with macOS. The [complete plan](docs/PLAN.md) says what comes when, and the findings of [Stage 0A](docs/stage-0a-findings.md), [Stage 0C](docs/stage-0c-findings.md), [Stage 1](docs/stage-1-findings.md), [Stage 2](docs/stage-2-findings.md) and [Stage 3](docs/stage-3-findings.md) say what works, what was measured and what was not tested.
 
