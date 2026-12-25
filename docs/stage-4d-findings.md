@@ -138,7 +138,7 @@ What Stage 4F still finds in the app:
 
 Found on 2026-12-23, and it was so on main since 12:37 that day. Some window tests made their `WindowCenter` before they asked for a scratch folder. It then used `~/Library/Application Support/Selancar` of whoever ran the tests: it read and wrote `profiles.json` and `session.json` there, and opened its AI home. The tests also failed because of it, whenever that folder had a second profile.
 
-- Only `main.swift` can say that this is the app (`AppFolders.isTheApp`). Everything else gets a temporary folder from its first line on, and there is nothing to switch off. `ScratchTests` checks it.
+- Only `startSelancar` can say that this is the app (`AppFolders.isTheApp`). Everything else gets a temporary folder from its first line on, and there is nothing to switch off. `ScratchTests` checks it.
 - `Preferences.useScratch()` also forgets the profiles and windows of the test before.
 - Two tests looked before the list of tabs knew a title or an address. One routine test typed into an address bar that does not open in a new tab, so its check that nothing is offered could not fail.
 

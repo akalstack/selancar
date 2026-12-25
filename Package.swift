@@ -10,6 +10,7 @@ let mainActorByDefault: [SwiftSetting] = [
 let package = Package(
     name: "Selancar",
     platforms: [.macOS(.v14)],
+    products: [.executable(name: "Selancar", targets: ["SelancarMain"])],
     // The AI core in Rust. scripts/core.sh builds it, and every make command runs that first.
     dependencies: [.package(path: "core/SelancarAI")],
     targets: [
@@ -28,13 +29,20 @@ let package = Package(
         // Our Chromium behind the same protocols. Loads the engine from the app when it is there.
         .target(
             name: "SelancarChromium", dependencies: ["SelancarEngine", "CSelancarBridge"], swiftSettings: mainActorByDefault),
-        .executableTarget(
+        // The whole app. A library, so that the tests use what was compiled for the app.
+        .target(
             name: "Selancar",
             dependencies: [
                 "SelancarCore", "SelancarEngine", "SelancarWebKit", "SelancarChromium", "SelancarAssistant",
                 .product(name: "SelancarAI", package: "SelancarAI"),
                 "Sparkle",
             ],
+            swiftSettings: mainActorByDefault
+        ),
+        // The program: one line that starts it.
+        .executableTarget(
+            name: "SelancarMain",
+            dependencies: ["Selancar"],
             swiftSettings: mainActorByDefault,
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
         ),
