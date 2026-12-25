@@ -305,7 +305,7 @@ final class PageHostView: SurfaceView {
         setPageSize(size)
     }
 
-    var place: PagesView.Place? {
+    var placeInView: PagesView.Place? {
         guard !isHidden, !isHeld, let tab = pane.tab, let page else { return nil }
         return PagesView.Place(tab: tab, frame: frame, ground: page is OwnTab ? nil : page.ground)
     }

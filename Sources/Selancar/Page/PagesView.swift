@@ -22,7 +22,7 @@ final class PagesView: NSView {
         var frame: CGRect
         var ground: NSColor?
     }
-    var places: [Place] { hosts.compactMap(\.place) }
+    var places: [Place] { hosts.compactMap(\.placeInView) }
     /// How a page looked until it got a new size, see `keepsOld`.
     var oldPicture: (CGImage, TabID) -> Void = { _, _ in }
     /// The sidebar or the panel slides over a part of the pages that goes away.

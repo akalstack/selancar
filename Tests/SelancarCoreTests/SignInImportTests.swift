@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import SelancarLanguage
 import Testing
 
 @testable import SelancarCore
@@ -142,6 +143,30 @@ struct SignInImportTests {
     }
 
     // MARK: Firefox
+
+    /// Tools/demo/browsers.py locks them as NSS does, for one browser without a primary password and one with it.
+    @Test func `passwords of Firefox and Zen are opened, and a wrong primary password is told`() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let make = Process()
+        make.executableURL = URL(filePath: "/usr/bin/python3")
+        make.arguments = ["-B", sourceFile().appending(path: "../../../Tools/demo/browsers.py").standardized.path, folder.path]
+        make.standardOutput = FileHandle.nullDevice
+        try make.run()
+        make.waitUntilExit()
+        try #require(make.terminationStatus == 0)
+        func read(_ browser: String, _ primary: String) throws -> (logins: [FoundLogin], failed: Int) {
+            let place = "Application Support/\(browser)/Profiles/made.default-release"
+            return try FirefoxPasswords.read(folder.appending(path: place), primary: primary)
+        }
+        for (browser, primary) in [("Firefox", ""), ("zen", "reef-made-up-secret")] {
+            let found = try read(browser, primary)
+            #expect(found.failed == 0 && found.logins.map(\.username) == ["ann", "ann"])
+            #expect(found.logins.map(\.password) == ["fox-tides-made-up-secret", "fox-wind-made-up-secret"])
+        }
+        for primary in ["", "wrong"] {
+            #expect(throws: FirefoxPasswords.Problem.needsPrimaryPassword) { try read("zen", primary) }
+        }
+    }
 
     @Test(arguments: [Int64.max, .min, 0, 253_402_300_799]) func `times nobody means do not end the app`(time: Int64) throws {
         defer { try? FileManager.default.removeItem(at: folder) }

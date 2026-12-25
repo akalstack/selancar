@@ -79,8 +79,10 @@ enum DatabaseImage {
             } catch Problem.changed { continue }
             guard before == state(of: file) else { continue }
             if let log { apply(log, to: image) }
-            // In memory there is no log beside it.
-            if image.count >= 100 { image.mutableBytes[18...19].copyBytes(from: [1, 1]) }
+            // In memory there is no log beside it. The list of Firefox comes this way too, and is no database.
+            if image.count >= 100, image.bytes.starts(with: Data("SQLite format 3\0".utf8)) {
+                image.mutableBytes[18...19].copyBytes(from: [1, 1])
+            }
             return image
         }
         throw Problem.inUse

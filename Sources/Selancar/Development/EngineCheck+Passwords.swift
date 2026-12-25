@@ -97,10 +97,11 @@ extension EngineCheck {
         check("without Touch ID nothing is shown", !passwords.isUnlocked && passwords.logins.saved.isEmpty)
         mayLook = true
         await passwords.unlock()
-        check("the password is saved", await savedNames() == ["ann"], await savedNames().joined(separator: ","))
-        if let login = passwords.logins.saved.first {
-            check("and can be looked up", await passwords.password(of: login)?.value == Self.first)
-        }
+        // Chromium writes it on a thread of its own.
+        check(
+            "the password is saved", await eventually { await self.savedNames() == ["ann"] },
+            await savedNames().joined(separator: ","))
+        check("and can be looked up", await savedPassword("ann") == Self.first)
 
         page = await visit("tides.localhost")
         await pause(0.6)

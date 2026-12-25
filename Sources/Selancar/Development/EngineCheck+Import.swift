@@ -10,6 +10,10 @@ extension EngineCheck {
         else { return skip("importing passwords and sign-ins", "no passwords, no --browsers or no --trusted") }
         let space = shell.space, passwords = space.passwords
         passwords.choose(.selancar)
+        // Nobody is here to touch the sensor, and the list is empty as long as it is locked.
+        let identify = passwords.identify
+        passwords.identify = { true }
+        await passwords.unlock()
         await space.engine.clearData(since: nil)
         var asked: [String] = []
         passwords.browserKey = { service in
@@ -131,6 +135,12 @@ extension EngineCheck {
         let left = (try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? []
         check("no copy is left", !left.contains { $0.hasPrefix("selancar-import-") })
         await space.engine.clearData(since: nil)
+        // What follows begins with nothing saved, and does not know what was brought here.
+        for login in (try? await vault.savedLogins())?.saved ?? [] { vault.deleteLogin(login.id) }
+        _ = await eventually { (try? await vault.savedLogins())?.saved.isEmpty == true }
+        passwords.change { $0.imports = nil }
+        passwords.lockAgain()
+        passwords.identify = identify
     }
 
     private var pagePort: Int { LaunchOptions.value(after: "--pages").flatMap(URL.init)?.port ?? 8126 }

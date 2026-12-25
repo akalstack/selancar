@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Passwords come from Firefox and Zen:** Selancar damaged its own copy of their list while reading it, so it always said that they could not be read. Nothing in those browsers was changed
 - **Tabs on top are the first row of the window now,** beside the window buttons, with the address below them. The open tab, the toolbar and the page are one sheet in one color. The close button is at the right, tabs are up to 240 points wide and keep their width while you close one after the other, and opening AI moves none of them
 - **What plays has its own small player:** at the foot of the sidebar, or behind a small button when tabs are on top, once you leave its tab. Point at it for the time, back and forward, and **Float**. A call has its microphone, its camera and **Leave the call** there
 - **When a site wants to know whether you are a person, you do that part:** AI never tries. The task waits and says so, **Solve** opens the page over the one you read, and the task goes on by itself when it is done
