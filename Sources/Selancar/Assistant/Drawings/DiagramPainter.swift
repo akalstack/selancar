@@ -159,8 +159,8 @@ struct DiagramPainter {
             ]
             let path = CGMutablePath()
             path.move(to: CGPoint(x: frame.midX, y: frame.minY))
-            for (index, corner) in corners.enumerated().dropFirst() + [(0, corners[0])] {
-                let next = corners[(index + 1) % corners.count]
+            for number in 1...corners.count {
+                let corner = corners[number % corners.count], next = corners[(number + 1) % corners.count]
                 path.addArc(tangent1End: corner, tangent2End: next, radius: 5)
             }
             path.closeSubpath()

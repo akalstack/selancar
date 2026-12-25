@@ -131,7 +131,7 @@ final class FilmPlayer {
 
     /// Stays at the same step, also when others came in before it.
     func show(_ next: FilmReel) {
-        let old = frame?.id, place = film.scene(at: time).map { time - $0.start } ?? 0
+        let old = frame?.id, place = film.scene(at: time).map { self.time - $0.start } ?? 0
         reel = next
         var time = min(time, film.length)
         if let old, let index = next.frames.firstIndex(where: { $0.id == old }), film.scenes.indices.contains(index) {

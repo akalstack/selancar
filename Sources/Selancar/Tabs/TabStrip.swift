@@ -477,7 +477,8 @@ struct TabStrip: View {
             guard hypot(location.x - next.start.x, location.y - next.start.y) > Self.dragThreshold else { return }
             // Take hold where it is on screen, which may be halfway through settling.
             let corner = lead.flatMap(positions.current) ?? frame.origin
-            let size = next.leavesItem ? lead.flatMap { arrangement.frames(outline).tabs[$0]?.size } ?? frame.size : frame.size
+            let size =
+                next.leavesItem ? lead.flatMap { arrangement.frames(self.outline).tabs[$0]?.size } ?? frame.size : frame.size
             next.grip = CGPoint(x: (location.x - corner.x) / size.width, y: (location.y - corner.y) / size.height)
             aim.reset()
             next.isDragging = true

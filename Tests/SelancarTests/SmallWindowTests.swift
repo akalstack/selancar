@@ -35,7 +35,7 @@ extension AppTests {
 
         /// How much of the content cannot be seen without scrolling.
         private func hidden(in view: NSView) throws -> CGFloat {
-            let scroll = try #require(scroll(in: view))
+            let scroll = try #require(self.scroll(in: view))
             let height = try #require(scroll.documentView?.frame.height)
             try #require(height > 0)
             return height - scroll.contentView.bounds.height
@@ -121,7 +121,7 @@ extension AppTests {
             try await until("the lower edge is soft") { light(198) > 0.7 }
             #expect(light(2) < 0.1 && light(100) < 0.1 && light(178) < 0.1)
             let view = try #require(window.contentView)
-            let scroll = try #require(scroll(in: view))
+            let scroll = try #require(self.scroll(in: view))
             scroll.contentView.scroll(to: CGPoint(x: 0, y: 600))
             scroll.reflectScrolledClipView(scroll.contentView)
             try await until("the upper edge is soft, and the end is not") { light(1) > 0.7 && light(198) < 0.1 }

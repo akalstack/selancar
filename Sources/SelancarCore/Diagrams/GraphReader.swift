@@ -333,9 +333,13 @@ struct GraphReader {
         let ends: [(String, DiagramGraph.Head)] = [
             ("|>", .triangle), ("*", .diamond), ("o", .openDiamond), (">", .arrow), ("()", .dot), ("", .none),
         ]
-        return starts.flatMap { start in
-            ["--", ".."].flatMap { line in ends.map { (start.0 + line + $0.0, start.1, $0.1, line == "..") } }
-        }.sorted { $0.0.count > $1.0.count }
+        var all: [(sign: String, start: DiagramGraph.Head, end: DiagramGraph.Head, isDashed: Bool)] = []
+        for start in starts {
+            for line in ["--", ".."] {
+                for end in ends { all.append((start.0 + line + end.0, start.1, end.1, line == "..")) }
+            }
+        }
+        return all.sorted { $0.sign.count > $1.sign.count }
     }()
 
     mutating func readClasses(_ lines: [Line]) throws(Problem) {

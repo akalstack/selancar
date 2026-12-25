@@ -13,8 +13,9 @@ public struct PictureMaths: Sendable {
 
     /// Four bytes for each square, as 0 to 1.
     public static func squares(of bytes: [UInt8]) -> [SIMD4<Float>] {
-        (0..<bytes.count / 4).map {
-            SIMD4(Float(bytes[$0 * 4]), Float(bytes[$0 * 4 + 1]), Float(bytes[$0 * 4 + 2]), Float(bytes[$0 * 4 + 3])) / 255
+        (0..<bytes.count / 4).map { square -> SIMD4<Float> in
+            let at = square * 4
+            return SIMD4<Float>(SIMD4<UInt8>(bytes[at], bytes[at + 1], bytes[at + 2], bytes[at + 3])) / 255
         }
     }
 

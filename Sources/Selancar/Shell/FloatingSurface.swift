@@ -1,3 +1,4 @@
+import SelancarCore
 import SwiftUI
 
 /// What the floating parts of the window are made of. The web page, the side panel and everything with much text are solid.

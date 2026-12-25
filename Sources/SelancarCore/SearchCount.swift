@@ -10,9 +10,9 @@ public enum SearchCount {
 
     /// By the name of the search, since `start`.
     public static func stop() -> [String: Int] {
-        onMain.withLock {
-            defer { $0 = nil }
-            return $0 ?? [:]
+        onMain.withLock { counts in
+            defer { counts = nil }
+            return counts ?? [:]
         }
     }
 
