@@ -134,7 +134,9 @@ struct PaneBarTests {
             layout.activePane = id
             let bar = try #require(layout.paneBars[id])
             #expect(layout.addressBar == bar.addressInWindow)
-            #expect(layout.openAddressBar(height: 30).minY == bar.addressInWindow.minY)
+            let open = layout.openAddressBar(height: 30)
+            #expect(open.minY == bar.addressInWindow.minY && open.width >= bar.addressInWindow.width)
+            if bar.addressInWindow.width >= 360 { #expect(open == bar.addressInWindow) }
             #expect(layout.addressPanel(height: 2000).maxY <= layout.window.height)
             let panel = layout.sitePanel(size: CGSize(width: 340, height: 420))
             #expect(panel.height == 420 && !panel.intersects(layout.addressBar), "above it where there is no room below")

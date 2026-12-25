@@ -61,8 +61,6 @@ public struct ShellLayout: Equatable, Sendable {
     private static let smallestLastBar: CGFloat = 204
     /// Where a name and the start of a path can still be read.
     private static let easyAddressBar: CGFloat = 360
-    /// While it is open. What is typed there is easier to read in a shorter line.
-    static let widestOpenBar: CGFloat = 900
     /// From one extension to the next.
     private static let extensionStep = button + Corner.gap
 
@@ -459,12 +457,12 @@ public struct ShellLayout: Equatable, Sendable {
             height: Self.addressHeight)
     }
 
-    /// The bar while an address is typed: it begins in the same place, so nothing moves. Only where it is too narrow
-    /// to type in, it reaches further.
+    /// The bar while an address is typed: in the same place and as wide as at rest, however wide that is, so nothing moves.
+    /// Only where it is too narrow to type in, it reaches further.
     public func openAddressBar(height: CGFloat) -> CGRect {
         let bar = addressBar
         let side = Self.margin + Self.openBarEdge.width
-        let width = min(max(bar.width, Self.easyAddressBar), Self.widestOpenBar, window.width - side * 2)
+        let width = min(max(bar.width, Self.easyAddressBar), window.width - side * 2)
         let x = min(max(bar.minX, side), window.width - side - width)
         return CGRect(x: x, y: bar.minY, width: width, height: height)
     }

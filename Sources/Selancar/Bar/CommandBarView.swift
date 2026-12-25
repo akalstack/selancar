@@ -178,7 +178,7 @@ struct CommandBarView: View {
             rows(items, height: size.height - inputHeight) { index, item in
                 CommandBarRow(
                     shell: shell, item: item, isSelected: index == chosen,
-                    keys: items.keys(of: index, now: bar.kind, chosen: chosen),
+                    keys: items.keys(of: index, now: bar.kind, chosen: chosen), isWide: isAddress,
                     // The same rows as below an input. In the rounder command window they would be capsules.
                     radius: Corner.radius(in: min(radius, Theme.inputRadius), gap: Self.padding)
                 ) {
@@ -241,7 +241,7 @@ private struct StillStyle: ButtonStyle {
 struct CommandBarRow: View, Equatable {
     /// What a click does follows from the item.
     nonisolated static func == (a: Self, b: Self) -> Bool {
-        a.item == b.item && a.isSelected == b.isSelected && a.keys == b.keys && a.radius == b.radius
+        a.item == b.item && a.isSelected == b.isSelected && a.keys == b.keys && a.isWide == b.isWide && a.radius == b.radius
     }
 
     let shell: ShellModel
@@ -249,11 +249,15 @@ struct CommandBarRow: View, Equatable {
     let isSelected: Bool
     /// Only for a row that says where the text goes.
     var keys: String?
+    /// Below the address, which can be as wide as the window: all words stay together at the left.
+    var isWide = false
     let radius: CGFloat
     let action: () -> Void
     /// Where the pointer was when the row appeared. A row that comes to a pointer at rest was not pointed at.
     @State private var restingPointer = NSEvent.mouseLocation
     @State private var isHovering = false
+    /// Over the row or its button.
+    @State private var isInside = false
 
     var body: some View {
         let _ = WorkCount.built("CommandBarRow")
@@ -265,7 +269,10 @@ struct CommandBarRow: View, Equatable {
                     shell.lookForBar(again: true)
                 }
                 .buttonStyle(.quiet).padding(.trailing, 4)
+                // VoiceOver and the keyboard find it in any case.
+                .opacity(!isWide || isSelected || isInside ? 1 : 0)
             }
+            .onHover { isInside = $0 }
             .accessibilityElement(children: .contain)
         } else {
             row
@@ -284,8 +291,13 @@ struct CommandBarRow: View, Equatable {
                 } else if let site {
                     Text(site).words(13).foregroundStyle(Theme.quiet).lineLimit(1)
                 }
-                Spacer(minLength: 12)
-                end.fixedSize()
+                if isWide {
+                    kind.fixedSize().layoutPriority(2)
+                    Spacer(minLength: 0)
+                } else {
+                    Spacer(minLength: 12)
+                    end.fixedSize()
+                }
             }
             .padding(.horizontal, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -323,6 +335,20 @@ struct CommandBarRow: View, Equatable {
         case .switchTo(let id): shell.store.tabs[id]?.url?.siteName
         case .openPage(let url): url.siteName
         default: nil
+        }
+    }
+
+    /// What the row is, right behind its name: "Chat", "Open tab", or the keys that lead there.
+    @ViewBuilder private var kind: some View {
+        switch item.action {
+        case .go, .run: end
+        case .openPage(let url) where url.siteName == item.detail: EmptyView()
+        default:
+            HStack(spacing: 8) {
+                Text(verbatim: "·").words(13).opacity(Theme.presence(0.6)).accessibilityHidden(true)
+                if case .switchTo = item.action { Text(say("Open tab")).words(13).lineLimit(1) } else { detail }
+            }
+            .foregroundStyle(Theme.quiet)
         }
     }
 

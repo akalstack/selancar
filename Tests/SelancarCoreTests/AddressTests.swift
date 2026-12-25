@@ -197,6 +197,57 @@ struct CommandBarTests {
         #expect(Set(BrowserCommand.allCases.map(\.symbol)).count == BrowserCommand.allCases.count, "each has its own icon")
     }
 
+    @Test func `before typing, the page in view and a second tab of a page are not offered`() {
+        func tab(_ address: String, _ title: String) -> BrowserTab {
+            BrowserTab(id: TabID(), url: URL(string: address)!, title: title)
+        }
+        var sources = CommandBar.Sources()
+        sources.tabs = [
+            tab("https://waves.example/", "Waves"), tab("https://tides.example/", "Tides"),
+            tab("https://www.tides.example", "Tides"),
+            // The same with a number of its own. Nobody could tell the rows apart.
+            tab("https://tides.example/?visit=81", "Tides"), tab("https://waves.example/?visit=7", "Waves"),
+            tab("https://tides.example/map", "Map"),
+        ]
+        sources.active = sources.tabs[0].id
+        sources.page = sources.tabs[0].url
+        sources.recentTabs = [sources.tabs[2].id, sources.tabs[1].id]
+        sources.pages = [
+            RecentPage(url: URL(string: "https://tides.example/")!, title: "Tides"),
+            RecentPage(url: URL(string: "https://accounts.waves.example/ServiceLogin?next=1")!, title: "Waves", visits: 9),
+            RecentPage(url: URL(string: "https://passed.example/")!, title: "Passed", visits: 0),
+            RecentPage(url: URL(string: "https://surf.example/")!, title: "Surf"),
+        ]
+        func made(_ query: String) -> [CommandBarItem.Action] {
+            CommandBar.items(query: query, mode: .address, destinations: [], from: sources).map(\.action)
+        }
+        #expect(
+            made("") == [.switchTo(sources.tabs[2].id), .switchTo(sources.tabs[5].id), .openPage(sources.pages[3].url)],
+            "the tab used last stands for the page")
+        #expect(made("tides").contains(.switchTo(sources.tabs[1].id)), "typed, each tab can be found")
+        #expect(made("passed") == [.openPage(sources.pages[2].url)])
+    }
+
+    @Test func `a page that sends on to another site at once was only passed`() {
+        let start = Date(timeIntervalSince1970: 1_000), next = URL(string: "https://waves.example/")!
+        let arrival = Arrival(url: URL(string: "https://go.example/x")!, time: start)
+        #expect(arrival.wasPassed(to: next, at: start + 0.4) && !arrival.wasPassed(to: next, at: start + 20))
+        #expect(
+            !arrival.wasPassed(to: URL(string: "https://go.example/y")!, at: start + 0.4)
+                && !arrival.wasPassed(to: nil, at: start))
+    }
+
+    @Test func `a page to sign in is known by its address`() {
+        for address in [
+            "accounts.example.com", "login.example.com/x", "example.com/users/sign_in", "example.com/oauth2/authorize?a=1",
+        ] {
+            #expect(URL(string: "https://\(address)")!.isSignIn, "\(address)")
+        }
+        for address in ["login.example", "example.com", "id.example.org/wiki", "example.com/blog/login-pages-explained"] {
+            #expect(!URL(string: "https://\(address)")!.isSignIn, "\(address)")
+        }
+    }
+
     @Test func `an empty query shows open tabs first`() {
         let open = tabs("One", "Two")
         #expect(actions("", .address, open).prefix(2) == [.switchTo(open[0].id), .switchTo(open[1].id)])
@@ -262,7 +313,8 @@ struct ShellLayoutTests {
             #expect(end.minX - bar.maxX >= 8 && end.minX - bar.maxX <= 16)
             let open = layout.openAddressBar(height: 300)
             #expect(open.minX == bar.minX && open.minY == bar.minY)
-            #expect(open.width == min(bar.width, 900), "\(open.width)")
+            #expect(open.width == max(bar.width, 360), "\(open.width)")
+            #expect(layout.addressPanel(height: 300).maxX < end.minX, "no button of the row is covered")
         }
     }
 
@@ -296,7 +348,7 @@ struct ShellLayoutTests {
                 if let last, extensions == 0, !panel {
                     #expect(abs(bar.width - last.width) <= 8 && abs(bar.minX - last.minX) <= 8)
                 }
-                #expect(layout.openAddressBar(height: 300).width >= min(bar.width, 900), "the list is as wide as the bar")
+                #expect(layout.openAddressBar(height: 300).width >= bar.width, "the list is as wide as the bar")
                 last = bar
             }
         }
@@ -318,7 +370,7 @@ struct ShellLayoutTests {
             #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(layout.commandWindow(height: 900)))
             let open = layout.openAddressBar(height: layout.addressBar.height)
             #expect(CGRect(x: 0, y: 0, width: width, height: 600).contains(open))
-            if (360...900).contains(layout.addressBar.width) {
+            if layout.addressBar.width >= 360 {
                 #expect(open == layout.addressBar, "typing must not move the bar")
             }
         }

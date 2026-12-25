@@ -141,6 +141,17 @@ extension AppTests {
             #expect(shell.space.sites.rules.permissions.isEmpty)
         }
 
+        @Test func `a page that was only passed has no visit, and one that was visited before keeps its own`() {
+            let library = Library(folder: nil, bookmarks: nil), page = URL(string: "https://go.example/")!
+            library.visit(page, title: "Go", isNew: true)
+            library.passed(page)
+            #expect(library.recent.map(\.visits) == [0])
+            library.visit(page, title: "Go", isNew: true)
+            library.visit(page, title: "Go", isNew: true)
+            library.passed(page)
+            #expect(library.recent.map(\.visits) == [1])
+        }
+
         // MARK: Private windows
 
         @Test func `a private window writes nothing, has no AI, and shares only the bookmarks`() async {

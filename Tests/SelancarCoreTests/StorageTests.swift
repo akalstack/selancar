@@ -29,6 +29,16 @@ struct HistoryTests {
         #expect(pages[0].visits == 2 && pages[0].last == now.addingTimeInterval(20))
     }
 
+    @Test func `a page that was only passed keeps its line and loses that visit`() async {
+        let history = History(file: file)
+        await history.visit(page("https://a.example/"), title: "A", at: now)
+        await history.passed(page("https://a.example/"))
+        await history.passed(page("https://a.example/"))
+        #expect(await history.pages().map(\.visits) == [0])
+        await history.visit(page("https://a.example/"), title: "A", at: now)
+        #expect(await history.pages().map(\.visits) == [1])
+    }
+
     @Test func `it is still there after a restart, and what is not of the web never gets in`() async {
         await History(file: file).add([
             HistoryEntry(url: page("https://a.example/"), title: "A", last: now),

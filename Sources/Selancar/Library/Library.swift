@@ -87,6 +87,13 @@ final class Library {
         }
     }
 
+    /// The page sent on to another site at once.
+    func passed(_ url: URL) {
+        guard let known = recent.firstIndex(where: { $0.url == url }) else { return }
+        recent[known].visits = max(0, recent[known].visits - 1)
+        if keeps { Task { await history.passed(url) } }
+    }
+
     /// Counts a site once for every time someone comes to it, not for every page there.
     func arrive(at site: String) {
         visits[site, default: 0] += 1

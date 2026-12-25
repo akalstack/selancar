@@ -129,8 +129,18 @@ public enum CommandBar {
         let address = typedAddress(query), asked = address?.shortAddress ?? query
 
         let places = Dictionary(sources.recentTabs.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
-        let others = stableSorted(sources.tabs.filter { $0.id != sources.active && $0.url != nil }) {
+        var others = stableSorted(sources.tabs.filter { $0.id != sources.active && $0.url != nil }) {
             places[$0.id, default: .max] < places[$1.id, default: .max]
+        }
+        // Before anything is typed the list says where to go: not here, and nowhere twice. What is typed can still mean one
+        // certain tab of several.
+        var shown = Shown()
+        if query.isEmpty {
+            if let page = sources.page {
+                let title = sources.tabs.first { $0.id == sources.active }?.displayTitle
+                _ = shown.isNew(page, title ?? page.shortAddress)
+            }
+            others = others.filter { shown.isNew($0.url!, $0.displayTitle) }
         }
         let tabs = ranked(others, query: asked) { [$0.title, $0.url?.siteName ?? ""] }.map { tab in
             CommandBarItem(action: .switchTo(tab.value.id), title: tab.value.displayTitle, detail: say("Switch to tab"))
@@ -230,7 +240,12 @@ public enum CommandBar {
                     detail: $0.value.folder.isEmpty ? say("Bookmark") : say("Bookmark in \($0.value.folder)"))
             }
         var seen = listed.union(sources.bookmarks.compactMap(\.bookmark.url?.samePage))
-        let known = (sources.found + sources.pages).filter { seen.insert($0.url.samePage).inserted }
+        let known = (sources.found + sources.pages).filter {
+            guard seen.insert($0.url.samePage).inserted else { return false }
+            guard query.isEmpty else { return true }
+            // Only passed on the way to another site.
+            return $0.visits > 0 && !$0.url.isSignIn && shown.isNew($0.url, $0.title.isEmpty ? $0.url.shortAddress : $0.title)
+        }
         let often = known.filter { $0.visits >= 3 }.sorted { $0.visits > $1.visits } + known.filter { $0.visits < 3 }
         let pages = ranked(often, query: asked) { [$0.title, $0.url.shortAddress] }.map {
             CommandBarItem(
@@ -285,6 +300,18 @@ public enum CommandBar {
                 + bookmarks.prefix(2) + pages.prefix(3) + chats.prefix(2)
                 + (actions + ofSite).prefix(query.isEmpty ? 0 : 2)
             return Array(items.prefix(visible - suggested.count)) + suggested
+        }
+    }
+
+    /// The pages in a list. Two rows with one address, or that nobody could tell apart, are one.
+    private struct Shown {
+        private var rows: Set<String> = []
+
+        mutating func isNew(_ url: URL, _ title: String) -> Bool {
+            let isNewPage = rows.insert(url.samePage).inserted
+            // Some sites add a number to their address with every visit.
+            let looksNew = rows.insert("\(title)\n\(url.siteName)").inserted
+            return isNewPage && looksNew
         }
     }
 

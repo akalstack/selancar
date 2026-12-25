@@ -888,7 +888,7 @@ final class BrowserStore {
             }
             tabs.close(gone.filter { !used.contains($0) }, remembers: false)
             tabs.close(used, remembers: remembers)
-            for id in gone { models[id] = nil }
+            for id in gone { (models[id], arrivals[id]) = (nil, nil) }
             if tabs.tabs.isEmpty || tabs.activeID.map(apps.contains) ?? false {
                 let next = tabs.open(url: nil)
                 models[next] = TabModel(id: next, place: .newTab)
@@ -1187,6 +1187,9 @@ final class BrowserStore {
 
     // MARK: News from pages
 
+    /// The page each tab came to last, and when.
+    @ObservationIgnored private var arrivals: [TabID: Arrival] = [:]
+
     private func remember(_ page: PageModel, isNew: Bool) {
         guard let url = page.url, url.host() != nil, page.failure == nil else { return }
         // A site can put a password into its own address or title.
@@ -1217,6 +1220,10 @@ final class BrowserStore {
                 if let site = page.url?.siteName, site != known.url?.siteName, page.url?.host() != nil {
                     space.library.arrive(at: site)
                     if !keepsZoom(page) { page.engine.zoom = space.sites.rules.zoom(of: page.url) }
+                }
+                if known.url != page.url {
+                    if let last = arrivals[id], last.wasPassed(to: page.url) { space.library.passed(last.url) }
+                    arrivals[id] = page.url.map { Arrival(url: $0) }
                 }
                 remember(page, isNew: known.url != page.url)
                 if isPeek {

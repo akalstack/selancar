@@ -26,7 +26,7 @@ A bar in a narrow page keeps the icon and the domain to the last. The title goes
 
 Icon, domain, a quiet slash and the title of the page, right after back, forward and reload (`AddressSite`). The domain has the full ink and medium letters, the title quiet ink and regular ones. There is no box around them, only a faint field below the pointer. A click moves nothing: the rest of the address takes the place of the title.
 
-The domain is never cut for the title. One that is longer than the bar loses its beginning, because its end says whose site it is. The title is written by the page, so it is one line without signs that turn text around (`AddressTitle`), fades out at its end, and is gone where less than 48 points are left for it. "Not secure" stands before the domain. On the way to another page there is only the domain.
+The domain is never cut for the title. One that is longer than the bar loses its beginning, because its end says whose site it is. The title is written by the page, so it is one line without signs that turn text around (`AddressTitle`), fades out at its end, and is gone where less than 48 points are left for it. "Not secure" stands before the domain. Open, the field and its list are as wide as the bar at rest, however wide that is. In that list all words stay together at the left: the name, the site, and after a middle dot what the row is, or its keys. Only buttons are at the right, for the row that is chosen or below the pointer. On the way to another page there is only the domain.
 
 ### In the color of the page
 

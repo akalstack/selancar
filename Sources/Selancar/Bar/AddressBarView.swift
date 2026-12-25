@@ -312,7 +312,7 @@ extension ShellModel {
         return width - end - 2 >= addressTextStart(in: width, of: tab) + name + 4 ? end + 2 : 0
     }
 
-    /// How wide the bar is while nobody uses it. The open one can be wider, and shows the same marks, so nothing moves.
+    /// How wide the bar is while nobody uses it. A very narrow one opens wider, and shows the same marks, so nothing moves.
     var addressWidth: CGFloat { layout(in: CGSize(width: windowWidth, height: 0)).addressBar.width }
 
     /// In the coordinates of the bar. The marks for protected playback and for a camera in use are a part of it.

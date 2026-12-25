@@ -67,6 +67,11 @@ public actor History {
         add([HistoryEntry(url: url, title: title, last: time)])
     }
 
+    /// It sent on to another site at once, so that was no visit. It stays in the list, and one without a visit is not offered.
+    public func passed(_ url: URL) {
+        try? database?.run("UPDATE pages SET visits = MAX(0, visits - 1) WHERE url = ?", [.text(url.absoluteString)])
+    }
+
     /// Titles arrive after the page.
     public func setTitle(_ title: String, of url: URL) {
         try? database?.run("UPDATE pages SET title = ? WHERE url = ?", [.text(title), .text(url.absoluteString)])
