@@ -395,6 +395,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **The toolbar takes the color of the page,** from Dia and Safari: with one page in view, the row with back and the address has the color of the page's upper edge, so both are one sheet.
   - Words and symbols on it stay readable in every color, also with Increase Contrast. A page without one clear color there has the normal toolbar, and so do the new tab, chats, Settings and warnings.
   - It changes in the same step as the page, without a fade, and not while scrolling. Side by side, each bar has the color of its own page.
+  - Only a bar that touches its page takes the color. With tabs on top the tabs are between the two, so the toolbar keeps the theme there (built so on 2026-12-25).
   - The sidebar, tabs and AI panel keep the theme. A page can only change this color: marks such as "Not secure" always stand out. A switch in Appearance turns it off.
 - **Pins as tiles,** from Dia: equal tiles in rows at the top of the sidebar, with the icon in the middle. Until the first pin, and while a tab is dragged, one empty tile with a dashed edge shows where it can go, with one short hint that can be dismissed for good.
 - **A group is one card,** from Dia: in the sidebar its name with the arrow and its tabs lie on one soft field, the tabs a little further in.

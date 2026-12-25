@@ -48,6 +48,10 @@ public struct TabFrames: Equatable, Sendable {
     /// rows is dead.
     public var touch: [TabOutline.RowID: CGRect] = [:]
     public var newTabButton: CGRect = .zero
+    /// Where the first pinned tab will be, while there is none.
+    public var emptyTile: CGRect?
+    /// The words beside it.
+    public var pinHint: CGRect = .zero
     public var size: CGSize = .zero
 
     /// How far a click reaches outside a tab.
@@ -183,8 +187,12 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
     /// Between two tiles.
     public var tileGap: CGFloat = 4
     public var sectionGap: CGFloat = 10
+    /// Without pinned tabs, an empty tile shows where they go.
+    public var showsEmptyTile = false
     /// Around the rows of a group, inside its field.
     public static let groupPadding: CGFloat = 4
+    /// Its tabs begin a little further in than its name.
+    public static let groupInset: CGFloat = 12
 
     public init(width: CGFloat, size: TabSize = .comfortable) {
         self.width = width
@@ -202,13 +210,28 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
             width: tileWidth, height: tileHeight)
     }
 
+    /// How many tiles take room when there are so many pinned tabs.
+    private func tiles(_ pinned: Int) -> Int { pinned == 0 && showsEmptyTile ? 1 : pinned }
+
     private func rowsTop(_ outline: TabOutline) -> CGFloat {
-        outline.pinned.isEmpty ? 0 : tile(outline.pinned.count - 1).maxY + sectionGap
+        let count = tiles(outline.pinned.count)
+        return count == 0 ? 0 : tile(count - 1).maxY + sectionGap
+    }
+
+    /// Where one more tile fits beside the others, so nothing below them has to move.
+    public func nextTile(_ outline: TabOutline) -> CGRect? {
+        let count = outline.pinned.count
+        return count % columns == 0 ? nil : tile(count)
     }
 
     public func frames(_ outline: TabOutline) -> TabFrames {
         var frames = TabFrames()
         for (index, unit) in outline.pinned.enumerated() { frames.place(unit, in: tile(index), isTile: true) }
+        if outline.pinned.isEmpty, showsEmptyTile {
+            let tile = tile(0), left = tile.maxX + 8
+            frames.emptyTile = tile
+            frames.pinHint = CGRect(x: left, y: tile.minY, width: max(0, width - left), height: tile.height)
+        }
 
         var y = rowsTop(outline)
         var open: TabGroup.ID?
@@ -229,8 +252,8 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
                 frames.groups[id] = CGRect(x: 0, y: y, width: width, height: rowHeight)
                 open = id
             case .unit(let unit):
-                let inset = unit.group == nil ? 0 : padding
-                frames.place(unit, in: CGRect(x: inset, y: y, width: width - inset * 2, height: rowHeight))
+                let left = unit.group == nil ? 0 : Self.groupInset, right = unit.group == nil ? 0 : padding
+                frames.place(unit, in: CGRect(x: left, y: y, width: width - left - right, height: rowHeight))
             case .newTab:
                 frames.newTabButton = CGRect(x: 0, y: y, width: width, height: rowHeight)
                 frames.rows[row.id] = frames.newTabButton
@@ -259,9 +282,9 @@ public struct VerticalTabArrangement: TabArrangement, Equatable {
     }
 
     public func slot(for frame: CGRect, in outline: TabOutline, current: TabSlot?, isGroup: Bool) -> TabSlot {
-        // With pinned tabs, the section gap is the border. Without any, pull a tab above the first row.
-        let count = outline.pinned.count, held = current?.isPinned == true ? 1 : 0
-        let border = count + held == 0 ? 0 : tile(count + held - 1).maxY + sectionGap / 2
+        // With pinned tabs or the empty tile, the section gap is the border. Without any, pull a tab above the first row.
+        let count = outline.pinned.count, tiles = tiles(count + (current?.isPinned == true ? 1 : 0))
+        let border = tiles == 0 ? 0 : tile(tiles - 1).maxY + sectionGap / 2
         if frame.midY < border, !isGroup {
             let column = Int((frame.midX / (tileWidth + tileGap)).rounded(.down))
             let line = Int((frame.midY / (tileHeight + tileGap)).rounded(.down))

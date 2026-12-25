@@ -1,6 +1,7 @@
 import CoreGraphics
 
-/// The bar above one of several pages: back, forward and reload, the address, and at the end the menu and a cross.
+/// The bar above one of several pages: six dots to take it by, back, forward and reload, the address, and at the end the
+/// menu, the button that folds the page and a cross.
 /// Pure geometry. What a narrow one leaves out is in its menu.
 public struct PaneBar: Sendable {
     /// In the window.
@@ -8,30 +9,36 @@ public struct PaneBar: Sendable {
     /// It is a part of the toolbar. The others stand between two pages.
     public let isOnTop: Bool
     public private(set) var buttons: [ToolbarButton]
-    public private(set) var hasClose = true, hasMenu = true
+    public private(set) var hasFold: Bool, hasClose = true, hasMenu = true
 
     /// Those that belong to a page and not to the window.
     public static let ofPage: [ToolbarButton] = [.back, .forward, .reload]
     /// The icon of a site and most names.
-    static let easyAddress: CGFloat = 136
+    static let easyAddress: CGFloat = 124
     static let smallestAddress: CGFloat = 92
     private static let step = ShellLayout.button + Corner.gap
     private static let beside: CGFloat = 8
+    /// Of the six dots.
+    static let dots: CGFloat = 14
     /// Where two bars meet, the cross of one is farther from the arrows of the next than from its own menu.
     private static let seam: CGFloat = 6
     private let inset: (left: CGFloat, right: CGFloat)
 
-    /// - Parameter meets: Whether another bar is beside it, at its left and right.
+    /// - Parameters:
+    ///   - canFold: Another page is open, so this one can be folded.
+    ///   - meets: Whether another bar is beside it, at its left and right.
     init(
-        frame: CGRect, isOnTop: Bool, buttons wanted: [ToolbarButton],
+        frame: CGRect, isOnTop: Bool, buttons wanted: [ToolbarButton], canFold: Bool = true,
         meets: (left: Bool, right: Bool) = (false, false)
     ) {
-        (self.frame, self.isOnTop, buttons) = (frame, isOnTop, wanted)
+        (self.frame, self.isOnTop, buttons, hasFold) = (frame, isOnTop, wanted, canFold)
         // A narrow one needs the room for its address.
         let seam = frame.width < 300 ? 0 : Self.seam
         inset = (meets.left ? seam : 0, meets.right ? seam : 0)
-        // The address comes first. Forward and reload go, then back, then the cross, and the menu last.
+        // The address comes first. Forward and reload go, then the button that folds, then back, then the cross, and the
+        // menu last. The dots stay.
         if room.width < Self.easyAddress { buttons = wanted.filter { $0 == .back } }
+        if room.width < Self.easyAddress { hasFold = false }
         if room.width < Self.easyAddress { buttons = [] }
         if room.width < Self.easyAddress { hasClose = false }
         if room.width < Self.smallestAddress { hasMenu = false }
@@ -47,18 +54,23 @@ public struct PaneBar: Sendable {
             height: ShellLayout.button)
     }
 
-    public var navigation: CGRect { row(inset.left, buttons.count) }
+    /// Where the page is taken by.
+    public var grip: CGRect {
+        CGRect(x: inset.left, y: rowMiddle - ShellLayout.button / 2, width: Self.dots, height: ShellLayout.button)
+    }
 
-    /// The menu and the cross.
+    public var navigation: CGRect { row(grip.maxX + Corner.gap / 2, buttons.count) }
+
+    /// The menu, the button that folds the page and the cross.
     public var end: CGRect {
-        let count = (hasMenu ? 1 : 0) + (hasClose ? 1 : 0)
+        let count = [hasMenu, hasFold, hasClose].count { $0 }
         return row(frame.width - inset.right - (count > 0 ? Self.step * CGFloat(count) - Corner.gap : 0), count)
     }
 
     /// Between the buttons.
     private var room: (left: CGFloat, width: CGFloat) {
-        let left = buttons.isEmpty ? inset.left : navigation.maxX + Self.beside
-        let right = hasMenu || hasClose ? end.minX - Corner.gap : frame.width - inset.right
+        let left = buttons.isEmpty ? grip.maxX + Corner.gap / 2 : navigation.maxX + Self.beside
+        let right = hasMenu || hasFold || hasClose ? end.minX - Corner.gap : frame.width - inset.right
         return (left, max(0, right - left))
     }
 
@@ -87,6 +99,7 @@ extension ShellLayout {
                     id,
                     PaneBar(
                         frame: top[id] ?? below, isOnTop: top[id] != nil, buttons: paneButtons,
+                        canFold: split.canFold(id),
                         meets: (pages.values.contains { $0.maxX <= page.minX }, pages.values.contains { $0.minX >= page.maxX }))
                 )
             })
@@ -111,4 +124,4 @@ extension ShellLayout {
     }
 }
 
-extension SplitLayout { fileprivate static let leastTopBar: CGFloat = 84 }
+extension SplitLayout { fileprivate static let leastTopBar: CGFloat = 94 }

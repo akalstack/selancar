@@ -2,8 +2,8 @@ import AppKit
 import SelancarCore
 import SwiftUI
 
-/// The bar above one of several pages: its own back, forward and reload, its address, a menu and a cross. The upper ones
-/// are parts of the toolbar, the lower ones stand between two pages.
+/// The bar above one of several pages: six dots to take it by, its own back, forward and reload, its address, a menu, the
+/// button that folds it and a cross. The upper ones are parts of the toolbar, the lower ones stand between two pages.
 ///
 /// It is always there, so nothing has to appear before a hand can take the page along. It moves with the spring of its
 /// page, and SwiftUI lays nothing out on the way.
@@ -11,6 +11,7 @@ final class PaneBarView: SurfaceView {
     private let shell: ShellModel
     private let pane: PaneModel
     let address: AddressBarView
+    let grip: PaneGripView
     let navigation: HostView<AnyView>
     let end: HostView<AnyView>
     /// Only with Increase Contrast: below the bar of the active page.
@@ -29,15 +30,17 @@ final class PaneBarView: SurfaceView {
         address = AddressBarView(shell: shell, pane: pane)
         navigation = .of(
             PaneButtons(shell: shell, pane: pane), shell.motion, shell.space.look, isCalm: true, on: place, tint: tinted)
-        var showMenu: () -> Void = {}
+        var showMenu: () -> Void = {}, showMenuAtGrip: () -> Void = {}
+        grip = PaneGripView(shell: shell, pane: pane, on: place, tint: tinted) { showMenuAtGrip() }
         end = .of(
             PaneEnd(shell: shell, pane: pane) { showMenu() }, shell.motion, shell.space.look, isCalm: true, on: place,
             tint: tinted)
         drag = PaneDrag(shell: shell, pane: pane)
         super.init()
-        showMenu = { [weak self] in self?.showMenu() }
+        showMenu = { [weak self] in self.map { $0.showMenu(below: $0.end) } }
+        showMenuAtGrip = { [weak self] in self.map { $0.showMenu(below: $0.grip) } }
         isHidden = true
-        for view in [tint, address, navigation, end, line] { addSubview(view) }
+        for view in [tint, address, grip, navigation, end, line] { addSubview(view) }
         line.isHidden = true
         line.setAccessibilityHidden(true)
         setAccessibilityElement(true)
@@ -58,14 +61,16 @@ final class PaneBarView: SurfaceView {
         if pane.isOnTop != bar.isOnTop { pane.isOnTop = bar.isOnTop }
         if pane.buttons != bar.buttons { pane.buttons = bar.buttons }
         if pane.hasMenu != bar.hasMenu { pane.hasMenu = bar.hasMenu }
+        if pane.hasFold != bar.hasFold { pane.hasFold = bar.hasFold }
         if pane.hasClose != bar.hasClose { pane.hasClose = bar.hasClose }
         let changes = pane.isActive != isActive
         if changes { pane.isActive = isActive }
         move(to: bar.frame, with: spring)
+        grip.move(to: bar.grip, with: spring)
         navigation.move(to: Self.reach(bar.navigation), with: spring)
         end.move(to: Self.reach(bar.end), with: spring)
         navigation.isHidden = bar.buttons.isEmpty
-        end.isHidden = !bar.hasMenu && !bar.hasClose
+        end.isHidden = bar.end.width == 0
         let old = start.map { $0.offsetBy(dx: -bar.frame.minX, dy: -bar.frame.minY) }
         if let old { address.arrange(old, with: nil) }
         address.arrange(bar.address, with: old == nil ? spring : addressSpring)
@@ -77,7 +82,7 @@ final class PaneBarView: SurfaceView {
         needsDisplay = true
         if changes {
             address.look(over: isNew ? nil : MotionToken.ink)
-            if !isNew { for view in [navigation, end] { view.dissolve(over: MotionToken.ink) } }
+            if !isNew { for view in [grip.face, navigation, end] { view.dissolve(over: MotionToken.ink) } }
         }
     }
 
@@ -89,7 +94,7 @@ final class PaneBarView: SurfaceView {
     /// The page is new here. Its address may be on its way already, from where the only one was.
     func come(isActive: Bool) {
         if isActive {
-            for view in [navigation, end] { view.fadeIn(over: MotionToken.fade) }
+            for view in [grip, navigation, end] { view.fadeIn(over: MotionToken.fade) }
         } else {
             fadeIn(over: MotionToken.fade)
         }
@@ -146,8 +151,8 @@ final class PaneBarView: SurfaceView {
 
     override func menu(for event: NSEvent) -> NSMenu? { makeMenu() }
 
-    private func showMenu() {
-        makeMenu().popUp(positioning: nil, at: CGPoint(x: end.frame.minX, y: end.frame.maxY + 2), in: self)
+    private func showMenu(below button: NSView) {
+        makeMenu().popUp(positioning: nil, at: CGPoint(x: button.frame.minX, y: button.frame.maxY + 2), in: self)
     }
 
     /// What does not fit into the bar stands first.
@@ -253,7 +258,7 @@ private struct PaneButtons: View {
     private func press(_ button: ToolbarButton) { shell.act(on: pane.tab) { shell.perform(button.command, from: .pointer) } }
 }
 
-/// The menu, and the cross that closes this page.
+/// The menu, the button that makes a strip of this page, and the cross that closes it.
 private struct PaneEnd: View {
     let shell: ShellModel
     let pane: PaneModel
@@ -263,6 +268,14 @@ private struct PaneEnd: View {
         let _ = WorkCount.built("PaneEnd")
         HStack(spacing: 0) {
             if pane.hasMenu { IconButton(symbol: "ellipsis", label: say("Move and More"), iconSize: 13, action: showMenu) }
+            if pane.hasFold {
+                IconButton(
+                    symbol: BrowserCommand.foldPage.symbol, label: BrowserCommand.foldPage.title,
+                    keys: pane.isActive ? shell.keys(.foldPage) : nil, iconSize: 12
+                ) {
+                    if let tab = pane.tab { shell.foldPage(tab, from: .pointer) }
+                }
+            }
             if pane.hasClose {
                 IconButton(
                     symbol: "xmark", label: say("Close Page"), keys: pane.isActive ? shell.keys(.closeTab) : nil, iconSize: 11

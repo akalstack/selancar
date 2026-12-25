@@ -49,6 +49,7 @@ final class StageView: NSView, ShellStage {
     let profiles: HostView<AnyView>
     let player: HostView<AnyView>
     private let mediaButton: NSView
+    private let keptButtons: NSView
     private var lettersBefore = 0
     private lazy var holder = PageHolder(shell: shell, stage: self)
     private lazy var peek = PeekWatch(shell: shell, stage: self)
@@ -115,6 +116,7 @@ final class StageView: NSView, ShellStage {
         actionGround = host(BarGround(), on: onBar)
         player = host(MediaPlayerView(shell: shell), isCalm: true)
         mediaButton = host(MediaButton(shell: shell), on: onBar, tint: tinted)
+        keptButtons = host(KeptButtons(shell: shell), isCalm: true, on: onBar, tint: tinted)
         address = AddressBarView(shell: shell)
         addressHead = AddressHead(shell: shell)
         extensions = host(ExtensionButtons(shell: shell), isCalm: true, on: onBar, tint: tinted)
@@ -141,7 +143,7 @@ final class StageView: NSView, ShellStage {
         for view in [
             backstage, frameGround, background, barPicture, barGlow, dragArea, sheet, sheetGround, tint, tabBar, navigationGround,
             actionGround, navigation,
-            mediaButton,
+            mediaButton, keptButtons,
             address,
             addressHead, extensions, pages, sidePanel,
             panelShadow,
@@ -163,7 +165,7 @@ final class StageView: NSView, ShellStage {
             addSubview(view, positioned: .below, relativeTo: notice)
         }
         player.isHidden = true
-        mediaButton.isHidden = true
+        for view in [mediaButton, keptButtons] { view.isHidden = true }
         player.clickArea = { [unowned self] in playerArea }
         notice.clickArea = { [unowned self] in NoticeArea.frame(in: layout, shell: shell) }
         shell.store.linkCatcher = holder
@@ -781,10 +783,15 @@ final class StageView: NSView, ShellStage {
     private func arrangePlayer(from old: ShellLayout, with spring: LayerSpring?) {
         // The sidebar shows it now.
         if layout.isSidebarOpen { shell.media.closePanel() }
-        let isNew = mediaButton.isHidden && layout.hasMediaButton
-        mediaButton.isHidden = !layout.hasMediaButton
-        mediaButton.move(to: Self.reach(layout.mediaButton), with: isNew ? nil : spring)
-        if isNew { mediaButton.fadeIn(over: MotionToken.fade) }
+        for (button, frame) in [
+            (mediaButton, layout.hasMediaButton ? layout.mediaButton : .zero), (keptButtons, layout.keptButtons),
+        ] {
+            let isThere = frame.width > 0, isNew = button.isHidden && isThere
+            button.isHidden = !isThere
+            guard isThere else { continue }
+            button.move(to: Self.reach(frame), with: isNew ? nil : spring)
+            if isNew { button.fadeIn(over: MotionToken.fade) }
+        }
         if shell.media.hangs {
             player.move(to: layout.playerBelowButton, with: nil)
         } else {

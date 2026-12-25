@@ -114,6 +114,8 @@ public struct ShellLayout: Equatable, Sendable {
     public var playerHeight: CGFloat = 0
     /// Something plays, and there is no sidebar to say it.
     public var hasMediaButton = false
+    /// Downloads and an update, as long as there is something to show. They stand beside AI, away from back and forward.
+    public var endButtons = 0
     /// One line of the closed player.
     public static let playerRow: CGFloat = 52
     public static let playerWidth: CGFloat = 300
@@ -382,16 +384,26 @@ public struct ShellLayout: Equatable, Sendable {
         CGRect(x: endBesideAssistant - Self.button, y: buttonTop, width: Self.button, height: Self.button)
     }
 
+    /// Before the one for what plays.
+    public var keptButtons: CGRect {
+        guard endButtons > 0 else { return .zero }
+        let right = hasMediaButton ? mediaButton.minX - Corner.gap : endBesideAssistant
+        let width = Self.button * CGFloat(endButtons) + Corner.gap * CGFloat(endButtons - 1)
+        return CGRect(x: right - width, y: buttonTop, width: width, height: Self.button)
+    }
+
     /// The round field behind back, forward and the others.
     public var navigationGroup: CGRect { Self.group(navigation) }
     /// The one behind the buttons at the other end.
     public var actionGroup: CGRect {
-        let own = hasMediaButton ? mediaButton : .zero
-        if hasPanel || !hasAssistant { return Self.group(own) }
-        return Self.group(hasMediaButton ? own.union(assistantButton) : assistantButton)
+        var parts: [CGRect] = []
+        if endButtons > 0 { parts.append(keptButtons) }
+        if hasMediaButton { parts.append(mediaButton) }
+        if !hasPanel, hasAssistant { parts.append(assistantButton) }
+        return Self.group(parts.reduce(CGRect.null) { $0.union($1) })
     }
     private static func group(_ buttons: CGRect) -> CGRect {
-        buttons.width > 0 ? buttons.insetBy(dx: -groupEdge.width, dy: -groupEdge.height) : .zero
+        buttons.width > 0 && !buttons.isNull ? buttons.insetBy(dx: -groupEdge.width, dy: -groupEdge.height) : .zero
     }
 
     /// Of the row above the page.
@@ -403,7 +415,9 @@ public struct ShellLayout: Equatable, Sendable {
     /// Where the parts between the page and the buttons at the end stop.
     private var toolbarEnd: CGFloat {
         if tailWidth > 0 { return tail.minX - 8 }
-        if hasMediaButton { return mediaButton.minX - (tabs == .horizontal ? beside : 8) }
+        if endButtons > 0 || hasMediaButton {
+            return (endButtons > 0 ? keptButtons : mediaButton).minX - (tabs == .horizontal ? beside : 8)
+        }
         // Under a panel that floats nothing moves.
         return isPanelBeside || !hasAssistant ? edge : assistantButton.minX - 8
     }

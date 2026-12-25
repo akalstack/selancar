@@ -114,6 +114,8 @@ final class LookSettings {
     private(set) var toolbar: Set<ToolbarButton>
     /// The bar above a page has the color of its upper edge.
     private(set) var takesPageColor: Bool
+    /// There was a pinned tab once, or the hint about them was closed.
+    private(set) var knowsPins: Bool
     private(set) var shortcuts: ShortcutMap
     /// Days until an unused tab goes to Earlier. 0 is never.
     private(set) var earlierDays: Int
@@ -160,6 +162,7 @@ final class LookSettings {
         sidebarWidth = store.object(forKey: "sidebarWidth") as? Double ?? ShellLayout.sidebarWidth
         hidesSidebar = store.bool(forKey: "hidesSidebar")
         takesPageColor = store.object(forKey: "takesPageColor") as? Bool ?? true
+        knowsPins = store.bool(forKey: "knowsPins")
         toolbar = store.stringArray(forKey: "toolbar").map { Set($0.compactMap(ToolbarButton.init)) } ?? ToolbarButton.defaults
         shortcuts = ShortcutMap(saved: store.dictionary(forKey: "shortcuts") as? [String: String] ?? [:])
         earlierDays = store.object(forKey: "earlierDays") as? Int ?? 3
@@ -214,6 +217,12 @@ final class LookSettings {
         takesPageColor = takes
         Preferences.store.set(takes, forKey: "takesPageColor")
         didChangeFrame()
+    }
+
+    func learnPins() {
+        guard !knowsPins else { return }
+        knowsPins = true
+        Preferences.store.set(true, forKey: "knowsPins")
     }
 
     func set(_ side: SidebarSide) {

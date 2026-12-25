@@ -402,7 +402,7 @@ final class ShellModel {
         }
         var layout = ShellLayout(
             window: window, tabs: look.tabs, isSidebarOpen: isSidebarOpen, isSidebarPeeking: isPeeking, side: look.side,
-            sidebarWidth: sides.sidebar, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count + extraButtons,
+            sidebarWidth: sides.sidebar, tabSize: look.tabSize, toolbarButtons: toolbarButtons.count + letters,
             hasSidebarButton: look.toolbar.contains(.sidebar), isAssistantOpen: isAssistantOpen, isListOpen: isListOpen,
             assistantWidth: sides.panel,
             signWidth: sign.width, hasAssistant: ai.isOn(.chat), view: view, hasPage: tab?.page != nil,
@@ -414,10 +414,11 @@ final class ShellModel {
         if layout.split != nil {
             // Each page has its own.
             layout.paneButtons = pageButtons
-            layout.toolbarButtons = windowButtons.count + extraButtons
+            layout.toolbarButtons = windowButtons.count + letters
             layout.activePane = store.tabs.activeID
         }
         layout.playerHeight = layout.isSidebarShown && !media.isPanelOpen ? media.closedHeight : 0
+        layout.endButtons = endButtons
         layout.hasMediaButton = !media.rows.isEmpty && !layout.isSidebarOpen
         return layout
     }
@@ -428,9 +429,9 @@ final class ShellModel {
     var pageButtons: [ToolbarButton] { toolbarButtons.filter(PaneBar.ofPage.contains) }
     var windowButtons: [ToolbarButton] { toolbarButtons.filter { !PaneBar.ofPage.contains($0) } }
 
-    /// The profile before them, and downloads and updates after them, when there is something to show.
-    var extraButtons: Int {
-        letters + [space.downloads.isUsed, windows?.updates.readyVersion != nil].count { $0 }
+    /// Downloads and updates, when there is something to show.
+    var endButtons: Int {
+        [space.downloads.isUsed, windows?.updates.readyVersion != nil].count { $0 }
     }
 
     /// How many places the profiles take there, or the sign of a private window, which has a word too.

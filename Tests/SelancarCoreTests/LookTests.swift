@@ -105,6 +105,30 @@ import Testing
         #expect(PictureReading(pixels: Self.pixels { Shade(UInt32($0 % 256) * 0x010101) }).colors.isEmpty)
     }
 
+    /// Measured in OKLab, where 0.02 is a difference one can see side by side.
+    @Test(arguments: ReadyTheme.allCases, Side.allCases)
+    func `an open tab, one below the pointer and a selected one can be told apart`(theme: ReadyTheme, side: Side) {
+        func far(_ one: Shade, _ other: Shade) -> Double {
+            func place(_ shade: Shade) -> [Double] {
+                let color = SeenColor(shade), angle = color.hue * 2 * .pi
+                return [color.lightness, color.strength * cos(angle), color.strength * sin(angle)]
+            }
+            return zip(place(one), place(other)).map { ($0 - $1) * ($0 - $1) }.reduce(0, +).squareRoot()
+        }
+        let palette = theme.palette
+        let ground =
+            palette.isColored ? palette.seen(.panelLayer, at: CGPoint(x: 0.1, y: 0.4), side) : palette[.panel][side]
+        let pointed = palette[.hover][side].over(ground), selected = palette[.selected][side].over(ground)
+        let line = palette[.accent][side].opacity(side.isStrong ? 1 : Palette.selectedLine).over(selected)
+        #expect(far(line, pointed) > 0.12 && far(line, ground) > 0.12, "the line around a selected one")
+        #expect(far(pointed, ground) > 0.02)
+        // The standard theme makes its dark card in the app.
+        guard palette.isColored || !side.isDark else { return }
+        let open = palette[.highlight][side].over(ground), edge = palette[.hairline][side].over(open)
+        #expect(far(open, ground) > 0.025)
+        #expect(max(far(open, pointed), far(edge, pointed)) > 0.05, "the open one is lighter, or has an edge")
+    }
+
     @Test(arguments: ReadyTheme.allCases) func `text can be read on the drawn backgrounds`(theme: ReadyTheme) {
         for side in Side.allCases {
             let share = theme.palette.mostColor(side)

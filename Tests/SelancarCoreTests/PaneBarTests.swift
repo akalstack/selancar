@@ -97,6 +97,7 @@ struct PaneBarTests {
         for layout in all {
             for bar in layout.paneBars.values {
                 #expect(bar.address.width >= 76, "\(bar.address.width) in a window \(layout.window.width) wide")
+                #expect(bar.grip.minX >= 0 && bar.grip.maxX <= (bar.buttons.isEmpty ? bar.address : bar.navigation).minX)
                 #expect(bar.navigation.maxX <= bar.address.minX && bar.address.maxX <= bar.frame.width)
                 if !bar.buttons.isEmpty { #expect(bar.address.minX - bar.navigation.maxX == 8, "right after the buttons") }
                 if bar.hasMenu || bar.hasClose { #expect(bar.address.maxX <= bar.end.minX) }
@@ -104,18 +105,27 @@ struct PaneBarTests {
         }
     }
 
-    @Test func `a narrow bar loses forward and reload first, then back, then the cross, and the menu last`() {
+    @Test func `a narrow bar loses forward and reload first, then Fold, back, the cross, and the menu last`() {
         func bar(_ width: CGFloat) -> PaneBar {
             PaneBar(frame: CGRect(x: 0, y: 0, width: width, height: 38), isOnTop: false, buttons: PaneBar.ofPage)
         }
         var seen: [String] = []
         for width in stride(from: CGFloat(600), through: 80, by: -1) {
             let bar = bar(width)
-            let now = "\(bar.buttons.count)\(bar.hasClose ? "x" : "")\(bar.hasMenu ? "m" : "")"
+            #expect(bar.grip.width > 0 && bar.grip.maxX <= bar.address.minX, "the dots stay")
+            let now = "\(bar.buttons.count)\(bar.hasFold ? "f" : "")\(bar.hasClose ? "x" : "")\(bar.hasMenu ? "m" : "")"
             if seen.last != now { seen.append(now) }
         }
-        #expect(seen == ["3xm", "1xm", "0xm", "0m", "0"])
+        #expect(seen == ["3fxm", "1fxm", "1xm", "0xm", "0m", "0"])
         #expect(bar(240).buttons == [.back], "as narrow as a page can be")
+    }
+
+    @Test func `the only page that is open cannot be folded, so its bar has no button for it`() throws {
+        var layout = layout(2)
+        #expect(layout.paneBars.values.allSatisfy { $0.hasFold })
+        layout.split!.fold(ids[0])
+        let last = try #require(layout.paneBars[ids[1]])
+        #expect(!last.hasFold)
     }
 
     @Test func `the address that opens is the one of the active page`() throws {

@@ -70,6 +70,9 @@ public struct Palette: Hashable, Sendable {
     /// How much of a card, or of the row below the pointer, is left on a picture. There all of them step back together, so
     /// that less of the picture has to be covered. A side that is missing keeps all of it.
     var shareOnPicture: [Side: Double] = [:]
+    /// How strong the line around a selected tab is. A tab below the pointer has none, and the open one the hairline: three
+    /// washes alone are too close to each other in many themes.
+    public static let selectedLine = 0.45
     static let washes = [Role.selected, .hover, .field, .bar]
     /// The colors of the frame, from one end of the window to the other. None in the standard look.
     public internal(set) var stops: [Tone] = []

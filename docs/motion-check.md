@@ -103,7 +103,8 @@ The commit is where a fault was fixed. "None" means no fault was found.
 | A notice comes, changes and goes | `NoticeView` | measured | None | |
 | A site asks, and is answered | `PageTools` | measured | None | |
 | Passwords and codes ask | `PageTools` | read only | None found. They come in as the question of a site does | |
-| Downloads and updates in the toolbar | `Toolbar`, `SpaceButtons` | read only | None found | |
+| Downloads and updates in the toolbar | `KeptButtons`, `StageView.arrangePlayer` | read only | They stood after back and forward and pushed the address aside. Since 2026-12-25 they are at the other end, and the address only gives way there | |
+| The empty tile for pinned tabs goes away, and the dashed one while a tab is held | `TabStrip.pinPlace` | read only | The rows below move once, when the hint is closed. When a tab is held nothing moves for the tile | |
 
 ## From one to the next
 

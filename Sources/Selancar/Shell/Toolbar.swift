@@ -4,7 +4,6 @@ import SwiftUI
 /// The buttons the person chose: back, forward, reload and others.
 struct NavigationButtons: View {
     let shell: ShellModel
-    @Environment(MotionSettings.self) private var motion
 
     var body: some View {
         let _ = WorkCount.built("NavigationButtons")
@@ -21,15 +20,10 @@ struct NavigationButtons: View {
                     .disabled(!shell.isAvailable(button.command))
                 }
             }
-            if shell.space.downloads.isUsed { DownloadButton(shell: shell).transition(.opacity) }
-            if let updates = shell.windows?.updates, updates.readyVersion != nil {
-                UpdateButton(updates: updates).transition(.opacity)
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        // Not the letters before them: those would push all others aside. See `StageView.arrange`.
-        .animation(motion.fade, value: shell.extraButtons - shell.letters)
-        .onChange(of: shell.extraButtons) { shell.makeRoomForButtons() }
+        // Also for those at the other end, which are not there before they are needed.
+        .onChange(of: shell.letters + shell.endButtons) { shell.makeRoomForButtons() }
         .onChange(of: shell.hasProfileRow) { shell.stage?.arrange(nil) }
         .contextMenu {
             if shell.canMakeQuickLink {
@@ -61,6 +55,25 @@ struct NavigationButtons: View {
     }
 }
 
+/// Beside AI, at the other end: what was kept, and what is ready. Only while there is something to show.
+struct KeptButtons: View {
+    let shell: ShellModel
+    @Environment(MotionSettings.self) private var motion
+
+    var body: some View {
+        let _ = WorkCount.built("KeptButtons")
+        HStack(spacing: 0) {
+            if let updates = shell.windows?.updates, updates.readyVersion != nil {
+                UpdateButton(updates: updates).transition(.opacity)
+            }
+            // The last one, so it stays where it is when an update comes.
+            if shell.space.downloads.isUsed { DownloadButton(shell: shell).transition(.opacity) }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+        .animation(motion.fade, value: shell.endButtons)
+    }
+}
+
 /// The tab list, in front of the sidebar or in the row on top.
 struct TabArea: View {
     let shell: ShellModel
@@ -77,10 +90,13 @@ struct TabArea: View {
 
     static func arrangement(for shell: ShellModel) -> any TabArrangement {
         let layout = shell.layout(in: CGSize(width: shell.windowWidth, height: 0))
-        return switch layout.tabs {
-        case .vertical: VerticalTabArrangement(width: layout.sidebar.width - ShellLayout.tabInset * 2, size: layout.tabSize)
+        switch layout.tabs {
+        case .vertical:
+            var list = VerticalTabArrangement(width: layout.sidebar.width - ShellLayout.tabInset * 2, size: layout.tabSize)
+            list.showsEmptyTile = !shell.look.knowsPins && !shell.space.isPrivate
+            return list
         case .horizontal:
-            HorizontalTabArrangement(
+            return HorizontalTabArrangement(
                 width: max(0, layout.tabBar.width), size: layout.tabSize, extra: shell.canTidy ? TidyButton.width : 0,
                 active: shell.store.activeID, kept: shell.keptTabWidth)
         }

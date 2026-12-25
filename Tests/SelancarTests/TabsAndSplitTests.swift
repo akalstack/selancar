@@ -206,6 +206,22 @@ extension AppTests {
             try check("after they changed places")
         }
 
+        @Test func `six dots at the start of a bar move its page, and Fold makes a strip of it`() async throws {
+            let ids = open(2)
+            shell.openSideBySide(ids, from: .keyboard)
+            await window.rest()
+            let bar = try bar(ids[0]), grip = bar.grip
+            #expect(grip.frame.minX <= bar.address.frame.minX && !grip.isHidden && bar.bar?.hasFold == true)
+            #expect(grip.accessibilityLabel()?.isEmpty == false && grip.accessibilityRole() == .menuButton)
+            let start = stage.convert(grip.bounds.center, from: grip), other = try #require(stage.pages.host(of: ids[1]))
+            #expect(hit(start) === grip)
+            try drag(from: start, through: [CGPoint(x: start.x + 40, y: start.y), other.frame.center])
+            #expect(stage.pages.split?.panes == [ids[1], ids[0]])
+            shell.foldPage(ids[0], from: .keyboard)
+            let last = try self.bar(ids[1]).bar
+            #expect(last?.hasFold == false, "the last open page stays open")
+        }
+
         @Test func `another active page changes only the ink of the bars, and with more contrast a line stands below its bar`()
             async throws
         {

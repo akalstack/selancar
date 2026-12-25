@@ -72,6 +72,7 @@ struct TabStrip: View {
         let outline = outline
         let (frames, joining) = framesNow(outline)
         ZStack(alignment: .topLeading) {
+            pinPlace(outline, frames)
             groupFields(outline, frames)
             AIItem(.chat, "tab.group", shell.ai) { SharedChatGroups(shell: shell, frames: frames) }
             ForEach(outline.allUnits.filter { needsField($0.tabs) && isBuilt($0, frames) }) { unit in field(unit, frames) }
@@ -129,6 +130,7 @@ struct TabStrip: View {
         }
         .frame(width: frames.size.width, height: frames.size.height, alignment: .topLeading)
         .coordinateSpace(.named(Self.space))
+        .onChange(of: store.tabs.pinned.isEmpty, initial: true) { learnPins() }
         .onChange(of: store.activeID) {
             // While tabs are held, the pages below them change and the card stays.
             guard held?.isDragging != true else { return }
@@ -137,6 +139,29 @@ struct TabStrip: View {
             withTransaction(atOnce) { cardOwner = nil }
         }
     }
+
+    /// Where a tab goes to be pinned: until the first one is, and while a tab is held.
+    @ViewBuilder private func pinPlace(_ outline: TabOutline, _ frames: TabFrames) -> some View {
+        if let tile = frames.emptyTile {
+            EmptyTile(isWaiting: takesPin).frame(width: tile.width, height: tile.height).offset(x: tile.minX, y: tile.minY)
+                .transition(.opacity)
+            PinHint { withAnimation(motion.move(.neighbors)) { shell.look.learnPins() } }
+                .frame(width: frames.pinHint.width, height: frames.pinHint.height)
+                .offset(x: frames.pinHint.minX, y: frames.pinHint.minY)
+                .transition(.opacity)
+        } else if takesPin, let tile = (arrangement as? VerticalTabArrangement)?.nextTile(outline) {
+            EmptyTile(isWaiting: true).frame(width: tile.width, height: tile.height).offset(x: tile.minX, y: tile.minY)
+                .transition(.opacity)
+        }
+    }
+
+    /// A tab is held that is not pinned yet.
+    private var takesPin: Bool {
+        held?.isInList == true && held?.group == nil && held?.tabs.first.map { store.tabs[$0]?.isPinned == true } == false
+    }
+
+    /// A tab that is still held may go back.
+    private func learnPins() { if held == nil, !store.tabs.pinned.isEmpty { shell.look.learnPins() } }
 
     /// The item that is the target already looks as it will after letting go.
     private func framesNow(_ outline: TabOutline) -> (TabFrames, joining: [CGRect]) {
@@ -208,6 +233,7 @@ struct TabStrip: View {
             TabCard(isLifted: isLifted(unit.id)).opacity(hasCard ? 1 : 0)
             // On the glow of a profile it would be too dark for its text, so it has the plain ground below it.
             Rounded(corner).fill(isSelected ? Theme.selected : .clear)
+                .strokeBorder(isSelected ? Theme.accent.opacity(Theme.presence(Palette.selectedLine)) : .clear, lineWidth: 1)
                 .background {
                     if isSelected, shell.profileColor != nil {
                         Rounded(corner).fill(Theme.panel)
@@ -570,6 +596,7 @@ struct TabStrip: View {
         guard let held else { return }
         shell.cancelHold = nil
         let target = target
+        defer { learnPins() }
         dropAim()
         aim.reset()
         if held.isDragging, let group = held.group { store.markFolding(group) }
@@ -686,7 +713,7 @@ private struct JoiningIcons: View {
         let _ = WorkCount.built("JoiningIcons")
         ZStack(alignment: .topLeading) {
             Rounded(corner).fill(Theme.selected)
-                .strokeBorder(Theme.accent.opacity(Theme.presence(0.45)), lineWidth: 1)
+                .strokeBorder(Theme.accent.opacity(Theme.presence(Palette.selectedLine)), lineWidth: 1)
                 .frame(width: row.width, height: row.height)
                 .offset(x: row.minX, y: row.minY)
             ForEach(Array(zip(tabs, places)), id: \.0) { id, place in
@@ -727,12 +754,56 @@ private struct TabGround: View {
     @Environment(\.tabCorner) private var corner
 
     var body: some View {
-        let isMarked = isChosen && DisplayNeeds.shared.increasesContrast
         Rounded(corner)
             .fill(isChosen ? Theme.highlight(of: profileColor) : Theme.field)
-            .strokeBorder(isMarked ? Theme.accent : .clear, lineWidth: 1.5)
+            .modifier(OpenEdge(corner: corner, isOn: isChosen))
             // There with the page, also while the list moves for something else.
             .animation(nil, value: isChosen)
+    }
+}
+
+/// Which tab is open must not depend on a slightly lighter color. A row below the pointer has no edge.
+private struct OpenEdge: ViewModifier {
+    let corner: CGFloat
+    var isOn = true
+
+    func body(content: Content) -> some View {
+        let isStrong = DisplayNeeds.shared.increasesContrast
+        content.overlay {
+            Rounded(corner).strokeBorder(!isOn ? .clear : isStrong ? Theme.accent : Theme.hairline, lineWidth: isStrong ? 1.5 : 1)
+        }
+    }
+}
+
+/// Dashed, because nothing is there yet.
+private struct EmptyTile: View {
+    /// A tab is held that could go here.
+    let isWaiting: Bool
+    @Environment(\.tabCorner) private var corner
+    @Environment(\.style) private var style
+
+    var body: some View {
+        Rounded(corner).shape(in: style).inset(by: 0.5)
+            .stroke(
+                isWaiting ? Theme.accent : Theme.quiet.opacity(Theme.presence(0.5)),
+                style: StrokeStyle(lineWidth: 1, dash: [4, 3])
+            )
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Said until a tab is pinned, or until it is closed.
+private struct PinHint: View {
+    let close: () -> Void
+
+    var body: some View {
+        let _ = WorkCount.built("PinHint")
+        HStack(spacing: 4) {
+            Text(say("Drag a tab here to pin it")).words(12).foregroundStyle(Theme.quiet)
+                .lineLimit(2).minimumScaleFactor(0.85).frame(maxWidth: .infinity, alignment: .leading)
+            RowButton(symbol: "xmark", label: say("Don’t show this again"), action: close).padding(.trailing, 4)
+        }
     }
 }
 
@@ -745,11 +816,7 @@ private struct TabCard: View {
     var body: some View {
         Rounded(corner)
             .fill(Theme.highlight(of: profileColor))
-            // Which tab is open must not depend on a slightly lighter color.
-            .strokeBorder(
-                DisplayNeeds.shared.increasesContrast ? Theme.accent : .clear,
-                lineWidth: DisplayNeeds.shared.increasesContrast ? 1.5 : 0.5
-            )
+            .modifier(OpenEdge(corner: corner))
             .shadow(
                 color: .black.opacity(motion.effects == .full ? (isLifted ? 0.24 : 0.10) : 0),
                 radius: isLifted ? 9 : 2, y: isLifted ? 5 : 1)
@@ -862,7 +929,7 @@ private struct TabCell: View {
                         ? Theme.highlight(of: shell.profileColor)
                         : isHovering && !isActive && !isDragging ? Theme.hover(of: shell.profileColor) : .clear
                 )
-                .strokeBorder(isRaised && DisplayNeeds.shared.increasesContrast ? Theme.accent : .clear, lineWidth: 1.5)
+                .modifier(OpenEdge(corner: corner, isOn: isRaised))
                 .animation(nil, value: isActive)
         }
         .overlay {

@@ -11,6 +11,18 @@ extension AppTests {
         let window: BrowserWindow
         init() { (shell, window) = Self.room() }
 
+        @Test func `the place for pinned tabs is shown until the first one, or until it is closed for good`() async throws {
+            shell.look.set(TabLayout.vertical)
+            _ = await page("reef")
+            let id = await page("bay")
+            func tile() -> CGRect? { TabArea.arrangement(for: shell).frames(store.outline).emptyTile }
+            #expect(tile() != nil && !shell.look.knowsPins)
+            store.setPinned(true, [id], from: .keyboard)
+            try await until("the hint has done its work") { shell.look.knowsPins }
+            store.setPinned(false, [id], from: .keyboard)
+            #expect(tile() == nil, "it does not come back")
+        }
+
         /// Where the words of a tab are, from the top left of the window.
         private func place(_ id: TabID) throws -> CGRect {
             let tabs = window.stage.tabs, frames = TabArea.arrangement(for: shell).frames(store.outline)

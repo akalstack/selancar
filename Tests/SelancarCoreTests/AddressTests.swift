@@ -227,6 +227,21 @@ struct ShellLayoutTests {
     }
 
     @Test(arguments: TabLayout.allCases, [true, false])
+    func `downloads and an update stand beside AI, and move nothing at the start of the row`(tabs: TabLayout, media: Bool) {
+        var layout = ShellLayout(window: window, tabs: tabs, isSidebarOpen: false, isAssistantOpen: false)
+        layout.hasMediaButton = media
+        let before = layout
+        for count in 1...2 {
+            layout.endButtons = count
+            let kept = layout.keptButtons, next = media ? layout.mediaButton : layout.assistantButton
+            #expect(layout.navigation == before.navigation && layout.addressBar.minX == before.addressBar.minX)
+            #expect(kept.maxX + Corner.gap == next.minX && kept.width == CGFloat(count) * 32 - 4)
+            #expect(layout.addressBar.maxX + 8 <= kept.minX)
+            #expect(tabs == .vertical || layout.actionGroup.contains(kept) && layout.actionGroup.contains(layout.assistantButton))
+        }
+    }
+
+    @Test(arguments: TabLayout.allCases, [true, false])
     func `the address bar follows the window without a jump and never covers a button`(tabs: TabLayout, sidebar: Bool) {
         for (extensions, panel) in [(0, false), (4, false), (0, true), (4, true)] {
             var last: CGRect?

@@ -274,8 +274,9 @@ struct TabArrangementTests {
         for (above, below) in zip(touch, touch.dropFirst()) { #expect(above.maxY == below.minY) }
         #expect(touch.allSatisfy { $0.minX == 0 && $0.width == 220 })
         for row in outline.rows { #expect(frames.touch[row.id]!.contains(frames.rows[row.id]!)) }
-        // Inside a group a click reaches over its padding, and between two pages it does not.
-        #expect(frames.reach(of: ids[1], in: .unit(ids[1])).left == VerticalTabArrangement.groupPadding)
+        // Inside a group a click reaches over the space before it, and between two pages it does not.
+        #expect(frames.reach(of: ids[1], in: .unit(ids[1])).left == VerticalTabArrangement.groupInset)
+        #expect(frames.reach(of: ids[1], in: .unit(ids[1])).right == VerticalTabArrangement.groupPadding)
         #expect(frames.reach(of: ids[4], in: .unit(ids[4])).right == 0)
         #expect(frames.reach(of: .group(group)).left == 0)
     }
@@ -312,6 +313,52 @@ struct TabArrangementTests {
         list.setPinned(true, ids[1])
         let tile = arrangement.frames(list.outline())
         #expect(ids[1...4].allSatisfy { tile.rows[.unit(ids[1])]!.contains(tile.tabs[$0]!) })
+    }
+
+    @Test func `the tabs of a group begin further in than its name, and all of them lie on one field`() {
+        var list = list(pinned: 0, regular: 4)
+        let ids = list.regular.map(\.id), group = list.group([ids[1], ids[2]])!
+        let frames = arrangement.frames(list.outline()), field = frames.groups[group]!, name = frames.rows[.group(group)]!
+        for id in ids[1...2] { #expect(field.contains(frames.tabs[id]!) && frames.tabs[id]!.minX >= name.minX + 8) }
+        #expect(!field.intersects(frames.tabs[ids[0]]!) && !field.intersects(frames.tabs[ids[3]]!))
+    }
+
+    @Test(arguments: TabSize.allCases, [160.0, 220, 360])
+    func `an empty tile stands where the first pinned tab will be, and nothing moves when it is there`(
+        size: TabSize, width: Double
+    ) throws {
+        var list = list(pinned: 0, regular: 5), arrangement = VerticalTabArrangement(width: width, size: size)
+        #expect(arrangement.frames(list.outline()).emptyTile == nil)
+        arrangement.showsEmptyTile = true
+        let before = arrangement.frames(list.outline()), tile = try #require(before.emptyTile)
+        let ids = list.tabs.map(\.id)
+        #expect(ids.allSatisfy { before.tabs[$0]!.minY > tile.maxY && before.tabs[$0]!.minY > before.pinHint.maxY })
+        #expect(before.pinHint.minX > tile.maxX && before.pinHint.maxX == width)
+        // A tab over the tile is pinned, one over the rows is not.
+        var rest = list
+        rest.setPinned(false, ids[0])
+        func slot(_ y: CGFloat) -> TabSlot {
+            arrangement.slot(
+                for: CGRect(x: 0, y: y - 17, width: width, height: 34), in: rest.outline(without: [ids[0]]), current: nil,
+                isGroup: false)
+        }
+        #expect(slot(tile.midY) == TabSlot(.pinned, 0) && slot(before.tabs[ids[3]]!.midY).section == .list)
+        list.setPinned(true, ids[0])
+        let after = arrangement.frames(list.outline())
+        #expect(after.emptyTile == nil && after.tabs[ids[0]] == tile)
+        #expect(after.tabs[ids[1]]!.minY == before.tabs[ids[0]]!.minY)
+    }
+
+    @Test func `one more tile is only offered where it fits beside the others`() {
+        var seen: [Bool] = []
+        for count in 0...8 {
+            let outline = list(pinned: count, regular: 2).outline(), next = arrangement.nextTile(outline)
+            seen.append(next != nil)
+            guard let next else { continue }
+            let frames = arrangement.frames(outline)
+            #expect(frames.tabs.values.allSatisfy { !$0.intersects(next) } && next.maxX <= 220.01)
+        }
+        #expect(seen == [false, true, true, true, false, true, true, true, false])
     }
 
     @Test func `pulling a row above the list pins it`() {

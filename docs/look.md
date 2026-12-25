@@ -16,11 +16,11 @@ The window buttons stand 26 points below the top of the window. Everything in th
 
 ## Pages beside each other
 
-Each page has its own bar above it, 38 high in a lower row and as high as the toolbar in the top one: back, forward, reload and its address, and at its end ··· and a cross. Nothing lies on a page. What belongs to the window, such as the button of the sidebar and the one of AI, stands once, at the ends of the toolbar. One page alone has the toolbar as always.
+Each page has its own bar above it, 38 high in a lower row and as high as the toolbar in the top one: six small dots to take the page by, back, forward, reload and its address, and at its end ···, Fold and a cross. A click on the dots opens the same menu as ···. Nothing lies on a page. What belongs to the window, such as the button of the sidebar and the one of AI, stands once, at the ends of the toolbar. One page alone has the toolbar as always.
 
 The active page has the full ink: its buttons and its domain. In the bars of the others both are quiet, and their pages are never dimmed. No bar has a field at rest. With Increase Contrast a line in the accent color stands below the active bar, and its address has an outline.
 
-A bar in a narrow page keeps the icon and the domain to the last. The title goes first, then forward and reload go into ···, then back. The numbers are in `PaneBar`.
+A bar in a narrow page keeps the icon and the domain to the last. The title goes first, then forward and reload go into ···, then Fold, then back. The dots stay. The numbers are in `PaneBar`.
 
 ## The address
 
@@ -78,6 +78,22 @@ What has no shadow is as far from its ground in every theme as in the standard l
 | `accent` | The main action and what is active, in small areas only |
 | `ink`, `quiet` | Words, and words that step back |
 | `symbol` | Symbols, always drawn with `Sign` or `Label(_:sign:)` |
+
+## Tabs
+
+Pinned tabs are tiles of one size at the top of the sidebar. Until the first one there is an empty tile with a dashed edge and a short hint beside it, which a cross closes for good. While a tab is held, the next free tile has the dashed edge in the accent color, but only where it fits beside the others, so no row moves for it.
+
+A group is one card: its name with the arrow and its tabs on one soft field of its color, the tabs 12 further in (`groupInset`). New Tab is a row below the last tab.
+
+| Tab | Look |
+| --- | --- |
+| Open | A card of its own (`highlight`) with a hairline around it |
+| Below the pointer | A soft wash (`hover`), without an edge |
+| Selected with others | The wash of the accent color, with a line in it (`Palette.selectedLine`) |
+
+The washes alone are too close to each other in many themes, so each has its own edge. A test measures them in every theme.
+
+The toolbar has two ends. At the start: the window, back, forward and reload. At the other: extensions, what was kept (an update, downloads, what plays) and AI. Buttons that come and go stand there, so nothing at the start ever moves.
 
 ## Lists
 

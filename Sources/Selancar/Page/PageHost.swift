@@ -12,7 +12,10 @@ final class PaneModel {
     var isOnTop = true
     var buttons: [ToolbarButton] = []
     var hasMenu = true
+    var hasFold = true
     var hasClose = true
+    /// The pointer is on its six dots.
+    var isGripLit = false
     /// The color at the upper edge of the page that is seen here.
     var tint: Shade?
     /// Of the address, in the few steps that make a difference, and what the name of the site may take at most.

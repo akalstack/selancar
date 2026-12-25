@@ -10,7 +10,7 @@ struct GroupHeading: View {
     let name: String
     let isFolded: Bool
     let count: Int
-    /// In the sidebar there is room for the arrow at the end.
+    /// In the sidebar there is room for the arrow, right after the name.
     let isRow: Bool
     let reach: EdgeReach
     @Environment(MotionSettings.self) private var motion
@@ -30,18 +30,17 @@ struct GroupHeading: View {
             } else {
                 Text(name).words(isRow ? 12.5 : 12, .semibold).foregroundStyle(Theme.ink.opacity(0.86))
                     .lineLimit(1)
-                if isRow { Spacer(minLength: 0) }
-                if isFolded, let mark { AgentMarkView(mark: mark, size: 12).transition(.opacity) }
-                if isFolded {
-                    Text("\(count)").words(11, .medium).monospacedDigit().foregroundStyle(Theme.quiet)
-                        .fixedSize()
-                }
                 if isRow {
                     Sign("chevron.right").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.symbol)
                         .rotationEffect(.degrees(isFolded ? 0 : 90))
                         .animation(motion.move(.toggle), value: isFolded)
-                        .frame(width: 14)
-                        .opacity(isHovering || isFolded ? 1 : 0.5)
+                        .frame(width: 10).padding(.leading, -3)
+                    Spacer(minLength: 0)
+                }
+                if isFolded, let mark { AgentMarkView(mark: mark, size: 12).transition(.opacity) }
+                if isFolded {
+                    Text("\(count)").words(11, .medium).monospacedDigit().foregroundStyle(Theme.quiet)
+                        .fixedSize()
                 }
             }
         }
