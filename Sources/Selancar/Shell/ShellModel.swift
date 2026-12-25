@@ -1114,7 +1114,9 @@ final class ShellModel {
         if isInSetup { return command == .settings }
         // The Gallery stays without AI once it has macros, which need none.
         if command == .showGallery { return gallerySkills != nil }
-        if let feature = command.feature, !ai.isOn(feature) { return false }
+        // A routine that only runs a macro has nothing to do with AI.
+        let staysWithoutAI = [.showRoutines, .newRoutine].contains(command) && hasRoutines
+        if let feature = command.feature, !ai.isOn(feature), !staysWithoutAI { return false }
         if let isAvailable = isAvailableForLink(command) { return isAvailable }
         if let isAvailable = isAvailableInPeek(command) { return isAvailable }
         let page = view == .page ? store.activePage : nil

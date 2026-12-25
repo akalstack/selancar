@@ -25,15 +25,21 @@ final class MacroRun: Identifiable {
     /// Who started it. What it may do hangs on that.
     enum Start {
         case itself, person
+        /// At its time, without AI. It waits for the person before what counts, and never signs in.
+        case routine
         /// The core judges each step by the rules of that chat, and says why one may not be done.
         case ai(may: (BrowserAction, Facts) async -> String?)
         var isItself: Bool { if case .itself = self { true } else { false } }
+        var isRoutine: Bool { if case .routine = self { true } else { false } }
+        var starter: MacroStarter { isItself ? .itself : isRoutine ? .routine : .person }
         var isPerson: Bool { if case .person = self { true } else { false } }
     }
     /// What it needs from the window it works in.
     struct Place {
-        let store: BrowserStore
+        var store: BrowserStore
         let macros: Macros
+        /// Its pages belong to this, and no list shows them.
+        var task: String?
         /// Shows a step that counts, and waits for the answer.
         var ask: (MacroQuestion) async -> Bool
         /// Nil while AI is off.
@@ -60,7 +66,7 @@ final class MacroRun: Identifiable {
     /// Pages it opened, the last one is where it is.
     private var opened: [TabID] = []
     private var done = 0
-    private let place: Place
+    private var place: Place
     @ObservationIgnored private var task: Task<Void, any Error>?
 
     init(_ macro: Macro, in tab: TabID, by start: Start, values: [String: String] = [:], from index: Int = 0, _ place: Place) {
@@ -75,16 +81,25 @@ final class MacroRun: Identifiable {
 
     func stop() { task?.cancel() }
 
+    /// Its tabs are in another window now.
+    func move(to store: BrowserStore) {
+        place.store = store
+        place.wake(tab)
+    }
+
     /// - Throws: `MacroStop`. The step it could not do is `index`.
     func go() async throws {
         let task = Task {
             // What is known so far stays, also when a step fails.
             var known = values
             defer { values = known }
+            if start.isRoutine { try await arrive() }
             try await perform(macro, from: index, &known, 1)
         }
         self.task = task
         let clock = Task {
+            // The core keeps the time of a routine, and does not count how long the person takes.
+            guard !start.isRoutine else { return }
             try await Task.sleep(for: MacroRules.longest)
             task.cancel()
         }
@@ -224,6 +239,14 @@ final class MacroRun: Identifiable {
         return page
     }
 
+    /// Its own page was just opened.
+    private func arrive() async throws {
+        place.wake(tab)
+        try await Task.sleep(for: .milliseconds(130))
+        try await waitUntilLoaded(nil)
+        await settle(try page())
+    }
+
     private func open(_ url: URL, of macro: Macro) async throws {
         // It never takes the page the person is on. AI has pages of its own.
         if case .ai(let may) = start {
@@ -239,7 +262,8 @@ final class MacroRun: Identifiable {
         } else if opened.last == tab {
             place.store.load(url, in: tab)
         } else {
-            let new = place.store.open(url, activate: place.store.tabs.activeID == tab, opener: tab, from: .keyboard)
+            let new = place.store.open(
+                url, activate: place.store.tabs.activeID == tab, opener: tab, task: place.task, from: .keyboard)
             opened.append(new)
             tab = new
         }
@@ -356,7 +380,7 @@ final class MacroRun: Identifiable {
     ) async throws {
         let facts = Facts(tab: thing.tab, elements: [thing.facts], targetSignedIn: thing.tab.signedIn)
         var isAllowed = false
-        switch checkMacroStep(action: action, facts: facts, byItself: start.isItself, sites: macro.sites) {
+        switch checkMacroStep(action: action, facts: facts, starter: start.starter, sites: macro.sites) {
         case .never(let reason): throw MacroStop(kind: .refused, text: reason)
         case .free:
             if case .ai(let may) = start, let no = await may(action, facts) { throw MacroStop(kind: .refused, text: no) }
@@ -370,7 +394,7 @@ final class MacroRun: Identifiable {
             let no: String? =
                 switch start {
                 case .itself: say("Nobody was asked.")
-                case .person:
+                case .person, .routine:
                     await place.ask(MacroQuestion(macro: macro.name, text: question, details: details))
                         ? nil : say("You did not allow this step.")
                 case .ai(let may): await may(action, facts)
@@ -384,6 +408,11 @@ final class MacroRun: Identifiable {
             throw MacroStop(kind: .page, text: say("AI works on this page."))
         }
         let old = page.guardian, watch = MacroGuard(macro, start, isAllowed: isAllowed)
+        if start.isRoutine {
+            watch.answers = { [place] asked in
+                await place.ask(MacroQuestion(macro: macro.name, text: say("The page asks: “\(asked.prefix(300))”"), details: []))
+            }
+        }
         page.guardian = watch
         defer { if page.guardian === watch { page.guardian = old } }
         var values = given
@@ -423,6 +452,8 @@ final class MacroGuard: PageGuardian, PageAsking {
     private let isItself: Bool
     private let isAllowed: Bool
     private(set) var isAsking = false
+    /// Who answers for a page that nobody sees.
+    var answers: ((String) async -> Bool)?
     var didAsk: (() -> Void)?
     /// What the step wanted and did not get.
     private(set) var refused: String?
@@ -452,12 +483,17 @@ final class MacroGuard: PageGuardian, PageAsking {
             refused = say("The page asked “\(question.prefix(120))”.")
             return false
         }
+        if let answers {
+            let isYes = await answers(question)
+            if !isYes { refused = say("The page asked “\(question.prefix(120))”.") }
+            return isYes
+        }
         isAsking = true
         didAsk?()
         return nil
     }
 
-    func page(_ page: any PageEngine, says message: String) -> Bool { isItself }
+    func page(_ page: any PageEngine, says message: String) -> Bool { isItself || answers != nil }
 }
 
 extension MacroTarget {

@@ -21,7 +21,7 @@ struct MacroSettings: View {
                         say("Edit \(macro.name)"))
                     Menu {
                         Button(say("Save as a File…")) { shell.export(macro) }
-                        if shell.ai.isOn(.browsing) { Button(say("Make a Routine…")) { shell.makeRoutine(of: macro) } }
+                        if shell.profile.canHaveRoutines { Button(say("Make a Routine…")) { shell.makeRoutine(of: macro) } }
                         Button(say("Remove")) { shell.remove(macro) }
                     } label: {
                         Sign("ellipsis")

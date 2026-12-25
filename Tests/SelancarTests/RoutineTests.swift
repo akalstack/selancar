@@ -232,6 +232,70 @@ extension AppTests {
             await finish()
         }
 
+        // MARK: Only a macro
+
+        private func macro(_ steps: [MacroAct]) -> Macro {
+            let macro = Macro(name: "Look at the mail", sites: [site], path: "/mail", steps: steps.map { MacroStep($0) })
+            shell.macros.save(macro, isOn: true)
+            return macro
+        }
+
+        @Test func `a macro alone runs while AI is off and asks no AI`() async throws {
+            _ = try await shell.center!.open()
+            shell.ai.set(.chat, false)
+            #expect(shell.profile.routines == nil && !shell.isAvailable(.showRoutines), "without one, nothing of it exists")
+            let seen = try await ai.seen()
+            shell.makeRoutine(of: macro([.give("Read it")]))
+            let mine = try #require(shell.profile.routines)
+            #expect(shell.center == nil && shell.isAvailable(.showRoutines) && shell.isAvailable(.newRoutine))
+            #expect(await mine.save(try #require(mine.draft)) == nil)
+            mine.draft = nil
+            let id = try #require(mine.chosenID)
+            mine.start(id)
+            try await SelancarTests.until("it ends", sees: { mine.all }) { mine[id]?.runs.first?.endedAt != nil }
+            #expect(mine[id]?.runs.first?.result == "Read it" && mine[id]?.runs.first?.chat == nil)
+            #expect(try await ai.seen() == seen)
+            #expect(shell.store.tabs.aside.isEmpty)
+            mine.remove(id)
+            try await SelancarTests.until("nothing of it is left") { shell.profile.resting == nil }
+            await finish()
+        }
+
+        @Test func `a routine with AI rests while AI is off and says why`() async throws {
+            let id = try await add { $0.when = .every(minutes: 60) }
+            shell.makeRoutine(of: macro([.give("Read it")]))
+            #expect(await routines.save(try #require(routines.draft)) == nil)
+            routines.draft = nil
+            shell.ai.set(.chat, false)
+            let mine = try #require(shell.profile.routines)
+            try await SelancarTests.until("both are there") { mine.all.count == 2 }
+            let resting = try #require(mine[id])
+            #expect(mine.restsBecause(resting.routine.plan) == "Paused, because AI is off")
+            #expect(mine.all.count { mine.restsBecause($0.routine.plan) == nil } == 1)
+            await finish()
+        }
+
+        @Test func `one that waits goes along to the next window`() async throws {
+            shell.makeRoutine(of: macro([.wait(MacroTarget(role: "button", names: ["Nowhere"]))]))
+            #expect(await routines.save(try #require(routines.draft)) == nil)
+            routines.draft = nil
+            let id = try #require(routines.chosenID)
+            routines.start(id)
+            try await until("its page") { !shell.store.tabs.aside.isEmpty }
+            let tab = try #require(shell.store.tabs.aside.first?.id)
+            let other = ShellModel(
+                store: BrowserStore(space: shell.space, motion: shell.motion), motion: shell.motion, ai: shell.ai,
+                look: shell.look, profile: shell.profile)
+            shell.profile.join(other)
+            shell.profile.leave(shell)
+            #expect(shell.store.tabs[tab] == nil && other.store.tabs[tab] != nil)
+            #expect(routines[id]?.isRunning == true)
+            routines.stop(id)
+            try await until("it stops") { routines[id]?.isRunning == false }
+            try await until("its page is gone") { other.store.tabs[tab] == nil }
+            await finish()
+        }
+
         // MARK: Off
 
         @Test func `turned off, nothing of them is left`() async throws {

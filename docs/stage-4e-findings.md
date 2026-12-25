@@ -33,7 +33,11 @@ A page without a macro gets nothing. A page with one or more has one observer fo
 | The repair is made by the app from what AI pressed, not written by AI | It can only be a changed target or one to two presses before it. Nothing AI or a page says gets into a macro |
 | Before it is suggested, the new target is looked up on the page and has to lead to exactly that button | That is the one try |
 | AI does not start macros that wait for something | They start themselves |
-| A routine runs a macro through AI, in one step. **Make a Routine…** in Settings fills in the form | Routines and their limits are in the core, and this keeps one way to run them |
+| A routine can run a macro alone. The core keeps its time and limits, and calls `runMacro` of `Browser` instead of an AI. There is no chat | The clock, the limits and the list of runs are the same for all routines. A test counts that no request goes to an AI |
+| With AI off the core opens only when the person has such a routine, and then with `ai_on: false` | "AI is off" stays true: nothing is looked for or started, and everything else of the core says no |
+| In a routine a step that counts waits for the person on the page itself, also a question of the page. Signing in is always refused | Nobody is there at the time. An answer from a list would be a yes to something nobody sees |
+| A macro that was cut off by a quit is not run again | Nobody wrote down how far it came, so a repeat could order twice |
+| **Both** lets AI run the macro first, as one step, and then do the task | One way for AI to run macros, with the same questions |
 | Suggested macros compare salted fingerprints. The words are only in memory, from the last time | The file says nothing, not even which sites. It is deleted with the history, and a private window has none |
 | It counts only tasks that ended well, and only lists of opening, pressing, typing and choosing | Everything else could not be a macro |
 | A suggestion comes once for a task, whatever the answer | It should not nag |

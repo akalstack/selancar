@@ -55,6 +55,14 @@ impl Inner {
         if self.shared.common.settings().routines_on { Ok(()) } else { Err(other(say!("Routines are turned off in Settings."))) }
     }
 
+    /// Whether this one may run now. A macro alone has nothing to do with AI, so its switches do not count.
+    fn may_run(&self, plan: &RoutinePlan) -> Result<()> {
+        if plan.macro_alone().is_none() {
+            return self.routines_must_be_on();
+        }
+        if self.shared.routines.quitting.load(Ordering::SeqCst) { Err(EngineError::AiIsOff) } else { Ok(()) }
+    }
+
     fn with_own_connectors(&self, mut plan: RoutinePlan) -> RoutinePlan {
         let settings = lock(&self.shared.settings);
         plan.connectors.retain(|id| settings.connectors.iter().any(|c| c.id == *id));
@@ -66,9 +74,10 @@ impl Inner {
         // One profile after the other, because they share the room.
         let _turn = lock(&self.house.turn);
         let routines = &self.shared.routines;
-        if self.routines_must_be_on().is_err() || routines.quitting.load(Ordering::SeqCst) {
+        if routines.quitting.load(Ordering::SeqCst) {
             return None;
         }
+        let has_ai = self.routines_must_be_on().is_ok();
         let (now, zone) = (routines.now(), routines.clock.zone());
         let mut room = AT_ONCE.saturating_sub(self.house.profiles().iter().map(|p| p.busy_runs()).sum());
         let is_paused = self.shared.common.settings().routines_paused;
@@ -77,8 +86,13 @@ impl Inner {
 
         // First what already stands in line, then what is due now.
         let may_start = |r: &&Run| r.state == RunState::Waiting && (!is_paused || r.why == RunWhy::Click);
-        let ids: Vec<(String, Option<String>)> =
-            routines.read(|b| b.all.iter().map(|k| (k.routine.id.clone(), k.runs.iter().find(may_start).map(|r| r.id.clone()))).collect());
+        let ids: Vec<(String, Option<String>)> = routines.read(|b| {
+            b.all
+                .iter()
+                .filter(|k| has_ai || k.routine.plan.macro_alone().is_some())
+                .map(|k| (k.routine.id.clone(), k.runs.iter().find(may_start).map(|r| r.id.clone())))
+                .collect()
+        });
         for (routine, run) in &ids {
             if let Some(run) = run.as_ref().filter(|_| room > 0)
                 && self.start_run(routine, run)
@@ -157,7 +171,8 @@ impl Inner {
         let now = self.shared.routines.now();
         if self.shared.routines.read(|b| b.all.iter().any(|k| k.open_run().is_some())) {
             let _ = self.shared.routines.change(|b| {
-                for run in b.all.iter_mut().flat_map(|k| &mut k.runs).filter(|r| r.state == RunState::Waiting) {
+                let with_ai = b.all.iter_mut().filter(|k| k.routine.plan.macro_alone().is_none());
+                for run in with_ai.flat_map(|k| &mut k.runs).filter(|r| r.state == RunState::Waiting) {
                     (run.state, run.ended_at) = (RunState::Stopped, Some(now));
                 }
             });
@@ -165,12 +180,14 @@ impl Inner {
     }
 
     fn busy_runs(&self) -> usize {
+        let macros = lock(&self.shared.routines.macros).values().filter(|m| m.asks().is_none()).count();
         let sessions = lock(&self.sessions);
-        sessions
+        let chats = sessions
             .values()
             .filter(|s| lock(&s.state.record).routine.is_some() && lock(&s.state.running).is_some())
             .filter(|s| s.state.question().is_none() && !*s.state.paused.borrow())
-            .count()
+            .count();
+        macros + chats
     }
 
     /// Gives a run its own chat and lets the AI begin. False when it could not start, which is written down.
@@ -182,6 +199,9 @@ impl Inner {
         if plan.just_remind {
             self.end_run(routine, run, RunState::Done, clip(&visible(&plan.task), 300));
             return false;
+        }
+        if let Some(macro_alone) = plan.macro_alone().cloned() {
+            return self.start_macro(routine, run, plan, macro_alone);
         }
         let ai = plan.ai.clone().or(ai_for(AiWork::Routines, &self.shared.common.settings().shown()));
         let now = now();
@@ -234,7 +254,7 @@ impl Inner {
 
         let session = self.add(record);
         let skill = plan.skill.as_ref().map(|id| self.skill(id).map(|s| MessageSkill { id: s.id, title: s.skill.title, ways: vec![] })).transpose();
-        let started = skill.and_then(|skill| self.start(&session, Outgoing { text: plan.task.clone(), skill, ..Default::default() }, extra));
+        let started = skill.and_then(|skill| self.start(&session, Outgoing { text: words_of(&plan), skill, ..Default::default() }, extra));
         match started {
             Err(e) => {
                 self.end_run(routine, run, RunState::Failed { reason: e.to_string() }, String::new());
@@ -244,6 +264,75 @@ impl Inner {
                 let (me, routine, run) = (self.clone(), routine.to_owned(), run.to_owned());
                 self.handle.spawn(async move { me.watch(session, routine, run, plan).await });
                 true
+            }
+        }
+    }
+
+    /// The app does the macro. There is no chat, no AI is started, and nothing is sent to one.
+    fn start_macro(self: &Arc<Self>, routine: &str, run: &str, plan: RoutinePlan, what: RoutineMacro) -> bool {
+        let routines = &self.shared.routines;
+        let begun = routines.change_one(routine, |k| {
+            let found = k.runs.iter_mut().find(|r| r.id == run)?;
+            (found.state, found.tries) = (RunState::Running, found.tries + 1);
+            let more = k.runs.len().saturating_sub(KEPT_RUNS);
+            Some(k.runs.drain(..more).filter_map(|r| r.chat).collect::<Vec<_>>())
+        });
+        let Ok(Some(Some(gone))) = begun else { return false };
+        let work = MacroWork::default();
+        lock(&routines.macros).insert(run.to_owned(), work.clone());
+        let (me, routine, run) = (self.clone(), routine.to_owned(), run.to_owned());
+        self.handle.spawn(async move {
+            for chat in gone {
+                let _ = me.delete(&chat).await;
+            }
+            let (end, result) = me.watch_macro(&routine, &run, &plan, what, &work).await;
+            lock(&me.shared.routines.macros).remove(&run);
+            // Selancar ends. The next start writes down that this run was cut off.
+            if !me.shared.routines.quitting.load(Ordering::SeqCst) {
+                me.end_run(&routine, &run, end, result);
+            }
+        });
+        true
+    }
+
+    /// Keeps a macro within its time. Whoever waits for the person does not use it up.
+    async fn watch_macro(&self, routine: &str, run: &str, plan: &RoutinePlan, what: RoutineMacro, work: &MacroWork) -> (RunState, String) {
+        let pace = self.shared.routines.pace;
+        let job = self.shared.browser.run_macro(run.to_owned(), what, plan.sites.clone());
+        tokio::pin!(job);
+        let (mut worked, mut waited) = (0, 0);
+        let mut told = None;
+        loop {
+            tokio::select! {
+                done = &mut job => return match done {
+                    Ok(text) => (RunState::Done, clip(&visible(&text), 300)),
+                    Err(BrowserError::NotPossible { reason }) => (RunState::Failed { reason }, String::new()),
+                    Err(e) => (RunState::Failed { reason: e.to_string() }, String::new()),
+                },
+                _ = work.stop.stopped() => return (RunState::Stopped, String::new()),
+                _ = tokio::time::sleep(pace.tick) => {}
+            }
+            let question = work.asks();
+            if question.is_some() {
+                waited += pace.counts;
+            } else {
+                (worked, waited) = (worked + pace.counts, 0);
+            }
+            if question != told {
+                told = question.clone();
+                // Another one may work while this one waits.
+                self.house.wake_all();
+                if let Some(question) = question {
+                    let title = plan.title.clone();
+                    self.shared.routines.tell(RoutineNews::NeedsYou { routine: routine.to_owned(), chat: None, title, question });
+                }
+            }
+            if worked > u64::from(plan.minutes) * 60 {
+                let reason = count!(plan.minutes, "It took longer than 1 minute.", "It took longer than {n} minutes.");
+                return (RunState::Failed { reason }, String::new());
+            }
+            if waited > PERSON_PATIENCE {
+                return (RunState::Failed { reason: say!("It waited for your answer for 12 hours.") }, String::new());
             }
         }
     }
@@ -278,7 +367,7 @@ impl Inner {
                 self.house.wake_all();
                 self.shared.routines.tell(RoutineNews::NeedsYou {
                     routine: routine.clone(),
-                    chat: state.id.clone(),
+                    chat: Some(state.id.clone()),
                     title: plan.title.clone(),
                     question: q.title,
                 });
@@ -447,10 +536,12 @@ impl Inner {
                 // Its next time has come as well, so that run does the work of both.
                 let is_due = time::due(&kept.routine.plan.when, &kept.progress, now, &zone).is_some();
                 let is_on = kept.routine.on || kept.routine.plan.when == When::Click;
+                let is_macro = kept.routine.plan.macro_alone().is_some();
                 for run in kept.runs.iter_mut().filter(|r| r.state.is_open()) {
                     let record = run.chat.as_ref().and_then(|c| store.load(c).ok());
                     let (end, result) = record.as_ref().map(ending_of).unwrap_or_default();
-                    let acted = record.as_ref().is_some_and(has_acted);
+                    // Nobody wrote down how far a macro came, so it may have done something.
+                    let acted = record.as_ref().is_some_and(has_acted) || is_macro && run.state == RunState::Running;
                     if end == Some(RunState::Done) {
                         (run.state, run.result, run.ended_at) = (RunState::Done, result, Some(now));
                         kept.failures = 0;
@@ -463,6 +554,19 @@ impl Inner {
             }
         });
     }
+}
+
+/// What AI is told: the macro first, then what the person wrote.
+fn words_of(plan: &RoutinePlan) -> String {
+    let Some(m) = &plan.runs_macro else { return plan.task.clone() };
+    let mut lines = vec![say!("Open {address} and run my macro “{name}”. Tell me what it gave back.", address = m.address, name = m.name)];
+    let mut blanks: Vec<_> = m.blanks.iter().collect();
+    blanks.sort();
+    lines.extend(blanks.into_iter().map(|(name, value)| format!("“{name}”: {value}")));
+    if !plan.task.is_empty() {
+        lines.push(plan.task.clone());
+    }
+    lines.join("\n")
 }
 
 /// How the last answer of a run ended, and what it said.
@@ -529,7 +633,7 @@ impl Engine {
 
     pub async fn add_routine(&self, plan: RoutinePlan) -> Result<Routine> {
         self.on_disk(move |inner| {
-            inner.routines_must_be_on()?;
+            inner.may_run(&plan)?;
             let plan = inner.with_own_connectors(plan);
             inner.shared.routines.add(plan).map_err(other)
         })
@@ -584,8 +688,8 @@ impl Engine {
     /// Runs one now, also when it is off.
     pub async fn run_routine(&self, id: String) -> Result<()> {
         self.on_disk(move |inner| {
-            inner.routines_must_be_on()?;
             let routines = &inner.shared.routines;
+            inner.may_run(&routines.plan_of(&id).ok_or_else(no_routine)?)?;
             let now = routines.now();
             let done = routines.change_one(&id, |k| {
                 if k.open_run().is_some() {
@@ -615,6 +719,9 @@ impl Engine {
                     (run.state, run.ended_at) = (RunState::Stopped, Some(now));
                     return None;
                 }
+                if let Some(work) = lock(&routines.macros).get(&run.id) {
+                    work.stop.stop();
+                }
                 run.chat.clone()
             })?;
             if let Some(session) = chat.flatten().and_then(|c| lock(&inner.sessions).get(&c).cloned()) {
@@ -633,7 +740,11 @@ impl Engine {
                 let at = book.all.iter().position(|k| k.routine.id == id)?;
                 Some(book.all.remove(at).runs)
             })?;
-            for chat in runs.unwrap_or_default().into_iter().filter_map(|r| r.chat) {
+            let runs = runs.unwrap_or_default();
+            for work in runs.iter().filter_map(|r| lock(&inner.shared.routines.macros).get(&r.id).cloned()) {
+                work.stop.stop();
+            }
+            for chat in runs.into_iter().filter_map(|r| r.chat) {
                 inner.delete(&chat).await?;
             }
             Ok(())
@@ -675,6 +786,14 @@ impl Engine {
             })
         })
         .await
+    }
+
+    /// A macro of a routine waits for the person before a step that counts, or goes on when `question` is nil.
+    pub fn macro_asks(&self, run: String, question: Option<String>) {
+        let routines = &self.inner.shared.routines;
+        let Some(work) = lock(&routines.macros).get(&run).cloned() else { return };
+        work.ask(question);
+        routines.tell(RoutineNews::Changed);
     }
 
     /// The app calls this when the computer woke up, or its clock or zone changed. `zone` is a name such as

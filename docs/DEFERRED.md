@@ -213,6 +213,7 @@ How they work is in [testing.md](testing.md).
 ## Stage 4E
 - [ ] **Turn on Press Skip on YouTube** (Gallery, Macros) and watch something with an ad. Selancar was only tried with made-up players
 - [ ] Turn on **Refuse optional cookies** on two or three sites you visit. The words of their buttons differ, and one that is missing can be added under Edit
+- [ ] Make a routine of one of your macros (Settings, Macros, ···, Make a Routine…), and look the next day whether it ran. The checks ran it only on made-up pages and with a clock that a test moves
 - [ ] Record one macro of your own work, and let AI run it once with a real plan
 
 ## Stage 4F

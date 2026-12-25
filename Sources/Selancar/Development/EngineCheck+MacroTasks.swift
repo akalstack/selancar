@@ -116,5 +116,88 @@ extension EngineCheck {
             core.answer(.dontAllow, for: id)
         }
         check("a step that counts asks in the chat, and a no holds", title.contains("Send") && log.isEmpty, "\(title), \(log)")
+
+        await withoutAI(macro, send, asked)
+    }
+
+    /// Routines that only run a macro: AI is turned off, and nothing may reach one.
+    private func withoutAI(_ macro: Macro, _ send: Macro, _ asked: () async -> [Int]) async {
+        shell.ai.set(.chat, false)
+        _ = await wait(10, until: { self.shell.chats == nil })
+        check("with AI off nothing of routines is left", !shell.hasRoutines && shell.profile.resting == nil)
+        let before = await asked().count
+        /// Saves it as the editor does, starts it, and says how it ended.
+        func run(_ macro: Macro, _ blanks: [String: String] = [:], answers: Bool? = nil) async -> (
+            state: RunState?, words: String
+        ) {
+            var macro = macro
+            macro.path = "/macros/report"
+            shell.macros.save(macro, isOn: true)
+            shell.makeRoutine(of: macro)
+            guard let routines = shell.profile.routines, var draft = routines.draft else { return (nil, "no editor") }
+            draft.plan.runsMacro?.blanks.merge(blanks) { $1 }
+            // The made-up site has no certificate.
+            draft.plan.runsMacro?.address = "http://\(macro.sites[0])/macros/report"
+            if let problem = await routines.save(draft) { return (nil, problem) }
+            routines.draft = nil
+            guard let id = routines.chosenID else { return (nil, "not saved") }
+            routines.start(id)
+            if let answers {
+                _ = await wait(20, until: { routines[id]?.asks != nil })
+                let run = routines[id]?.runs.first.map { RoutineMacros.name(of: $0.id) } ?? ""
+                check(
+                    "the question waits, and nothing moved in the window", shell.macroQuestion == nil && routines[id]?.asks != nil
+                )
+                shell.openRun(run)
+                _ = await wait(5, until: { self.shell.macroQuestion != nil })
+                if let asked = shell.macroQuestion { shell.answerMacro(asked.id, answers) }
+            }
+            _ = await wait(30, until: { routines[id]?.runs.first?.endedAt != nil })
+            let run = routines[id]?.runs.first
+            return (run?.state, run?.words ?? "")
+        }
+
+        // The site has its first button again, which is no important one.
+        let own = store.open(URL(string: "http://\(macro.sites[0])/macros/report")!, from: .keyboard)
+        _ = await wait(until: {
+            guard let page = self.store.models[own]?.page, page.engine.state.isLoading == false else { return false }
+            return (page.engine as? any PageActions)?.documentURL?.path() == "/macros/report"
+        })
+        if let page = store.models[own]?.page { _ = await say("localStorage.removeItem('renamed'); return ''", page) }
+        store.close(own, from: .keyboard)
+
+        var gives = macro
+        gives.id = UUID()
+        gives.name = "Report by itself"
+        gives.steps.append(MacroStep(.give("Made for {Day}")))
+        let tabs = store.tabs.tabs.count, active = store.tabs.activeID
+        let done = await run(gives, ["Day": "monday"])
+        check("a macro alone runs with AI off", done.state == .done && done.words == "Made for monday", "\(done)")
+        check(
+            "its page was in no list, and is gone",
+            store.tabs.tabs.count == tabs && store.tabs.activeID == active && store.tabs.aside.isEmpty)
+        let no = await run(send, answers: false)
+        check(
+            "a no ends it, and it says at which step", no.words.contains("1") && no.words.contains("Send") && no.state != .done,
+            "\(no)")
+        let yes = await run(send, answers: true)
+        check("a yes does that one step", yes.state == .done, "\(yes)")
+        var lost = send
+        lost.id = UUID()
+        lost.name = "Lost"
+        lost.steps = [MacroStep(.click(MacroTarget(role: "button", names: ["Nowhere"])))]
+        let missing = await run(lost)
+        check(
+            "a step that finds nothing stops it and is named", missing.words.contains("Nowhere") && missing.state != .done,
+            "\(missing)")
+        check("no AI was asked for any of it", await asked().count == before)
+        check(
+            "the page of routines is there, for these",
+            shell.hasRoutines && shell.isAvailable(.showRoutines) && shell.isAvailable(.newRoutine))
+        shell.ai.set(.all)
+        _ = await wait(15, until: { self.shell.profile.routines?.all.count == 4 })
+        check(
+            "AI on again finds the same routines", shell.profile.resting == nil && shell.profile.routines?.all.count == 4,
+            "\(shell.profile.routines?.all.count ?? -1)")
     }
 }

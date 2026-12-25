@@ -1334,6 +1334,9 @@ impl Inner {
     /// Nothing starts any more, and what runs ends. The next start finds out what became of it.
     async fn end(&self) {
         self.shared.routines.quitting.store(true, Ordering::SeqCst);
+        for work in lock(&self.shared.routines.macros).values() {
+            work.stop.stop();
+        }
         self.close_all().await;
         self.shared.routines.wake.notify_one();
     }

@@ -28,6 +28,16 @@ pub enum FieldKind {
     Secret,
 }
 
+/// Who started it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum MacroStarter {
+    /// Nobody clicked for it, so there is nobody to ask, and everything important is refused.
+    Itself,
+    /// It runs at its time, and waits for the person before what counts. It never signs in.
+    Routine,
+    Person,
+}
+
 #[uniffi::export]
 pub fn field_kind(label: String, input_type: String, autocomplete: String) -> FieldKind {
     if words::is_secret_field(&label, &input_type, &autocomplete) {
@@ -39,10 +49,9 @@ pub fn field_kind(label: String, input_type: String, autocomplete: String) -> Fi
     }
 }
 
-/// - `by_itself`: nobody clicked for it, so there is nobody to ask, and everything important is refused.
 /// - `sites`: the ones of the macro.
 #[uniffi::export]
-pub fn check_macro_step(action: BrowserAction, facts: Facts, by_itself: bool, sites: Vec<String>) -> MacroVerdict {
+pub fn check_macro_step(action: BrowserAction, facts: Facts, starter: MacroStarter, sites: Vec<String>) -> MacroVerdict {
     let Some(tab) = &facts.tab else { return MacroVerdict::Never { reason: say!("The page is closed.") } };
     if !site::is_on(&tab.url, &sites) {
         return MacroVerdict::Never { reason: say!("This page is not one of the sites of the macro.") };
@@ -78,7 +87,10 @@ pub fn check_macro_step(action: BrowserAction, facts: Facts, by_itself: bool, si
         return if leaves { left_its_sites(&goes, &sites) } else { MacroVerdict::Free };
     }
     let (question, details) = gate::question(Some(&action), &facts, &asks);
-    if by_itself {
+    if starter == MacroStarter::Routine && asks.iter().any(|n| matches!(n, Need::Important(Important::SignIn, _))) {
+        return MacroVerdict::Never { reason: say!("A routine never signs in. Sign in to this site yourself, and it can go on the next time.") };
+    }
+    if starter == MacroStarter::Itself {
         return MacroVerdict::Never { reason: say!("This step has to be started by you: {question}", question) };
     }
     if leaves && !asks.iter().any(|n| matches!(n, Need::Important(..))) {
@@ -128,24 +140,35 @@ mod tests {
         ElementFacts { id: 7, role: ElementRole::Button, label: label.into(), ..Default::default() }
     }
 
-    fn press(label: &str, by_itself: bool) -> MacroVerdict {
+    fn press(label: &str, starter: MacroStarter) -> MacroVerdict {
         let click = BrowserAction::Click { tab: "1".into(), element: 7 };
-        check_macro_step(click, on("https://video.example.com/watch", button(label)), by_itself, vec!["example.com".into()])
+        check_macro_step(click, on("https://video.example.com/watch", button(label)), starter, vec!["example.com".into()])
     }
 
     #[test]
     fn an_ordinary_button_is_free_also_where_somebody_is_signed_in() {
         for label in ["Skip", "Lewati", "Reject all", "Close", "No thanks", "Theater mode"] {
-            assert_eq!(press(label, true), MacroVerdict::Free, "{label}");
+            assert_eq!(press(label, MacroStarter::Itself), MacroVerdict::Free, "{label}");
         }
     }
 
     #[test]
     fn by_itself_nothing_important_happens_and_by_hand_it_asks() {
         for label in ["Buy now", "Send", "Post", "Delete", "Sign in", "Pay $5", "Hapus", "Kirim", ""] {
-            assert!(matches!(press(label, true), MacroVerdict::Never { .. }), "{label}");
-            assert!(matches!(press(label, false), MacroVerdict::Asks { .. }), "{label}");
+            assert!(matches!(press(label, MacroStarter::Itself), MacroVerdict::Never { .. }), "{label}");
+            assert!(matches!(press(label, MacroStarter::Person), MacroVerdict::Asks { .. }), "{label}");
         }
+    }
+
+    #[test]
+    fn a_routine_asks_too_and_never_signs_in() {
+        for label in ["Buy now", "Send", "Post", "Delete", "Hapus", "Kirim"] {
+            assert!(matches!(press(label, MacroStarter::Routine), MacroVerdict::Asks { .. }), "{label}");
+        }
+        for label in ["Sign in", "Log in with Example", "Masuk"] {
+            assert!(matches!(press(label, MacroStarter::Routine), MacroVerdict::Never { .. }), "{label}");
+        }
+        assert_eq!(press("Next page", MacroStarter::Routine), MacroVerdict::Free);
     }
 
     #[test]
@@ -153,7 +176,7 @@ mod tests {
         let asked = |context: &str| {
             let click = BrowserAction::Click { tab: "1".into(), element: 7 };
             let yes = ElementFacts { context: context.into(), ..button("Yes") };
-            check_macro_step(click, on("https://example.com/", yes), true, vec!["example.com".into()])
+            check_macro_step(click, on("https://example.com/", yes), MacroStarter::Itself, vec!["example.com".into()])
         };
         assert_eq!(asked("Video paused. Continue watching? No Yes"), MacroVerdict::Free);
         for other in ["Are you sure?", "", "Continue watching? Yes, buy Premium for $9"] {
@@ -165,12 +188,12 @@ mod tests {
     fn it_stays_on_its_sites() {
         let click = || BrowserAction::Click { tab: "1".into(), element: 7 };
         let sites = || vec!["example.com".to_owned()];
-        let elsewhere = check_macro_step(click(), on("https://badexample.com/", button("Skip")), false, sites());
+        let elsewhere = check_macro_step(click(), on("https://badexample.com/", button("Skip")), MacroStarter::Person, sites());
         assert!(matches!(elsewhere, MacroVerdict::Never { .. }));
         let link = ElementFacts { role: ElementRole::Link, href: Some("https://other.example.net/".into()), ..button("Read more about it here") };
-        assert!(matches!(check_macro_step(click(), on("https://example.com/", link.clone()), false, sites()), MacroVerdict::Never { .. }));
+        assert!(matches!(check_macro_step(click(), on("https://example.com/", link.clone()), MacroStarter::Person, sites()), MacroVerdict::Never { .. }));
         let inside = ElementFacts { href: Some("https://news.example.com/a".into()), ..link };
-        assert_eq!(check_macro_step(click(), on("https://example.com/", inside), true, sites()), MacroVerdict::Free);
+        assert_eq!(check_macro_step(click(), on("https://example.com/", inside), MacroStarter::Itself, sites()), MacroVerdict::Free);
     }
 
     #[test]
@@ -178,10 +201,10 @@ mod tests {
         let field = ElementFacts { role: ElementRole::TextField, input_type: "password".into(), ..button("Password") };
         let typing = BrowserAction::TypeText { tab: "1".into(), element: 7, text: "a".into(), submit: false };
         let sites = vec!["example.com".to_owned()];
-        assert!(matches!(check_macro_step(typing, on("https://example.com/", field), false, sites.clone()), MacroVerdict::Never { .. }));
+        assert!(matches!(check_macro_step(typing, on("https://example.com/", field), MacroStarter::Person, sites.clone()), MacroVerdict::Never { .. }));
         let check = ElementFacts { person_check: true, ..button("I am not a robot") };
         let click = BrowserAction::Click { tab: "1".into(), element: 7 };
-        assert!(matches!(check_macro_step(click, on("https://example.com/", check), false, sites), MacroVerdict::Never { .. }));
+        assert!(matches!(check_macro_step(click, on("https://example.com/", check), MacroStarter::Person, sites), MacroVerdict::Never { .. }));
     }
 
     #[test]
@@ -191,14 +214,20 @@ mod tests {
         let next = ElementFacts { submits: true, form: Some(form), ..button("Next") };
         let click = BrowserAction::Click { tab: "1".into(), element: 7 };
         let sites = vec!["example.com".to_owned()];
-        assert!(matches!(check_macro_step(click.clone(), on("https://example.com/", next.clone()), true, sites.clone()), MacroVerdict::Never { .. }));
-        assert!(matches!(check_macro_step(click, on("https://example.com/", next), false, sites), MacroVerdict::Asks { .. }));
+        assert!(matches!(
+            check_macro_step(click.clone(), on("https://example.com/", next.clone()), MacroStarter::Itself, sites.clone()),
+            MacroVerdict::Never { .. }
+        ));
+        assert!(matches!(check_macro_step(click, on("https://example.com/", next), MacroStarter::Person, sites), MacroVerdict::Asks { .. }));
     }
 
     #[test]
     fn a_frame_of_another_site_is_not_pressed_by_itself() {
         let framed = ElementFacts { frame_url: Some("https://ads.example.net/a".into()), ..button("Skip") };
         let click = BrowserAction::Click { tab: "1".into(), element: 7 };
-        assert!(matches!(check_macro_step(click, on("https://example.com/", framed), true, vec!["example.com".into()]), MacroVerdict::Never { .. }));
+        assert!(matches!(
+            check_macro_step(click, on("https://example.com/", framed), MacroStarter::Itself, vec!["example.com".into()]),
+            MacroVerdict::Never { .. }
+        ));
     }
 }

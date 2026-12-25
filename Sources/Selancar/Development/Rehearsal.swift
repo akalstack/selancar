@@ -502,7 +502,7 @@ enum Rehearsal {
         // Routines that are there at once: "routine:Title|when|site,site|task", with when as click, days, every or page:address
         case "routine":
             let parts = value.split(separator: "|", omittingEmptySubsequences: false).map(String.init)
-            guard parts.count == 4, let routines = shell.center?.routines else { return }
+            guard parts.count == 4, let routines = shell.profile.routines else { return }
             var plan = Routines.empty
             (plan.title, plan.sites, plan.task) = (parts[0], parts[2].split(separator: ",").map(String.init), parts[3])
             if parts[1] == "click" { plan.when = .click }
@@ -512,7 +512,7 @@ enum Rehearsal {
             if let problem = await routines.save(RoutineDraft(plan: plan)) { print("routine:", problem) }
         // "startRoutine:1" runs the first of the list.
         case "startRoutine", "chooseRoutine", "openRun":
-            guard let routines = shell.center?.routines, let n = Int(value), routines.all.indices.contains(n - 1) else { return }
+            guard let routines = shell.profile.routines, let n = Int(value), routines.all.indices.contains(n - 1) else { return }
             let info = routines.all[n - 1]
             switch name {
             case "startRoutine": routines.start(info.routine.id)
@@ -521,8 +521,8 @@ enum Rehearsal {
             }
         case "routines": shell.showRoutines()
         case "editRoutine":
-            guard let info = shell.center?.routines.chosen else { return }
-            shell.center?.routines.draft = RoutineDraft(routine: info.routine.id, plan: info.routine.plan)
+            guard let info = shell.profile.routines?.chosen else { return }
+            shell.profile.routines?.draft = RoutineDraft(routine: info.routine.id, plan: info.routine.plan)
         case "describe": shell.makeRoutine(from: value)
         case "delete": MotionBench.key("\u{7F}", code: 51, modifiers: [], in: window)
         case "shot", "shotSettings":

@@ -69,17 +69,17 @@ final class Background {
     // MARK: What there is to do
 
     private var routines: [(ai: ProfileAI, info: RoutineInfo)] {
-        center.allAIs.flatMap { ai in (ai.center?.routines.all ?? []).map { (ai, $0) } }
+        center.allAIs.flatMap { ai in (ai.routines?.all ?? []).map { (ai, $0) } }
     }
     private var isReading: Bool {
         center.allAIs.contains { ai in
-            guard ai.hasRoutines, let center = ai.center else { return false }
+            guard ai.hasRoutines, let center = ai.center ?? ai.resting else { return false }
             return !center.routines.hasRead && center.failure == nil
         }
     }
 
     /// A routine that runs by itself is on, in any profile.
-    var hasWork: Bool { center.ai.isOn(.routines) && routines.contains { $0.info.runsByItself } }
+    var hasWork: Bool { routines.contains { $0.info.runsByItself && $0.ai.routines?.restsBecause($0.info.routine.plan) == nil } }
     /// Command-Q would leave the icon.
     var staysAfterQuit: Bool { keepsRunning && !isActive && !isTelling && hasWork }
 
@@ -118,6 +118,10 @@ final class Background {
         for (ai, info) in routines {
             let title = info.routine.plan.title.count > 40 ? info.routine.plan.title.prefix(39) + "…" : info.routine.plan.title
             for run in info.runs where run.state == .running {
+                if info.asks != nil {
+                    now.answers.append(.init(chat: RoutineMacros.name(of: run.id), title: title))
+                    continue
+                }
                 let chat = run.chat.flatMap { chat in ai.chats?.core?.app(chat).map { (chat, $0) } }
                 if let (name, id) = chat, ai.chats?.models[id]?.needsAnswer == true {
                     now.answers.append(.init(chat: name, title: title))
@@ -125,7 +129,7 @@ final class Background {
                     now.working.append(title)
                 }
             }
-            if info.routine.on, let at = info.nextAt {
+            if info.routine.on, ai.routines?.restsBecause(info.routine.plan) == nil, let at = info.nextAt {
                 let date = Date(timeIntervalSince1970: TimeInterval(at))
                 if now.next.map({ date < $0.date }) ?? true { now.next = (title, date) }
             }

@@ -15,10 +15,17 @@ struct RoutineEditor: View {
     @State private var newSite = ""
     @State private var isSaving = false
     @State private var goesOn = false
+    /// Comes back when the person tries out what else there is.
+    @State private var lastMacro: RoutineMacro?
 
     init(routines: Routines, draft: RoutineDraft, close: @escaping () -> Void) {
         self.routines = routines
         self.close = close
+        var draft = draft
+        // Without AI there is only one thing it can do.
+        if !routines.hasAI, draft.plan.runsMacro == nil, let first = routines.ownMacros.first {
+            draft.plan.runsMacro = RoutineMacro(first, withAI: false)
+        }
         _draft = State(initialValue: draft)
     }
 
@@ -27,30 +34,43 @@ struct RoutineEditor: View {
     var body: some View {
         SheetForm(title: draft.routine == nil ? say("New routine") : say("Change the routine"), width: 560, height: 640) {
             Group {
-                if draft.routine == nil { sentence }
+                if draft.routine == nil, plan.runsMacro == nil, routines.hasAI { sentence }
                 Section {
+                    if asksWhatRuns {
+                        SettingPicker(say("What runs"), selection: work, isSideBySide: true) {
+                            Text(say("Macro")).tag(Work.macro)
+                            Text(say("AI")).tag(Work.ai)
+                            Text(say("Both")).tag(Work.both)
+                        }
+                    }
                     SettingField(say("Name"), text: $draft.plan.title, prompt: say("Morning news"), width: 330)
-                    SettingField(
-                        say("Task"), text: $draft.plan.task,
-                        prompt: plan.justRemind
-                            ? say("What you want to be reminded of")
-                            : plan.skill == nil ? say("What AI should do each time") : say("Anything else, if you like"),
-                        width: 330, lines: 2...8
-                    )
-                    if !plan.justRemind, !routines.skills.isEmpty || plan.skill != nil {
-                        SettingPicker(say("Skill"), selection: skill) {
-                            Text(say("None")).tag(nil as String?)
-                            ForEach(routines.skills, id: \.id) { Text($0.skill.title).tag($0.id as String?) }
-                            if let id = plan.skill, !routines.skills.contains(where: { $0.id == id }) {
-                                Text(routines.skill(of: plan)?.skill.title ?? say("A skill that was removed")).tag(id as String?)
+                    if !plan.isMacroAlone {
+                        SettingField(
+                            say("Task"), text: $draft.plan.task,
+                            prompt: plan.justRemind
+                                ? say("What you want to be reminded of")
+                                : plan.skill == nil ? say("What AI should do each time") : say("Anything else, if you like"),
+                            width: 330, lines: 2...8
+                        )
+                        if !plan.justRemind, !routines.skills.isEmpty || plan.skill != nil {
+                            SettingPicker(say("Skill"), selection: skill) {
+                                Text(say("None")).tag(nil as String?)
+                                ForEach(routines.skills, id: \.id) { Text($0.skill.title).tag($0.id as String?) }
+                                if let id = plan.skill, !routines.skills.contains(where: { $0.id == id }) {
+                                    Text(routines.skill(of: plan)?.skill.title ?? say("A skill that was removed")).tag(
+                                        id as String?)
+                                }
                             }
                         }
                     }
                 }
+                if plan.runsMacro != nil { macro }
                 when
                 if asksToGoOn { question }
                 // A reminder is only words and a time.
-                if !plan.justRemind {
+                if plan.isMacroAlone {
+                    limits
+                } else if !plan.justRemind {
                     sites
                     if routines.hasNotes || plan.notes { notes }
                     if !routines.connectors.isEmpty { connectors }
@@ -60,19 +80,111 @@ struct RoutineEditor: View {
             // It stays where it is and only pales, so nothing jumps when the fields are filled in.
             .disabled(isSaving).opacity(isReading ? 0.55 : 1).animation(.easeOut(duration: 0.15), value: isReading)
         } buttons: {
-            Text(problem ?? often ?? "").words(12).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
-                .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
-                .accessibilityIdentifier("routine.note")
+            Text(problem ?? macroProblem ?? often ?? "").words(12).foregroundStyle(
+                problem == nil && macroProblem == nil ? Theme.quiet : Theme.warning
+            )
+            .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
+            .accessibilityIdentifier("routine.note")
             Spacer(minLength: 8)
             Button(say("Cancel"), action: close).keyboardShortcut(.cancelAction)
             Button(draft.routine == nil ? say("Add Routine") : say("Save"), action: save).buttonStyle(.main).keyboardShortcut(
                 .defaultAction
             )
-            .disabled(isSaving || isReading || plan.skill == nil && plan.task.trimmed.isEmpty)
+            .disabled(isSaving || isReading || !isComplete)
         }
         .task {
             if !draft.sentence.isEmpty { await read() }
             await routines.look()
+        }
+    }
+
+    private var isComplete: Bool {
+        plan.runsMacro != nil ? macroProblem == nil : plan.skill != nil || !plan.task.trimmed.isEmpty
+    }
+
+    // MARK: What runs
+
+    private enum Work { case macro, ai, both }
+    /// Without a macro there is nothing to choose, and without AI only a macro.
+    private var asksWhatRuns: Bool {
+        routines.hasAI && !plan.justRemind && (plan.runsMacro != nil || !routines.ownMacros.isEmpty)
+    }
+
+    private var work: Binding<Work> {
+        Binding {
+            plan.runsMacro.map { $0.withAi ? .both : .macro } ?? .ai
+        } set: { work in
+            guard work != .ai else {
+                lastMacro = plan.runsMacro ?? lastMacro
+                return draft.plan.runsMacro = nil
+            }
+            if plan.runsMacro == nil {
+                if let lastMacro {
+                    draft.plan.runsMacro = lastMacro
+                } else if let first = routines.ownMacros.first {
+                    choose(first)
+                }
+            }
+            draft.plan.runsMacro?.withAi = work == .both
+        }
+    }
+
+    private func choose(_ macro: Macro) {
+        let old = plan.runsMacro, before = chosenMacro
+        guard let what = RoutineMacro(macro, blanks: old?.blanks ?? [:], withAI: old?.withAi ?? false) else { return }
+        draft.plan.runsMacro = what
+        if plan.title.trimmed.isEmpty || plan.title == before?.name { draft.plan.title = macro.name }
+        for site in routines.sites(of: macro) where !plan.sites.contains(site) { draft.plan.sites.append(site) }
+        draft.plan.mayAct = true
+    }
+
+    private var chosenMacro: Macro? { plan.runsMacro.flatMap { routines.macro($0.id) } }
+
+    /// Why it could not run, said before it is saved.
+    private var macroProblem: String? {
+        guard let what = plan.runsMacro else { return nil }
+        guard let macro = chosenMacro else { return say("This macro is not there any more. Choose another one.") }
+        if !what.withAi, routines.needsAI(macro) { return RoutineMacros.needsAI }
+        return macro.blanks.first { (what.blanks[$0.name] ?? "").trimmed.isEmpty }.map { say("Fill in “\($0.name)”.") }
+    }
+
+    private var macro: some View {
+        Section {
+            SettingPicker(
+                say("Macro"),
+                selection: Binding {
+                    plan.runsMacro?.id ?? ""
+                } set: { id in
+                    if let macro = routines.macro(id) { choose(macro) }
+                }
+            ) {
+                ForEach(routines.ownMacros) { Text($0.name).tag($0.id.uuidString) }
+                if let what = plan.runsMacro, !routines.ownMacros.contains(where: { $0.id.uuidString == what.id }) {
+                    Text(what.name).tag(what.id)
+                }
+            }
+            ForEach(chosenMacro?.blanks ?? [], id: \.name) { blank in
+                SettingField(
+                    blank.name,
+                    text: Binding {
+                        plan.runsMacro?.blanks[blank.name] ?? ""
+                    } set: {
+                        draft.plan.runsMacro?.blanks[blank.name] = $0
+                    }, prompt: "", width: 330)
+            }
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                if plan.isMacroAlone, let macro = chosenMacro {
+                    Text(
+                        say(
+                            "No AI is asked, and it also runs while AI is off. It only opens \(say(all: routines.sites(of: macro)))."
+                        ))
+                    Text(say("Buying, sending, posting and deleting wait for you. It never signs in."))
+                } else {
+                    Text(say("AI runs the macro first, and then does the task."))
+                }
+            }
+            .modifier(SettingsFooter())
         }
     }
 
@@ -335,12 +447,14 @@ struct RoutineEditor: View {
 
     private var limits: some View {
         Section {
-            SettingPicker(say("AI"), selection: $draft.plan.ai) {
-                Text(say("The one for routines · \(routines.name(of: nil))")).tag(nil as AiChoice?)
-                let ready = routines.sources.filter(\.isReady).map(routines.choice(for:))
-                ForEach(ready, id: \.self) { Text(routines.name(of: $0)).tag($0 as AiChoice?) }
-                // One that is not ready now, or with a model of its own.
-                if let ai = plan.ai, !ready.contains(ai) { Text(routines.name(of: ai)).tag(ai as AiChoice?) }
+            if !plan.isMacroAlone {
+                SettingPicker(say("AI"), selection: $draft.plan.ai) {
+                    Text(say("The one for routines · \(routines.name(of: nil))")).tag(nil as AiChoice?)
+                    let ready = routines.sources.filter(\.isReady).map(routines.choice(for:))
+                    ForEach(ready, id: \.self) { Text(routines.name(of: $0)).tag($0 as AiChoice?) }
+                    // One that is not ready now, or with a model of its own.
+                    if let ai = plan.ai, !ready.contains(ai) { Text(routines.name(of: ai)).tag(ai as AiChoice?) }
+                }
             }
             SettingPicker(say("Stops after"), selection: $draft.plan.minutes) {
                 ForEach(Self.with(plan.minutes, [2, 5, 10, 20, 30, 60]), id: \.self) {
@@ -386,6 +500,11 @@ struct RoutineEditor: View {
         if !newSite.trimmingCharacters(in: .whitespaces).isEmpty {
             addSite()
             guard newSite.isEmpty else { return }
+        }
+        // As the macro is now. Nothing of what was chosen before goes along.
+        if let what = plan.runsMacro, let macro = chosenMacro {
+            draft.plan.runsMacro = RoutineMacro(macro, blanks: what.blanks, withAI: what.withAi)
+            if !what.withAi { draft.plan.sites = routines.sites(of: macro) }
         }
         isSaving = true
         let asked = asksToGoOn

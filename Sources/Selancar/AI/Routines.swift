@@ -22,7 +22,9 @@ final class Routines {
     private(set) var all: [RoutineInfo] = []
     private(set) var hasRead = false
     var chosenID: String?
-    var draft: RoutineDraft?
+    var draft: RoutineDraft? { didSet { if draft == nil { followMacros() } } }
+    /// Runs those that need no AI.
+    @ObservationIgnored private(set) var macros: RoutineMacros!
     /// Why the last click did not work, below the routine it was about.
     var problem: (id: String, text: String)?
     @ObservationIgnored private var reading: Task<Void, Never>?
@@ -33,6 +35,7 @@ final class Routines {
     init(center: AICenter, host: ProfileAI) {
         self.center = center
         self.host = host
+        macros = RoutineMacros(center: center, host: host)
         let mac = NSWorkspace.shared.notificationCenter, app = NotificationCenter.default
         // After waking up, the network needs a moment.
         listen(mac, NSWorkspace.didWakeNotification, after: 10)
@@ -87,6 +90,7 @@ final class Routines {
         let sorted = Array(next.reversed())
         if all != sorted { all = sorted }
         hasRead = true
+        followMacros()
         let isBusy = all.contains { $0.isRunning }
         if isBusy, activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(
@@ -95,6 +99,19 @@ final class Routines {
             ProcessInfo.processInfo.endActivity(activity)
             self.activity = nil
         }
+    }
+
+    /// Those with only a macro stay while AI is off, and only then something of this stays with them.
+    private func followMacros() {
+        guard hasRead, draft == nil else { return }
+        host.keepMacroRoutines(all.contains { $0.routine.plan.isMacroAlone })
+    }
+    /// Whether AI may do routines now.
+    var hasAI: Bool { host.ai.isOn(.routines) }
+    /// Why this one waits although it is on.
+    func restsBecause(_ plan: RoutinePlan) -> String? {
+        if plan.isMacroAlone || hasAI { return nil }
+        return host.ai.isOn(.chat) ? say("Paused, because routines with AI are turned off") : say("Paused, because AI is off")
     }
 
     /// Read again, once for everything that came meanwhile.
@@ -113,7 +130,9 @@ final class Routines {
         for one in news {
             switch one {
             case .changed: break
-            case .needsYou(_, let chat, let title, _): tell(title, say("It waits for your answer"), chat, say("Answer"))
+            case .needsYou(let id, let chat, let title, _):
+                let run = self[id]?.runs.first { $0.state == .running }.map { RoutineMacros.name(of: $0.id) }
+                tell(title, say("It waits for your answer"), chat ?? run, say("Answer"))
             case .ended(let id, let chat, let title, let state, let result):
                 switch state {
                 // A reminder has no chat, and its words are the person's own.
@@ -228,11 +247,21 @@ final class Routines {
         return (plan, true)
     }
 
+    // MARK: Macros of the person
+
+    private var library: Macros? { host.front?.space.macros ?? host.space?().macros }
+    var ownMacros: [Macro] { library?.forRoutines ?? [] }
+    func macro(_ id: String) -> Macro? { UUID(uuidString: id).flatMap { library?[$0] } }
+    func needsAI(_ macro: Macro) -> Bool { library?.needsAI(macro) == true }
+    func sites(of macro: Macro) -> [String] { library?.sites(of: macro) ?? macro.sites }
+
     func name(ofConnector id: String) -> String? { center.connectors[id]?.name }
     func name(of ai: AiChoice?) -> String { (ai ?? center.choice(for: .routines)).map(center.name(of:)) ?? say("Your AI") }
     /// The name of the AI whose plan the runs use up. A model by the person's own key or on this Mac has none.
     func countsForPlan(_ plan: RoutinePlan) -> String? {
-        guard let ai = plan.ai ?? center.choice(for: .routines), ai.kind != .api else { return nil }
+        guard !plan.isMacroAlone, !plan.justRemind, let ai = plan.ai ?? center.choice(for: .routines), ai.kind != .api else {
+            return nil
+        }
         return AIModels.provider(of: ai.kind).title
     }
     func whenWords(_ plan: RoutinePlan) -> String {
@@ -247,7 +276,7 @@ final class Routines {
     var connectors: [Connector] { center.connectors.all }
     var sources: [AISource] { center.sources }
     func choice(for source: AISource) -> AiChoice { center.choice(for: source) }
-    func look() async { if !center.hasLooked { await center.look() } }
+    func look() async { if hasAI, !center.hasLooked { await center.look() } }
 }
 
 extension RoutineInfo {
@@ -255,11 +284,12 @@ extension RoutineInfo {
     var isWaiting: Bool { runs.contains { $0.state == .waiting } }
 
     /// One short line that says how it is, and changes in place.
-    func status(needsAnswer: Bool, isPaused: Bool = false) -> String {
+    func status(needsAnswer: Bool, isPaused: Bool = false, rests: String? = nil) -> String {
         if isRunning { return needsAnswer ? say("Waits for your answer") : say("Running…") }
         if isWaiting { return say("Waits for another run to end") }
         if let reason = routine.pausedBecause { return say("Turned off: \(reason)") }
         if !routine.on { return say("Off") }
+        if let rests { return rests }
         if isPaused, runsByItself { return say("Paused") }
         if let note { return note }
         guard let nextAt else { return say("Runs when you start it") }
@@ -293,6 +323,8 @@ extension Run {
         case .done: result.isEmpty ? say("Done") : Self.plain(result)
         case .stopped: say("Stopped by you")
         case .failed(let reason): reason
+        // How far a macro came is not known.
+        case .interrupted where chat == nil: say("Cut off when Selancar closed. It was not run again by itself.")
         case .interrupted:
             say("Cut off when Selancar closed, after it had already done something. It was not run again by itself.")
         }
@@ -326,9 +358,9 @@ extension ShellModel {
     }
 
     func makeRoutine(from sentence: String) {
-        guard hasRoutines, let center else { return }
+        guard hasRoutines, let routines = profile.routines else { return }
         showRoutines()
-        center.routines.draft = RoutineDraft(plan: Routines.empty, sentence: sentence)
+        routines.draft = RoutineDraft(plan: Routines.empty, sentence: sentence)
     }
 
     func makeRoutineOfChat() {
@@ -342,6 +374,7 @@ extension ShellModel {
 
     /// What a run did, in a tab of its own. The tab in view stays as it is.
     func openRun(_ chat: String) {
+        if RoutineMacros.isRun(chat) { return profile.routines?.macros.open(chat) ?? () }
         guard let chats, let id = chats.core?.chatOfRun(chat) else { return }
         if notice?.kind == Routines.noticeKind { withAnimation(motion.fade) { notice = nil } }
         (stage as? NSView)?.window?.makeKeyAndOrderFront(nil)

@@ -1,5 +1,6 @@
 //! The browser actions. The app implements `Browser`; an AI only ever sees the tools in `tools.rs`.
 
+use crate::routines::RoutineMacro;
 use crate::say::say;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -507,6 +508,9 @@ pub trait Browser: Send + Sync {
     /// Loads a page for a routine and gives its text, without AI and without anything that shows. `routine`
     /// says for which one.
     async fn check_page(&self, routine: String, url: String) -> Result<PageLook, BrowserError>;
+    /// Does a macro of the person for a routine, without AI, and gives back what it found. It asks the person itself and
+    /// says so with `Engine::macro_asks`. It only goes to `sites`. When nobody waits for the answer any more, it stops.
+    async fn run_macro(&self, run: String, plan: RoutineMacro, sites: Vec<String>) -> Result<String, BrowserError>;
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Record)]

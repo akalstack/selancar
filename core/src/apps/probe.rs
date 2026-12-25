@@ -274,6 +274,9 @@ pub(super) fn nobody() -> Result<Arc<crate::broker::ChatState>, Problem> {
         async fn check_page(&self, _: String, _: String) -> Result<crate::actions::PageLook, crate::actions::BrowserError> {
             Err(crate::actions::BrowserError::TabIsClosed)
         }
+        async fn run_macro(&self, _: String, _: crate::routines::RoutineMacro, _: Vec<String>) -> Result<String, crate::actions::BrowserError> {
+            Err(crate::actions::BrowserError::TabIsClosed)
+        }
     }
     struct NoKeys;
     impl crate::engine::KeyStorage for NoKeys {

@@ -213,7 +213,11 @@ final class WindowCenter {
     /// Someone clicked on news about a run.
     func openRun(_ chat: String) {
         if background.isActive { return background.open(chat) }
-        guard let ai = profileAIs.values.first(where: { $0.chats?.core?.app(chat) != nil }) else { return }
+        guard
+            let ai = profileAIs.values.first(where: {
+                $0.chats?.core?.app(chat) != nil || $0.routines?.macros.has(chat) == true
+            })
+        else { return }
         ai.window()?.openRun(chat)
     }
 
@@ -603,13 +607,13 @@ final class WindowCenter {
 
     /// What to say before one is deleted.
     func whatGoes(with id: Profile.ID) -> String {
-        let ai = profileAIs[id]?.center
+        let ai = profileAIs[id]?.center, routines = profileAIs[id]?.routines?.all ?? []
         let own = [
             ai.map { _ in say("chats") }, ai?.connectors.all.isEmpty == false ? say("connectors") : nil,
-            ai?.routines.all.isEmpty == false ? say("routines") : nil,
+            !routines.isEmpty ? say("routines") : nil,
         ].compactMap { $0 }
         let parts = say(all: [say("tabs"), say("history"), say("bookmarks"), say("sign-ins")] + own)
-        return ai?.routines.all.contains { $0.isRunning } == true
+        return routines.contains { $0.isRunning }
             ? say("Its \(parts) are gone for good. A routine that works now stops. Downloaded files stay.")
             : say("Its \(parts) are gone for good. Downloaded files stay.")
     }

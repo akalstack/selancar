@@ -20,6 +20,8 @@ final class AICore {
     @ObservationIgnored private var opening: Task<Core, any Error>?
     @ObservationIgnored private var closing: Task<Void, Never>?
     /// The profiles that use it now. With the last one it closes.
+    /// The profiles with a routine that only runs a macro. Those go on while AI is off.
+    private(set) var macroProfiles: Set<String>
     @ObservationIgnored private var users: Set<ObjectIdentifier> = []
     /// Questions without a chat, by the name the core gave them.
     @ObservationIgnored var passing: [String: PassingChat] = [:]
@@ -45,6 +47,7 @@ final class AICore {
         self.ai = ai
         self.first = first
         self.hasRoutines = hasRoutines
+        macroProfiles = home.isTemporary ? [] : Set(Preferences.load("macroRoutines", [String]()))
         sources = home.isTemporary ? [] : Preferences.load("aiSources", [AISource]())
         skills = Skills(shared: self)
         for provider in Self.apps where downloadSize(kind: AIModels.kind(of: provider)) != nil {
@@ -55,9 +58,21 @@ final class AICore {
     /// It does the work for added models too.
     var openCode: ProgramHelper { programs[.openCode]! }
 
+    func keepMacroRoutines(_ isOn: Bool, of profile: String) {
+        if isOn { macroProfiles.insert(profile) } else { macroProfiles.remove(profile) }
+        if !home.isTemporary { Preferences.save(macroProfiles.sorted(), "macroRoutines") }
+    }
+
     // MARK: On and off
 
     func open(for user: AnyObject) async throws -> Core {
+        let core = try await openCore(for: user)
+        // It was there for macros alone, and AI is on now.
+        if ai.isOn(.chat), settings?.aiOn == false { try await prepare(core) }
+        return core
+    }
+
+    private func openCore(for user: AnyObject) async throws -> Core {
         users.insert(ObjectIdentifier(user))
         if let core { return core }
         if let opening { return try await opening.value }
@@ -120,6 +135,7 @@ final class AICore {
             guard var fresh = try? await core.settings(), fresh.aiOn else { return }
             fresh.aiOn = false
             try? await core.changeSettings(new: fresh)
+            if self.core != nil { settings = fresh }
         }
         settingsWork = task
         await task.value
@@ -134,9 +150,11 @@ final class AICore {
 
     private func prepare(_ core: Core) async throws {
         var settings = try await core.settings()
-        settings.aiOn = true
+        settings.aiOn = ai.isOn(.chat)
         take(ai.features, &settings)
         try await core.changeSettings(new: settings)
+        // Nothing of AI is looked for, not even whether it is there.
+        guard settings.aiOn else { return self.settings = settings }
         // The pretend model needs no program beside it.
         if home.api != nil { core.useLoop() }
         if let api = home.api, try await core.apis().isEmpty {

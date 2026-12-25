@@ -6,7 +6,7 @@ pub mod page;
 pub mod time;
 pub mod words;
 
-use crate::broker::lock;
+use crate::broker::{Stop, lock};
 use crate::chat::AiChoice;
 use crate::store::{read_json, write_json};
 use crate::tools::{clip, visible, visible_lines};
@@ -52,6 +52,23 @@ pub struct RoutinePlan {
     #[serde(default)]
     #[uniffi(default)]
     pub just_remind: bool,
+    /// A macro it starts.
+    #[serde(default)]
+    #[uniffi(default)]
+    pub runs_macro: Option<RoutineMacro>,
+}
+
+/// A macro of the person. The app knows its steps, finds everything on the page and asks before what counts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
+pub struct RoutineMacro {
+    pub id: String,
+    pub name: String,
+    /// The page where it begins.
+    pub address: String,
+    /// What goes into its blanks, by their names.
+    pub blanks: HashMap<String, String>,
+    /// AI starts it and does the rest of the task. Without this no AI is there at all, also while AI is off.
+    pub with_ai: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, uniffi::Record)]
@@ -129,6 +146,8 @@ pub struct RoutineInfo {
     pub note: Option<String>,
     /// The last look at the page it watches.
     pub looked_at: Option<u64>,
+    /// What a macro without AI asks the person right now, before a step that counts.
+    pub asks: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, uniffi::Enum)]
@@ -138,7 +157,8 @@ pub enum RoutineNews {
     /// A card is open, and nobody may be looking.
     NeedsYou {
         routine: String,
-        chat: String,
+        /// Nil when no AI works, and the question stands on the page.
+        chat: Option<String>,
         title: String,
         question: String,
     },
@@ -183,18 +203,33 @@ impl RoutinePlan {
             runs_a_day: 4,
             notes: false,
             just_remind: false,
+            runs_macro: None,
         }
+    }
+
+    /// The macro of a routine that has nothing to do with AI.
+    pub fn macro_alone(&self) -> Option<&RoutineMacro> {
+        self.runs_macro.as_ref().filter(|m| !m.with_ai)
     }
 
     /// Puts a plan in order, or says what is wrong with it. Everything that makes one comes through here.
     pub fn checked(mut self) -> Result<Self, String> {
         self.title = clip(visible(&self.title).split_whitespace().collect::<Vec<_>>().join(" ").trim(), 80);
         self.task = visible_lines(&self.task).trim().to_owned();
-        if self.task.is_empty() && self.skill.is_none() {
+        if self.task.is_empty() && self.skill.is_none() && self.runs_macro.is_none() {
             return Err(say!("Say what the routine should do."));
         }
         if self.task.chars().count() > 8000 {
             return Err(say!("The task is too long."));
+        }
+        if let Some(m) = self.runs_macro.as_mut() {
+            m.name = clip(visible(&m.name).trim(), 80);
+            if m.id.is_empty() || m.name.is_empty() || m.blanks.len() > 50 || m.blanks.values().any(|v| v.chars().count() > 8000) {
+                return Err(say!("This macro cannot run in a routine."));
+            }
+            if self.title.is_empty() {
+                self.title = m.name.clone();
+            }
         }
         if self.title.is_empty() {
             self.title = clip(self.task.lines().next().unwrap_or_default(), 60);
@@ -242,6 +277,18 @@ impl RoutinePlan {
             }
             self = Self { title: self.title, task: self.task, when: self.when, just_remind: true, ..Self::empty() };
             sites.clear();
+        }
+        if let Some(m) = self.runs_macro.as_mut() {
+            m.address = site::web_address(&m.address).map_err(|_| say!("The macro has no page to begin on."))?.into();
+            if !site::is_on(&m.address, &sites) {
+                return Err(say!("The macro begins on a site this routine may not open."));
+            }
+            // A macro presses and types.
+            self.may_act = true;
+        }
+        if self.macro_alone().is_some() {
+            // Nothing of AI, so nothing has to be allowed for it.
+            (self.task, self.skill, self.connectors, self.ai, self.notes) = (String::new(), None, vec![], None, false);
         }
         self.sites = sites;
         self.connectors.dedup();
@@ -382,9 +429,27 @@ pub struct Routines {
     pub looking: Mutex<HashSet<String>>,
     /// What changed on a page, for a run that is about to start.
     pub extras: Mutex<HashMap<String, String>>,
+    /// Macros that work now without AI, by their run.
+    pub macros: Mutex<HashMap<String, MacroWork>>,
     pub quitting: std::sync::atomic::AtomicBool,
     /// How often what is due was looked for: begun and finished. Only so that a test knows when it was done.
     pub looks: (std::sync::atomic::AtomicUsize, std::sync::atomic::AtomicUsize),
+}
+
+/// A macro that works without AI. The app does its steps.
+#[derive(Clone, Default)]
+pub struct MacroWork {
+    pub stop: Stop,
+    asks: Arc<Mutex<Option<String>>>,
+}
+
+impl MacroWork {
+    pub fn asks(&self) -> Option<String> {
+        lock(&self.asks).clone()
+    }
+    pub fn ask(&self, question: Option<String>) {
+        *lock(&self.asks) = question;
+    }
 }
 
 impl Routines {
@@ -408,6 +473,7 @@ impl Routines {
             news,
             looking: Mutex::default(),
             extras: Mutex::default(),
+            macros: Mutex::default(),
             quitting: Default::default(),
             looks: Default::default(),
         }
@@ -497,6 +563,7 @@ impl Routines {
 
     pub fn describe(&self) -> Vec<RoutineInfo> {
         let (now, zone) = (self.now(), self.clock.zone());
+        let macros = lock(&self.macros).clone();
         self.read(|book| {
             book.all
                 .iter()
@@ -517,6 +584,7 @@ impl Routines {
                         runs_a_week: plan.runs_a_week(),
                         note: k.note.clone().or_else(|| (is_used_up && next_at.is_some()).then(|| say!("It ran as often as it may in a day."))),
                         looked_at: k.page.as_ref().map(|p| p.at),
+                        asks: k.open_run().and_then(|r| macros.get(&r.id)).and_then(|m| m.asks()),
                     }
                 })
                 .collect()
@@ -566,6 +634,22 @@ mod tests {
         ] {
             assert!(plan(when.clone()).checked().is_err(), "{when:?}");
         }
+    }
+
+    #[test]
+    fn a_macro_alone_takes_nothing_of_ai_along() {
+        let what = |address: &str, with_ai| {
+            let m = RoutineMacro { id: "m1".into(), name: "Offers".into(), address: address.into(), blanks: HashMap::new(), with_ai };
+            let all = RoutinePlan { runs_macro: Some(m), connectors: vec!["mail".into()], notes: true, ..plan(When::Click) };
+            all.checked()
+        };
+        let alone = what("https://news.test/offers", false).unwrap();
+        assert!(alone.macro_alone().is_some() && alone.may_act);
+        assert_eq!((alone.task.as_str(), alone.connectors.len(), alone.notes, alone.ai), ("", 0, false, None));
+        let both = what("https://news.test/offers", true).unwrap();
+        assert!(both.macro_alone().is_none() && both.may_act && both.notes && !both.task.is_empty());
+        assert!(what("https://shop.test/", false).is_err(), "a site it may not open");
+        assert!(what("file:///etc/hosts", false).is_err());
     }
 
     #[test]

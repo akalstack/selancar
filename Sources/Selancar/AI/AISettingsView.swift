@@ -22,6 +22,9 @@ struct AISettingsView: View {
             MemorySettings(shell: shell, memory: center.memory)
             Permissions(center: center, shell: shell)
             GallerySettings(shell: shell)
+        } else if shell.hasRoutines, let routines = shell.profile.routines {
+            // Those that only run a macro go on.
+            RoutineSettings(shell: shell, routines: routines)
         }
     }
 }

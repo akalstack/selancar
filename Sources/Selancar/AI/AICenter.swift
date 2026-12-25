@@ -108,9 +108,11 @@ final class AICenter {
             await before?.value
             let core = try await shared.open(for: self)
             let engine = try await core.profile(id: host.id, browser: CoreBrowser(hands!), listener: ears)
-            rules = try? await engine.rules()
-            await connectors.read(engine)
-            await memory.read(engine)
+            if host.ai.isOn(.chat) {
+                rules = try? await engine.rules()
+                await connectors.read(engine)
+                await memory.read(engine)
+            }
             await routines.read(engine)
             return engine
         }

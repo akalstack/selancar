@@ -431,6 +431,113 @@ async fn off_means_off_and_removing_leaves_nothing() {
     assert!(days.world.engine.chat(chat).await.is_err() && days.world.engine.routines().await.unwrap().is_empty());
 }
 
+/// Only a macro, which nothing of AI has a part in.
+fn macro_alone(when: When) -> RoutinePlan {
+    let what = RoutineMacro {
+        id: "m1".into(),
+        name: "Look for offers".into(),
+        address: "https://shop.test/offers".into(),
+        blanks: Default::default(),
+        with_ai: false,
+    };
+    RoutinePlan { sites: vec!["shop.test".into()], runs_macro: Some(what), ..RoutinePlan { task: String::new(), title: String::new(), ..plan(when) } }
+}
+
+async fn turn_ai_off(days: &Days) {
+    let mut settings = days.world.engine.core().settings().await.unwrap();
+    settings.ai_on = false;
+    days.world.engine.core().change_settings(settings).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_macro_alone_runs_at_its_time_with_ai_off_and_asks_no_ai() {
+    let days = Days::new("2026-12-23T08:00").await;
+    turn_ai_off(&days).await;
+    let asked = days.world.service.seen().len();
+    let routine = days.world.engine.add_routine(macro_alone(daily(540))).await.unwrap();
+    assert_eq!((routine.plan.title.as_str(), routine.plan.ai), ("Look for offers", None));
+    assert!(days.world.engine.add_routine(plan(daily(540))).await.is_err(), "one with AI waits until AI is on");
+    days.at("2026-12-23T09:00").await;
+    let run = days.runs().await.remove(0);
+    assert_eq!((run.state, run.result.as_str(), run.chat), (RunState::Done, "3 new offers", None));
+    assert_eq!(days.world.browser.log(), ["macro Look for offers on https://shop.test/offers only on shop.test"]);
+    assert_eq!(days.world.service.seen().len(), asked, "no AI heard of it");
+    assert!(days.world.engine.chats().await.unwrap().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_macro_alone_waits_for_the_person_and_that_time_does_not_count() {
+    let days = Days::with("2026-12-23T08:00", Pace { tick: Duration::from_millis(20), counts: 40 }).await;
+    days.world.browser.state().macro_does = MacroDoes::Asks("Buy this for $9?".into());
+    let routine = days.world.engine.add_routine(macro_alone(When::Click)).await.unwrap();
+    days.world.engine.run_routine(routine.id.clone()).await.unwrap();
+    days.comes(|info| info.asks.as_deref() == Some("Buy this for $9?")).await;
+    // Ten minutes are over in a third of a second here.
+    tokio::time::sleep(Duration::from_millis(900)).await;
+    let told = |n: &RoutineNews| matches!(n, RoutineNews::NeedsYou { chat: None, question, .. } if question == "Buy this for $9?");
+    assert_eq!(days.world.person.news.lock().unwrap().iter().filter(|n| told(n)).count(), 1);
+    days.world.browser.state().macro_is_allowed = true;
+    let run = days.until(|r| !r.state.is_open()).await;
+    assert_eq!((run.state, run.result.as_str()), (RunState::Done, "Ordered"));
+
+    // One that never ends does not take longer than it may.
+    days.world.browser.state().macro_does = MacroDoes::Hangs;
+    days.world.engine.run_routine(routine.id).await.unwrap();
+    days.settle().await;
+    assert_eq!(days.runs().await[0].state, RunState::Failed { reason: "It took longer than 10 minutes.".into() });
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_macro_alone_stops_when_told_and_is_never_repeated_after_a_crash() {
+    let mut days = Days::new("2026-12-23T08:00").await;
+    days.world.browser.state().macro_does = MacroDoes::Hangs;
+    let routine = days.world.engine.add_routine(macro_alone(When::Click)).await.unwrap();
+    days.world.engine.run_routine(routine.id.clone()).await.unwrap();
+    days.until(|r| r.state == RunState::Running).await;
+    turn_ai_off(&days).await;
+    assert_eq!(days.runs().await[0].state, RunState::Running, "AI has nothing to do with it");
+    days.world.engine.stop_routine(routine.id.clone()).await.unwrap();
+    assert_eq!(days.until(|r| !r.state.is_open()).await.state, RunState::Stopped);
+
+    days.world.engine.run_routine(routine.id.clone()).await.unwrap();
+    days.until(|r| r.state == RunState::Running).await;
+    days.restart(true).await;
+    days.settle().await;
+    let runs = days.runs().await;
+    assert_eq!((runs.len(), &runs[0].state), (2, &RunState::Interrupted));
+    assert_eq!(days.world.browser.log().len(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_macro_alone_that_fails_again_and_again_is_turned_off() {
+    let days = Days::new("2026-12-23T08:00").await;
+    days.world.browser.state().macro_does = MacroDoes::Fails("Step 2, “Click Next”: it is not on the page.".into());
+    days.world.engine.add_routine(macro_alone(When::Every { minutes: 60 })).await.unwrap();
+    for hour in ["09", "10", "11", "12"] {
+        days.at(&format!("2026-12-23T{hour}:01")).await;
+    }
+    let info = days.info().await;
+    assert_eq!((info.routine.on, info.runs.len()), (false, 3));
+    assert!(info.routine.paused_because.unwrap().contains("Click Next"), "it says which step");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn with_both_ai_is_asked_to_run_the_macro_first() {
+    let days = Days::new("2026-12-23T08:00").await;
+    let mut both = macro_alone(When::Click);
+    both.task = "Say which is the cheapest.".into();
+    let what = both.runs_macro.as_mut().unwrap();
+    (what.with_ai, what.blanks) = (true, [("Size".to_owned(), "M".to_owned())].into());
+    let routine = days.world.engine.add_routine(both).await.unwrap();
+    says(&days.world, 1);
+    days.world.engine.run_routine(routine.id).await.unwrap();
+    days.settle().await;
+    assert!(days.world.browser.log().is_empty(), "AI starts it, with its own tool");
+    let chat = days.runs().await[0].chat.clone().unwrap();
+    let said = days.world.engine.chat(chat).await.unwrap().messages[0].text();
+    assert!(said.contains("“Look for offers”") && said.contains("“Size”: M") && said.ends_with("Say which is the cheapest."), "{said}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_chat_can_suggest_one_and_the_person_decides() {
     let days = Days::new("2026-12-23T08:00").await;

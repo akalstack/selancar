@@ -3,6 +3,7 @@
 use selancar_ai::actions::*;
 use selancar_ai::engine::Engine;
 use selancar_ai::gate::PageEvent;
+use selancar_ai::routines::RoutineMacro;
 use selancar_ai::site;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
@@ -54,6 +55,8 @@ pub fn link(id: u64, label: &str, href: &str) -> ElementFacts {
 
 #[derive(Default)]
 pub struct State {
+    pub macro_does: MacroDoes,
+    pub macro_is_allowed: bool,
     pub pages: BTreeMap<String, Page>,
     pub tabs: Vec<TabFacts>,
     pub settings: BTreeMap<String, String>,
@@ -191,6 +194,21 @@ impl State {
 }
 
 const SEARCH: &str = "https://find.test/";
+
+/// What the app does with a macro of a routine.
+#[derive(Clone)]
+pub enum MacroDoes {
+    Gives(String),
+    Fails(String),
+    Asks(String),
+    Hangs,
+}
+
+impl Default for MacroDoes {
+    fn default() -> Self {
+        Self::Gives("3 new offers".into())
+    }
+}
 
 #[async_trait::async_trait]
 impl Browser for Pretend {
@@ -367,6 +385,28 @@ impl Browser for Pretend {
         let page = state.pages.get(&url).cloned().ok_or(BrowserError::CouldNotLoad { reason: "it is gone".into() })?;
         let lines: Vec<String> = page.parts.iter().filter_map(|p| if let PagePart::Text { text } = p { Some(text.clone()) } else { None }).collect();
         Ok(PageLook { url: page.moved_to.unwrap_or(url), text: lines.join("\n") })
+    }
+
+    async fn run_macro(&self, run: String, plan: RoutineMacro, sites: Vec<String>) -> Result<String, BrowserError> {
+        let does = {
+            let mut state = self.state();
+            state.log.push(format!("macro {} on {} only on {}", plan.name, plan.address, sites.join(", ")));
+            state.macro_does.clone()
+        };
+        let engine = self.engine.get().and_then(Weak::upgrade).unwrap();
+        match does {
+            MacroDoes::Gives(text) => Ok(text),
+            MacroDoes::Fails(reason) => Err(BrowserError::NotPossible { reason }),
+            MacroDoes::Hangs => std::future::pending().await,
+            MacroDoes::Asks(question) => {
+                engine.macro_asks(run.clone(), Some(question));
+                while !self.state().macro_is_allowed {
+                    tokio::time::sleep(Duration::from_millis(5)).await;
+                }
+                engine.macro_asks(run, None);
+                Ok("Ordered".into())
+            }
+        }
     }
 
     async fn undo(&self, token: String) -> Result<(), BrowserError> {

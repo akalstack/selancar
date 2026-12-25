@@ -366,7 +366,9 @@ final class ChatController {
     /// AI chat goes away, and its lists with it. No tab gets lost.
     func leaveTabs(in shell: ShellModel) { keepLost(in: shell) { _ in true } }
 
-    private func keepLost(in shell: ShellModel, _ isLost: (String) -> Bool) {
+    private func keepLost(in shell: ShellModel, _ isLostChat: @escaping (String) -> Bool) {
+        // Those of a macro in a routine belong to no chat.
+        let isLost: (String) -> Bool = { !RoutineMacros.isRun($0) && isLostChat($0) }
         guard shell.store.tabs.aside.contains(where: { $0.task.map(isLost) ?? true }) else { return }
         shell.store.arrange { list in
             list.keepAll(where: isLost) { task in self.chat(ofTask: task).map(self.shortName) ?? say("From AI") }

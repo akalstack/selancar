@@ -25,6 +25,9 @@ nonisolated final class CoreBrowser: Browser {
     func checkPage(routine: String, url: String) async throws -> PageLook {
         try await hands.whileOpen { try await $0.look(at: url) }
     }
+    func runMacro(run: String, plan: RoutineMacro, sites: [String]) async throws -> String {
+        try await hands.whileOpen { try await $0.center.routines.macros.run(run, plan, sites) }
+    }
 }
 
 /// Where one task works.

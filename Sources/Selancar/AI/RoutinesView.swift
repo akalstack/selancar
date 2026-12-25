@@ -8,7 +8,7 @@ struct RoutinesView: View {
 
     var body: some View {
         Group {
-            if shell.hasRoutines, let routines = shell.center?.routines {
+            if shell.hasRoutines, let routines = shell.profile.routines {
                 RoutinesPage(shell: shell, routines: routines)
             } else {
                 EmptyState(
@@ -48,9 +48,9 @@ private struct RoutinesPage: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task {
-            _ = try? await shell.center?.open()
+            _ = try? await (shell.center ?? shell.profile.resting)?.open()
             // It says which AI runs them, and whose plan they count toward.
-            if shell.center?.defaultChoice == nil { await routines.look() }
+            if let center = shell.center, center.defaultChoice == nil { await routines.look() }
         }
         .sheet(item: $routines.draft) { draft in
             RoutineEditor(routines: routines, draft: draft) { routines.draft = nil }.environment(motion)
@@ -62,7 +62,7 @@ private struct RoutinesPage: View {
             symbol: BrowserCommand.showRoutines.symbol, title: say("No routine yet"),
             text:
                 say(
-                    "A routine lets AI do a task again: when you click it, at set times, or when a page changes. It only opens the sites you choose. Buying, sending, posting and deleting always wait for you."
+                    "A routine does a task again, with AI, a macro or both: when you click it, at set times, or when a page changes. It only opens the sites you choose. Buying, sending, posting and deleting always wait for you."
                 )
         ) { Button(say("New Routine…")) { shell.makeRoutine(from: "") }.buttonStyle(.main) }
     }
@@ -97,6 +97,7 @@ private struct RoutinesPage: View {
 extension ShellModel {
     /// A card of its run is open now.
     fileprivate func waitsForAnswer(_ info: RoutineInfo) -> Bool {
+        if info.asks != nil { return true }
         guard let run = info.runs.first(where: { $0.state == .running }), let id = run.chat.flatMap({ chats?.core?.app($0) })
         else {
             return false
@@ -121,7 +122,12 @@ private struct RoutineRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(info.routine.plan.title).words(13, .medium).foregroundStyle(Theme.ink)
                         .lineLimit(1)
-                    Text(info.status(needsAnswer: needsAnswer, isPaused: shell.center?.routines.arePaused == true)).words(12)
+                    let routines = shell.profile.routines
+                    Text(
+                        info.status(
+                            needsAnswer: needsAnswer, isPaused: routines?.arePaused == true,
+                            rests: routines?.restsBecause(info.routine.plan))
+                    ).words(12)
                         .foregroundStyle(needsAnswer || info.routine.pausedBecause != nil ? Theme.warning : Theme.quiet)
                         .lineLimit(1).contentTransition(.opacity)
                 }
@@ -204,7 +210,11 @@ private struct RoutineDetails: View {
             }
             // One line for everything it does, that changes in place.
             let needsAnswer = shell.waitsForAnswer(info), problem = routines.problem.flatMap { $0.id == id ? $0.text : nil }
-            Text(problem ?? info.status(needsAnswer: needsAnswer, isPaused: routines.arePaused)).words(13)
+            Text(
+                problem
+                    ?? info.status(
+                        needsAnswer: needsAnswer, isPaused: routines.arePaused, rests: routines.restsBecause(plan))
+            ).words(13)
                 .foregroundStyle(
                     problem != nil || needsAnswer || info.routine.pausedBecause != nil ? Theme.warning : Theme.quiet
                 )
@@ -221,7 +231,9 @@ private struct RoutineDetails: View {
                         Text(say("Stop")).opacity(isOpen ? 1 : 0).accessibilityHidden(!isOpen)
                     }
                 }
-                if needsAnswer, let chat = info.runs.first(where: { $0.state == .running })?.chat {
+                .disabled(!isOpen && routines.restsBecause(plan) != nil)
+                if needsAnswer, let run = info.runs.first(where: { $0.state == .running }) {
+                    let chat = run.chat ?? RoutineMacros.name(of: run.id)
                     Button(say("Answer")) { shell.openRun(chat) }.buttonStyle(.main).keyboardShortcut(.defaultAction)
                 }
                 Button(say("Edit…")) { routines.draft = RoutineDraft(routine: id, plan: plan) }
@@ -244,7 +256,13 @@ private struct RoutineDetails: View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 10) {
             fact(say("Runs"), routines.whenWords(plan))
             if let often = often { fact(say("How often"), often) }
-            if !plan.justRemind { more }
+            if let what = plan.runsMacro { fact(say("Macro"), what.name) }
+            if plan.isMacroAlone {
+                fact(say("Sites"), plan.sites.joined(separator: ", "))
+                fact(say("AI"), say("None. It costs nothing of a plan"))
+            } else if !plan.justRemind {
+                more
+            }
         }
     }
 

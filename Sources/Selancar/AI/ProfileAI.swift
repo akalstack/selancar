@@ -19,6 +19,11 @@ final class ProfileAI {
     /// The real AI. Nil when the demo answers, in development and tests.
     private(set) var center: AICenter?
 
+    /// While AI is off: what keeps the time of routines that only run a macro. It knows no AI, and is there only when the
+    /// person has such a routine.
+    private(set) var resting: AICenter?
+    var routines: Routines? { (center ?? resting)?.routines }
+
     @ObservationIgnored weak var windows: WindowCenter?
     /// The profile's own data. Only asked for when something has to happen without a window.
     @ObservationIgnored var space: (() -> Space)?
@@ -51,7 +56,40 @@ final class ProfileAI {
     }
 
     /// A private window forgets everything, so there is nothing to do again.
-    var hasRoutines: Bool { ai.isOn(.routines) && !isPrivate && center != nil }
+    var canHaveRoutines: Bool { !isPrivate && shared != nil }
+    /// With AI off only for those that just run a macro.
+    var hasRoutines: Bool { canHaveRoutines && routines != nil && (ai.isOn(.routines) || hasMacroRoutines) }
+    private var hasMacroRoutines: Bool { shared?.macroProfiles.contains(id) == true }
+
+    /// The person begins one with a macro, or their last one is gone.
+    func keepMacroRoutines(_ isOn: Bool) {
+        guard let shared, hasMacroRoutines != isOn else { return }
+        shared.keepMacroRoutines(isOn, of: id)
+        followRest()
+        for shell in visible { shell.aiChanged() }
+    }
+    func routinesForMacros() -> Routines? {
+        guard canHaveRoutines, !hasEnded else { return nil }
+        keepMacroRoutines(true)
+        return routines
+    }
+
+    private func followRest() {
+        let isNeeded = !hasEnded && !ai.isOn(.chat) && canHaveRoutines && hasMacroRoutines
+        if isNeeded, resting == nil, let shared {
+            let resting = AICenter(shared: shared, host: self)
+            self.resting = resting
+            Task { _ = try? await resting.open() }
+        } else if !isNeeded, let resting {
+            self.resting = nil
+            let before = closing
+            closing = Task {
+                defer { keep(self) }
+                await before?.value
+                await resting.close(turnsOff: false)
+            }
+        }
+    }
 
     // MARK: Windows
 
@@ -68,6 +106,7 @@ final class ProfileAI {
         if let hidden = behind {
             behind = nil
             center?.hands.move(from: hidden, to: shell)
+            routines?.macros.move(from: hidden, to: shell)
             hidden.shutDown()
         }
         chats?.takeTabs(in: shell)
@@ -84,6 +123,7 @@ final class ProfileAI {
     /// tab closes, and stays in the history.
     func leave(_ shell: ShellModel, keepsUnsent: Bool = true) {
         members.removeAll { $0.shell == nil || $0.shell === shell }
+        routines?.macros.move(from: shell, to: nil)
         guard let chats else { return }
         center?.hands.move(from: shell, to: nil)
         for chat in center?.hands.tasks(only: shell) ?? [] { if let id = chats.core?.app(chat) { chats.stop(id) } }
@@ -159,6 +199,8 @@ final class ProfileAI {
     /// Follows the switches at once. Running tasks stop first, then everything of AI leaves the windows.
     private func apply() {
         guard !hasEnded else { return }
+        // First, so that one lets go of the routines before the other takes them.
+        if ai.isOn(.chat) { followRest() }
         if ai.isOn(.chat), chats == nil {
             let center = shared.map { AICenter(shared: $0, host: self) }
             self.center = center
@@ -196,6 +238,7 @@ final class ProfileAI {
                 hidden.shutDown()
             }
         }
+        if !ai.isOn(.chat) { followRest() }
         shared?.featuresChanged()
         for shell in visible { shell.aiChanged() }
     }
@@ -218,7 +261,8 @@ final class ProfileAI {
         let center = center
         chats?.stopAll()
         await center?.close(turnsOff: false)
-        self.center = nil
+        await resting?.close(turnsOff: false)
+        (self.center, resting) = (nil, nil)
         chats = nil
         if let hidden = behind {
             behind = nil

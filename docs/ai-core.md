@@ -146,6 +146,7 @@ Everything that can take time is `async` and runs on the core's own threads, so 
 | A plan from a sentence or a chat | `routineQuestion` and `readRoutine` with an AI, `guessRoutine` without, `routineFromChat` |
 | The Mac woke up, or its clock or time zone changed | `lookAtClock` |
 | A routine watches a page | The core calls `checkPage` of `Browser`. The app loads the page without showing it and gives back its text |
+| A routine that only runs a macro | `runsMacro` of the plan without `withAi`. The core calls `runMacro` of `Browser`, also while AI is off, and asks no AI. The app does the steps, calls `macroAsks` while a step waits for the person, and gives back the result |
 | Pause all routines | `Core.changeSettings` with `routinesPaused: true`. A click still runs one |
 | Skills: the list, add, change, bring back an earlier version, remove | `Core.skills`, `addSkill`, `changeSkill` and so on. They are shared by all profiles |
 | The Gallery | `Core.openGallery` with the list that came with the app. `place` is nil while there is no address |

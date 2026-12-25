@@ -248,12 +248,14 @@ extension ShellModel {
     /// Only of the page in view, so nobody answers for one they do not see.
     var macroQuestion: MacroDesk.Asked? {
         guard view == .page, let id = store.activeID else { return nil }
+        if let asked = profile.routines?.macros.question(on: id) { return asked }
         return macroDesk.questions.first { asked in
             asked.tab == id || macroDesk.runs.contains { $0.home == asked.tab && $0.tab == id }
         }
     }
 
     func answerMacro(_ id: UUID, _ isYes: Bool) {
+        if withAnimation(motion.fade, { profile.routines?.macros.answer(id, isYes) }) == true { return }
         guard let index = macroDesk.questions.firstIndex(where: { $0.id == id }) else { return }
         let asked = macroDesk.questions[index]
         withAnimation(motion.fade) { _ = macroDesk.questions.remove(at: index) }
@@ -263,6 +265,7 @@ extension ShellModel {
     /// The tab or the window goes away.
     func endMacros(of tab: TabID? = nil) {
         for asked in macroDesk.questions where tab == nil || asked.tab == tab { answerMacro(asked.id, false) }
+        if let tab { profile.routines?.macros.closed(tab) }
         for run in macroDesk.runs where tab == nil || run.tab == tab || run.home == tab { run.stop() }
         if let recorder = macroDesk.recorder, tab == nil || recorder.tab == tab { stopRecording(keeps: tab != nil) }
         if tab == nil || macroDesk.asks?.tab == tab { macroDesk.asks = nil }
@@ -346,7 +349,7 @@ extension ShellModel {
             let tab = TabFacts(id: "here", url: url.absoluteString, title: "", signedIn: true, private: false)
             let answer = checkMacroStep(
                 action: .click(tab: "here", element: facts.id), facts: Facts(tab: tab, elements: [facts], targetSignedIn: true),
-                byItself: true, sites: [site])
+                starter: .itself, sites: [site])
             var macro = Macro(
                 name: say("Press \(target.title.prefix(40))"), sites: [site], trigger: .appears,
                 steps: [MacroStep(.click(target))])
@@ -452,21 +455,13 @@ extension ShellModel {
                 ), other: (say("Not for This"), {})))
     }
 
-    /// A routine runs with AI, which starts the macro as one step.
+    /// It begins with the macro alone, which needs no AI.
     func makeRoutine(of macro: Macro) {
-        guard hasRoutines, let center, let site = macro.sites.first else { return }
-        let address = "https://\(site)\(macro.path)", blanks = say(all: macro.blanks.map { "“\($0.name)”" })
+        guard let routines = profile.routinesForMacros(), let what = RoutineMacro(macro, withAI: false) else { return }
         var plan = Routines.empty
-        plan.title = macro.name
-        plan.task =
-            macro.blanks.isEmpty
-            ? say("Open \(address) and run my macro “\(macro.name)”. Tell me what it gave back.")
-            : say("Open \(address) and run my macro “\(macro.name)”. Fill in \(blanks). Tell me what it gave back.")
-        plan.sites = macro.sites
-        // A macro presses buttons. The form shows this, and nothing is on before the person saves it.
-        plan.mayAct = true
+        (plan.title, plan.sites, plan.mayAct, plan.runsMacro) = (macro.name, macros.sites(of: macro), true, what)
         showRoutines()
-        center.routines.draft = RoutineDraft(plan: plan)
+        routines.draft = RoutineDraft(plan: plan)
     }
 
     var canRepairMacros: Bool { ai.isOn(.chat) && center != nil && !space.isPrivate }
