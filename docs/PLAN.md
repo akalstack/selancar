@@ -2206,7 +2206,7 @@ After the one build with Stages 4AD to 4AM is on main. Needs Stage 4AF. See **On
 - First a look at what Chromium's own parts give: the pop-up blocker, the check for a page that goes elsewhere in the background, and its marks for frames and scripts of ads. A patch of its source only where they do not reach
 - The signs, the line, the menu of the site, and Back past pages that only sent the person on
 
-All parts are built. Open from the list below: the twenty well-known sites, what a click costs, and VoiceOver.
+All parts are built. A click on a page full of layers takes 2 ms, 1.2 more than on a plain one. Links work on seventeen of twenty well-known sites without an account; the Guardian, IMDb and eBay had none in view to click. `ONLY=engine` does not go there: `scripts/check-engine.sh sites --parts realsites` does. Open from the list below: signing in, paying and sharing on real sites, and VoiceOver.
 
 **Pass when:** made-up pages try an invisible layer, a false X, an ad in a frame, a script that opens a tab after a delay, two tabs from one click, a tab together with a swapped page, a chain of redirects, and a page that fills Back, and the person stays on the page each time; sign-in in a window and by redirect, payment, a shared document, a download, a link in a new tab, Command-click, a form and a map opened by a button all still work, on made-up pages and on twenty well-known sites without an account; a wrong stop costs one click on **Open**, and **Always Allow on This Site** holds after a restart and for no other site; nothing slows a click that can be felt or measured; AI cannot allow a site; and VoiceOver reads the line without losing its place.
 

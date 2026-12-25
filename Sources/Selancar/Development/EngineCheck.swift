@@ -100,7 +100,8 @@ final class EngineCheck {
             ("hidden", hiddenControl),
             ("sleeping", sleeping),
             ("tabs", manyTabs), ("tabrow", tabRow), ("extensions", tabExtension), ("blocker", adBlocker),
-            ("blocking", blocking), ("clicks", clicks), ("panel", panelExtension),
+            ("blocking", blocking), ("clicks", clicks), ("clickcost", clickCost), ("realsites", realSites),
+            ("panel", panelExtension),
             ("together", extensionsInWindow),
             ("bitwarden", bitwarden), ("language", language),
         ]
