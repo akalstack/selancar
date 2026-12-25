@@ -78,6 +78,7 @@ final class ProfileLook {
                 (try? JSONDecoder().decode([String: Lenient<BrowserTheme.Credit>].self, from: data))?.compactMapValues(\.value)
                 ?? [:]
         }
+        paintAnew()
         let kept = saved.reduce(look.files) { $0.union($1.look.files) }
         Task.detached(priority: .background) { [pictures] in pictures?.removeAll(but: kept) }
     }
@@ -145,10 +146,26 @@ final class ProfileLook {
         change { $0 = $0.wearing(theme) }
     }
 
-    /// The pictures of a theme that comes with Selancar are drawn when somebody uses it for the first time.
+    /// The pictures of a theme that comes with Selancar are laid beside the person's own when somebody uses it.
     private func ready(_ theme: BrowserTheme) async throws(OwnPictures.Problem) -> BrowserTheme {
         guard let pictures, let scene = ThemeScene.allCases.first(where: { $0.theme().id == theme.id }) else { return theme }
-        return try await pictures.draw(scene)
+        return try await pictures.ready(scene)
+    }
+
+    /// Whoever uses a ready theme from the time when its pictures were drawn gets the paintings, without a step to undo.
+    private func paintAnew() {
+        guard let pictures, let scene = look.files.lazy.compactMap(OwnPictures.scene(ofDrawn:)).first else { return }
+        Task {
+            guard let painted = try? await pictures.ready(scene).look else { return }
+            var new = look
+            for place in ThemeScene.places
+            where new.picture(at: place).map({ OwnPictures.scene(ofDrawn: $0.light.file) }) == scene {
+                var picture = painted.picture(at: place)
+                picture?.setOpacity(new.picture(at: place)?.chosenOpacity)
+                new.setPicture(picture, at: place)
+            }
+            if new != look { set(new, fades: false) }
+        }
     }
 
     func isWearing(_ theme: BrowserTheme) -> Bool {
@@ -294,7 +311,7 @@ final class ProfileLook {
         let added = try await pictures.add(original).picture
         change {
             var picture = $0.picture(at: place) ?? ThemePicture(added)
-            if isForDark { picture.dark = added } else { picture = ThemePicture(added, strength: picture.strength) }
+            if isForDark { picture.dark = added } else { picture = ThemePicture(added, opacity: picture.chosenOpacity) }
             $0.setPicture(picture, at: place)
         }
     }
@@ -305,7 +322,7 @@ final class ProfileLook {
         if let credit { keep(credit, for: file.file) }
         change(step, within: .seconds(600)) {
             switch spot {
-            case .place(let place): $0.setPicture(ThemePicture(file, strength: $0.picture(at: place)?.strength ?? 1), at: place)
+            case .place(let place): $0.setPicture(ThemePicture(file, opacity: $0.picture(at: place)?.chosenOpacity), at: place)
             case .figure: $0.figure = ThemeFigure(file: file.file, size: $0.figure?.size ?? 1)
             }
         }
@@ -338,9 +355,9 @@ final class ProfileLook {
     /// of the theme change, an even veil is there until the picture has followed.
     func veil(at place: PicturePlace, _ side: Side) -> Double {
         guard let shown = shown[place], let picture = look.picture(at: place) else { return 0 }
-        let least = 1 - picture.strength
+        let least = 1 - picture.opacity(at: place)
         if shown.of.palette == palette, shown.of.side == side { return least }
-        return max(least, palette.veil(over: ThemePicture(shown.ready.placed), at: place, side))
+        return max(least, palette.veil(over: ThemePicture(shown.ready.placed, opacity: 1), at: place, side))
     }
 
     /// Whoever asked macOS for calm surfaces has pictures only on a new tab, where little stands on them.

@@ -23,11 +23,11 @@ struct PicturesChoice: View {
                 }
             }
             SliderLine(
-                name: say("Strength"), value: picture.strength, range: ThemePicture.strengths
+                name: say("Opacity"), value: picture.opacity(at: place), range: ThemePicture.opacities, isInPercent: true
             ) { value in
-                look.change("strength") {
+                look.change("opacity") {
                     var picture = picture
-                    picture.setStrength(value)
+                    picture.setOpacity(value)
                     $0.setPicture(picture, at: place)
                 }
             }
@@ -177,13 +177,22 @@ private struct SliderLine: View {
     let name: String
     let value: Double
     let range: ClosedRange<Double>
+    var isInPercent = false
     let set: (Double) -> Void
+
+    private var number: String {
+        value.formatted(.percent.precision(.fractionLength(0)).locale(Language.current.locale))
+    }
 
     var body: some View {
         HStack(spacing: 10) {
             Text(name).words(12).foregroundStyle(Theme.quiet).frame(width: 56, alignment: .leading).accessibilityHidden(true)
             Slider(value: Binding(get: { value }, set: set), in: range) { Text(name) }
-                .labelsHidden().controlSize(.small)
+                .labelsHidden().controlSize(.small).accessibilityValue(isInPercent ? number : "")
+            if isInPercent {
+                Text(number).words(12).monospacedDigit().foregroundStyle(Theme.quiet).frame(width: 38, alignment: .trailing)
+                    .accessibilityHidden(true)
+            }
         }
     }
 }
@@ -213,6 +222,8 @@ private struct PicturePlacer: View {
                 Image(decorative: image, scale: 1).resizable().frame(width: frame.width, height: frame.height)
                     .offset(x: frame.minX, y: frame.minY)
             }
+            // As it lies in its place.
+            .overlay { Color(cgColor: look.palette[place.ground][side].opacity(look.veil(at: place, side)).cgColor) }
             .clipShape(Rounded(10)).contentShape(Rectangle())
             .overlay { Rounded(10).strokeBorder(Theme.hairline) }
             .gesture(

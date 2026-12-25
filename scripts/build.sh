@@ -53,6 +53,8 @@ cp -R Resources/Providers "$app/Contents/Resources/"
 # The icons of the services in the Gallery, with their note.
 cp -R Resources/Services "$app/Contents/Resources/"
 cp -R Resources/Search "$app/Contents/Resources/"
+# The paintings of the ready themes, with their note.
+cp -R Resources/Themes "$app/Contents/Resources/"
 # The languages, and what macOS asks in our name in each of them.
 python3 -B scripts/languages.py --bundle "$app/Contents/Resources"
 # What the Gallery begins with.

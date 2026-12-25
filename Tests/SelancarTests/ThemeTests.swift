@@ -297,13 +297,86 @@ extension AppTests {
                 for side in [Side(isDark: false), Side(isDark: true)] {
                     let ready = try #require(await shelf.load(added.file, side: 200, for: theme.palette, at: place, side))
                     // What is left needs no veil any more, or hardly any.
-                    let more = theme.palette.veil(over: ThemePicture(ready.placed), at: place, side)
+                    let more = theme.palette.veil(over: ThemePicture(ready.placed, opacity: 1), at: place, side)
                     #expect(more <= 0.06, "\(theme.name) \(side)")
                 }
             }
         }
 
         // MARK: Whole themes
+
+        @Test(arguments: ThemeScene.allCases.filter(\.isPainted))
+        func `a painted theme has a painting for each place, by day and by night, and says that AI made it`(scene: ThemeScene)
+            throws
+        {
+            for place in ThemeScene.places {
+                for isDark in [false, true] {
+                    let file = OwnPictures.painting(scene, place, isDark: isDark)
+                    let source = try #require(CGImageSourceCreateWithURL(file as CFURL, nil), "\(file.lastPathComponent)")
+                    let facts = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+                    let width = try #require(facts[kCGImagePropertyPixelWidth] as? Double)
+                    let height = try #require(facts[kCGImagePropertyPixelHeight] as? Double)
+                    // Wide enough for a large window, and as tall as the sidebar of one.
+                    #expect(place == .newTab ? width >= 2600 && width > height * 1.5 : height >= 1900 && height > width * 2.4)
+                    let mark = CGImageSourceCopyMetadataAtIndex(source, 0, nil).flatMap {
+                        CGImageMetadataCopyStringValueWithPath($0, nil, "Iptc4xmpExt:DigitalSourceType" as CFString) as String?
+                    }
+                    #expect(mark?.hasSuffix("trainedAlgorithmicMedia") == true)
+                    #expect((try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? .max) < 1_600_000)
+                }
+            }
+            #expect(scene.theme().credits.map(\.maker) == ["Antigravity"])
+        }
+
+        /// They were made in the brightness their place allows, so nearly nothing of them has to be covered for the text.
+        @Test(arguments: ThemeScene.allCases.filter(\.isPainted))
+        func `a painting is seen as it was painted`(scene: ThemeScene) async throws {
+            let shelf = OwnPictures(folder: folder.appending(path: "Pictures")), theme = try await shelf.ready(scene)
+            let palette = theme.look.made().palette
+            for place in ThemeScene.places {
+                for side in [Side(isDark: false), Side(isDark: true)] {
+                    let placed = try #require(theme.look.picture(at: place)?[side])
+                    let seen = try #require(await shelf.load(placed.file, side: 400, for: palette, at: place, side)).image
+                    let source = try #require(
+                        CGImageSourceCreateWithURL(shelf.folder.appending(path: placed.file) as CFURL, nil))
+                    let own = try #require(
+                        CGImageSourceCreateThumbnailAtIndex(
+                            source, 0,
+                            [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 400]
+                                as CFDictionary))
+                    let (one, other) = (bytes(seen), bytes(own))
+                    let far = zip(one, other).map { abs(Int($0) - Int($1)) }.reduce(0, +)
+                    #expect(Double(far) / Double(one.count) < 6, "\(placed.file)")
+                }
+            }
+        }
+
+        private func bytes(_ picture: CGImage) -> [UInt8] {
+            let (width, height) = (picture.width, picture.height)
+            var pixels = [UInt8](repeating: 0, count: width * height * 4)
+            pixels.withUnsafeMutableBytes { bytes in
+                CGContext(
+                    data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?
+                    .draw(picture, in: CGRect(x: 0, y: 0, width: width, height: height))
+            }
+            return pixels
+        }
+
+        @Test func `who uses a theme from when its pictures were drawn gets the paintings`() async throws {
+            let file = folder.appending(path: "look.json"), scene = ThemeScene.cherryBlossom
+            let old = try #require(PlacedPicture(file: "scene-cherry-blossom-tall-light-1.jpg"))
+            let mine = try #require(PlacedPicture(file: "\(UUID().uuidString).jpg"))
+            var look = scene.theme([.sidebar: ThemePicture(old)]).look
+            look.setPicture(ThemePicture(mine), at: .newTab)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try JSONEncoder().encode(look).write(to: file)
+            let profile = ProfileLook(file: file, isPrivate: false)
+            try await until("the painting") {
+                profile.look.picture(at: .sidebar)?.light.file == OwnPictures.name(scene, .sidebar, isDark: false)
+            }
+            #expect(profile.look.picture(at: .newTab)?.light.file == mine.file && !profile.canUndo)
+        }
 
         @Test func `a theme changes the whole browser, and Undo, Discard and Standard Look bring it back`() async throws {
             let (shell, window) = testWindow(folder: folder)
@@ -367,6 +440,42 @@ extension AppTests {
             DisplayNeeds.shared.ask(for: [.transparency])
             defer { DisplayNeeds.shared.ask(for: []) }
             #expect(!look.isPictured(.sidebar) && look.picture(at: .sidebar, Side(isDark: false)) == nil)
+        }
+
+        /// The one veil over a picture is all that the slider **Opacity** moves.
+        @Test(arguments: PicturePlace.allCases) func `moving Opacity is seen at once, light and dark`(place: PicturePlace)
+            async throws
+        {
+            let (shell, window) = testWindow(folder: folder)
+            defer { window.close() }
+            let look = shell.space.look
+            // Calm in both sides, so that the text needs no more cover than somebody chose.
+            try await look.usePicture(picture(500, 900), at: place)
+            for name in [NSAppearance.Name.aqua, .darkAqua] {
+                let ground = PictureGround(look, place, radius: 8)
+                ground.appearance = NSAppearance(named: name)
+                ground.frame = CGRect(x: 0, y: 0, width: 200, height: 400)
+                window.contentView?.addSubview(ground)
+                defer { ground.removeFromSuperview() }
+                func share() -> Double {
+                    ground.displayIfNeeded()
+                    guard let veil = ground.layer?.sublayers?.last, !veil.isHidden else { return -1 }
+                    return 1 - Double(veil.backgroundColor?.alpha ?? 0)
+                }
+                look.change { $0.setPicture(look.look.picture(at: place).map { ThemePicture($0.light) }, at: place) }
+                try await until("the picture lies back") { abs(share() - place.usualOpacity) < 0.01 }
+                for chosen in [1, 0.15, 0.7] {
+                    look.change("opacity") {
+                        var picture = $0.picture(at: place)
+                        picture?.setOpacity(chosen)
+                        $0.setPicture(picture, at: place)
+                    }
+                    #expect(abs(share() - chosen) < 0.01, "\(name.rawValue)")
+                }
+            }
+            // Another picture in its place is seen as clearly as the one before.
+            try await look.usePicture(picture(700, 900), at: place)
+            #expect(look.look.picture(at: place)?.chosenOpacity == 0.7)
         }
 
         @Test func `the figure hides when the tabs need its place, and never takes a click`() async throws {

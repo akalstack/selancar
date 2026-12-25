@@ -546,6 +546,8 @@ final class EngineCheck {
         let start = CACurrentMediaTime()
         await page.engine.didRenderCurrentSize()
         measure("a tab shows after a switch", since: start)
+        // An App stays when it is closed, and a part before this one can have brought some.
+        for tab in store.tabs.tabs where tab.isApp { shell.toggleApp(tab.id, from: .keyboard) }
         while store.tabs.tabs.count > 1 { store.close(store.tabs.tabs.last!.id, from: .keyboard) }
         await pause(0.3)
         check("tabs close", store.models.values.compactMap(\.page).count == 1)

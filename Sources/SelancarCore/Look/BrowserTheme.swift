@@ -79,7 +79,7 @@ extension Look {
         func moved(_ old: ThemePicture) -> ThemePicture? {
             let dark = old.dark.flatMap { moved($0) as PlacedPicture? }
             guard let light = (moved(old.light) as PlacedPicture?) ?? dark else { return nil }
-            return ThemePicture(light, dark: dark, strength: old.strength)
+            return ThemePicture(light, dark: dark, opacity: old.chosenOpacity)
         }
         var look = self
         for place in PicturePlace.allCases {
@@ -184,7 +184,7 @@ public struct ThemeFile: Sendable {
     }
 }
 
-/// The whole themes that come with Selancar. Their pictures are drawn when somebody uses one.
+/// The whole themes that come with Selancar. Their pictures are laid in the folder of the profile when somebody uses one.
 extension ThemeScene {
     public var name: String {
         switch self {
@@ -231,16 +231,19 @@ extension ThemeScene {
         }
     }
 
-    /// - Parameter pictures: The drawn ones for a place, light and dark.
+    /// - Parameter pictures: The painted ones for a place, light and dark.
     public func theme(_ pictures: [PicturePlace: ThemePicture] = [:]) -> BrowserTheme {
         var look = Look(colors: .own(Blend(colors.map { Shade($0) })))
         look.amount = 0.6
         look.style = style
         for (place, picture) in pictures { look.setPicture(picture, at: place) }
-        return BrowserTheme(id: "selancar-" + rawValue, name: name, maker: "Selancar", line: line, look: look)
+        return BrowserTheme(
+            id: "selancar-" + rawValue, name: name, maker: "Selancar", line: line, look: look,
+            credits: isPainted
+                ? [.init(title: name, maker: "Antigravity", license: say("painted with AI for Selancar"))] : [])
     }
 
-    /// The shape of the picture for a place, in points. Twice as many pixels are drawn.
+    /// The shape of a picture for a place, in points, for an AI that draws or paints one.
     public static func size(of place: PicturePlace) -> (width: Double, height: Double) {
         switch place {
         case .sidebar, .chat: (420, 1100)

@@ -29,20 +29,24 @@ struct SmallWindow: View {
             }
             .padding(isNarrow ? 4 : 5).frame(width: isNarrow ? 24 : 40)
             .background {
-                Rounded(5).fill(Theme.panelLayer).overlay { SmallPicture(image: pictures.sidebar[scheme == .dark]) }.clipShape(
+                Rounded(5).fill(Theme.panelLayer).overlay {
+                    SmallPicture(image: pictures.sidebar[scheme == .dark], opacity: pictures.opacity[.sidebar])
+                }.clipShape(
                     Rounded(5))
             }
-            Rounded(5).fill(Theme.pageLayer).overlay { SmallPicture(image: pictures.page[scheme == .dark]) }
-                .overlay {
-                    VStack(spacing: 5) {
-                        Circle().fill(Theme.logoLowerFlat).frame(width: 7, height: 7)
-                        Rounded(3).fill(Theme.input).strokeBorder(Theme.hairline).frame(height: 13)
-                            .overlay(alignment: .trailing) { Circle().fill(Theme.accent).frame(width: 7, height: 7).padding(3) }
-                            .background { Ellipse().fill(Theme.glow).frame(height: 24).blur(radius: 8).offset(y: 6) }
-                    }
-                    .padding(.horizontal, isNarrow ? 5 : 9)
+            Rounded(5).fill(Theme.pageLayer).overlay {
+                SmallPicture(image: pictures.page[scheme == .dark], opacity: pictures.opacity[.newTab])
+            }
+            .overlay {
+                VStack(spacing: 5) {
+                    Circle().fill(Theme.logoLowerFlat).frame(width: 7, height: 7)
+                    Rounded(3).fill(Theme.input).strokeBorder(Theme.hairline).frame(height: 13)
+                        .overlay(alignment: .trailing) { Circle().fill(Theme.accent).frame(width: 7, height: 7).padding(3) }
+                        .background { Ellipse().fill(Theme.glow).frame(height: 24).blur(radius: 8).offset(y: 6) }
                 }
-                .clipShape(Rounded(5))
+                .padding(.horizontal, isNarrow ? 5 : 9)
+            }
+            .clipShape(Rounded(5))
         }
         .padding(isNarrow ? 4 : 6).background { FrameGround() }
     }
@@ -51,13 +55,17 @@ struct SmallWindow: View {
 /// The pictures of a theme in small, by whether they are for the dark side.
 struct SmallPictures {
     var sidebar: [Bool: CGImage] = [:], page: [Bool: CGImage] = [:]
+    var opacity: [PicturePlace: Double] = [:]
 }
 
 private struct SmallPicture: View {
     let image: CGImage?
+    let opacity: Double?
 
     var body: some View {
-        if let image { Color.clear.overlay { Image(decorative: image, scale: 1).resizable().scaledToFill() }.clipped() }
+        if let image {
+            Color.clear.overlay { Image(decorative: image, scale: 1).resizable().scaledToFill() }.clipped().opacity(opacity ?? 1)
+        }
     }
 }
 
