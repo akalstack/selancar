@@ -164,6 +164,13 @@ enum Rehearsal {
         case "readSkill": shell.skills?.open(URL(filePath: value))
         // "gallery:connectors", "gallery:item/github"
         case "gallery": shell.openGallery(GalleryAddress(URL(string: "selancar:gallery/\(value)")) ?? .part(.discover))
+        // What the person uses for a role, or nothing: "tool:tickets linear"
+        case "tool":
+            let words = value.split(separator: " ").map(String.init)
+            guard let role = words.first, let package = shell.skills?.packages.first(where: { $0.roles.contains(role) }) else {
+                return
+            }
+            shell.choose(words.dropFirst().first.flatMap { shell.skills?.book[service: $0] }, for: role, in: package)
         // Sets it up without its sign-ins, and says how it is: "package:office"
         case "package":
             guard let package = shell.package(value) else { return print("no such package") }

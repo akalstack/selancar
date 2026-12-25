@@ -2,6 +2,90 @@ import SelancarAI
 import SelancarCore
 import SwiftUI
 
+/// The packages for a kind of work, wider than those of single apps: what each is good for, and the tools it works with.
+struct WorkCards: View {
+    let shell: ShellModel
+    let model: GalleryModel
+    let packages: [Package]
+    let layout: GalleryLayout
+
+    var body: some View {
+        let column = GridItem(.flexible(), spacing: 10, alignment: .top)
+        LazyVGrid(columns: Array(repeating: column, count: layout.hasOneColumn ? 1 : 2), spacing: 10) {
+            ForEach(packages) { package in
+                WorkCard(
+                    package: package, tools: tools(of: package), isSetUp: shell.space.packages.shelf.ids.contains(package.id),
+                    hasNeighbor: !layout.hasOneColumn
+                ) {
+                    model.open(.app(package.id), from: "package " + package.id)
+                }
+                .id("package " + package.id)
+            }
+        }
+    }
+
+    /// One for each role: the one the person has, or the first.
+    private func tools(of package: Package) -> [SkillService] {
+        guard let book = shell.skills?.book else { return [] }
+        let chosen = shell.space.packages.shelf.roles
+        return package.roles.compactMap { role in
+            chosen[role].flatMap { book[service: $0] } ?? book[role: role]?.services.first.flatMap { book[service: $0] }
+        }
+    }
+}
+
+private struct WorkCard: View {
+    let package: Package
+    let tools: [SkillService]
+    let isSetUp: Bool
+    let hasNeighbor: Bool
+    let open: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: open) {
+            HStack(alignment: .top, spacing: 14) {
+                PackageIcon(package: package, size: 44)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(package.title).words(15, .semibold).foregroundStyle(Theme.ink).lineLimit(1)
+                    // Beside another card both have two lines, so the icons stand at one height.
+                    Text(package.line).words(12).foregroundStyle(Theme.quiet).multilineTextAlignment(.leading)
+                        .lineLimit(2, reservesSpace: hasNeighbor)
+                    HStack(spacing: 8) {
+                        ForEach(tools) { SkillIcon(sites: $0.sites, size: 18) }
+                        Spacer(minLength: 0)
+                        Text(package.count(isSetUp)).words(11).foregroundStyle(Theme.quiet).lineLimit(1)
+                    }
+                    .frame(height: 18).padding(.top, 8)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(16).modifier(PackageGround(isHovering: isHovering))
+        }
+        .buttonStyle(PressStyle(scale: 0.98, radius: Theme.cardRadius))
+        .onHover { isHovering = $0 }
+        .accessibilityLabel("\(package.title), \(package.count(isSetUp)). \(package.line)")
+    }
+}
+
+private struct PackageGround: ViewModifier {
+    let isHovering: Bool
+
+    func body(content: Content) -> some View {
+        content.background {
+            Rounded(Theme.cardRadius).fill(Theme.field)
+            if isHovering { Rounded(Theme.cardRadius).fill(Theme.hover) }
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+extension Package {
+    fileprivate func count(_ isSetUp: Bool) -> String {
+        isSetUp ? "Set up" : skills.count == 1 ? "1 skill" : "\(skills.count) skills"
+    }
+}
+
 /// Tiles that open the page of a package.
 struct PackageTiles: View {
     let shell: ShellModel
@@ -14,8 +98,7 @@ struct PackageTiles: View {
         LazyVGrid(columns: Array(repeating: column, count: columns), spacing: 10) {
             ForEach(packages) { package in
                 PackageTile(
-                    package: package, tools: package.isWork ? tools(of: package) : [],
-                    isSetUp: shell.space.packages.shelf.ids.contains(package.id)
+                    package: package, isSetUp: shell.space.packages.shelf.ids.contains(package.id)
                 ) {
                     model.open(.app(package.id), from: "package " + package.id)
                 }
@@ -25,20 +108,8 @@ struct PackageTiles: View {
     }
 }
 
-extension PackageTiles {
-    /// One for each role: the one the person has, or the first.
-    private func tools(of package: Package) -> [SkillService] {
-        guard let book = shell.skills?.book else { return [] }
-        let chosen = shell.space.packages.shelf.roles
-        return package.roles.compactMap { role in
-            chosen[role].flatMap { book[service: $0] } ?? book[role: role]?.services.first.flatMap { book[service: $0] }
-        }
-    }
-}
-
 private struct PackageTile: View {
     let package: Package
-    var tools: [SkillService]
     let isSetUp: Bool
     let open: () -> Void
     @State private var isHovering = false
@@ -49,25 +120,16 @@ private struct PackageTile: View {
                 PackageIcon(package: package, size: 44)
                 VStack(spacing: 1) {
                     Text(package.title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
-                    Text(words).words(11).foregroundStyle(Theme.quiet).lineLimit(1)
-                }
-                if package.isWork {
-                    HStack(spacing: 6) { ForEach(tools) { SkillIcon(sites: $0.sites, size: 14) } }.frame(height: 14)
+                    Text(package.count(isSetUp)).words(11).foregroundStyle(Theme.quiet).lineLimit(1)
                 }
             }
             .padding(.vertical, 16).padding(.horizontal, 4).frame(maxWidth: .infinity)
-            .background {
-                Rounded(Theme.cardRadius).fill(Theme.field)
-                if isHovering { Rounded(Theme.cardRadius).fill(Theme.hover) }
-            }
-            .contentShape(Rectangle())
+            .modifier(PackageGround(isHovering: isHovering))
         }
         .buttonStyle(PressStyle(scale: 0.98, radius: Theme.cardRadius))
         .onHover { isHovering = $0 }
-        .accessibilityLabel("\(package.title), \(words)").help(package.line)
+        .accessibilityLabel("\(package.title), \(package.count(isSetUp))").help(package.line)
     }
-
-    private var words: String { isSetUp ? "Set up" : package.skills.count == 1 ? "1 skill" : "\(package.skills.count) skills" }
 }
 
 /// The icon of its app, or a symbol for the kind of work.
@@ -110,7 +172,7 @@ struct PackageList: View {
             GalleryTitle(
                 title: "Packages", note: "Skills and the tools they work with, set up in one go. You choose what you want.")
             GallerySection(title: "For your work") {
-                PackageTiles(shell: shell, model: model, packages: packages.filter(\.isWork), columns: columns)
+                WorkCards(shell: shell, model: model, packages: packages.filter(\.isWork), layout: layout)
             }
             GallerySection(title: "For the apps you use") {
                 PackageTiles(shell: shell, model: model, packages: packages.filter { !$0.isWork }, columns: columns)
@@ -168,7 +230,7 @@ struct PackagePage: View {
             if !package.services.isEmpty || !package.roles.isEmpty {
                 GallerySection(
                     title: "Your tools",
-                    note: "Without a sign-in here, a skill works on the page of the service, where you are signed in already."
+                    note: "What you leave open, a skill asks for. Without a sign-in here, it works on the page of the service."
                 ) {
                     VStack(spacing: 0) {
                         ForEach(package.services.compactMap { shell.skills?.book[service: $0] }) { tool($0, role: nil, state) }
@@ -268,12 +330,12 @@ struct PackagePage: View {
         let some = usable.prefix(3)
         if !some.isEmpty {
             GallerySection(title: "Try it") {
-                Flow(spacing: 8) {
+                let column = GridItem(.flexible(), spacing: 10, alignment: .top)
+                LazyVGrid(columns: Array(repeating: column, count: layout.hasOneColumn ? 1 : 3), spacing: 10) {
                     ForEach(some) { entry in
-                        Button(entry.title) {
+                        TryCard(entry: entry, connectors: shell.center?.connectors) {
                             if let skill = entry.skill { shell.start(skill.item, from: .pointer) }
                         }
-                        .help("Starts in a new tab. One that needs your words waits in the input.")
                     }
                 }
             }
@@ -297,7 +359,7 @@ struct PackagePage: View {
                 title,
                 isOn: Binding(get: { !left.contains(part) }, set: { if $0 { left.remove(part) } else { left.insert(part) } })
             )
-            .toggleStyle(.tickAlone).accessibilityLabel(title)
+            .toggleStyle(.tickAlone).accessibilityLabel(title).help(title)
         }
     }
 
@@ -328,6 +390,70 @@ struct PackagePage: View {
     }
 }
 
+/// A skill of the package that starts with one click.
+private struct TryCard: View {
+    let entry: GalleryEntry
+    let connectors: Connectors?
+    let start: () -> Void
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: start) {
+            HStack(spacing: 10) {
+                GalleryIcon(entry: entry, connectors: connectors, size: 28)
+                Text(entry.title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
+                Spacer(minLength: 0)
+                Sign("arrow.up.right").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.symbol)
+                    .accessibilityHidden(true)
+            }
+            .padding(10).modifier(PackageGround(isHovering: isHovering))
+        }
+        .buttonStyle(PressStyle(scale: 0.98, radius: Theme.cardRadius)).onHover { isHovering = $0 }
+        .accessibilityLabel(entry.title).help("Starts in a new tab. One that needs your words waits in the input.")
+    }
+}
+
+/// The services for one role, each as its icon. One click chooses it, for every package and skill of the profile.
+private struct ToolChoice: View {
+    let role: ServiceBook.Role
+    let services: [SkillService]
+    /// Empty for none, nil when nobody chose yet.
+    let chosen: String?
+    let choose: (SkillService?) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(services) { service in
+                let isChosen = chosen == service.id
+                Button {
+                    choose(service)
+                } label: {
+                    ServiceIcon(
+                        mark: ServiceMark.service(ofItem: service.id).map(ServiceMark.service) ?? .letter(service.name), size: 28,
+                        hasTile: true
+                    )
+                    .padding(3).overlay { if isChosen { Rounded(10).strokeBorder(Theme.accent, lineWidth: 2) } }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle(radius: 10)).help(service.name)
+                .modifier(OneOfSeveral(name: service.name, isChosen: isChosen) { choose(service) })
+            }
+            let isNone = chosen == ""
+            Button {
+                choose(nil)
+            } label: {
+                Text("None").words(12, isNone ? .semibold : .regular).foregroundStyle(isNone ? Theme.ink : Theme.quiet)
+                    .padding(.horizontal, 8).frame(height: 34)
+                    .overlay { if isNone { Rounded(10).strokeBorder(Theme.accent, lineWidth: 2) } }
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle(radius: 10)).help("The skills go on without it")
+            .modifier(OneOfSeveral(name: "None", isChosen: isNone) { choose(nil) })
+        }
+        .accessibilityElement(children: .contain).accessibilityLabel(role.title)
+    }
+}
+
 /// One service of the person: which one it is, how AI reaches it, and what is still missing.
 private struct PackageTool<Mark: View>: View {
     let shell: ShellModel
@@ -338,8 +464,6 @@ private struct PackageTool<Mark: View>: View {
     let layout: GalleryLayout
     @ViewBuilder let mark: Mark
     @State private var key = ""
-    /// Nobody chose yet, and nothing on this Mac tells.
-    private static var open: String { "?" }
     private var isNone: Bool { role.flatMap { shell.space.packages.shelf.roles[$0.id] } == "" }
 
     var body: some View {
@@ -348,13 +472,14 @@ private struct PackageTool<Mark: View>: View {
         let waits = id.map(shell.missingConnectors(of: package).contains) == true
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                if let service {
+                if let role {
+                    // What it is for. The services stand beside it, to choose from.
+                    Sign(Self.symbol(role.id)).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.symbol)
+                        .frame(width: 32, height: 32).background(Rounded(8).fill(Theme.field)).accessibilityHidden(true)
+                } else if let service {
                     ServiceIcon(
                         mark: ServiceMark.service(ofItem: service.id).map(ServiceMark.service) ?? .letter(service.name), size: 32,
                         hasTile: true)
-                } else {
-                    Sign("minus").foregroundStyle(Theme.quiet).frame(width: 32, height: 32)
-                        .background(Rounded(8).fill(Theme.field)).accessibilityHidden(true)
                 }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(role?.title ?? service?.name ?? "").words(13, .medium).foregroundStyle(Theme.ink)
@@ -362,7 +487,7 @@ private struct PackageTool<Mark: View>: View {
                         .fixedSize(horizontal: false, vertical: true).contentTransition(.opacity)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if let role { choice(role) }
+                if let role, !layout.hasOneColumn { choice(role) }
                 if let id {
                     if work == .signingIn, let connector {
                         Button("Cancel") { shell.center?.connectors.cancelSignIn(connector.id) }
@@ -387,8 +512,10 @@ private struct PackageTool<Mark: View>: View {
                         }
                     }
                 }
-                mark
+                // The icons of all rows stand below each other, with and without a tick.
+                if isSetUp { mark } else { ZStack { mark }.frame(width: 18) }
             }
+            if let role, layout.hasOneColumn { choice(role).padding(.leading, 41) }
             if let id, waits, work == nil, shell.needsKey(id) { keyField(id) }
         }
         .padding(.vertical, 8).padding(.horizontal, 10)
@@ -397,7 +524,9 @@ private struct PackageTool<Mark: View>: View {
 
     private func words(_ id: String?, _ connector: Connector?, _ waits: Bool) -> String {
         guard let service else {
-            return isNone ? "The skills go on without it, and say so" : "Choose one, or a skill asks when it needs it"
+            return isNone
+                ? "The skills go on without it, and say so"
+                : role?.question ?? ""
         }
         guard let id else { return "\(service.name) works on its page" }
         if shell.readyConnectors[id] != nil {
@@ -409,24 +538,27 @@ private struct PackageTool<Mark: View>: View {
         if waits { return shell.needsKey(id) ? "Needs a key you make there" : "Sign in to use it without opening its page" }
         return isSetUp
             ? "\(service.name) works on its page"
-            : "Once connected, AI looks things up there by itself, and asks before it changes anything"
+            : "Connect \(service.name), and AI looks things up there by itself. It asks before it changes anything"
     }
 
     private func choice(_ role: ServiceBook.Role) -> some View {
-        ChoiceMenu(
-            role.title,
-            selection: Binding(
-                get: { service?.id ?? (isNone ? "" : Self.open) },
-                set: { id in
-                    guard id != Self.open else { return };
-                    shell.choose(id.isEmpty ? nil : shell.skills?.book[service: id], for: role.id, in: package)
-                })
-        ) {
-            ForEach(role.services.compactMap { shell.skills?.book[service: $0] }) { Text($0.name).tag($0.id) }
-            Text("None").tag("")
-            if service == nil, !isNone { Text("Not chosen yet").tag(Self.open) }
+        ToolChoice(
+            role: role, services: role.services.compactMap { shell.skills?.book[service: $0] },
+            chosen: service?.id ?? (isNone ? "" : nil)
+        ) { shell.choose($0, for: role.id, in: package) }
+    }
+
+    private static func symbol(_ role: String) -> String {
+        switch role {
+        case "code": "chevron.left.forwardslash.chevron.right"
+        case "tickets": "checklist"
+        case "chat": "bubble.left.and.bubble.right"
+        case "docs": "doc.text"
+        case "mail": "envelope"
+        case "calendar": "calendar"
+        case "errors": "ladybug"
+        default: "square.grid.2x2"
         }
-        .help("Counts for every package and skill in this profile")
     }
 
     private func keyField(_ id: String) -> some View {

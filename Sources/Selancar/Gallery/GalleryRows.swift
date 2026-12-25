@@ -211,7 +211,7 @@ struct GalleryDiscover: View {
             }
             if !work.isEmpty {
                 GallerySection(title: "For your work", note: "Skills and tools for a kind of work, set up in one go") {
-                    PackageTiles(shell: shell, model: model, packages: work, columns: layout.hasOneColumn ? 2 : 4)
+                    WorkCards(shell: shell, model: model, packages: work, layout: layout)
                 }
             }
             if !apps.isEmpty {

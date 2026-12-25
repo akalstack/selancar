@@ -205,6 +205,21 @@ extension AppTests {
             await shell.profile.end()
         }
 
+        @Test func `a package for work says what it is for, and its tools are chosen by their icons`() async throws {
+            let model = try await begin(), office = try #require(shell.package("office"))
+            #expect(await page(model).has("Button", "Office, 4 skills. \(office.line)"))
+            model.open(.app("office"))
+            let tree = await page(model)
+            for name in ["Gmail", "Outlook", "Todoist", "Notion", "None"] {
+                #expect(tree.has("RadioButton", name), "\(name) in \(tree.description)")
+            }
+            shell.choose(skills.book[service: "gmail"], for: "mail", in: office)
+            #expect(shell.space.packages.shelf.roles["mail"] == "gmail")
+            shell.choose(nil, for: "mail", in: office)
+            #expect(shell.space.packages.shelf.roles["mail"] == "", "none is an answer too")
+            await shell.profile.end()
+        }
+
         @Test func `a tool nobody chose is asked for when a skill needs it`() async throws {
             _ = try await begin()
             let work = try #require(shell.package("office"))

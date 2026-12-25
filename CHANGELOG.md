@@ -26,6 +26,7 @@
 - Quick Links stay on this Mac, for each profile. Private windows use them and teach them nothing, sign-in and other secret addresses are never kept, and clearing the history takes the learned ones along
 - **A new tab is only the logo, the input and your sites.** The suggestions are gone
 - **Themes that color everything:** eight ready ones, or your own from one to five colors that run into each other over the whole window, in a direction you choose. The sidebar, the page and the chat lie over them as layers, and symbols and the logo take the color too. A slider goes from a breath of color to all of it. A color that would be hard to read is moved to the nearest one that works. Each profile has its own, and the standard look stays as calm as it was
+- **Packages for your work** say in one line what they are good for and show the icons of their tools. On the page of a package you choose your tools by their icons, and three skills start with one click
 - **The app icon** can match the theme or be one of a few others while Selancar runs
 - **Themes with much color** keep cards, rows below the pointer and the chosen tab as clear as the standard look does, and the icon that matches a theme has its full color
 - **Customize the new tab** with the button in its corner: a theme, the quiet glow, a plain or a drawn background, or your own picture, which you can move and enlarge. Logo and sites can be hidden, and the sites can be the pinned ones, your own or the ones you visit most. Undo and Back to the Original are always there
