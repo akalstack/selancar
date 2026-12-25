@@ -1,0 +1,32 @@
+diff --git a/chrome/browser/media/webrtc/native_desktop_media_list.cc b/chrome/browser/media/webrtc/native_desktop_media_list.cc
+index f0579d8393..72f6fcc0e7 100644
+--- a/chrome/browser/media/webrtc/native_desktop_media_list.cc
++++ b/chrome/browser/media/webrtc/native_desktop_media_list.cc
+@@ -336,6 +336,7 @@ class NativeDesktopMediaList::Worker
+   const ThumbnailCapturer::FrameDeliveryMethod frame_delivery_method_;
+   const bool add_current_process_windows_;
+   const bool auto_show_delegated_source_list_;
++  bool was_asked_ = false;
+ 
+   const bool is_source_list_delegated_;
+   bool delegated_source_list_has_selection_ = false;
+@@ -406,6 +407,7 @@ void NativeDesktopMediaList::Worker::Start() {
+ 
+ void NativeDesktopMediaList::Worker::Refresh(bool update_thumbnails) {
+   CHECK(task_runner_->BelongsToCurrentThread(), base::NotFatalUntil::M161);
++  was_asked_ = true;
+ 
+   webrtc::DesktopCapturer::SourceList sources;
+   if (!capturer_->GetSourceList(&sources)) {
+@@ -710,6 +712,11 @@ void NativeDesktopMediaList::Worker::OnRecurrentCaptureResult(
+ }
+ 
+ void NativeDesktopMediaList::Worker::OnSourceListUpdated() {
++  // macOS tells about its windows as soon as the capturer runs. Selancar asks for
++  // the list only when the person wants to see it, and before that nobody takes it.
++  if (!was_asked_) {
++    return;
++  }
+   Refresh(/*update_thumbnails=*/false);
+ }
+ 

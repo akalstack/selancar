@@ -116,6 +116,8 @@ if [ -s "$home/net.json" ]; then
   # From before the proxy, so this one has to be there. Otherwise the two above prove nothing.
   if python3 Tools/demo/leaks.py "$home/net.json" first.sea.test > /dev/null; then echo "the log shows no lookups"; exit 1; fi
 fi
+# What Chromium takes for impossible. It goes on after most of these, and people would never hear of it.
+if grep "Check failed" "build/check/$name.log"; then exit 1; fi
 # Swift only warns when code of the main thread runs elsewhere.
 if grep "data race detected" "build/check/$name.log"; then exit 1; fi
 ! grep -q '"isFine" : false' "build/check/$name.json"

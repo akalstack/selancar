@@ -107,6 +107,18 @@ extension EngineCheck {
         check("a site has to ask to see something", await wait { self.shell.shareQuestion != nil })
         guard let asked = shell.shareQuestion else { return }
         check("and sees nothing before the answer", await said == "…" && shell.shareText == nil)
+        // macOS tells about each window that comes or goes, also while nobody has asked for the list. That ended the app once.
+        for _ in 0..<3 {
+            let other = NSWindow(
+                contentRect: CGRect(x: 40, y: 40, width: 200, height: 120), styleMask: .titled, backing: .buffered, defer: false)
+            other.isReleasedWhenClosed = false
+            other.title = "Comes and goes"
+            other.orderBack(nil)
+            await pause(0.6)
+            other.orderOut(nil)
+            await pause(0.4)
+        }
+        check("windows come and go while it waits", shell.shareQuestion != nil)
         shell.answer(asked, .tab(page.engine, sound: false))
         check("then it sees the tab", await eventually { await self.said.hasPrefix("live") }, await said)
         check("the tab says that it is seen", await wait { self.page.use == .screen })
