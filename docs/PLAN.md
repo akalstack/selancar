@@ -118,6 +118,12 @@ Asked for by the owner on 2026-12-24. After opening `example.atlassian.net/brows
 - **Quiet glow:** a soft blue light under the input. It grows a little with focus and typing, and moves down with the input when a message is sent. Chosen by the owner on 2026-12-22.
 - **No greeting.** "Good evening. Where to?" was removed by the owner on 2026-12-23. The page starts with the logo, a little larger than before and close above the input, and the two sit as one group above the middle, with about a third of the free room over them (measured against Dia on 2026-12-25, when the owner asked for it). The text inside the input says what can be typed.
 - **Below the input:** **Skills**, **Routines**, **Tasks** and **Gallery** as small buttons, asked for by the owner on 2026-12-25 instead of the icons of pinned sites, because the sidebar has those already. **Skills** opens the same list as "/", in the input of this tab. The others open where they always do. Only what works now is there, so without AI most of them are gone, and a narrow window shows only the symbols.
+  - **Drawn icons, not small buttons** (the owner, 2026-12-25, after seeing Dia's): each is a small picture of its own with its word below it, in one row with room between them. Drawn for Selancar, all in one hand, with a little depth and in the colors of the theme, light and dark. An icon set of a theme can replace them. None carries a badge.
+  - On hover the picture lifts slightly and the word stays as it is. With Reduce Motion only the ground changes. A narrow window shows them smaller, still with their words as long as those fit.
+- **At the very bottom, one line about the default browser** (the owner, 2026-12-25), only while Selancar is not the default: "Selancar works best as your default browser", **Try It for a Week**, **Make Default** and a cross.
+  - It belongs to the page and covers nothing. The cross removes it for good, in every profile, and Settings > General keeps the choice. A private window does not have it.
+  - macOS asks its own question before the default changes. Selancar never clicks or gets around that.
+  - **Try It for a Week** remembers which browser was the default. After seven days the same line asks once: "Keep Selancar as your default browser?" with **Keep** and **Back to Chrome**, with the name of that browser. Nothing changes back by itself, and the cross means keep. When that browser is gone or the default was changed elsewhere, nothing is asked.
 - **Font:** titles in setup use the logo's font (Plus Jakarta Sans, medium). Buttons, tabs, menus and chat text stay in the Mac's system font. The font ships inside the app with its license.
 - **The logo stands still** (the owner, 2026-12-25: "remove the slow movement of the selancar icon on new tab i dont like it"). It is there with the page and does not tilt, float or arrive. It moves only in setup, once.
 - Ready to type at once. The animation never delays typing.
@@ -920,6 +926,19 @@ Asked for by the owner on 2026-12-25: the extensions of ChatGPT, Claude and othe
 
 Selancar never says that it is Chrome to get around such a limit. When an extension refuses, its own message is shown.
 
+### Blocking ads and trackers
+Asked for by the owner on 2026-12-25. Built in, so nobody needs an extension for it.
+
+- **Block ads and trackers** is one switch, on by default. It is in setup and in Settings > Privacy, each profile has its own, and private windows always block trackers.
+- **It blocks** requests of other companies that are on public lists of ads and trackers, and closes the empty places they leave. The site's own content stays.
+- **Off for one site:** the menu of the site in the address bar has the same switch for this site alone and loads the page again. This is what helps when a site does not work.
+- **Quiet:** no counter, no badge and no notifications. The menu of the site says how many were blocked on this page.
+- **On this Mac:** the addresses a person visits are compared here and sent nowhere. The lists come with Selancar and are renewed without anything about the person.
+- **With extensions:** an ad blocker from the store works beside it. Selancar does not turn it off.
+- **Honest limits:** some ads come from the site itself, such as in many videos, and stay. Selancar does not promise a web without ads, and does not get around a site that refuses visitors who block them.
+- **Pages of AI** are treated the same. AI, macros and sites cannot turn it off.
+- Lists and code of others are used only under a license that fits GPL-3.0, with their names under About.
+
 ### Passwords
 Decided on 2026-12-23. One setting with three choices, so that two lists or two save questions never appear for the same form.
 
@@ -1098,7 +1117,7 @@ A macro repeats clicks without AI, so it is instant, free and works with AI turn
 - **Safe by itself:** one that runs without a click can never buy, send, post, delete, sign in or fill in passwords and cards. By hand, those steps ask first.
 - **Never wild:** at most a few runs a minute on a page, and it stops after repeated failures. Off in private windows unless the person turns it on.
 - **Light:** a page without a macro has nothing added to it, and a waiting macro costs almost no processor time.
-- **Presses what the site offers.** Selancar's own macros use buttons a person could press. They do not speed up, hide or block ads. Ad blockers are extensions.
+- **Presses what the site offers.** Selancar's own macros use buttons a person could press. They do not speed up, hide or block ads. That is the work of "Blocking ads and trackers" or of an extension.
 - **Real clicks need our Chromium.** Some sites, probably YouTube too, ignore clicks made by a script.
 
 ### Tools for AI and people
@@ -1202,7 +1221,14 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 4. **Your AIs:** every AI that works with Selancar, each with a switch (below). Not shown after **No AI**.
 5. **Search:** choose the search engine. None is selected at first, and this is the one step that needs an answer.
 6. **Look:** vertical or horizontal tabs, light, dark or automatic, and a theme.
-7. **Ready:** the setup screen opens into the real window, ending on the new tab input.
+7. **Pins:** a few well-known sites to keep at hand, only when the import brought no pins. None is chosen at first, and each one chosen goes into the picture of the window at once.
+8. **Ready:** the last choices (below), then the setup screen opens into the real window, ending on the new tab input.
+
+Looked at again on 2026-12-25 against Dia's setup, and agreed with the owner:
+- **The last choices** are on the Ready step: **Block ads and trackers**, on, and shown once Stage 4AF is there; **Default browser**, with **Make Default**, **Try It for a Week** and **Not Now**, none chosen in advance; and **Keep in the Dock**, off. The Dock is only offered if it works without restarting the Dock or changing its files behind the back of macOS.
+- **The picture of the window is larger,** in the chosen theme. It runs off the right edge and fades softly into the ground. It stays the same picture from step to step and only its parts change.
+- **The main button shows a small Return sign.** Back and the dots for the steps stay.
+- **Not taken over:** an account, connecting apps, sharing data, opening at login, sound, and pages or tabs that open by themselves at the end.
 
 - One choice per screen, under a minute in total. Every step except Search can be skipped, and clicking ahead never waits for an animation. Leaving setup early goes to Search first, then opens the window.
 - **Skipping uses the defaults:** all AI features on, vertical tabs and automatic light or dark. Skipping Import brings nothing over, because reading another browser needs the person's permission.
@@ -1221,13 +1247,14 @@ Decided on 2026-12-23 for version 1. Work and personal use stay apart for AI as 
 **Import**
 1. Selancar finds the browsers installed on the Mac and suggests the default one.
 2. The person picks a browser, a profile and what to bring.
-3. Items move into place with a short animation, and setup ends on a working sidebar. Every step can be skipped, and import is always available later in Settings.
+3. **Allow Access:** after the click on **Import**, one sentence says why, and the Mac's own window for files opens at the right folder with the button **Allow Access**. macOS 27 refuses the folders of Chrome and Safari to other apps without asking anyone (checked on 2026-12-25 with a small app), so without this step the import finds nothing. Selancar never takes a refused folder for an empty one. Whoever cancels stays on the step and can choose an exported file. The permission is used for that folder only, and Full Disk Access is not needed.
+4. Each kind (bookmarks, history, tabs, passwords, sign-ins) moves into the picture and gets its check when it is done. What failed is named, with **Try Again** for that kind alone. The real work never waits for the animation, and setup ends on a working sidebar. Every step can be skipped, and import is always available later in Settings.
 
 | From | What we import | How |
 |---|---|---|
 | Chrome, Edge, Brave, Vivaldi, Opera | Bookmarks, history, open tabs, passwords, sign-ins, extensions list | Read from the Mac, with permission |
 | Arc, Dia | The same, plus pinned tabs and spaces where the format allows | Read from the Mac, with permission |
-| Safari | Bookmarks, history, passwords | Guided: the person exports a file from Safari, and Selancar reads it |
+| Safari | Bookmarks, history, open tabs; passwords from a file | **Allow Access** on its folder, as for Chrome, when macOS permits it. If not, and for passwords: three steps to export a file from Safari, with a place to drop it |
 | Firefox, Zen | Bookmarks, history, open tabs, passwords, sign-ins | Read from the Mac, with permission |
 
 - **Extensions:** installed again from the Chrome Web Store, after the person confirms. Safari and Firefox extensions cannot be moved.
@@ -1922,6 +1949,7 @@ Needs the Chromium version. Right after Stage 4J, because both touch passwords. 
 - One list for everything, in setup and in Import from Another Browser
 - Passwords from every browser in the table, not only Chrome
 - Stay signed in, with a clear list of what needs a new sign-in
+- **Allow Access** for the folder of the other browser, Safari too, and an exported file when it is refused. A made-up folder and a real one that macOS protects both count
 
 **Pass when:** made-up profiles of each browser bring all five kinds with one question of macOS; a tab that was signed in there opens signed in here without a second load; saying no, a wrong key, a locked file, a running browser and a newer format each bring the rest and name what is missing; a site with a sign-in here keeps it; cookies tied to a key are left out and named; a second import doubles nothing; 20,000 cookies do not make the window wait; another profile, private windows and protected playback get nothing; and no value is found in logs, crash reports, leftover files, chats or anything AI or another app can ask for. A security review of it comes before the push.
 
@@ -1933,6 +1961,14 @@ Needs the Chromium version and follows Stage 4AE. See **Extensions in the window
 - Debugger, tab groups and helper programs for extensions that control pages, with the mark, the line and Stop
 
 **Pass when:** with no extension nothing looks different; three made-up extensions with panels, one for a single tab only, can be changed twenty times in a row without a jump, an empty moment or lost text, also while a chat answers; there are never two panels; it holds at the smallest window, with tabs on top, pages side by side, AI off, in both languages, light and dark, by keyboard and VoiceOver; thirty extensions do not push the address bar; a made-up extension with the debugger is seen in its tab, stops within a second, and gets nothing from Settings, chats, cards, passwords, another profile or a tab where Selancar's AI works; and the real extensions of ChatGPT and Claude were installed from the store without an account, with a note of how far each came.
+
+### Stage 4AF: Blocking ads and trackers
+Needs the Chromium version and follows Stage 4AD. See **Blocking ads and trackers**.
+
+- The engine that compares addresses, below the pages and off the main thread, and the lists with their renewal
+- The switch in Settings and setup, and the one for a single site
+
+**Pass when:** made-up pages show that listed requests are blocked, also from frames, workers and redirects, while the site's own stay; a switch for one site holds after a restart and touches no other site; twenty well-known sites, looked at without an account, load and scroll, with a note of any that breaks; pages do not load slower than without it, and the lists add no more than 60 MB of memory for the whole browser; a broken or missing new list keeps the old one; protected playback and sign-in windows work; no address leaves the Mac; and licenses are checked and named.
 
 ### Stage 4I: Peek, small windows, translation, video and draft preview
 - The five features as in section 2, each with its motion from section 4
