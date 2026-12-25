@@ -120,5 +120,21 @@ extension AppTests {
             try press("j", 38, [.command, .control, .option], in: window)
             try await until("the sound") { KeySound.count == 1 }
         }
+
+        /// Chromium takes the shortcut when it is offered, and hands it back when the page did not want it.
+        @Test func `a shortcut that the engine hands back sounds, also after typing`() throws {
+            let other = QuietWindow(contentRect: .zero, styleMask: .titled, backing: .buffered, defer: false)
+            other.isReleasedWhenClosed = false
+            try press("a", 0, in: other)
+            KeySound.count = 0
+            let event = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.command, .control, .option], timestamp: 0,
+                    windowNumber: other.windowNumber, context: nil, characters: "j", charactersIgnoringModifiers: "j",
+                    isARepeat: false, keyCode: 38))
+            _ = other.performKeyEquivalent(with: event)
+            other.noResponder(for: #selector(NSResponder.keyDown(with:)))
+            #expect(KeySound.count == 1)
+        }
     }
 }
