@@ -83,6 +83,26 @@ extension AppTests {
             #expect(store.tabs.split(of: ids[1]) == nil && store.tabs.tabs.map(\.id) == ids)
         }
 
+        /// Then the app gets many movements of the hand at once. The hand is not quicker for that.
+        @Test func `a tab also finds the one it is held over while the Mac is busy`() async throws {
+            shell.look.set(.horizontal)
+            let ids = await open(4), start = try point(ids[1]), end = try point(ids[2])
+            WorkCount.start()
+            defer { WorkCount.stop() }
+            _ = WorkCount.take()
+            try await mouse(.leftMouseDown, start)
+            for step in 1...80 {
+                // Nothing else happens on the main thread meanwhile.
+                usleep(20_000)
+                pointer.mouse(.leftMouseDragged, CGPoint(x: start.x + (end.x - start.x) * CGFloat(step) / 80, y: start.y))
+                if step.isMultiple(of: 8) { try await Task.sleep(for: .milliseconds(30)) }
+            }
+            try await until("the row to light up") { (WorkCount.take().views["JoiningIcons"] ?? 0) > 0 }
+            try await mouse(.leftMouseUp, end)
+            await window.rest()
+            #expect(store.tabs.split(of: ids[1])?.panes == [ids[2], ids[1]])
+        }
+
         @Test func `Escape over the target leaves everything as it was`() async throws {
             let ids = await open(4)
             let place = try point(ids[2])

@@ -464,7 +464,7 @@ struct TabStrip: View {
                     guard value.startLocation != cancelledAt else { return }
                     press(row, tab, at: value.startLocation)
                 }
-                follow(value.location, frame: frame)
+                follow(value.location, at: value.time, frame: frame)
             }
             .onEnded { _ in
                 cancelledAt = nil
@@ -475,7 +475,8 @@ struct TabStrip: View {
     @State private var pointer: CGPoint?
     @State private var scrolling: Task<Void, Never>?
 
-    private func follow(_ location: CGPoint, frame: CGRect) {
+    /// - Parameter time: When the hand was there. A busy Mac hears of it later, and of several movements at once.
+    private func follow(_ location: CGPoint, at time: Date, frame: CGRect) {
         guard var next = held else { return }
         let lead = next.unit.first
         if !next.isDragging {
@@ -540,7 +541,7 @@ struct TabStrip: View {
         withTransaction(exact) { held = next }
 
         aim.card = CGRect(origin: corner, size: frame.size)
-        take(aim(of: next, at: location, outline, frames), of: next, at: location, outline, frames)
+        take(aim(of: next, at: location, time, outline, frames), of: next, at: location, outline, frames)
         scrollAtEnds(location, frame: frame)
     }
 
@@ -561,14 +562,14 @@ struct TabStrip: View {
                     // At the end the list stands still, and what is under the hand can become a target.
                     if aim.isScrolling {
                         aim.isScrolling = false
-                        follow(point, frame: frame)
+                        follow(point, at: .now, frame: frame)
                     }
                     return
                 }
                 aim.isScrolling = true
                 // The hand is where it was, and the list moved below it.
                 if shell.look.tabs == .vertical { point.y += moved } else { point.x += moved }
-                follow(point, frame: frame)
+                follow(point, at: .now, frame: frame)
             }
         }
     }
@@ -582,8 +583,10 @@ struct TabStrip: View {
 
     // MARK: Onto another tab
 
-    private func aim(of held: Held, at location: CGPoint, _ outline: TabOutline, _ frames: TabFrames) -> TabAim {
-        let speed = aim.speed(to: location)
+    private func aim(
+        of held: Held, at location: CGPoint, _ time: Date, _ outline: TabOutline, _ frames: TabFrames
+    ) -> TabAim {
+        let speed = aim.speed(to: location, at: time)
         guard held.group == nil, !aim.isScrolling, held.tabs.allSatisfy(shell.isPage) else { return .order }
         return TabAim.find(
             at: location, speed: speed, held: held.tabs, in: outline, frames, isVertical: shell.look.tabs == .vertical,
@@ -720,15 +723,14 @@ private final class AimKeeper {
     var card: CGRect = .zero
     /// The list moves below the hand.
     var isScrolling = false
-    private var last: (point: CGPoint, time: Double)?
+    private var last: (point: CGPoint, time: Date)?
     private var stillAt: CGPoint?
     private var waiting: Task<Void, Never>?
 
-    func speed(to point: CGPoint) -> CGFloat {
-        let now = CACurrentMediaTime()
-        defer { last = (point, now) }
+    func speed(to point: CGPoint, at time: Date) -> CGFloat {
+        defer { last = (point, time) }
         guard let last else { return .infinity }
-        return hypot(point.x - last.point.x, point.y - last.point.y) / max(now - last.time, 0.001)
+        return hypot(point.x - last.point.x, point.y - last.point.y) / max(time.timeIntervalSince(last.time), 0.001)
     }
 
     /// Whether the hand has to be waited for anew: it moved on, or is about to do something else.
