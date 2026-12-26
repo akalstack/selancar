@@ -105,6 +105,8 @@ nonisolated struct Film {
     /// A Mac without a screen of its own, as those of GitHub, takes four to twelve pictures of a movement, and nothing can be
     /// said about so few. There everything moves three times slower, and has to be as clean as elsewhere.
     static let slowness: Double = {
+        // To see here what happens there.
+        if let wanted = ProcessInfo.processInfo.environment["SELANCAR_FILM_SLOWNESS"].flatMap(Double.init) { return wanted }
         var isVirtual: Int32 = 0, size = MemoryLayout<Int32>.size
         return sysctlbyname("kern.hv_vmm_present", &isVirtual, &size, nil, 0) == 0 && isVirtual != 0 ? 3 : 1
     }()
@@ -115,6 +117,8 @@ nonisolated struct Film {
     ) async throws -> Film {
         let number = window.windowNumber, size = window.frame.size
         let seconds = seconds * ((window as? BrowserWindow)?.shell.motion.slowness ?? 1)
+        // A test with thirty films in slow motion says nothing for minutes, and what is silent for long counts as hanging.
+        if slowness > 1 { FileHandle.standardError.write(Data("a film begins\n".utf8)) }
         let columns = Int(size.width / 8), rows = Int(size.height / 8)
         // On a thread of its own, so that it neither waits for the movement nor holds it up.
         let start = ContinuousClock.now
@@ -182,6 +186,19 @@ nonisolated struct Film {
         }
     }
 
+    /// Pictures in which no tab on top has the color of the toolbar below it, as the open one always has.
+    var withoutOpenTab: [String] {
+        pictures.compactMap { picture in
+            // Between the address and the button of the panel, where nothing stands in the toolbar.
+            let sheet = picture.squares[Int(60 / square) * columns + columns / 2]
+            let row = Int(16 / square) * columns
+            let open = (0..<columns).count { Self.difference(picture.squares[row + $0], sheet) < 0.15 }
+            guard open < 4 else { return nil }
+            keep(picture)
+            return "\(Int(picture.time * 1000)) ms"
+        }
+    }
+
     /// The same pictures with larger squares, in which words are only a shade of gray.
     func coarse(_ factor: Int) -> Film {
         Film(
@@ -191,12 +208,16 @@ nonisolated struct Film {
 
     /// Squares that are for a moment lighter or darker than both before and after. In something that only fades or changes
     /// place over an even ground there are none.
-    func flashes(in part: CGRect? = nil, without hidden: [CGRect] = [], tolerance: Float = 0.08) -> [String] {
+    /// - Parameter ground: The color of a sheet that is pulled over it, on which something else appears then.
+    func flashes(
+        in part: CGRect? = nil, without hidden: [CGRect] = [], over ground: SIMD4<Float>? = nil, tolerance: Float = 0.08
+    ) -> [String] {
         guard let first = pictures.first, let last = pictures.last else { return ["no pictures"] }
         return pictures.compactMap { picture -> String? in
             func found(_ tolerance: Float) -> (frame: CGRect, count: Int) {
                 maths.outside(
-                    picture.squares, before: first.squares, after: last.squares, by: tolerance, in: part, without: hidden)
+                    picture.squares, before: first.squares, after: last.squares, by: tolerance, over: ground,
+                    in: part, without: hidden)
             }
             let flash = found(tolerance)
             guard flash.count > 2 else { return nil }

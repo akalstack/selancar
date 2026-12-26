@@ -36,9 +36,9 @@ extension AppTests {
                         moving += 1
                         #expect(animation.fillMode == .backwards || animation.fillMode == .both, "\(name): \(owner)")
                     }
-                }.coarse(5)
+                }
                 #expect(film.pictures.count > 12, "\(name)")
-                #expect(film.flashes(tolerance: 0.25) == [], "\(name)")
+                expectNoFlash(film, tabGlides: tabs == .horizontal && name == "\(Move.newTab), back", name)
                 await window.rest()
             }
             for move in Move.allCases {
@@ -49,6 +49,18 @@ extension AppTests {
             await window.rest()
             try await look("a page of two closes") { shell.closeTabs([others[1]], from: .pointer) }
             #expect(moving > 40)
+        }
+
+        /// When the open tab on top closes, the one that is open then glides to its place, light over a dark row. It passes
+        /// where it was dark before and will be dark again, and that is no flash. What has to be true there: at each moment
+        /// one tab is open.
+        private func expectNoFlash(
+            _ film: Film, tabGlides: Bool, _ name: String, at place: SourceLocation = #_sourceLocation
+        ) {
+            let row = CGRect(x: 0, y: 0, width: window.frame.width, height: ShellLayout.tabRow)
+            let flashes = film.coarse(5).flashes(without: tabGlides ? [row] : [], tolerance: 0.25)
+            #expect(flashes == [], "\(name)", sourceLocation: place)
+            if tabGlides { #expect(film.withoutOpenTab == [], "\(name)", sourceLocation: place) }
         }
 
         /// What moves inside a surface: the rows of the list, notices and cards on the page.
@@ -82,12 +94,13 @@ extension AppTests {
             for (name, step) in steps {
                 if name.contains("group") { store.select(group[0], from: .keyboard) }
                 await window.rest()
-                let fine = try await Film.take(of: window, seconds: 0.5, step), film = fine.coarse(5)
-                #expect(film.pictures.count > 12, "\(name)")
+                let fine = try await Film.take(of: window, seconds: 0.5, step)
+                #expect(fine.pictures.count > 12, "\(name)")
                 let (before, after) = try (#require(fine.pictures.first), #require(fine.pictures.last))
                 let changed = fine.area { Film.difference(before.squares[$0], after.squares[$0]) > 0.02 }
                 #expect(changed.count > 2, "\(name): something happened")
-                #expect(film.flashes(tolerance: 0.25) == [], "\(name)")
+                expectNoFlash(fine, tabGlides: tabs == .horizontal && name == "it closes", name)
+                #expect(tabs == .vertical || fine.withoutOpenTab == [], "\(name)")
             }
         }
 
@@ -344,7 +357,11 @@ extension AppTests {
             ] {
                 let film = try await Film.take(of: window, seconds: 0.6, move).coarse(5)
                 #expect(film.pictures.count > 12)
-                #expect(film.flashes(tolerance: 0.12) == [], "\(name)")
+                // The chat is a sheet that is pulled over the page. The old words go and then the new ones come, so nothing is
+                // lighter or darker than the page, the chat, and the sheet without words, as it is beside them.
+                let chat = try #require(name == "to the chat" ? film.pictures.last : film.pictures.first)
+                let beside = Int(layout.chat().minX / film.square) + 1, middle = film.rows / 2 * film.columns
+                #expect(film.flashes(over: chat.squares[middle + beside], tolerance: 0.12) == [], "\(name)")
                 await window.rest()
             }
             shell.showFullChat(from: .pointer)
@@ -355,7 +372,10 @@ extension AppTests {
             let turn = try #require(back.first)
             #expect(
                 turn < before.minX + 1 && turn > window.stage.pages.frameOnScreenOfActive.minX - 1, "it turns around where it is")
-            #expect(back == back.sorted(), "and goes one way")
+            // Until the way back is worked out it goes on, for a moment.
+            let turned = try #require(back.min().flatMap(back.firstIndex))
+            #expect(turned < 4, "it turns around at once")
+            #expect(back[turned...] == back[turned...].sorted()[...], "and goes one way")
             await window.rest()
             #expect(window.stage.framesOnScreen["chat"] == layout.assistantPanel)
         }

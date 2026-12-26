@@ -330,6 +330,8 @@ struct TabStrip: View {
             isPart: frame.width < unit.width || frame.height < unit.height, badge: badge, hover: hover,
             frame: frame, list: place
         )
+        // On the sheet and off it the words have other colors. Halfway between them nobody can read them.
+        .animation(nil, value: isOnSheet)
         .frame(width: frame.width, height: frame.height)
         .background {
             if store.litID == tab.id { Rounded(corner).fill(Theme.accent.opacity(0.24)).transition(.opacity) }
@@ -355,13 +357,14 @@ struct TabStrip: View {
         .zIndex(isLifted(tab.id) ? 10 : 0)
         .gesture(dragGesture(row, tab: tab.id, frame: unit))
         .contextMenu { TabMenu(shell: shell, id: tab.id) }
-        .transition(arrival(of: tab.id, frame: frame, frames: frames))
+        .transition(arrival(of: tab.id, frame: frame, frames: frames, isOnSheet: isOnSheet))
     }
 
     /// How a tab comes and goes. Always the same kind of transition: SwiftUI keeps the first one of a view, also when
     /// the tab joins a group later.
-    private func arrival(of id: TabID, frame: CGRect, frames: TabFrames) -> AnyTransition {
-        if motion.effects == .reduced { return .opacity }
+    private func arrival(of id: TabID, frame: CGRect, frames: TabFrames, isOnSheet: Bool) -> AnyTransition {
+        // One piece with its page, it is there as soon as the page is. Else the row has no open tab for a moment.
+        if motion.effects == .reduced { return .asymmetric(insertion: isOnSheet ? .identity : .opacity, removal: .opacity) }
         let isVertical = shell.look.tabs == .vertical
         var change = GroupEdge(
             folding: store.folding, isVertical: isVertical, middle: CGPoint(x: frame.midX, y: frame.midY))
@@ -374,7 +377,9 @@ struct TabStrip: View {
             change.open = isVertical ? field.maxY : field.maxX
             change.folded = isVertical ? heading.maxY + (staying?.height ?? 0) : heading.maxX + (staying?.width ?? 0)
         }
-        return .modifier(active: change.at(1), identity: change)
+        return .asymmetric(
+            insertion: .modifier(active: change.at(isOnSheet ? 0 : 1), identity: change),
+            removal: .modifier(active: change.at(1), identity: change))
     }
 
     private func heading(

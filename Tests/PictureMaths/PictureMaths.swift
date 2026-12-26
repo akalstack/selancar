@@ -63,13 +63,15 @@ public struct PictureMaths: Sendable {
     }
 
     /// Where a picture is lighter or darker than both the one before and the one after.
+    /// - Parameter ground: A sheet that covers what was before, until what comes after stands on it.
     public func outside(
-        _ now: [SIMD4<Float>], before: [SIMD4<Float>], after: [SIMD4<Float>], by tolerance: Float, in part: CGRect?,
-        without hidden: [CGRect]
+        _ now: [SIMD4<Float>], before: [SIMD4<Float>], after: [SIMD4<Float>], by tolerance: Float,
+        over ground: SIMD4<Float>? = nil, in part: CGRect?, without hidden: [CGRect]
     ) -> (frame: CGRect, count: Int) {
         area(in: part, without: hidden) { index in
-            let low = pointwiseMin(before[index], after[index]) - tolerance
-            let high = pointwiseMax(before[index], after[index]) + tolerance
+            var low = pointwiseMin(before[index], after[index]), high = pointwiseMax(before[index], after[index])
+            if let ground { (low, high) = (pointwiseMin(low, ground), pointwiseMax(high, ground)) }
+            (low, high) = (low - tolerance, high + tolerance)
             return any(now[index] .< low) || any(now[index] .> high)
         }
     }
