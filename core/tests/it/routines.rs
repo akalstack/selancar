@@ -232,6 +232,8 @@ async fn a_run_that_was_cut_off_starts_again_only_if_it_did_nothing() {
         // Written down before the power goes.
         let file = days.world.folder.path().join("ai/profiles/first/chats").join(&chat).join("chat.json");
         eventually("the saved steps", async || std::fs::read_to_string(&file).is_ok_and(|t| t.matches("\"Done\"").count() >= count)).await;
+        // The run that is cut off must have asked for its next step. Otherwise the new one gets the silence meant for it.
+        eventually("the question without an answer", async || days.world.service.seen().len() > count).await;
         says(&days.world, 1);
         days.wall.show("2026-12-23T09:05");
         days.restart(gently).await;
