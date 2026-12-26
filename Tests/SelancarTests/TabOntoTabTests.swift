@@ -44,13 +44,15 @@ extension AppTests {
             if type != .leftMouseUp { try await Task.sleep(for: .milliseconds(30)) }
         }
 
-        /// Takes a tab to a place in small steps, as a hand that aims.
+        /// Takes a tab to a place as a hand that aims, by the time that passes. In steps of one size, a slow Mac would make a
+        /// hand of it that stands still on the way, and then the others make room.
         private func carry(_ id: TabID, to end: CGPoint) async throws {
             let start = try point(id)
             try await mouse(.leftMouseDown, start)
-            let steps = max(4, Int(hypot(end.x - start.x, end.y - start.y) / 3))
-            for step in 1...steps {
-                let part = CGFloat(step) / CGFloat(steps)
+            let began = ContinuousClock.now, takes = max(0.2, hypot(end.x - start.x, end.y - start.y) / 100)
+            var part: CGFloat = 0
+            while part < 1 {
+                part = min((ContinuousClock.now - began) / .seconds(1) / takes, 1)
                 let place = CGPoint(x: start.x + (end.x - start.x) * part, y: start.y + (end.y - start.y) * part)
                 try await mouse(.leftMouseDragged, place)
                 try await Task.sleep(for: .milliseconds(24))
