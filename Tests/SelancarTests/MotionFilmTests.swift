@@ -1,4 +1,5 @@
 import AppKit
+import PictureMaths
 import SelancarCore
 import SelancarEngine
 import SelancarWebKit
@@ -428,6 +429,15 @@ extension AppTests {
                 #expect(film.between(without: hidden.map { $0.insetBy(dx: -8, dy: -8) }) == [], "to \(to)")
                 await window.rest()
             }
+        }
+
+        /// Somebody may move the window with the hand while it is filmed. macOS then takes a picture of where it was.
+        @Test func `a picture that misses a part of the window is known`() {
+            let maths = PictureMaths(columns: 6, rows: 4, square: 8), full = [SIMD4<Float>](repeating: [1, 1, 1, 1], count: 24)
+            #expect(maths.isWhole(full))
+            var moved = full
+            for row in 0..<4 { moved[row * 6 + 5] = .zero }
+            #expect(!maths.isWhole(moved))
         }
 
         /// The toolbar, and the open tab on top, have the color of the page below them until the next page is drawn. The one of

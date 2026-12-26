@@ -146,7 +146,10 @@ nonisolated struct Film {
         }
         try await Task.sleep(for: .milliseconds(120))
         try await move()
-        return Film(pictures: await camera.value, columns: columns, rows: rows)
+        let all = await camera.value, maths = PictureMaths(columns: columns, rows: rows, square: 8)
+        // Not what the app did, see `isWhole`. More than a few of them would be, and then they count.
+        let whole = all.filter { maths.isWhole($0.squares) }
+        return Film(pictures: all.count - whole.count <= 3 ? whole : all, columns: columns, rows: rows)
     }
 
     /// One picture of how it is now.

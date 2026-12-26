@@ -24,6 +24,13 @@ public struct PictureMaths: Sendable {
         return max(abs(far.x), abs(far.y), abs(far.z), abs(far.w))
     }
 
+    /// The window reaches all four edges of its picture. When somebody moves it by hand or changes to another space, macOS
+    /// may take a picture of where it no longer is, and what is missing there is clear.
+    public func isWhole(_ squares: [SIMD4<Float>]) -> Bool {
+        [rows / 2 * columns, rows / 2 * columns + columns - 1, columns / 2, (rows - 1) * columns + columns / 2]
+            .allSatisfy { squares[$0].w > 0.5 }
+    }
+
     /// Larger squares, each the middle of all it covers.
     public func coarse(_ squares: [SIMD4<Float>], _ factor: Int) -> [SIMD4<Float>] {
         let wide = columns / factor, high = rows / factor
