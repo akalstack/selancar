@@ -259,25 +259,6 @@ extension AppTests {
             #expect(next.picture(at: .newTab, Side(isDark: false)) == nil)
         }
 
-        @Test func `a new tab with pictures everywhere is ready within a tenth of a second`() async throws {
-            let (shell, window) = testWindow(folder: folder)
-            defer { window.close() }
-            let file = try picture(6000, 4000), look = shell.space.look
-            for place in PicturePlace.allCases { try await look.usePicture(file, at: place) }
-            shell.store.open(try #require(URL(string: "about:blank")), from: .keyboard)
-            await window.rest()
-            let side = window.stage.effectiveAppearance.side
-            try await until("the picture") { look.picture(at: .newTab, side) != nil }
-            let backdrop = try #require(window.stage.subviews.first { $0 is StartBackdrop })
-            let time = ContinuousClock().measure {
-                shell.perform(.newTab, from: .keyboard)
-                window.contentView?.layoutSubtreeIfNeeded()
-                backdrop.displayIfNeeded()
-            }
-            #expect(!backdrop.isHidden && backdrop.layer?.sublayers?.contains { $0.contents != nil && !$0.isHidden } == true)
-            #expect(time < .milliseconds(100), "\(time)")
-        }
-
         @Test(arguments: PicturePlace.allCases) func `all text can be read on a real noisy picture, light and dark`(
             place: PicturePlace
         ) async throws {

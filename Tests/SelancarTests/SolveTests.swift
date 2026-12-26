@@ -29,13 +29,15 @@ extension AppTests {
         /// AI opens the page in a tab of its own, while the person reads another one.
         private func begin() async throws {
             let mine = shell.store.open(ai.pages.appending(path: "page/1"), from: .keyboard)
-            try await until("the person's page") { shell.store.models[mine]?.page?.engine.state.title != "" }
+            try await until("the person's page") { shell.store.models[mine]?.page?.engine.state.title.isEmpty == false }
             try await ai.will([
                 .call("open_page", ["url": ai.pages.appending(path: "hands/wall").absoluteString]), .call("read_page", [:]),
                 .say("Read it."),
             ])
             shell.ask("Look at the shop")
-            try await until("the card") { if case .personCheck = card?.kind { true } else { false } }
+            try await until("the card", sees: { "\(shell.chat?.entries.map(\.content) as Any)" }) {
+                if case .personCheck = card?.kind { true } else { false }
+            }
         }
 
         private func solve() async throws {

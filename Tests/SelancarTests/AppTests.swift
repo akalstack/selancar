@@ -35,6 +35,9 @@ func testWindow(
     return (shell, window)
 }
 
+/// The Macs of GitHub are parts of a Mac, shared with others. What a person feels is measured on a real one.
+nonisolated let isSharedMac = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"
+
 /// Waits for something that will be true soon, and fails with what was there instead when it never is.
 ///
 ///     try await until("the answer") { chat.answers == ["Yes."] }

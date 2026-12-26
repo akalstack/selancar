@@ -57,9 +57,12 @@ extension AppTests {
             }
         }
 
-        private func untilLit() async throws {
+        /// Takes a tab onto another one, and stays there until that lights up. On a slow Mac it does on the way already.
+        private func carry(_ id: TabID, onto end: CGPoint) async throws {
             WorkCount.start()
             defer { WorkCount.stop() }
+            _ = WorkCount.take()
+            try await carry(id, to: end)
             try await until("the row to light up") { (WorkCount.take().views["JoiningIcons"] ?? 0) > 0 }
         }
 
@@ -68,8 +71,7 @@ extension AppTests {
             shell.look.set(layout)
             let ids = await open(4), order = store.tabs
             let place = try point(ids[2])
-            try await carry(ids[1], to: place)
-            try await untilLit()
+            try await carry(ids[1], onto: place)
             #expect(store.tabs.split(of: ids[2]) == nil && store.tabs.isArranged(like: order), "not before letting go")
             try await mouse(.leftMouseUp, place)
             await window.rest()
@@ -84,8 +86,7 @@ extension AppTests {
         @Test func `Escape over the target leaves everything as it was`() async throws {
             let ids = await open(4)
             let place = try point(ids[2])
-            try await carry(ids[1], to: place)
-            try await untilLit()
+            try await carry(ids[1], onto: place)
             shell.cancelHold?()
             try await mouse(.leftMouseUp, place)
             await window.rest()

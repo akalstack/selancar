@@ -56,11 +56,14 @@ extension AppTests {
             for place in features.reversed() {
                 await pointer.move(to: place)
                 await window.rest(quiet: .milliseconds(60))
-                let lights = try lights(from: dark)
+                // The light of the one before needs a moment to go, on a slow Mac a longer one.
+                func seen() -> [CGRect] { (try? lights(from: dark)) ?? [] }
                 if list.contains(place) {
-                    #expect(lights.allSatisfy { list.insetBy(dx: -9, dy: -9).contains($0) }, "\(place): \(lights), list \(list)")
+                    try await until("no light beside the list at \(place), \(list)", sees: seen) {
+                        seen().allSatisfy { list.insetBy(dx: -9, dy: -9).contains($0) }
+                    }
                 } else {
-                    #expect(!lights.isEmpty, "beside the list it can still be clicked: \(place)")
+                    try await until("beside the list it can still be clicked: \(place)") { !seen().isEmpty }
                 }
             }
         }

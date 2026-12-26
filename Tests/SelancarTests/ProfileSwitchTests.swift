@@ -84,9 +84,7 @@ extension AppTests {
                 #expect(window.shell.space.profile.id == center.profiles.all[number - 1].id)
                 slowest = max(slowest, time)
             }
-            // The Macs of GitHub are parts of a Mac, shared with others. What a person feels is measured on a real one.
-            let isShared = ProcessInfo.processInfo.environment["GITHUB_ACTIONS"] == "true"
-            #expect(slowest < .milliseconds(isShared ? 250 : 100), "\(slowest)")
+            #expect(slowest < .milliseconds(isSharedMac ? 250 : 100), "\(slowest)")
             print("Switching profiles took \(slowest) at most")
             await end()
         }
