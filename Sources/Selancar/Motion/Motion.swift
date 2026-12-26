@@ -90,7 +90,12 @@ final class MotionSettings {
         didSet { Preferences.store.set(choice.rawValue, forKey: "motion") }
     }
     /// Plays everything slowly. Only for tests and rehearsals: people had it in Settings and in the menu until 2026-12-26.
-    var isSlow = false
+    var isSlow: Bool {
+        get { slowness > 1 }
+        set { slowness = newValue ? MotionToken.slowMotionFactor : 1 }
+    }
+    /// How many times longer everything takes.
+    var slowness = 1.0
 
     init() {
         choice = Preferences.store.string(forKey: "motion").flatMap(Choice.init) ?? .automatic
@@ -122,7 +127,7 @@ final class MotionSettings {
     }
 
     private func spring(_ token: MotionToken) -> Animation {
-        .spring(response: token.response * (isSlow ? MotionToken.slowMotionFactor : 1), dampingFraction: token.damping)
+        .spring(response: token.response * slowness, dampingFraction: token.damping)
     }
 
     /// For anything that changes place or size. Nil with Reduce Motion, so it is simply there.
@@ -140,7 +145,7 @@ final class MotionSettings {
     func layerSpring(_ token: MotionToken, from origin: ActionOrigin = .pointer) -> LayerSpring? {
         guard effects != .reduced else { return nil }
         let token = origin == .keyboard ? .keyboard : token
-        return LayerSpring(response: token.response * (isSlow ? MotionToken.slowMotionFactor : 1), damping: token.damping)
+        return LayerSpring(response: token.response * slowness, damping: token.damping)
     }
 
     /// The sidebar, the AI panel and what is in it. By keyboard they are there at once.
@@ -149,5 +154,5 @@ final class MotionSettings {
     /// Between a page and the full chat. By keyboard it is there at once.
     func edgeSpring(from origin: ActionOrigin) -> LayerSpring? { origin == .keyboard ? nil : layerSpring(.edge) }
 
-    var fade: Animation { .easeOut(duration: MotionToken.fade * (isSlow ? MotionToken.slowMotionFactor : 1)) }
+    var fade: Animation { .easeOut(duration: MotionToken.fade * slowness) }
 }

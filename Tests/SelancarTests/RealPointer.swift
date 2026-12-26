@@ -56,6 +56,24 @@ final class RealPointer {
         follow(point)
     }
 
+    /// A press, a movement with the button down, or letting go, through the queue of the app.
+    ///
+    /// macOS makes the window of a test the one that is used only while somebody is at the Mac. Behind a locked screen, and on
+    /// the Macs of GitHub, the click would count as the one that only brings the window forward, and no view would get it. So
+    /// the view below it says that it takes that one too.
+    /// - Parameter point: Counted from the top left of the window.
+    func mouse(_ type: NSEvent.EventType, _ point: CGPoint) {
+        if type == .leftMouseDown, !window.isKeyWindow, let content = window.contentView {
+            let place = CGPoint(x: point.x, y: content.bounds.height - point.y)
+            if let view = content.hitTest(content.superview!.convert(place, from: nil)) {
+                let takes: @convention(block) (NSView, NSEvent?) -> Bool = { _, _ in true }
+                class_replaceMethod(
+                    Swift.type(of: view), #selector(NSView.acceptsFirstMouse(for:)), imp_implementationWithBlock(takes), "B@:@")
+            }
+        }
+        MotionBench.mouse(type, point, in: window)
+    }
+
     private func follow(_ point: CGPoint?) {
         let height = window.contentView!.bounds.height
         let place = point.map { CGPoint(x: $0.x, y: height - $0.y) } ?? CGPoint(x: -1000, y: -1000)

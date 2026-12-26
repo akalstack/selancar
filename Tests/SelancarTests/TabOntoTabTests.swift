@@ -39,7 +39,7 @@ extension AppTests {
         }
 
         private func mouse(_ type: NSEvent.EventType, _ point: CGPoint) async throws {
-            MotionBench.mouse(type, point, in: window)
+            pointer.mouse(type, point)
             // No hand is quicker, and SwiftUI on macOS 27 does not count a press that is over in the same moment.
             if type != .leftMouseUp { try await Task.sleep(for: .milliseconds(30)) }
         }

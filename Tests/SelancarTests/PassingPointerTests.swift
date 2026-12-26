@@ -119,7 +119,7 @@ extension AppTests {
                         to.mouseEntered(with: try event(.mouseEntered))
                     }
                     let name = "\(from.label.text) to \(to.label.text) after \(wait) ms"
-                    #expect(labels.isShown && labels.label == to.label, "\(name)")
+                    try await until("the label of \(name)") { labels.isShown && labels.label == to.label }
                     #expect(film.between(without: [old, new]) == [], "on the way, \(name)")
                     // Beside the old one: there at full strength, or not yet.
                     #expect(film.between(in: new, without: [old]) == [], "not a second fade, \(name)")

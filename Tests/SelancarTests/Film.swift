@@ -102,10 +102,19 @@ nonisolated struct Film {
     /// The edge of a square, in points.
     var square: CGFloat = 8
 
+    /// A Mac without a screen of its own, as those of GitHub, takes four to twelve pictures of a movement, and nothing can be
+    /// said about so few. There everything moves three times slower, and has to be as clean as elsewhere.
+    static let slowness: Double = {
+        var isVirtual: Int32 = 0, size = MemoryLayout<Int32>.size
+        return sysctlbyname("kern.hv_vmm_present", &isVirtual, &size, nil, 0) == 0 && isVirtual != 0 ? 3 : 1
+    }()
+
+    /// - Parameter seconds: At the usual pace. In slow motion it takes as much longer as the movement does.
     @MainActor static func take(
         of window: NSWindow, seconds: Double = 0.9, _ move: () async throws -> Void
     ) async throws -> Film {
         let number = window.windowNumber, size = window.frame.size
+        let seconds = seconds * ((window as? BrowserWindow)?.shell.motion.slowness ?? 1)
         let columns = Int(size.width / 8), rows = Int(size.height / 8)
         // On a thread of its own, so that it neither waits for the movement nor holds it up.
         let start = ContinuousClock.now
@@ -184,12 +193,16 @@ nonisolated struct Film {
     /// place over an even ground there are none.
     func flashes(in part: CGRect? = nil, without hidden: [CGRect] = [], tolerance: Float = 0.08) -> [String] {
         guard let first = pictures.first, let last = pictures.last else { return ["no pictures"] }
-        return pictures.compactMap { picture in
-            let found = maths.outside(
-                picture.squares, before: first.squares, after: last.squares, by: tolerance, in: part, without: hidden)
-            guard found.count > 2 else { return nil }
+        return pictures.compactMap { picture -> String? in
+            func found(_ tolerance: Float) -> (frame: CGRect, count: Int) {
+                maths.outside(
+                    picture.squares, before: first.squares, after: last.squares, by: tolerance, in: part, without: hidden)
+            }
+            let flash = found(tolerance)
+            guard flash.count > 2 else { return nil }
             keep(picture)
-            return "\(Int(picture.time * 1000)) ms: \(found.count) squares in \(found.frame)"
+            let most = Array(stride(from: tolerance, to: 1, by: 0.01)).last { found($0).count > 2 } ?? tolerance
+            return "\(Int(picture.time * 1000)) ms: \(flash.count) squares in \(flash.frame), by \(most)"
         }
     }
 

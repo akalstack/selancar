@@ -13,7 +13,10 @@ extension AppTests {
         let shell: ShellModel
         let window: BrowserWindow
 
-        init() { (shell, window) = Self.room() }
+        init() {
+            (shell, window) = Self.room()
+            shell.motion.slowness = Film.slowness
+        }
 
         // MARK: Nothing flashes
 
@@ -229,7 +232,7 @@ extension AppTests {
                 let film = try await Film.take(of: window, seconds: 0.7) {
                     for pause in [30, 60, 20, 90, 45, 0] {
                         move()
-                        try await Task.sleep(for: .milliseconds(pause))
+                        try await Task.sleep(for: .milliseconds(pause) * shell.motion.slowness)
                     }
                 }
                 #expect(bare(film) == [], "\(name), quickly, beside \(beside)")
@@ -281,7 +284,7 @@ extension AppTests {
             var seen: [[String: CGRect]] = []
             move()
             let start = ContinuousClock.now
-            while start.duration(to: .now) < .milliseconds(240) * (shell.motion.isSlow ? MotionToken.slowMotionFactor : 1) {
+            while start.duration(to: .now) < .milliseconds(240) * shell.motion.slowness {
                 CATransaction.flush()
                 seen.append(window.stage.framesOnScreen)
                 try? await Task.sleep(for: .milliseconds(8))
@@ -345,7 +348,7 @@ extension AppTests {
                 await window.rest()
             }
             shell.showFullChat(from: .pointer)
-            try await Task.sleep(for: .milliseconds(70))
+            try await Task.sleep(for: .milliseconds(70) * shell.motion.slowness)
             let before = try #require(window.stage.framesOnScreen["chat"])
             // While the way back is worked out it still goes on. It never begins again from the panel or from the end.
             let back = await watch { shell.showPage(from: .pointer) }.compactMap { $0["chat"]?.minX }

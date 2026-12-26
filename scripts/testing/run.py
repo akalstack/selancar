@@ -574,7 +574,7 @@ def merged(results, groups):
 
 
 def without_screen(tests_map, files):
-    """Behind a locked screen macOS draws no film and gives no drag to any view, whatever the code does. So those are left
+    """Behind a locked screen macOS draws no film, whatever the code does. So those are left
     out and named at the end, instead of minutes for failures that say nothing. Returns the files that can run, and the
     single tests to leave out of them."""
     if not is_locked():
@@ -990,7 +990,7 @@ def free_port():
 
 
 def is_locked():
-    """macOS draws no window then, and gives no drag to any view."""
+    """macOS draws no window then."""
     said = subprocess.run(["ioreg", "-n", "Root", "-d1", "-a"], capture_output=True).stdout
     try:
         return bool(plistlib.loads(said).get("IOConsoleLocked"))
@@ -1013,7 +1013,7 @@ def report(results, quarantine, start):
         if failure.more:
             say(f"    {failure.more}")
     if LEFT:
-        say("\nNOT RUN, because the screen is locked and macOS then draws no film and gives no drag to any window:")
+        say("\nNOT RUN, because the screen is locked and macOS then draws no film of any window:")
         for name in LEFT:
             say(f"    {name}")
         say(f'    when it is unlocked: make test ONLY="{",".join(LEFT)}"')

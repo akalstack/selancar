@@ -87,7 +87,7 @@ extension BrowserStore {
         let old = page.translation
         let new = PageTranslation(
             of: actions, from: source, to: Translations.shared.goal, by: means, translator,
-            fade: MotionToken.fade * (motion.isSlow ? MotionToken.slowMotionFactor : 1))
+            fade: MotionToken.fade * motion.slowness)
         page.translation = new
         // Links lead to the same language again. An AI gets only the page the person chose.
         page.goesOn = means == .mac ? page.url?.host().map { ($0, source) } : nil
