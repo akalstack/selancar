@@ -80,7 +80,7 @@ final class BrowserHands {
     /// The same while there still is one. What goes on by itself after a step asks this.
     private(set) weak var openHost: ProfileAI?
     private weak var openCenter: AICenter?
-    var chats: ChatController? { host.chats }
+    var chats: ChatController? { openHost?.chats }
     let signIns = SignIns()
     /// Tabs the person works in while AI waits, and what they typed there. It is only in memory, and only to hide it.
     var turns: [TabID: PersonsTurn] = [:]

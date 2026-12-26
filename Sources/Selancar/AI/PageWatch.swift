@@ -7,7 +7,8 @@ import SelancarEngine
 final class PageWatch: PageGuardian, PageAsking {
     let chat: String
     let tab: TabID
-    private unowned let hands: BrowserHands
+    /// A page may still load when its window and all of AI are gone.
+    private weak var hands: BrowserHands?
     /// Addresses the permission gate has agreed to for the step under way.
     var allowed: [URL] = []
     /// The person sent the page somewhere since AI's last step. Where it goes until the next one is not AI's doing.
@@ -37,29 +38,31 @@ final class PageWatch: PageGuardian, PageAsking {
 
     func page(_ page: any PageEngine, mayOpen url: URL) async -> Bool {
         if isLed { return true }
-        guard hands.holds(tab, for: chat) else { return true }
+        guard let hands, hands.holds(tab, for: chat) else { return true }
         if url.scheme == "about" { return true }
         let now = (page as? any PageActions)?.documentURL
         if let now, now.scheme == url.scheme, now.host() == url.host(), now.port == url.port { return true }
         if allowed.contains(where: { Self.leads($0, to: url) }) { return true }
-        return await ask { await hands.may(.goesTo(url), in: tab, for: chat) }
+        return await ask { (try? await hands.whileOpen { await $0.may(.goesTo(url), in: tab, for: chat) }) ?? false }
     }
 
     func page(_ page: any PageEngine, mayDownload url: URL, name: String) async -> Bool {
-        guard hands.holds(tab, for: chat) else { return true }
-        return await ask { await hands.may(.downloads(url, name: name), in: tab, for: chat) }
+        guard let hands, hands.holds(tab, for: chat) else { return true }
+        return await ask {
+            (try? await hands.whileOpen { await $0.may(.downloads(url, name: name), in: tab, for: chat) }) ?? false
+        }
     }
 
     func page(_ page: any PageEngine, asks question: String) async -> Bool? {
-        guard hands.holds(tab, for: chat) else { return nil }
+        guard let hands, hands.holds(tab, for: chat) else { return nil }
         messages.append(say("The page asked “\(question.prefix(200))”."))
         isStanding = true
         defer { isStanding = false }
-        return await ask { await hands.may(.asks(question), in: tab, for: chat) }
+        return await ask { (try? await hands.whileOpen { await $0.may(.asks(question), in: tab, for: chat) }) ?? false }
     }
 
     func page(_ page: any PageEngine, says message: String) -> Bool {
-        guard hands.holds(tab, for: chat) else { return false }
+        guard let hands, hands.holds(tab, for: chat) else { return false }
         if messages.count < 5 { messages.append(say("The page says “\(message.prefix(200))”.")) }
         return true
     }

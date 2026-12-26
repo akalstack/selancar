@@ -65,7 +65,10 @@ extension AppTests {
             // The page of the person goes on without it, and it is one task in the list.
             shell.newChat()
             shell.openTask(chat.id, from: .keyboard)
-            try await until("AI is on a page") { chats.places[chat.id] != nil && chat.isRunning }
+            // Until it opened its own it is on the page of the person, which was part of the question.
+            try await until("AI is on its page") {
+                chat.isRunning && chats.places[chat.id].flatMap { store.tabs[$0]?.task } != nil
+            }
             let page = try #require(chats.places[chat.id])
             try await until("the page is there") { store.models[page]?.page?.engine.state.isLoading == false }
             return (chat, page)
