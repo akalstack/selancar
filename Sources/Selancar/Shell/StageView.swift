@@ -810,11 +810,23 @@ final class StageView: NSView, ShellStage {
         if let spring {
             let waits = isSameWindow && holdPanels(from: old)
             DispatchQueue.main.asyncAfter(deadline: .now() + spring.duration + (waits ? Self.pagePatience : 0)) { [weak self] in
-                guard let self, current == generation else { return }
-                rest()
+                self?.rest(after: current)
             }
         } else {
             rest()
+        }
+    }
+
+    /// Core Animation starts a movement when the work of this moment is done. The first time a panel opens that is a while
+    /// after the click on a slow Mac, and then the movement is over later too. Never longer than two seconds.
+    private func rest(after movement: Int, patience: Int = 100) {
+        guard movement == generation else { return }
+        let moving: [NSView?] = [oldSheet, sheet, sidebar, list, chat, sidePanel]
+        guard patience > 0, moving.contains(where: { $0?.isHidden == false && $0?.isMovingOnScreen == true }) else {
+            return rest()
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in
+            self?.rest(after: movement, patience: patience - 1)
         }
     }
 
