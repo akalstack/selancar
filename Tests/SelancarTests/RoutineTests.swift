@@ -283,6 +283,8 @@ extension AppTests {
             routines.start(id)
             try await until("its page") { !shell.store.tabs.aside.isEmpty }
             let tab = try #require(shell.store.tabs.aside.first?.id)
+            // The list hears of it a little later than the page is there.
+            try await until("it runs") { routines[id]?.isRunning == true }
             let other = ShellModel(
                 store: BrowserStore(space: shell.space, motion: shell.motion), motion: shell.motion, ai: shell.ai,
                 look: shell.look, profile: shell.profile)

@@ -17,6 +17,8 @@ extension AppTests {
         init() {
             (shell, window) = testWindow(engine: WebKitEngine(), ai: .temporary(api: ai.api))
             shell.ai.set(.all)
+            // No other test has a page that asks for a person.
+            BrowserHands.checkPause = .milliseconds(50)
         }
 
         private var checks: PersonChecks { get throws { try #require(shell.chats?.checks) } }

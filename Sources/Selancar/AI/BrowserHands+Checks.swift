@@ -54,11 +54,13 @@ extension BrowserHands {
         var found = await pageCheck(page)
         for _ in 0..<16 {
             guard found?.isPage == true else { break }
-            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { break }
+            guard (try? await Task.sleep(for: Self.checkPause)) != nil else { break }
             found = await pageCheck(page)
         }
         return found?.blocks == true ? found : nil
     }
+    /// Eight seconds in all. Only a test, which knows that its page never does, waits for less.
+    static var checkPause = Duration.milliseconds(500)
 
     /// Before AI looks at a page or does something there.
     func expectNoCheck(_ page: any PageActions & PageEngine) async throws {

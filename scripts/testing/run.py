@@ -383,10 +383,13 @@ def all_started_by(first):
 
 def where_it_hangs(first, path):
     """What the tests of a silent run are doing, for its log. Afterwards nobody can find out any more."""
-    # The last one is what all the others wait for.
+    all = all_started_by(first)
+    # The last one is what all the others wait for, unless that is a server the tests have started.
+    named = subprocess.run(["ps", "-o", "pid=,comm=", "-p", ",".join(map(str, all))], capture_output=True, text=True).stdout.splitlines()
+    tests = [line.split()[0] for line in named if line.endswith("swiftpm-testing-helper")]
     if shutil.which("sample"):
         try:
-            subprocess.run(["sample", str(all_started_by(first)[-1]), "1", "-file", path], capture_output=True, timeout=LOOK)
+            subprocess.run(["sample", str((tests or all)[-1]), "1", "-file", path], capture_output=True, timeout=LOOK)
         except subprocess.TimeoutExpired:
             pass
 
