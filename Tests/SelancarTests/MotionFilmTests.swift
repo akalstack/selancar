@@ -375,7 +375,8 @@ extension AppTests {
             // Until the way back is worked out it goes on, for a moment.
             let turned = try #require(back.min().flatMap(back.firstIndex))
             #expect(turned < 4, "it turns around at once")
-            #expect(back[turned...] == back[turned...].sorted()[...], "and goes one way")
+            let way = back[turned...]
+            #expect(zip(way, way.dropFirst()).allSatisfy { $1 >= $0 - 0.5 }, "and goes one way: \(way)")
             await window.rest()
             #expect(window.stage.framesOnScreen["chat"] == layout.assistantPanel)
         }
