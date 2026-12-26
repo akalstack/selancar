@@ -205,12 +205,13 @@ public struct ShellLayout: Equatable, Sendable {
 
     public var isSidebarShown: Bool { isSidebarOpen || isSidebarPeeking }
 
-    /// The floating panel behind the tabs and the window buttons. Hidden, it waits outside the window.
+    /// The floating panel behind the tabs and the window buttons. Hidden, it waits right outside the window, so it travels
+    /// exactly as far as the sheet beside it and the gap between them never gets wider.
     public var sidebar: CGRect {
         let x: CGFloat =
             switch side {
-            case .left: isSidebarShown ? Self.margin : -sidebarWidth
-            case .right: isSidebarShown ? window.width - sidebarWidth + Self.margin : window.width + Self.margin
+            case .left: isSidebarShown ? Self.margin : Self.margin * 2 - sidebarWidth
+            case .right: isSidebarShown ? window.width - sidebarWidth + Self.margin : window.width
             }
         return CGRect(
             x: x, y: Self.margin, width: sidebarWidth - Self.margin * 2, height: max(0, window.height - Self.margin * 2))
@@ -574,8 +575,10 @@ public struct ShellLayout: Equatable, Sendable {
     /// What is left between the sidebar and the panel, with the empty space beside each. Closed, they wait outside the
     /// window, and this reaches to its edge.
     public var betweenPanels: CGRect {
-        let start = side == .left ? sidebar.maxX + Self.margin : 0
-        let end = min(list().minX, side == .right ? sidebar.minX : .infinity) - Self.margin
+        let start = side == .left && isSidebarShown ? sidebar.maxX + Self.margin : 0
+        let end = min(
+            hasPanel ? assistantPanel.minX - Self.margin : window.width,
+            side == .right && isSidebarShown ? sidebar.minX - Self.margin : window.width)
         return CGRect(x: start, y: 0, width: max(0, end - start), height: window.height)
     }
 
@@ -620,7 +623,7 @@ public struct ShellLayout: Equatable, Sendable {
         return assistantPanel.offsetBy(dx: isAssistantOpen || !slidesOut ? 0 : panelTravel, dy: 0)
     }
 
-    private var panelTravel: CGFloat { window.width - assistantPanel.minX + Self.margin }
+    private var panelTravel: CGFloat { window.width - assistantPanel.minX }
 
     /// The one input: in the center of a new tab, or at the bottom of the chat.
     /// - Parameter height: Taller than `inputHeight` when the text has several lines.

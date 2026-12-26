@@ -531,6 +531,24 @@ struct SidebarLayoutTests {
         }
     }
 
+    /// Otherwise one of them travels farther than the sheet beside it, and the bare ground is seen between the two on the way.
+    @Test(arguments: SidebarSide.allCases)
+    func `a closed sidebar and a closed panel are as far from the sheet as open ones`(_ side: SidebarSide) {
+        func gap(_ one: CGRect, _ other: CGRect) -> CGFloat { max(one.minX - other.maxX, other.minX - one.maxX) }
+        let window = CGSize(width: 1200, height: 800)
+        for isOpen in [true, false] {
+            let beside = ShellLayout(window: window, isSidebarOpen: isOpen, side: side, isAssistantOpen: false)
+            #expect(gap(beside.sidebar, beside.sheet) == ShellLayout.margin, "sidebar, \(side), open: \(isOpen)")
+        }
+        for view in [TabPlace.View.page, .start, .chat] {
+            for isOpen in [true, false] {
+                let beside = ShellLayout(
+                    window: window, isSidebarOpen: false, isAssistantOpen: false, isListOpen: isOpen, view: view)
+                #expect(gap(beside.list(), beside.sheet) == ShellLayout.margin, "panel, \(view), open: \(isOpen)")
+            }
+        }
+    }
+
     @Test(arguments: SidebarSide.allCases, [true, false])
     func `the edges that change a width are in the middle of the gaps`(side: SidebarSide, panel: Bool) {
         for (tabs, view) in [(TabLayout.vertical, TabPlace.View.page), (.vertical, .chat), (.horizontal, .page)] {
