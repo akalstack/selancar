@@ -653,7 +653,8 @@ def run_swift(tests_map, groups, choice, scratch, name, files, without=()):
     pictures = os.path.join(LOGS, "pictures", f"{datetime.datetime.now():%m%d-%H%M%S}")
     os.makedirs(pictures, exist_ok=True)
     # What Swift says itself comes in blocks, minutes apart when tests are slow, so its events show that it is alive.
-    # `swift test` writes them into the temporary folder and only brings them to their place at the end.
+    # `swift test` of Swift 6.4 writes them into the temporary folder and only brings them to their place at the end. That
+    # of 6.3 writes them to their place at once.
     live = f"{glob.escape(scratch)}/swiftpm-test-output-*/event-stream-*.jsonl"
     # A test with many films says nothing for minutes, so each film writes a line here.
     alive = fresh(f"{name}-alive.log")
@@ -662,7 +663,7 @@ def run_swift(tests_map, groups, choice, scratch, name, files, without=()):
     skips = [part for entry in without for part in ("--skip", re.escape(entry.replace("/", "/`", 1)))]
     direct = test_command("SelancarCoreTests" if groups == ["rules"] else "SelancarTests", chosen, events, skips)
     whole = ["swift", "test", "--skip-build", "--disable-keychain", "--filter", chosen, *skips, "--event-stream-output-path", events]
-    code = program(direct or whole, log, beat=[glob.escape(events) if direct else live, glob.escape(alive)], waits=name != "rules", env=env)
+    code = program(direct or whole, log, beat=[glob.escape(events), live, glob.escape(alive)], waits=name != "rules", env=env)
     took = time.time() - start
     if not os.path.exists(events) and glob.glob(live):
         # It was ended or died. The events so far say in which test.

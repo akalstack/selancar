@@ -276,6 +276,28 @@ class Programs(unittest.TestCase):
             work = f'mkdir "{folder}/out-1"; for i in 1 2 3 4 5 6 7 8; do echo $i >> "{folder}/out-1/events.jsonl"; sleep 0.25; done'
             self.assertEqual(run.program(["sh", "-c", work], log.name, silence=1, beat=[f"{folder}/out-*/events.jsonl"]), 0)
 
+    def test_the_events_of_each_swift_show_that_tests_are_alive(self):
+        """Swift 6.4 writes them into the temporary folder first, 6.3 to their place at once. Both say so little else that
+        slow tests would count as hanging."""
+        with tempfile.TemporaryDirectory() as folder:
+            for place in ("logs/app-1.jsonl", "tmp/swiftpm-test-output-1/event-stream-1.jsonl"):
+                seen = []
+
+                def pretend(command, log, beat=(), **_):
+                    path = os.path.join(folder, place)
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    with open(path, "w"):
+                        seen.extend(found for pattern in beat for found in glob.glob(pattern))
+                    os.remove(path)
+                    return 0
+
+                os.makedirs(f"{folder}/logs", exist_ok=True)
+                with mock.patch.object(run, "LOGS", f"{folder}/logs"), mock.patch.object(run, "program", pretend), \
+                        mock.patch.object(run, "test_command", lambda *_: None), mock.patch.object(run, "read_events", side_effect=InterruptedError):
+                    with self.assertRaises(InterruptedError):
+                        run.run_swift(run.Map(), ["window"], None, f"{folder}/tmp", "app-1", ["Tests/SelancarTests/ThemeTests.swift"])
+                self.assertEqual(seen, [os.path.join(folder, place)])
+
     def test_one_that_hangs_is_ended_with_all_it_started(self):
         with tempfile.NamedTemporaryFile() as log, mock.patch.object(run, "LOOK", 2):
             start = time.time()
