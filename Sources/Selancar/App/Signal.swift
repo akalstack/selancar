@@ -13,5 +13,11 @@ final class Signal {
         listeners.append(Listener(owner: owner, run: run))
     }
 
-    func callAsFunction() { for listener in listeners where listener.owner != nil { listener.run() } }
+    /// Who listens is held until it has heard it. Else it can go between the look whether it is there and the call.
+    func callAsFunction() {
+        for listener in listeners {
+            guard let owner = listener.owner else { continue }
+            withExtendedLifetime(owner) { listener.run() }
+        }
+    }
 }

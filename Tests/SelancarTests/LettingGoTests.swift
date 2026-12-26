@@ -126,6 +126,22 @@ extension AppTests {
 
         /// A page on its way can keep the store for a moment. On a slow Mac this ended the whole app.
         /// Pictures for Replay are made after a step, when nothing of the core waits for them any more.
+        /// On GitHub a window went in the moment between looking whether it is still there and telling it something.
+        @Test func `who is told something stays until it has heard all of it`() {
+            final class Listener {}
+            let signal = Signal()
+            var only: Listener? = Listener(), isThere = false
+            signal.listen(only!) { [weak heard = only] in
+                only = nil
+                isThere = heard != nil
+            }
+            signal()
+            #expect(isThere)
+            isThere = false
+            signal()
+            #expect(!isThere, "and not a moment longer")
+        }
+
         @Test func `what AI still does when its window is gone ends without a crash`() async throws {
             weak var profile: ProfileAI?
             let tab = TabID()
