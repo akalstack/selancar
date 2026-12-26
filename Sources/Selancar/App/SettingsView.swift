@@ -322,9 +322,6 @@ private struct AppearanceSettings: View {
             SettingPicker(say("Movement"), selection: $motion.choice) {
                 ForEach(MotionSettings.Choice.allCases) { Text($0.title).tag($0) }
             }
-            SwitchRow(title: say("Slow motion"), detail: say("Plays every movement six times slower"), isOn: motion.isSlow) {
-                motion.isSlow = $0
-            }
         } header: {
             Text(say("Motion"))
         } footer: {

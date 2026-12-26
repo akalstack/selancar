@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Closing a window cannot end Selancar any more:** a page that still loaded at that moment could do that
+- **Large charts in answers are quick:** one with 400 points held up the chat for a second
+- **Slow motion is gone** from Settings and from the View menu
 - **One click does one thing:** when a site opens an advertisement on top of your click, or sends the page itself away as you close one, the page stays. A short line says what was stopped, with **Open** and **Always Allow on This Site**, and the icon of the site keeps a list until you leave. Links, forms, signing in, paying and sharing work as before
 - **Ads and trackers are really blocked now:** the switch was there, but the app never told Selancar's own engine about it, so nothing was blocked. A list that is broken or cut off no longer turns blocking off either
 - **The side panel of an extension is not empty any more:** its page never began to load

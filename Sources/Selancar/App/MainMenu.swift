@@ -112,7 +112,6 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
             menu.addItem(.separator())
             command(.customize, in: menu)
             command(.standardLook, in: menu)
-            item(say("Slow Motion"), "m", [.command, .option], in: menu) { $0.motion.isSlow.toggle() }
             command(.toggleFullScreen, in: menu)
         }
         add(say("Library"), to: main) { menu in

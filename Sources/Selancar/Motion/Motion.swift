@@ -89,7 +89,7 @@ final class MotionSettings {
     var choice: Choice {
         didSet { Preferences.store.set(choice.rawValue, forKey: "motion") }
     }
-    /// Plays everything slowly, to judge a movement or find a jump.
+    /// Plays everything slowly. Only for tests and rehearsals: people had it in Settings and in the menu until 2026-12-26.
     var isSlow = false
 
     init() {
