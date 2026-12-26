@@ -159,19 +159,17 @@ nonisolated struct OwnPictures: Sendable {
         return PictureReading(pixels: Self.pixels(sample)).colors
     }
 
-    // MARK: Painted or drawn for the ready themes
+    // MARK: Paintings of the ready themes
 
     /// A copy lies beside the others and stays, so a look is whole without the app. The number goes up when a painting changes.
     static func name(_ scene: ThemeScene, _ place: PicturePlace, isDark: Bool) -> String {
-        "scene-\(scene.painting(place, isDark: isDark))" + (scene.isPainted ? "-2.heic" : drawnEnding)
+        "scene-\(scene.painting(place, isDark: isDark))-2.heic"
     }
-
-    private static let drawnEnding = "-1.jpg"
 
     /// The ready theme that had this picture before it was painted. Its pictures were drawn from shapes then.
     static func scene(ofDrawn file: String) -> ThemeScene? {
-        guard file.hasSuffix(drawnEnding) else { return nil }
-        return ThemeScene.allCases.first { $0.isPainted && file.hasPrefix("scene-\($0.rawValue)-") }
+        guard file.hasSuffix("-1.jpg") else { return nil }
+        return ThemeScene.allCases.first { file.hasPrefix("scene-\($0.rawValue)-") }
     }
 
     /// The painting itself, as it comes with the app.
@@ -193,10 +191,6 @@ nonisolated struct OwnPictures: Sendable {
 
     private func picture(_ scene: ThemeScene, _ place: PicturePlace, isDark: Bool) throws(Problem) -> PlacedPicture {
         let name = Self.name(scene, place, isDark: isDark), file = folder.appending(path: name)
-        if !scene.isPainted, !FileManager.default.fileExists(atPath: file.path) {
-            guard let image = Self.drawn(scene, place, isDark: isDark, scale: 2) else { throw .notAPicture }
-            try write(image, to: file, isFigure: false)
-        }
         do {
             if !FileManager.default.fileExists(atPath: file.path) {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -210,12 +204,6 @@ nonisolated struct OwnPictures: Sendable {
         return picture
     }
 
-    private static func drawn(_ scene: ThemeScene, _ place: PicturePlace, isDark: Bool, scale: Double) -> CGImage? {
-        let size = ThemeScene.size(of: place)
-        guard let drawing = scene.drawing(width: size.width, height: size.height, isDark: isDark) else { return nil }
-        return try? ThemeDrawing(drawing).picture(width: Int(size.width * scale), height: Int(size.height * scale))
-    }
-
     /// The pictures of a theme in small, for a list of themes.
     @concurrent func small(_ theme: BrowserTheme) async -> SmallPictures {
         var small = SmallPictures()
@@ -225,7 +213,6 @@ nonisolated struct OwnPictures: Sendable {
         }
         for isDark in [false, true] {
             func image(_ place: PicturePlace) -> CGImage? {
-                if let scene, !scene.isPainted { return Self.drawn(scene, place, isDark: isDark, scale: 0.36) }
                 let file =
                     scene.map { Self.painting($0, place, isDark: isDark) }
                     ?? theme.look.picture(at: place).map { folder.appending(path: $0[Side(isDark: isDark)].file) }

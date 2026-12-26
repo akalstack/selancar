@@ -327,8 +327,8 @@ extension AppTests {
 
         // MARK: Whole themes
 
-        @Test(arguments: ThemeScene.allCases.filter(\.isPainted))
-        func `a painted theme has a painting for each place, by day and by night, and says that AI made it`(scene: ThemeScene)
+        @Test(arguments: ThemeScene.allCases)
+        func `a ready theme has a painting for each place, by day and by night, and says that AI made it`(scene: ThemeScene)
             throws
         {
             for place in ThemeScene.places {
@@ -347,11 +347,11 @@ extension AppTests {
                     #expect((try file.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? .max) < 1_600_000)
                 }
             }
-            #expect(scene.theme().credits.map(\.maker) == ["Antigravity"])
+            #expect(!scene.painters.isEmpty && scene.theme().credits.map(\.maker) == scene.painters)
         }
 
         /// They were made in the brightness their place allows, so nearly nothing of them has to be covered for the text.
-        @Test(arguments: ThemeScene.allCases.filter(\.isPainted))
+        @Test(arguments: ThemeScene.allCases)
         func `a painting is seen as it was painted`(scene: ThemeScene) async throws {
             let shelf = OwnPictures(folder: folder.appending(path: "Pictures")), theme = try await shelf.ready(scene)
             let palette = theme.look.made().palette

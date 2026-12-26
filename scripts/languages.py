@@ -23,7 +23,7 @@ PLURALS = {"none": ["other"], "one": ["one", "other"], "zero-one": ["one", "othe
 
 # Nothing in these is read by a person: pages, an AI, the log of a test, or answers of the pretend AI.
 NOT_FOR_THE_PERSON = re.compile(
-    r"/Development/|/Demo\w+\.swift|PageScript|ReaderScript|TranslateScript|BrowserHands|ThemeScene|DiagramPainter|"
+    r"/Development/|/Demo\w+\.swift|PageScript|ReaderScript|TranslateScript|BrowserHands|DiagramPainter|"
     r"AppleMessages|/CodeReader|FormulaSigns|FormulaReader|PlaybackLists|WebKitTools|OwnPictures|SelancarLanguage/"
 )
 # What stands before a text that only the code reads.

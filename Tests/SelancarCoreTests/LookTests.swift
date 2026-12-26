@@ -346,19 +346,4 @@ import Testing
     func `a file that is no theme says so`(text: String, problem: ThemeFile.Problem) {
         #expect(throws: problem) { try ThemeFile(Data(text.utf8)) }
     }
-
-    @Test(arguments: ThemeScene.allCases.filter { !$0.isPainted })
-    func `every scene without a painting can be drawn, for each side and shape, and is the same each time`(
-        scene: ThemeScene
-    ) throws {
-        for place in ThemeScene.places {
-            for isDark in [false, true] {
-                let size = ThemeScene.size(of: place)
-                let text = try #require(scene.drawing(width: size.width, height: size.height, isDark: isDark))
-                #expect(text == scene.drawing(width: size.width, height: size.height, isDark: isDark))
-                let drawing = try ThemeDrawing(text)
-                #expect(drawing.shapes.count > 40 && drawing.picture(width: 80, height: 80) != nil)
-            }
-        }
-    }
 }

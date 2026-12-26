@@ -239,8 +239,7 @@ extension ThemeScene {
         for (place, picture) in pictures { look.setPicture(picture, at: place) }
         return BrowserTheme(
             id: "selancar-" + rawValue, name: name, maker: "Selancar", line: line, look: look,
-            credits: isPainted
-                ? [.init(title: name, maker: "Antigravity", license: say("painted with AI for Selancar"))] : [])
+            credits: painters.map { .init(title: name, maker: $0, license: say("painted with AI for Selancar")) })
     }
 
     /// The shape of a picture for a place, in points, for an AI that draws or paints one.
