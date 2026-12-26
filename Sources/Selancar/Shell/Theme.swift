@@ -138,6 +138,8 @@ enum Theme {
     static let sheetRadius = Corner.sheet
     /// What lies in a sheet with the same space around it follows its corners: buttons, tabs, the address, cards.
     static let buttonRadius = Corner.radius(in: sheetRadius)
+    /// Of a page side by side with another one, in the sheet that both lie on.
+    static let paneRadius = Corner.radius(in: sheetRadius, gap: SplitLayout.gap / 2)
     /// Where macOS lets the cards of a form begin. What stands below a form begins and ends there too.
     static let formEdge: CGFloat = 20
     static let tabRadius = buttonRadius

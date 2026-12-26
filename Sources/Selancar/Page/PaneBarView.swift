@@ -16,8 +16,11 @@ final class PaneBarView: SurfaceView {
     let end: HostView<AnyView>
     /// Only with Increase Contrast: below the bar of the active page.
     let line = SurfaceView(fill: Theme.accent, radius: 1)
-    /// The color of its page, when it stands right above it.
-    private let tint = TintView(radius: Theme.buttonRadius + 3, corners: .all)
+    /// The upper end of the sheet that it is together with its page, in the color of the page. It lies in the toolbar, below
+    /// the buttons of the window.
+    let head = PaneHead()
+    /// The one edge around both.
+    private let rim = SurfaceView(border: Theme.hairline, radius: Theme.paneRadius)
     private let drag: PaneDrag
     private(set) var bar: PaneBar?
 
@@ -38,7 +41,11 @@ final class PaneBarView: SurfaceView {
         showMenu = { [weak self] in self.map { $0.showMenu(below: $0.end) } }
         showMenuAtGrip = { [weak self] in self.map { $0.showMenu(below: $0.grip) } }
         isHidden = true
-        for view in [tint, address, grip, navigation, end, line] { addSubview(view) }
+        for view in [address, grip, navigation, end, line, rim] { addSubview(view) }
+        for view in [rim, head] {
+            view.setAccessibilityElement(false)
+            view.setAccessibilityHidden(true)
+        }
         line.isHidden = true
         line.setAccessibilityHidden(true)
         setAccessibilityElement(true)
@@ -49,7 +56,8 @@ final class PaneBarView: SurfaceView {
 
     // MARK: Arranging
 
-    func arrange(_ bar: PaneBar, isActive: Bool, with spring: LayerSpring?) {
+    /// - Parameter page: Below it, in the window.
+    func arrange(_ bar: PaneBar, over page: CGRect, isActive: Bool, with spring: LayerSpring?) {
         let isNew = isHidden, spring = isNew ? nil : spring
         self.bar = bar
         isHidden = false
@@ -69,8 +77,9 @@ final class PaneBarView: SurfaceView {
         address.arrange(bar.address, with: spring)
         address.isHidden = isActive && shell.isAddressOut
         line.fill(CGRect(x: 0, y: bar.isOnTop ? bar.frame.height - 3 : bar.frame.height - 2, width: bar.frame.width, height: 2))
-        let height = ShellLayout.addressHeight + 4, middle = bar.address.midY
-        tint.move(to: CGRect(x: -2, y: middle - height / 2, width: bar.frame.width + 4, height: height), with: spring)
+        head.arrange(bar, with: spring)
+        rim.isHidden = !bar.isJoined
+        rim.move(to: bar.head.union(page).offsetBy(dx: -bar.frame.minX, dy: -bar.frame.minY), with: spring)
         showTint()
         needsDisplay = true
         if changes {
@@ -80,8 +89,9 @@ final class PaneBarView: SurfaceView {
     }
 
     func showTint() {
-        tint.color = shell.tint(of: pane)
-        address.tint = tint.color
+        let color = shell.tint(of: pane)
+        head.color = color
+        address.tint = color
     }
 
     private static func reach(_ frame: CGRect) -> CGRect {
@@ -89,7 +99,10 @@ final class PaneBarView: SurfaceView {
     }
 
     /// Its page gives way to another one, or is the only one now and has the whole toolbar.
-    func leave() { isHidden = true }
+    func leave() {
+        isHidden = true
+        head.isHidden = true
+    }
 
     /// Increase Contrast was turned on or off.
     override func updateLayer() {
@@ -271,4 +284,37 @@ private struct PaneInk: ViewModifier {
     func body(content: Content) -> some View {
         content.opacity(pane.isActive ? 1 : Theme.presence(0.7))
     }
+}
+
+/// What the bar of one of several pages stands on: the upper end of the sheet that goes on in the page. Without a color of the
+/// page it looks like the toolbar.
+final class PaneHead: SurfaceView {
+    private let tint = TintView(radius: 0)
+
+    init() {
+        super.init(fill: Theme.surface, radius: Theme.paneRadius, clips: true, ground: .pageLayer)
+        corners = .upper
+        addSubview(tint)
+        isHidden = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    var color: Shade? {
+        get { tint.color }
+        set { tint.color = newValue }
+    }
+
+    /// Where it is, for the picture of an old sheet.
+    var place: (CGRect, Shade?)? { isHidden ? nil : (frame, color) }
+
+    func arrange(_ bar: PaneBar, with spring: LayerSpring?) {
+        isHidden = false
+        corners = bar.isJoined ? .upper : .all
+        move(to: bar.head, with: spring)
+        keepGround(with: spring)
+        tint.fill(CGRect(origin: .zero, size: bar.head.size))
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }

@@ -101,7 +101,8 @@ final class StageView: NSView, ShellStage {
         ) -> HostView<AnyView> {
             .of(view, motion, shell.space.look, isCalm: isCalm, on: place, tint: tint)
         }
-        let tinted: () -> Shade? = { [unowned shell] in shell.toolbarTint }
+        let atStart: () -> Shade? = { [unowned shell] in shell.toolbarEndTints.start }
+        let atEnd: () -> Shade? = { [unowned shell] in shell.toolbarEndTints.end }
         background = host(ChromeBackground())
         sidebar = host(SidebarSurface(look: shell.space.look, isBeside: { [unowned shell] in !shell.sidebarFloats }))
         figure = host(SidebarFigure(shell: shell), isCalm: true)
@@ -119,17 +120,17 @@ final class StageView: NSView, ShellStage {
             IconButton(symbol: "sidebar.left", label: say("Show or hide sidebar"), keys: shell.keys(.toggleSidebar)) {
                 shell.toggleSidebar(from: .pointer)
             }, on: { [unowned shell] in shell.sidebarButtonPlace },
-            tint: { [unowned shell] in shell.isSidebarBesideButton ? nil : shell.toolbarTint })
-        navigation = host(NavigationButtons(shell: shell), isCalm: true, tint: tinted)
+            tint: { [unowned shell] in shell.isSidebarBesideButton ? nil : shell.toolbarEndTints.start })
+        navigation = host(NavigationButtons(shell: shell), isCalm: true, tint: atStart)
         tabBar = TabBarView(shell: shell)
         tabBadge = host(SpaceBadge(shell: shell), isCalm: true) { .bar }
         tabBadge.movesWindow = false
         player = host(MediaPlayerView(shell: shell), isCalm: true)
-        mediaButton = host(MediaButton(shell: shell), tint: tinted)
-        keptButtons = host(KeptButtons(shell: shell), isCalm: true, tint: tinted)
+        mediaButton = host(MediaButton(shell: shell), tint: atEnd)
+        keptButtons = host(KeptButtons(shell: shell), isCalm: true, tint: atEnd)
         address = AddressBarView(shell: shell)
         addressHead = AddressHead(shell: shell)
-        extensions = host(ExtensionButtons(shell: shell), isCalm: true, tint: tinted)
+        extensions = host(ExtensionButtons(shell: shell), isCalm: true, tint: atEnd)
         sidePanel = ExtensionPanelView(shell: shell)
         backdrop = StartBackdrop(shell.space.look)
         customizing = CustomizePanel(shell: shell)
@@ -142,7 +143,7 @@ final class StageView: NSView, ShellStage {
         sitePanel = host(SitePanelView(shell: shell).keepingPeopleSafe())
         labelArea = host(HoverLabelArea(labels: shell.labels))
         toolbar = StillView([
-            sheet, sheetGround, tint, rim, navigation, mediaButton, keptButtons, address, addressHead, extensions,
+            sheet, sheetGround, tint, rim, pages.heads, navigation, mediaButton, keptButtons, address, addressHead, extensions,
         ])
         tabPlace = StillView([tabBar, tabs, tabBadge])
         glanceArea = host(GlanceArea(shell: shell))
@@ -174,7 +175,7 @@ final class StageView: NSView, ShellStage {
         driven.clickAreas = { [unowned self] in DrivenLines.places(in: layout, shell: shell).map(\.frame) }
         tools.clickAreas = { [unowned self] in PageTools.frames(in: layout, shell: shell) }
         if shell.isLinkWindow {
-            let view = HostView.of(LinkWindowTail(shell: shell), shell.motion, shell.space.look, tint: tinted)
+            let view = HostView.of(LinkWindowTail(shell: shell), shell.motion, shell.space.look, tint: atEnd)
             tail = view
             addSubview(view, positioned: .below, relativeTo: notice)
         }
@@ -1107,12 +1108,19 @@ final class StageView: NSView, ShellStage {
         }
     }
 
-    /// The toolbar and the open tab on top have the color of the page right below. Side by side each bar has the color of
-    /// its own page, and the tab the one of the theme.
+    /// The toolbar and the open tab on top have the color of the page right below. Side by side each bar is one sheet with
+    /// its own page, what the window has at the ends of the toolbar stands on those sheets, and the tab has the color of the
+    /// theme, as the ground they lie on.
     func showTint() {
         let isOne = layout.view == .page && layout.split == nil && newTab == nil
         let color = isOne ? shell.barColor(pages.tint) : nil
         if shell.toolbarTint != color { shell.toolbarTint = color }
+        var ends = ShellModel.EndTints(start: color, end: color)
+        if layout.view == .page, layout.split != nil {
+            let panes = layout.panesAtEnds
+            ends = .init(start: shell.barColor(pages.tint(of: panes.start)), end: shell.barColor(pages.tint(of: panes.end)))
+        }
+        if shell.toolbarEndTints != ends { shell.toolbarEndTints = ends }
         tint.color = color
         address.tint = color
     }
@@ -1231,7 +1239,7 @@ final class StageView: NSView, ShellStage {
             let button = HostView(
                 rootView: AssistantButton(shell: shell).stageEnvironment(
                     motion, shell.space.look,
-                    tint: { [unowned shell] in shell.hasPanel || shell.isExtensionOpen ? nil : shell.toolbarTint }))
+                    tint: { [unowned shell] in shell.hasPanel || shell.isExtensionOpen ? nil : shell.toolbarEndTints.end }))
             button.name = "AssistantButton"
             button.frame = Self.reach(layout.assistantButton)
             assistantButton = button

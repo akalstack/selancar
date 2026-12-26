@@ -13,6 +13,7 @@ final class OldSheetView: NSView {
         fill: Theme.surface, border: Theme.sheetEdge, radius: Theme.sheetRadius, clips: true, ground: .pageLayer)
     private let tint = TintView(radius: 0)
     private var pages: [TabID: SnapshotView] = [:]
+    private var heads: [TintView] = []
 
     init() {
         super.init(frame: .zero)
@@ -49,7 +50,15 @@ final class OldSheetView: NSView {
             let view = SnapshotView(frame: place.frame.offsetBy(dx: -old.sheet.minX, dy: -old.sheet.minY))
             view.layer?.backgroundColor = place.ground?.cgColor
             view.layer?.masksToBounds = true
-            view.layer?.cornerRadius = old.hasCards ? liveColors.style.radius(Theme.buttonRadius) : 0
+            view.layer?.cornerRadius = old.hasCards ? liveColors.style.radius(Theme.paneRadius) : 0
+            if let (frame, color) = place.head {
+                let head = TintView(radius: Theme.paneRadius)
+                head.frame = frame.offsetBy(dx: -old.sheet.minX, dy: -old.sheet.minY)
+                head.color = color
+                heads.append(head)
+                sheet.addSubview(head)
+                view.layer?.maskedCorners = .lower
+            }
             pages[place.tab] = view
             sheet.addSubview(view)
         }
@@ -61,7 +70,8 @@ final class OldSheetView: NSView {
     /// The movement is over, or something else is in view.
     func forget() {
         isHidden = true
-        for view in pages.values { view.removeFromSuperview() }
+        for view in Array(pages.values) + heads as [NSView] { view.removeFromSuperview() }
+        heads = []
         pages = [:]
     }
 

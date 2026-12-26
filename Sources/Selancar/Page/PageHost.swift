@@ -71,15 +71,18 @@ final class PageHostView: SurfaceView {
     enum Place {
         /// The lower part of the sheet, right below the toolbar.
         case sheet
-        /// One of several cards in the sheet.
+        /// A card in the sheet.
         case card
+        /// The lower part of such a card, right below its bar.
+        case joined
     }
     func setPlace(_ place: Place, with spring: LayerSpring?) {
         guard place != self.place else { return }
         self.place = place
-        corners = place == .sheet ? .lower : .all
-        border = place == .sheet ? nil : Theme.hairline
-        round(to: place == .card ? Theme.buttonRadius : Theme.sheetRadius, with: spring)
+        corners = place == .card ? .all : .lower
+        // The bar has the one around both, see `PaneBarView.rim`.
+        border = place == .card ? Theme.hairline : nil
+        round(to: place == .sheet ? Theme.sheetRadius : Theme.paneRadius, with: spring)
     }
     private var place: Place?
 
@@ -335,7 +338,7 @@ final class PageHostView: SurfaceView {
 
     var placeInView: PagesView.Place? {
         guard !isHidden, !isHeld, let tab = pane.tab, let page else { return nil }
-        return PagesView.Place(tab: tab, frame: frame, ground: page is OwnTab ? nil : page.ground)
+        return PagesView.Place(tab: tab, frame: frame, ground: page is OwnTab ? nil : page.ground, head: bar.head.place)
     }
 
     /// The page has not drawn itself at its size yet.

@@ -278,6 +278,30 @@ extension AppTests {
             #expect(ids.allSatisfy { stage.pages.host(of: $0)?.bar.isHidden != false })
         }
 
+        /// The bar was a field of its own once, with a gap and round corners between it and its page.
+        @Test(arguments: TabLayout.allCases) func `a bar and its page are one piece, in the color of the page`(
+            _ layout: TabLayout
+        ) async throws {
+            shell.look.set(layout)
+            let ids = open(2)
+            shell.openSideBySide(ids, from: .keyboard)
+            await window.rest()
+            let hosts = try ids.map { try #require(stage.pages.host(of: $0)) }
+            for (host, hex) in zip(hosts, [0x0B7A75, 0xF6EEDD] as [UInt32]) { host.pane.tint = Shade(hex) }
+            hosts.forEach { $0.bar.showTint() }
+            stage.showTint()
+            for host in hosts {
+                #expect(host.bar.head.color == host.pane.tint && host.bar.head.frame.maxY == host.frame.minY)
+                #expect(host.bar.head.frame.width == host.frame.width)
+                #expect(host.corners == .lower && host.bar.head.corners == .upper && host.border == nil)
+            }
+            #expect(shell.toolbarEndTints == .init(start: Shade(0x0B7A75), end: Shade(0xF6EEDD)))
+            #expect(shell.toolbarTint == nil, "the tab has the color of the ground they lie on")
+            shell.takeOut(ids[1], from: .keyboard)
+            await window.rest()
+            #expect(hosts.allSatisfy { $0.bar.head.isHidden })
+        }
+
         @Test func `the space beside an address moves the window above, and the page in the lower row`() throws {
             let ids = open(4)
             shell.openSideBySide(ids, from: .keyboard)

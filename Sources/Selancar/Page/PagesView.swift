@@ -10,7 +10,7 @@ final class PagesView: NSView {
     private var hosts: [PageHostView]
     private(set) var dividers: [DividerView] = []
     private(set) var strips: [FoldedPageView] = []
-    private let landing = SurfaceView(fill: Theme.accent.opacity(0.16), radius: Theme.buttonRadius)
+    private let landing = SurfaceView(fill: Theme.accent.opacity(0.16), radius: Theme.paneRadius)
     /// The pages as they are shown now, also while something is held over them.
     private(set) var split: SplitLayout?
     private(set) var area: CGRect = .zero
@@ -21,6 +21,8 @@ final class PagesView: NSView {
         var tab: TabID
         var frame: CGRect
         var ground: NSColor?
+        /// Of its bar, with the color it has there.
+        var head: (frame: CGRect, color: Shade?)?
     }
     var places: [Place] { hosts.compactMap(\.placeInView) }
     /// How a page looked until it got a new size, see `keepsOld`.
@@ -32,6 +34,9 @@ final class PagesView: NSView {
     /// Something in view is not drawn at its size yet.
     var isFitting: Bool { hosts.contains { !$0.isHidden && $0.isFitting } }
 
+    /// The upper ends of pages side by side. They are parts of the toolbar, so its buttons stand on them.
+    let heads = StillView([])
+
     init(shell: ShellModel) {
         self.shell = shell
         hosts = [PageHostView(shell: shell)]
@@ -40,6 +45,7 @@ final class PagesView: NSView {
         addSubview(landing)
         addSubview(hosts[0])
         addSubview(hosts[0].bar)
+        heads.addSubview(hosts[0].bar.head)
     }
 
     required init?(coder: NSCoder) { fatalError("Not used") }
@@ -68,6 +74,7 @@ final class PagesView: NSView {
             ?? {
                 let host = PageHostView(shell: shell)
                 hosts.append(host)
+                heads.addSubview(host.bar.head)
                 return host
             }()
         for other in hosts where other !== host && other !== old { other.leave() }
@@ -132,13 +139,13 @@ final class PagesView: NSView {
             guard let frame = frames[id] else { continue }
             let wasHere = host.pane.tab == id && !host.isHidden && !host.isHeld
             host.isHeld = false
-            host.bar.alphaValue = 1
+            for view in [host.bar, host.bar.head] { view.alphaValue = 1 }
             host.arrange(
                 tab: id, page: shell.pagesTogether.contains(id) ? nil : store.models[id]?.page, frame: frame, rest: frame.size,
                 isHidden: false, keepsOld: keepsOld, isFit && !wasHere ? .none : movement)
-            host.setPlace(.card, with: movement.spring)
+            host.setPlace(bars[id]?.isJoined == true ? .joined : .card, with: movement.spring)
             if let bar = bars[id] {
-                host.bar.arrange(bar, isActive: id == store.activeID, with: movement.spring)
+                host.bar.arrange(bar, over: frame, isActive: id == store.activeID, with: movement.spring)
             }
             guard !wasHere, self.isShown else { continue }
             if wasHeld {
@@ -149,7 +156,7 @@ final class PagesView: NSView {
                 addSubview(host, positioned: .below, relativeTo: first)
             }
         }
-        let strips = split.strips(in: area).filter { store.models[$0.key] != nil && preview?.held.contains($0.key) != true }
+        let strips = layout.paneStrips.filter { store.models[$0.key] != nil && preview?.held.contains($0.key) != true }
         arrangeStrips(strips, movement)
         arrangeDividers(preview == nil ? split : nil, movement)
     }
@@ -157,8 +164,10 @@ final class PagesView: NSView {
     /// Between pages and the full chat they stand still. Only the bars that are parts of the toolbar change with it.
     func crossToolbar(leaves: Bool, below edge: CGFloat, over duration: Double) {
         for host in hosts where !host.bar.isHidden && host.bar.frame.minY < edge {
-            if !leaves { host.bar.alphaValue = 0 }
-            host.bar.fade(to: leaves ? 0 : 1, over: duration, .middle)
+            for view in [host.bar, host.bar.head] {
+                if !leaves { view.alphaValue = 0 }
+                view.fade(to: leaves ? 0 : 1, over: duration, .middle)
+            }
         }
     }
 
@@ -178,6 +187,7 @@ final class PagesView: NSView {
         addSubview(host, positioned: .above, relativeTo: hosts[hosts.count - 2])
         // Above all pages, and never cut off by one that moves.
         addSubview(host.bar)
+        heads.addSubview(host.bar.head)
         return host
     }
 
@@ -260,7 +270,8 @@ final class PagesView: NSView {
     var activeAddress: AddressBarView? { split == nil ? nil : hosts.first { $0.pane.tab == shell.store.activeID }?.bar.address }
 
     /// The color of the one page in view, at its upper edge.
-    var tint: Shade? { hosts.first { !$0.isHidden && $0.pane.tab == shell.store.activeID }?.pane.tint }
+    var tint: Shade? { tint(of: shell.store.activeID) }
+    func tint(of tab: TabID?) -> Shade? { hosts.first { !$0.isHidden && $0.pane.tab == tab }?.pane.tint }
 
     var siteButtons: [SiteButton] { hosts.map(\.bar.address.button) }
 

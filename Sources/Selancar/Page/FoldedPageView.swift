@@ -10,7 +10,7 @@ final class FoldedPageView: SurfaceView, ShapesPointer {
     private let face: HostView<AnyView>
     private let drag: PaneDrag
     private var watch: PointerWatch?
-    private static let radius = Theme.buttonRadius
+    private static let radius = Theme.paneRadius
     var tab: TabID? { pane.tab }
 
     init(shell: ShellModel) {

@@ -189,6 +189,7 @@ Several tabs side by side in one window, such as a document beside a video, or s
 - **Two to four pages:** two or three in a row, or four in a grid. If the window is too narrow, Selancar says so instead of making pages unusably small.
 - **Resize:** drag the line between pages. Double-click it to make them equal.
 - **Each page has its own bar** (the owner, 2026-12-25: "when my mouse on that thing i need to wait the animation before i can drag n drop"). Side by side, the toolbar divides: above every page stand its own back, forward, reload and address, and in a grid the lower pages have the same bar. So nothing hides on top of a page, and every page always shows where it is and whether it is secure.
+  - **A bar and its page are one sheet** (the owner, 2026-12-26: "it split the control and the page when use different background"). They have one color, one thin edge and one set of round corners, with nothing between them. The sheets lie 3 points inside the large one and 6 apart. At both ends of the toolbar the sheet reaches below what belongs to the window, such as the AI button, whose ink follows it. This replaces the colored field around the address.
   - A click on the address opens it, as with one page. Moving more than 4 points with the button held takes the page along.
   - A right click on the bar, or its **···**, has Move, Equal Sizes, Take Out, Separate and Close. A small cross at the end closes the page.
   - **Six small dots** at the start of the bar show that the page can be taken from there, and **Fold** stands beside the cross at its end, both after Dia (the owner's pictures, 2026-12-25). They are quiet in the bars of the pages that are not active.
@@ -401,7 +402,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 
 - **The toolbar takes the color of the page,** from Dia and Safari: with one page in view, the row with back and the address has the color of the page's upper edge, so both are one sheet.
   - Words and symbols on it stay readable in every color, also with Increase Contrast. A page without one clear color there has the normal toolbar, and so do the new tab, chats, Settings and warnings.
-  - It changes in the same step as the page, without a fade, and not while scrolling. Side by side, each bar has the color of its own page.
+  - It changes in the same step as the page, without a fade, and not while scrolling. Side by side, each bar has the color of its own page and is one sheet with it, see **Split view**.
   - Only a bar that touches its page takes the color. With tabs on top the toolbar touches the page since the new design of 2026-12-25, so it takes the color there too, together with the open tab.
   - The sidebar, tabs and AI panel keep the theme. A page can only change this color: marks such as "Not secure" always stand out. A switch in Appearance turns it off.
 - **Pins as tiles,** from Dia: equal tiles in rows at the top of the sidebar, with the icon in the middle. Until the first pin, and while a tab is dragged, one empty tile with a dashed edge shows where it can go, with one short hint that can be dismissed for good.
@@ -429,7 +430,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **The button for a new tab stands right beside the last tab,** and at the end of the row when they scroll. Behind it is the button that tidies them. At least 60 points at the right stay empty to move the window. A double click there does what the Mac's title bar does.
 - **The profile** is one letter between the window buttons and the first tab, because the tabs belong to it. Its glow lies behind that first part of the row. A click shows the others.
 - **Pinned tabs** are icons at the start, and a pinned one that is open is joined to the toolbar like any other. **A group** has its name as a small label in its color before its first tab and a thin line in that color below its tabs, which goes around the open one. Folded, only the label and the number stay.
-- **Pages side by side** are one tab with their icons. As each page has a bar of its own then, the tab is joined to the sheet they lie on, in the color of the theme and not of one page.
+- **Pages side by side** are one tab with their icons. As each page has a bar of its own then, the tab is joined to the large sheet they lie on, in the color of the theme and not of one page. Every page with its bar is a sheet of its own in that one.
 - **The AI panel** begins below the row of tabs, beside the toolbar and the page. The tabs keep the whole width of the window, so none of them gets smaller or moves when the chat opens.
 - **Movement:** switching shows only the new shape, at once. Tabs make room in under 0.2 seconds when one opens or closes. A dragged tab follows the pointer in the row and comes off when it is pulled down.
 - With one tab the row stays, so the page does not jump.
@@ -1706,7 +1707,7 @@ Decided on 2026-12-24, asked for by the owner: "customize whole browser, for exa
 
 **Sharing:** a theme is saved as one file. A font that is not open is only named in it, never copied. The Gallery takes only pictures whose maker or tool is named and that may be shared, so no known characters from films, games or series. What somebody makes for themselves stays on their Mac.
 
-**The app icon** (2026-12-24) is a choice of its own, in Settings > Appearance and in Customize: **Selancar** (default), **Match the theme**, or one of a few ready ones. The shape stays the drops, only colors and ground change. It counts in the Dock and when switching apps while Selancar runs. Closed, the Dock shows the normal one, because changing the app itself would break its signature. With several profiles, the profile of the front window counts.
+**The app icon** (2026-12-24) is a choice of its own, in Settings > Appearance and in Customize: **Selancar** (default), **Match the theme**, or one of a few ready ones. The shape and the glass stay, only the colors change: light and shadow are those of the icon the app comes with (the owner, 2026-12-26: "the icon on other themes is flat"). It counts in the Dock and when switching apps while Selancar runs. Closed, the Dock shows the normal one, because changing the app itself would break its signature. With several profiles, the profile of the front window counts.
 
 **Later:** moving backgrounds, sounds, and styles for websites.
 

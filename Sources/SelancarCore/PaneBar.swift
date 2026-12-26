@@ -8,6 +8,12 @@ public struct PaneBar: Sendable {
     public let frame: CGRect
     /// It is a part of the toolbar. The others stand between two pages.
     public let isOnTop: Bool
+    /// In the window: the upper end of the sheet that the bar and its page are together. It reaches below what the window
+    /// has in the toolbar beside the bar.
+    public internal(set) var head: CGRect
+    /// The bar and its page are one sheet. Not where a folded page at the edge of the window leaves the buttons of the
+    /// window to nobody, and not where a bar had to give way to its neighbor. Then the head is a field of its own.
+    public internal(set) var isJoined = true
     /// Of the toolbar, in the window.
     private let toolbarMiddle: CGFloat
     public private(set) var buttons: [ToolbarButton]
@@ -22,20 +28,21 @@ public struct PaneBar: Sendable {
     private static let beside: CGFloat = 8
     /// Of the six dots.
     static let dots: CGFloat = 14
-    /// Where two bars meet, the cross of one is farther from the arrows of the next than from its own menu.
+    /// To the edge of its sheet, which has round corners.
     private static let seam: CGFloat = 6
     private let inset: (left: CGFloat, right: CGFloat)
 
     /// - Parameters:
     ///   - canFold: Another page is open, so this one can be folded.
-    ///   - meets: Whether another bar is beside it, at its left and right.
+    ///   - meets: Whether its sheet ends where it does, at its left and right. Otherwise buttons of the window come next.
     init(
         frame: CGRect, isOnTop: Bool, toolbarMiddle: CGFloat = 0, buttons wanted: [ToolbarButton], canFold: Bool = true,
         meets: (left: Bool, right: Bool) = (false, false)
     ) {
         (self.frame, self.isOnTop, self.toolbarMiddle, buttons, hasFold) = (frame, isOnTop, toolbarMiddle, wanted, canFold)
+        head = frame
         // A narrow one needs the room for its address.
-        let seam = frame.width < 300 ? 0 : Self.seam
+        let seam = frame.width < 300 ? 2 : Self.seam
         inset = (meets.left ? seam : 0, meets.right ? seam : 0)
         // The address comes first. Forward and reload go, then the button that folds, then back, then the cross, and the
         // menu last. The dots stay.
@@ -97,14 +104,47 @@ extension ShellLayout {
             uniqueKeysWithValues: pages.map { id, page in
                 let below = CGRect(
                     x: page.minX, y: page.minY - SplitLayout.barHeight, width: page.width, height: SplitLayout.barHeight)
-                return (
-                    id,
-                    PaneBar(
-                        frame: top[id] ?? below, isOnTop: top[id] != nil, toolbarMiddle: rowMiddle, buttons: paneButtons,
-                        canFold: split.canFold(id),
-                        meets: (pages.values.contains { $0.maxX <= page.minX }, pages.values.contains { $0.minX >= page.maxX }))
-                )
+                let frame = top[id] ?? below
+                var bar = PaneBar(
+                    frame: frame, isOnTop: top[id] != nil, toolbarMiddle: rowMiddle, buttons: paneButtons,
+                    canFold: split.canFold(id),
+                    meets: (frame.minX - page.minX < Self.cardInset + 1, page.maxX - frame.maxX < Self.cardInset + 1))
+                if bar.isOnTop { place(headOf: &bar, over: page, isFirst: id == onTop.first?.key, isLast: id == onTop.last?.key) }
+                return (id, bar)
             })
+    }
+
+    private func place(headOf bar: inout PaneBar, over page: CGRect, isFirst: Bool, isLast: Bool) {
+        let items = windowItems
+        bar.isJoined =
+            bar.frame.minX >= page.minX && bar.frame.maxX <= page.maxX
+            && (isFirst ? items.start.map { page.minX <= $0 } ?? true : bar.frame.minX == page.minX)
+            && (isLast ? items.end.map { page.maxX >= $0 } ?? true : bar.frame.maxX == page.maxX)
+        let upper = top + Self.cardInset
+        bar.head =
+            bar.isJoined
+            ? CGRect(x: page.minX, y: upper, width: page.width, height: page.minY - upper)
+            : CGRect(x: bar.frame.minX, y: upper, width: bar.frame.width, height: (rowMiddle - upper) * 2)
+    }
+
+    /// The pages whose sheets reach below what the window has at both ends of the toolbar.
+    public var panesAtEnds: (start: TabID?, end: TabID?) {
+        let top = paneBars.filter(\.value.isOnTop).sorted { $0.value.frame.minX < $1.value.frame.minX }
+        func joined(_ pane: (key: TabID, value: PaneBar)?) -> TabID? { pane.flatMap { $0.value.isJoined ? $0.key : nil } }
+        return (joined(top.first), joined(top.last))
+    }
+
+    /// Where the folded pages stand. One at the top begins as high as the sheets beside it, if nothing of the window is there.
+    public var paneStrips: [TabID: CGRect] {
+        guard let split, view == .page else { return [:] }
+        let upper = top + Self.cardInset, items = windowItems
+        return split.strips(in: page).mapValues { strip in
+            let isFree =
+                strip.minY == page.minY && (strip.minX > page.minX || items.start == nil)
+                && (strip.maxX < page.maxX || items.end == nil)
+            guard isFree else { return strip }
+            return CGRect(x: strip.minX, y: upper, width: strip.width, height: strip.maxY - upper)
+        }
     }
 
     /// The toolbar divides where the pages do. What belongs to the window stays at its ends, and the bars beside that get

@@ -39,6 +39,15 @@ struct PaneBarTests {
         }.filter { $0.split!.fits(in: $0.page.size) }
     }
 
+    private func hasRoom(_ layout: ShellLayout) -> Bool {
+        layout.split!.frames(in: layout.page).values.allSatisfy { $0.width >= 300 }
+    }
+
+    private func what(_ layout: ShellLayout) -> String {
+        let bars = layout.paneBars.values.map { "\($0.frame) \($0.head) \($0.isJoined)" }.sorted()
+        return "\(layout.window.width) \(layout.tabs) \(layout.side) sidebar \(layout.isSidebarOpen) panel \(layout.isAssistantOpen) \(bars)"
+    }
+
     @Test func `one page has no bar of its own`() {
         var layout = layout(2)
         layout.split = nil
@@ -74,6 +83,45 @@ struct PaneBarTests {
                 #expect(bar.frame.minX >= 0 && bar.frame.maxX <= layout.window.width)
             }
         }
+    }
+
+    @Test func `a bar and its page are one sheet, without a gap, and no two sheets touch`() throws {
+        for layout in all {
+            let bars = layout.paneBars, pages = layout.split!.frames(in: layout.page)
+            for (id, bar) in bars {
+                let page = try #require(pages[id])
+                #expect(bar.head.contains(bar.addressInWindow))
+                #expect(bars.allSatisfy { $0.key == id || !$0.value.head.intersects(bar.head) })
+                #expect(layout.sheet.contains(bar.head))
+                guard bar.isJoined else { continue }
+                #expect(bar.head.maxY == page.minY && bar.head.minX == page.minX && bar.head.width == page.width)
+            }
+            // Where a page has room for the buttons of the window above it, every one is.
+            if hasRoom(layout) { #expect(bars.values.allSatisfy { $0.isJoined }, "\(what(layout))") }
+        }
+    }
+
+    @Test func `what the window has in the toolbar stands on the sheets at both ends`() throws {
+        for layout in all where hasRoom(layout) {
+            let bars = layout.paneBars, ends = layout.panesAtEnds
+            let start = try #require(ends.start.flatMap { bars[$0]?.head }), end = try #require(ends.end.flatMap { bars[$0]?.head })
+            if layout.toolbarButtons > 0 { #expect(start.contains(layout.navigation)) }
+            if layout.visibleExtensions > 0 { #expect(end.contains(layout.extensionButtons)) }
+            if !layout.isAssistantOpen { #expect(end.contains(layout.assistantButton)) }
+        }
+    }
+
+    @Test func `a folded page at the edge leaves the buttons of the window alone`() throws {
+        var layout = layout(2, sidebar: false, windowButtons: 1)
+        layout.split!.fold(ids[0])
+        let bar = try #require(layout.paneBars[ids[1]]), strip = try #require(layout.paneStrips[ids[0]])
+        #expect(!bar.isJoined && layout.panesAtEnds.start == nil && !bar.head.intersects(layout.navigation))
+        #expect(strip.minY == layout.page.minY, "the window buttons are above it")
+        // With tabs on top nothing is there, so it begins as high as the sheet beside it.
+        var top = self.layout(2, tabs: .horizontal)
+        top.split!.fold(ids[0])
+        let sheet = try #require(top.paneBars[ids[1]])
+        #expect(sheet.isJoined && top.paneStrips[ids[0]]?.minY == sheet.head.minY)
     }
 
     @Test func `a folded page has no bar, and the bars of the others follow their pages`() throws {

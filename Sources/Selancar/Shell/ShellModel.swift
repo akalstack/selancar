@@ -195,6 +195,9 @@ final class ShellModel {
     var windowHeight: CGFloat = 0
     /// The toolbar has the color of the page in view. Nil as the theme has it. The stage knows when that page is seen.
     var toolbarTint: Shade?
+    /// What the window has at both ends of the toolbar, such as the AI button. Side by side it stands on the page there.
+    var toolbarEndTints = EndTints()
+    struct EndTints: Equatable { var start, end: Shade? }
     var isFullScreen = false { didSet { if isFullScreen != oldValue { stage?.arrange(nil) } } }
     /// The transcript keeps clear of the input, which grows with its text.
     var inputHeight = ShellLayout.inputHeight

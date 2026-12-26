@@ -30,7 +30,7 @@ The domain is never cut for the title. One that is longer than the bar loses its
 
 ### In the color of the page
 
-The bar above a page has the color of the page's upper edge, so both are one sheet (`PageEdge`, `PageEdgeReader`, `Palette.on(page:)`). It only does so where it touches the page: the toolbar of the one page in view, and side by side the bar of each page. With tabs on top the open tab is a part of that sheet too (`JoinedShape`): it always has the color of the toolbar below it, and only its soft edge runs around it.
+The bar above a page has the color of the page's upper edge, so both are one sheet (`PageEdge`, `PageEdgeReader`, `Palette.on(page:)`). It only does so where it touches the page: the toolbar of the one page in view, and side by side the bar of each page, which is one sheet with that page (`PaneHead`). With tabs on top the open tab is a part of that sheet too (`JoinedShape`): it always has the color of the toolbar below it, and only its soft edge runs around it.
 
 - Nine tenths of the first 12 points have to have one color. If not, and on a new tab, in chats, Settings, warnings and errors, the bar is as the theme has it.
 - The page gives the ground and nothing else. Ink, quiet ink, symbols and what lies below the pointer follow from it, with at least 4.5 to 1, and 7 to 1 with Increase Contrast. Where no ink reaches that, the bar keeps the theme.
@@ -45,6 +45,7 @@ A shape inside another one follows its corner: the outer radius less the space b
 | --- | --- | --- |
 | Sheets: sidebar, page, AI panel, and small panels such as the one of a site | 14 | `Theme.sheetRadius` |
 | In a sheet: buttons, tabs, the address, cards | 8 | `Theme.buttonRadius`, `Theme.tabRadius` |
+| Pages side by side, 3 points inside their sheet | 11 | `Theme.paneRadius` |
 | Inputs | 23 | `Theme.inputRadius` |
 | Inputs of one line: the command window, and the input without AI | 28 | `Theme.lineRadius` |
 

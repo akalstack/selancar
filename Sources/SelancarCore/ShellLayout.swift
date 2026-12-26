@@ -162,7 +162,7 @@ public struct ShellLayout: Equatable, Sendable {
     /// How much lower everything is that belongs to the page, below the row of tabs.
     private var step: CGFloat { tabs == .vertical ? 0 : Self.tabRow - Self.margin }
     /// Where the sheet, the panel and the editor begin.
-    private var top: CGFloat { Self.margin + step }
+    var top: CGFloat { Self.margin + step }
     /// Where the toolbar ends and the page begins.
     public var toolbarBottom: CGFloat { Self.toolbarHeight + step }
     /// The part of the sheet above the page.
@@ -348,8 +348,9 @@ public struct ShellLayout: Equatable, Sendable {
         return CGRect(x: row.minX, y: top, width: row.width, height: max(0, window.height - top - Self.margin))
     }
 
-    /// Cards leave the same space to the sheet as the sheet does to the window.
-    private var cardInset: CGFloat { hasCards && view == .page && hasPage ? Self.margin : 0 }
+    /// Around pages side by side, of the sheet they lie on: half of the gap between two of them.
+    static let cardInset = SplitLayout.gap / 2
+    private var cardInset: CGFloat { hasCards && view == .page && hasPage ? Self.cardInset : 0 }
 
     /// Everything below the toolbar and beside the sidebar.
     public var card: CGRect {
@@ -431,7 +432,7 @@ public struct ShellLayout: Equatable, Sendable {
     }
 
     /// Of the row above the page.
-    private var edge: CGFloat { (isPanelBeside ? right - assistantPanel.width - Self.margin : right) - Corner.edge }
+    var edge: CGFloat { (isPanelBeside ? right - assistantPanel.width - Self.margin : right) - Corner.edge }
 
     /// Only in a small window for a link: what stands at the end of its toolbar.
     public var tail: CGRect { CGRect(x: edge - tailWidth, y: buttonTop, width: tailWidth, height: Self.button) }
@@ -464,6 +465,15 @@ public struct ShellLayout: Equatable, Sendable {
     public func extensionButton(at index: Int) -> CGRect {
         CGRect(
             x: extensionButtons.minX + Self.extensionStep * CGFloat(index), y: buttonTop, width: Self.button, height: Self.button)
+    }
+
+    /// Where the first thing of the window stands in the toolbar, and where the last one ends. Nil for none.
+    var windowItems: (start: CGFloat?, end: CGFloat?) {
+        let hasWindowButtons = tabs == .vertical && !(isSidebarOpen && side == .left)
+        return (
+            hasWindowButtons || toolbarButtons > 0 ? left + Corner.edge : nil,
+            visibleExtensions > 0 || toolbarEnd < edge ? edge : nil
+        )
     }
 
     /// Where bars of pages can be in the toolbar.
