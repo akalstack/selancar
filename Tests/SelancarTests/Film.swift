@@ -111,6 +111,16 @@ nonisolated struct Film {
         return sysctlbyname("kern.hv_vmm_present", &isVirtual, &size, nil, 0) == 0 && isVirtual != 0 ? 3 : 1
     }()
 
+    /// For the one who waits for the tests, see `alive` in run.py. What a test prints comes much later.
+    @MainActor private static func alive(_ what: String) {
+        guard let path = ProcessInfo.processInfo.environment["SELANCAR_TEST_ALIVE"] else { return }
+        if !FileManager.default.fileExists(atPath: path) { FileManager.default.createFile(atPath: path, contents: nil) }
+        guard let file = FileHandle(forWritingAtPath: path) else { return }
+        defer { try? file.close() }
+        _ = try? file.seekToEnd()
+        try? file.write(contentsOf: Data("\(Date.now.formatted(.iso8601)) \(what) in \(Test.current?.name ?? "a test")\n".utf8))
+    }
+
     /// - Parameter seconds: At the usual pace. In slow motion it takes as much longer as the movement does.
     @MainActor static func take(
         of window: NSWindow, seconds: Double = 0.9, _ move: () async throws -> Void
@@ -118,7 +128,7 @@ nonisolated struct Film {
         let number = window.windowNumber, size = window.frame.size
         let seconds = seconds * ((window as? BrowserWindow)?.shell.motion.slowness ?? 1)
         // A test with thirty films in slow motion says nothing for minutes, and what is silent for long counts as hanging.
-        if slowness > 1 { FileHandle.standardError.write(Data("a film begins\n".utf8)) }
+        alive("film")
         let columns = Int(size.width / 8), rows = Int(size.height / 8)
         // On a thread of its own, so that it neither waits for the movement nor holds it up.
         let start = ContinuousClock.now

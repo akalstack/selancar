@@ -38,8 +38,12 @@ extension AppTests {
                 let view = window.stage
                 let drawn = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
                 view.cacheDisplay(in: view.bounds, to: drawn)
-                let picture = try #require(drawn.cgImage)
-                (width, height, scale) = (picture.width, picture.height, CGFloat(picture.width) / view.bounds.width)
+                try self.init(#require(drawn.cgImage), wide: view.bounds.width)
+            }
+
+            /// - Parameter wide: The width of the window in points.
+            init(_ picture: CGImage, wide: CGFloat) throws {
+                (width, height, scale) = (picture.width, picture.height, CGFloat(picture.width) / wide)
                 var bytes = [UInt8](repeating: 0, count: width * height * 4)
                 let paper = try #require(
                     CGContext(
@@ -100,11 +104,17 @@ extension AppTests {
             }
             engine.delegate?.pageDidChange(engine)
             await window.rest()
-            func sizes() throws -> [CGFloat] { try Pixels(of: window).pink().map { $0.width.rounded() }.sorted() }
-            #expect(try sizes() == [16, 16], "the tab and the address bar")
+            // As macOS shows the window. When it draws itself, the sheet beside the sidebar can be missing.
+            func sizes() throws -> [CGFloat] {
+                let picture = try #require(Camera.picture(of: window.windowNumber))
+                return try Pixels(picture, wide: window.frame.width).pink().map { $0.width.rounded() }.sorted()
+            }
+            let first = try sizes()
+            #expect(first == [16, 16], "the tab and the address bar")
             store.setPinned(true, [id], from: .keyboard)
             await window.rest()
-            #expect(try sizes() == [16, 20], "the address bar and the tile")
+            let then = try sizes()
+            #expect(then == [16, 20], "the address bar and the tile")
         }
 
         @Test func `the window buttons stand in the middle of the row, and beside the sidebar where they were`() async throws {

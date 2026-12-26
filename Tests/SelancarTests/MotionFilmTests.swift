@@ -226,10 +226,11 @@ extension AppTests {
             // Not the outermost squares: where a thin gap meets the edge of the window, one square is all ground, also at rest.
             let inside = stage.bounds.insetBy(dx: 0, dy: 16)
             func bare(_ film: Film) -> [String] {
-                film.pictures.compactMap { picture in
+                film.pictures.enumerated().compactMap { index, picture in
                     let seen = film.area(in: inside) { Film.difference(picture.squares[$0], ground) < 0.1 }
                     guard seen.count > 0 else { return nil }
-                    film.keep(picture)
+                    // Also what was before and after it, because it is mostly a single one.
+                    film.pictures[max(0, index - 2)..<min(index + 3, film.pictures.count)].forEach(film.keep)
                     return "\(Int(picture.time * 1000)) ms: \(seen.count) squares in \(seen.frame)"
                 }
             }
@@ -416,9 +417,14 @@ extension AppTests {
             ] {
                 if to == "asleep" { #expect(await store.sleep([sleeper]).count == 1) }
                 let before = self.layout.view == .page ? self.layout.page : .null
+                let height = window.stage.bounds.height
+                let bars = all(NSScroller.self).map { $0.convert($0.bounds, to: nil) }.map {
+                    CGRect(x: $0.minX, y: height - $0.maxY, width: $0.width, height: $0.height).insetBy(dx: -12, dy: -12)
+                }
                 let film = try await Film.take(of: window, seconds: 0.25) { store.select(tabs[to]!, from: .pointer) }
                 // The old page stays until the new one is drawn. The background in the list is there with the first picture.
-                let hidden = [before, self.layout.view == .page ? self.layout.page : .null]
+                // And a scroll bar fades as macOS wants it.
+                let hidden = [before, self.layout.view == .page ? self.layout.page : .null] + bars
                 #expect(film.between(without: hidden.map { $0.insetBy(dx: -8, dy: -8) }) == [], "to \(to)")
                 await window.rest()
             }

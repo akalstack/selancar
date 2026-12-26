@@ -38,6 +38,8 @@ LOGS = os.path.join(ROOT, ".build/test")
 SHARED = f"/tmp/selancar-tests-{os.getuid()}"
 # A test that says nothing for so long hangs. Tests with a window have a limit of their own that is shorter.
 SILENCE = int(os.environ.get("SELANCAR_TEST_SILENCE", "180"))
+# How long macOS may take to say what a silent program does. Now and then its "sample" hangs itself.
+LOOK = 40
 WAIT = int(os.environ.get("SELANCAR_TEST_WAIT", "2400"))
 SWIFT_GROUPS = ("rules", "window", "movement", "ai")
 # As many processes test windows at the same time. There are as many places for the screen, for all checkouts together.
@@ -319,10 +321,10 @@ def stop_all(*_):
             pass
 
 
-def program(command, log, silence=SILENCE, env=None, beat=None, waits=False):
+def program(command, log, silence=SILENCE, env=None, beat=(), waits=False):
     """Runs it with everything it says in a log. Ends it, and all it started, after a long silence.
 
-    beat: other files that show it is alive, as a pattern, because they can appear later.
+    beat: other files that show it is alive, as patterns, because they can appear later.
     waits: it hardly computes and mostly waits for short times. With the priority of a build macOS lets a wait of 20 ms
     take 150 ms, and with "nice" what a test measures depends on what else runs.
     Returns how it ended, or None when it was silent for too long."""
@@ -335,7 +337,7 @@ def program(command, log, silence=SILENCE, env=None, beat=None, waits=False):
 
     def size():
         total = 0
-        for path in [log, *(glob.glob(beat) if beat else [])]:
+        for path in [log, *(path for pattern in beat for path in glob.glob(pattern))]:
             try:
                 total += os.path.getsize(path)
             except FileNotFoundError:
@@ -384,7 +386,7 @@ def where_it_hangs(first, path):
     # The last one is what all the others wait for.
     if shutil.which("sample"):
         try:
-            subprocess.run(["sample", str(all_started_by(first)[-1]), "1", "-file", path], capture_output=True, timeout=40)
+            subprocess.run(["sample", str(all_started_by(first)[-1]), "1", "-file", path], capture_output=True, timeout=LOOK)
         except subprocess.TimeoutExpired:
             pass
 
@@ -648,12 +650,14 @@ def run_swift(tests_map, groups, choice, scratch, name, files, without=()):
     # What Swift says itself comes in blocks, minutes apart when tests are slow, so its events show that it is alive.
     # `swift test` writes them into the temporary folder and only brings them to their place at the end.
     live = f"{glob.escape(scratch)}/swiftpm-test-output-*/event-stream-*.jsonl"
-    env = {"TMPDIR": scratch + "/", "SELANCAR_TEST_PICTURES": pictures, "SELANCAR_SOURCES": ROOT}
+    # A test with many films says nothing for minutes, so each film writes a line here.
+    alive = fresh(f"{name}-alive.log")
+    env = {"TMPDIR": scratch + "/", "SELANCAR_TEST_PICTURES": pictures, "SELANCAR_SOURCES": ROOT, "SELANCAR_TEST_ALIVE": alive}
     chosen, start = swift_filter(files, choice), time.time()
     skips = [part for entry in without for part in ("--skip", re.escape(entry.replace("/", "/`", 1)))]
     direct = test_command("SelancarCoreTests" if groups == ["rules"] else "SelancarTests", chosen, events, skips)
     whole = ["swift", "test", "--skip-build", "--disable-keychain", "--filter", chosen, *skips, "--event-stream-output-path", events]
-    code = program(direct or whole, log, beat=glob.escape(events) if direct else live, waits=name != "rules", env=env)
+    code = program(direct or whole, log, beat=[glob.escape(events) if direct else live, glob.escape(alive)], waits=name != "rules", env=env)
     took = time.time() - start
     if not os.path.exists(events) and glob.glob(live):
         # It was ended or died. The events so far say in which test.

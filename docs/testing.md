@@ -45,7 +45,7 @@ The groups of `scripts/testing/map.ini` are files, so a new test file or a new f
 5. The files of `[in pairs]` in the map, two at a time: they count what is done while something moves, or film it. On a Mac with few cores one after the other.
 6. The files of `[alone]`, with no other window test beside them: they measure how long something takes, or need the whole Mac.
 
-**A locked screen.** macOS then draws no film and does not draw the toolbar, whatever our code does. What needs that is in `[unlocked]` in the map. It is left out, named at the end as "NOT RUN" with the command for later, and `make test-all` does not count as passed.
+**A locked screen.** macOS then does not always draw a film, whatever our code does. What needs that is in `[unlocked]` in the map. It is left out, named at the end as "NOT RUN" with the command for later, and `make test-all` does not count as passed.
 
 **The core is built in two ways.** Tests and `make dev` use one that is optimized but not once more as a whole at the end. `make build` and a release do that too. The tests of the core itself do not force every file onto the disk (`core/.cargo/config.toml`): on a Mac that empties the memory of the whole disk each time, and was most of their time. The app always does it.
 
