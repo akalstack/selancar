@@ -50,7 +50,7 @@ cp core/SelancarAI/SelancarAIFFI.xcframework/selancar-mcp "$app/Contents/Helpers
 # The icon, straight from the logo files. Assets.car is for macOS 26 and later, the .icns for older.
 cp design/logo/final/Assets.car design/logo/final/Selancar.icns "$app/Contents/Resources/"
 # The same as a picture, for the icon in other colors while the app runs.
-cp design/logo/final/icon-1024.png "$app/Contents/Resources/Icon.png"
+cp design/logo/final/icon-1024.png "$app/Contents/Resources/"
 # The font of the greeting, with its license beside it.
 cp -R Resources/Fonts "$app/Contents/Resources/"
 # The marks of the AI services, with their note.

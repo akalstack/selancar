@@ -45,7 +45,8 @@ struct PaneBarTests {
 
     private func what(_ layout: ShellLayout) -> String {
         let bars = layout.paneBars.values.map { "\($0.frame) \($0.head) \($0.isJoined)" }.sorted()
-        return "\(layout.window.width) \(layout.tabs) \(layout.side) sidebar \(layout.isSidebarOpen) panel \(layout.isAssistantOpen) \(bars)"
+        return
+            "\(layout.window.width) \(layout.tabs) \(layout.side) sidebar \(layout.isSidebarOpen) panel \(layout.isAssistantOpen) \(bars)"
     }
 
     @Test func `one page has no bar of its own`() {
@@ -104,7 +105,8 @@ struct PaneBarTests {
     @Test func `what the window has in the toolbar stands on the sheets at both ends`() throws {
         for layout in all where hasRoom(layout) {
             let bars = layout.paneBars, ends = layout.panesAtEnds
-            let start = try #require(ends.start.flatMap { bars[$0]?.head }), end = try #require(ends.end.flatMap { bars[$0]?.head })
+            let start = try #require(ends.start.flatMap { bars[$0]?.head }),
+                end = try #require(ends.end.flatMap { bars[$0]?.head })
             if layout.toolbarButtons > 0 { #expect(start.contains(layout.navigation)) }
             if layout.visibleExtensions > 0 { #expect(end.contains(layout.extensionButtons)) }
             if !layout.isAssistantOpen { #expect(end.contains(layout.assistantButton)) }

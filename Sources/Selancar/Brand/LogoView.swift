@@ -163,7 +163,9 @@ final class LogoLayerView: SeenView {
         from: CGPoint(x: 12.18, y: 20.76), foot: CGPoint(x: 48, y: 93), middle: CGPoint(x: 48, y: 54),
         tip: CGPoint(x: 16.5, y: 22.2), radii: [45, 19.5, 31.5, 2.4])
 
-    nonisolated private static func shape(from start: CGPoint, foot: CGPoint, middle: CGPoint, tip: CGPoint, radii: [CGFloat]) -> CGPath {
+    nonisolated private static func shape(from start: CGPoint, foot: CGPoint, middle: CGPoint, tip: CGPoint, radii: [CGFloat])
+        -> CGPath
+    {
         let path = CGMutablePath()
         path.move(to: start)
         arc(path, to: foot, radius: radii[0], increasing: false)

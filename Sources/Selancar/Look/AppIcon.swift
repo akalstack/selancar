@@ -94,7 +94,7 @@ nonisolated enum AppIconDrawing {
     /// From design/logo/final. In tests there is no app around the code.
     private static let real: CGImage? = {
         let file =
-            Bundle.main.url(forResource: "Icon", withExtension: "png")
+            Bundle.main.url(forResource: "icon-1024", withExtension: "png")
             ?? sourceFile().appending(path: "../../../../design/logo/final/icon-1024.png").standardized
         return CGImageSourceCreateWithURL(file as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
     }()
