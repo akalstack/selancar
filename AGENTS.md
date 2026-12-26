@@ -32,7 +32,7 @@ Every text a person reads or hears goes through `say("Open \(site)?")`, in the c
 One line for each group. After a failure: the test, its file and line, what was expected and found, how to run only that again, and where the log and a picture of the window are. Look at the picture. Everything else is in `.build/test/`, so there is no reason to pipe the output through `grep` or `tail`, or to run something twice to see more.
 
 - "waiting for the screen": other checkouts run window tests, or one measures. Let it wait.
-- "NOT RUN, because the screen is locked": not a failure, but not tested either. Say so, and run the line below it when the screen is unlocked.
+- "NOT RUN, because the display stays dark": not a failure, but not tested either. Say so, and run the line below it when the display is on. A locked screen is fine.
 - "macOS does not know who is logged in": the Mac needs a restart. It is not your change. Say so, do not work around it.
 - A test that fails now and then is broken. Find out why. Never run it again until it happens to pass.
 

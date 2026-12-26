@@ -66,8 +66,13 @@ extension AppTests {
             store.select(second, from: .keyboard)
             let pointer = RealPointer(in: window)
             await pointer.move(to: nil)
-            let plain = try await ink(of: first), middle = try place(first)
-            #expect(plain.contains { $0 > 0.5 }, "there are words")
+            let middle = try place(first)
+            // A slow Mac shows them a while after the window has come to rest.
+            var plain: [Double] = []
+            try await until("words, as macOS shows them") {
+                plain = (try? await ink(of: first)) ?? []
+                return plain.contains { $0 > 0.5 }
+            }
             func check(_ what: Comment) async throws {
                 let now = try await ink(of: first)
                 try #require(now.count == plain.count)

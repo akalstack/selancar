@@ -15,6 +15,7 @@ Which tests belong to which files is in map.ini. How to use all this is in docs/
 """
 import argparse
 import configparser
+import ctypes
 import datetime
 import difflib
 import fcntl
@@ -23,7 +24,6 @@ import glob
 import hashlib
 import json
 import os
-import plistlib
 import re
 import shutil
 import signal
@@ -45,7 +45,7 @@ SWIFT_GROUPS = ("rules", "window", "movement", "ai")
 # As many processes test windows at the same time. There are as many places for the screen, for all checkouts together.
 # Window tests mostly wait, so half the cores is enough for each: three on a small Mac and on GitHub, five with ten cores.
 LANES = int(os.environ.get("SELANCAR_LANES") or min(6, max(3, (os.cpu_count() or 6) // 2)))
-# What did not run, because the screen is locked.
+# What did not run, because the display stays dark.
 LEFT = []
 APP_GROUPS = ("window", "movement", "ai")
 # Changes no test can see. Everything else counts for "this code has passed".
@@ -93,7 +93,7 @@ class Map:
         self.changes = {path: value.split() for path, value in read["changes"].items()}
         self.alone = set(read["alone"])
         self.pairs = set(read["in pairs"])
-        self.unlocked = [name.strip() for name in read["unlocked"]]
+        self.awake = [name.strip() for name in read["awake"]]
         self.quarantine = dict(read["quarantine"])
 
     def files(self, group):
@@ -140,11 +140,11 @@ class Map:
         for name in sorted(self.alone | self.pairs):
             if not glob.glob(os.path.join(self.root, "Tests/*", name + ".swift")):
                 found.append(f"[alone] {name} is gone")
-        for name in self.unlocked:
+        for name in self.awake:
             suite, _, test = name.partition("/")
             files = glob.glob(os.path.join(self.root, "Tests/*", suite + ".swift"))
             if not files or test and f"`{test}`" not in open(files[0]).read():
-                found.append(f"[unlocked] {name} is gone")
+                found.append(f"[awake] {name} is gone")
         tests = glob.glob(os.path.join(self.root, "Tests/*/*.swift"))
         for path in sorted(tests):
             path = os.path.relpath(path, self.root)
@@ -579,14 +579,14 @@ def merged(results, groups):
 
 
 def without_screen(tests_map, files):
-    """Behind a locked screen macOS draws no film, whatever the code does. So those are left
+    """While the display sleeps, pictures of a window are empty, whatever the code does. So films are left
     out and named at the end, instead of minutes for failures that say nothing. Returns the files that can run, and the
     single tests to leave out of them."""
-    if not is_locked():
+    if not is_dark():
         return files, []
     name = lambda path: os.path.basename(path).removesuffix(".swift")
     here = {name(path) for path in files}
-    away = [entry for entry in tests_map.unlocked if entry.split("/")[0] in here]
+    away = [entry for entry in tests_map.awake if entry.split("/")[0] in here]
     LEFT.extend(away)
     return [path for path in files if name(path) not in away], [entry for entry in away if "/" in entry]
 
@@ -597,6 +597,8 @@ def run_app(tests_map, groups, choice, scratch):
     if choice and choice.swift is not None:
         asked = {test[0] for test in choice.swift}
         wanted = [path for path in wanted if path in asked]
+    if wanted:
+        keep_awake()
     wanted, skips = without_screen(tests_map, wanted)
     if not wanted:
         return []
@@ -996,13 +998,25 @@ def free_port():
         return probe.getsockname()[1]
 
 
-def is_locked():
-    """macOS draws no window then."""
-    said = subprocess.run(["ioreg", "-n", "Root", "-d1", "-a"], capture_output=True).stdout
+def is_dark():
+    """The display sleeps. macOS then hands out empty pictures of all windows. A locked screen alone changes nothing."""
     try:
-        return bool(plistlib.loads(said).get("IOConsoleLocked"))
-    except Exception:
+        screen = ctypes.CDLL("/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics")
+        return bool(screen.CGDisplayIsAsleep(screen.CGMainDisplayID()))
+    except (OSError, AttributeError):
         return False
+
+
+def keep_awake():
+    """Turns the display on, and keeps it on until this run is over. It stays locked if it was."""
+    if not shutil.which("caffeinate"):
+        return
+    subprocess.Popen(["caffeinate", "-d", "-w", str(os.getpid())], stdin=subprocess.DEVNULL)
+    if is_dark():
+        subprocess.Popen(["caffeinate", "-u", "-t", "5"], stdin=subprocess.DEVNULL)
+        end = time.time() + 5
+        while is_dark() and time.time() < end:
+            time.sleep(0.1)
 
 
 def report(results, quarantine, start):
@@ -1020,10 +1034,10 @@ def report(results, quarantine, start):
         if failure.more:
             say(f"    {failure.more}")
     if LEFT:
-        say("\nNOT RUN, because the screen is locked and macOS then draws no film of any window:")
+        say("\nNOT RUN, because the display stays dark and macOS then has no picture of any window:")
         for name in LEFT:
             say(f"    {name}")
-        say(f'    when it is unlocked: make test ONLY="{",".join(LEFT)}"')
+        say(f'    when it is on: make test ONLY="{",".join(LEFT)}"')
     say()
     return not real
 
