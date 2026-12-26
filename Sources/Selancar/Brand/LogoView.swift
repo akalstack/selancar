@@ -155,15 +155,15 @@ final class LogoLayerView: SeenView {
     // MARK: Shape
 
     /// The lower drop on a canvas of 96, from design/logo/final/mark/mark-color.svg.
-    static let drop = shape(
+    nonisolated(unsafe) static let drop = shape(
         from: CGPoint(x: 12.98, y: 19.74), foot: CGPoint(x: 48, y: 93), middle: CGPoint(x: 48, y: 54),
         tip: CGPoint(x: 16.53, y: 21.09), radii: [45, 19.5, 31.5, 2])
     /// The same with a wider gap for less than 24 points, from design/logo/final/small/mark-16.svg.
-    static let smallDrop = shape(
+    nonisolated(unsafe) static let smallDrop = shape(
         from: CGPoint(x: 12.18, y: 20.76), foot: CGPoint(x: 48, y: 93), middle: CGPoint(x: 48, y: 54),
         tip: CGPoint(x: 16.5, y: 22.2), radii: [45, 19.5, 31.5, 2.4])
 
-    private static func shape(from start: CGPoint, foot: CGPoint, middle: CGPoint, tip: CGPoint, radii: [CGFloat]) -> CGPath {
+    nonisolated private static func shape(from start: CGPoint, foot: CGPoint, middle: CGPoint, tip: CGPoint, radii: [CGFloat]) -> CGPath {
         let path = CGMutablePath()
         path.move(to: start)
         arc(path, to: foot, radius: radii[0], increasing: false)
@@ -175,7 +175,7 @@ final class LogoLayerView: SeenView {
     }
 
     /// The shorter way around a circle, as "A" in SVG draws it.
-    private static func arc(_ path: CGMutablePath, to end: CGPoint, radius: CGFloat, increasing: Bool) {
+    nonisolated private static func arc(_ path: CGMutablePath, to end: CGPoint, radius: CGFloat, increasing: Bool) {
         let start = path.currentPoint
         let chord = CGVector(dx: end.x - start.x, dy: end.y - start.y)
         let length = hypot(chord.dx, chord.dy)

@@ -97,10 +97,51 @@ extension AppTests {
         }
 
         @Test func `the icon keeps its shape in every color`() throws {
+            let real = try #require(AppIconDrawing.image(nil, side: 128))
             for choice in IconChoice.allCases {
-                let image = try #require(AppIconDrawing.image(choice.colors(.standard) ?? .selancar, side: 64))
-                #expect(image.width == 64 && image.alphaInfo == .premultipliedLast)
+                let image = try #require(AppIconDrawing.image(choice.colors(.standard), side: 128))
+                for place in [(2, 2), (12, 12), (64, 13), (13, 64), (64, 64), (116, 116)] {
+                    #expect(abs(alpha(real, place) - alpha(image, place)) < 0.02, "\(choice) at \(place)")
+                }
             }
+        }
+
+        /// It was flat in other colors once.
+        @Test(arguments: [IconChoice.night, .forest, .sunset, .violet])
+        func `the icon has the same glass in every color`(choice: IconChoice) throws {
+            let image = try #require(AppIconDrawing.image(choice.colors(.standard), side: 512))
+            // Light runs along the upper edge, and the ground below it is darker.
+            let edge = try #require(shade(image, (256, 51))), ground = try #require(shade(image, (256, 80)))
+            #expect(SeenColor(edge).lightness > SeenColor(ground).lightness + 0.1)
+        }
+
+        @Test func `the usual colors give the usual icon`() throws {
+            let real = try #require(AppIconDrawing.image(nil, side: 256))
+            let image = try #require(AppIconDrawing.image(.selancar, side: 256))
+            for place in [(128, 40), (60, 200), (100, 150), (140, 90), (200, 128)] {
+                let (one, other) = (try #require(shade(real, place)), try #require(shade(image, place)))
+                #expect(abs(one.red - other.red) + abs(one.green - other.green) + abs(one.blue - other.blue) < 0.12, "\(place)")
+            }
+        }
+
+        private func bytes(_ image: CGImage, _ place: (Int, Int)) -> [UInt8] {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            guard let one = image.cropping(to: CGRect(x: place.0, y: place.1, width: 1, height: 1)) else { return pixel }
+            pixel.withUnsafeMutableBytes { bytes in
+                CGContext(
+                    data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                    .draw(one, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            }
+            return pixel
+        }
+
+        private func alpha(_ image: CGImage, _ place: (Int, Int)) -> Double { Double(bytes(image, place)[3]) / 255 }
+
+        private func shade(_ image: CGImage, _ place: (Int, Int)) -> Shade? {
+            let pixel = bytes(image, place)
+            guard pixel[3] == 255 else { return nil }
+            return Shade(red: Double(pixel[0]) / 255, green: Double(pixel[1]) / 255, blue: Double(pixel[2]) / 255)
         }
 
         @Test func `two windows of two profiles have two themes, and only one changes`() async throws {
