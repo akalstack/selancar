@@ -85,20 +85,23 @@ extension AppTests {
             #expect(store.tabs.split(of: ids[1]) == nil && store.tabs.tabs.map(\.id) == ids)
         }
 
-        /// Then the app gets many movements of the hand at once. The hand is not quicker for that.
+        /// Then the app gets many movements of the hand at once, and later than a hand has to be still. It is neither quicker
+        /// for that nor still.
         @Test func `a tab also finds the one it is held over while the Mac is busy`() async throws {
             shell.look.set(.horizontal)
             let ids = await open(4), start = try point(ids[1]), end = try point(ids[2])
             WorkCount.start()
             defer { WorkCount.stop() }
             _ = WorkCount.take()
+            let order = store.tabs
             try await mouse(.leftMouseDown, start)
-            for step in 1...80 {
+            for step in 1...40 {
                 // Nothing else happens on the main thread meanwhile.
-                usleep(20_000)
-                pointer.mouse(.leftMouseDragged, CGPoint(x: start.x + (end.x - start.x) * CGFloat(step) / 80, y: start.y))
+                usleep(45_000)
+                pointer.mouse(.leftMouseDragged, CGPoint(x: start.x + (end.x - start.x) * CGFloat(step) / 40, y: start.y))
                 if step.isMultiple(of: 8) { try await Task.sleep(for: .milliseconds(30)) }
             }
+            #expect(store.tabs.isArranged(like: order), "the others have not made room")
             try await until("the row to light up") { (WorkCount.take().views["JoiningIcons"] ?? 0) > 0 }
             try await mouse(.leftMouseUp, end)
             await window.rest()

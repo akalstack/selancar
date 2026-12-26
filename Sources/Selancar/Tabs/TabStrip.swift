@@ -744,8 +744,15 @@ private final class AimKeeper {
         waiting?.cancel()
         waiting = Task {
             try? await Task.sleep(for: .seconds(TabAim.pause))
+            // On a busy Mac the hand may have moved on already, and the app has not heard of it yet.
+            while !Task.isCancelled, Self.hasMovedOn { try? await Task.sleep(for: .milliseconds(10)) }
             if !Task.isCancelled { body() }
         }
+    }
+
+    /// A movement of the hand still waits for the app.
+    private static var hasMovedOn: Bool {
+        NSApp.nextEvent(matching: .leftMouseDragged, until: nil, inMode: .default, dequeue: false) != nil
     }
 
     func stop() {
