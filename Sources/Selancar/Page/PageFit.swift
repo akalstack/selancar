@@ -9,6 +9,8 @@ final class PageFit {
     private var work: Task<Void, Never>?
     private let beside = NSView()
     private let resize: (any PageEngine, CGSize, CGImage?) -> Void
+    /// The page is drawn at its size, or nobody waits for that any more.
+    var didEnd: () -> Void = {}
     /// How long the page may take to say what is read. After that it gets its size without.
     private static let patience = Duration.milliseconds(25)
     /// The same for a picture of how it is now. Until then nothing of the page changes.
@@ -33,8 +35,13 @@ final class PageFit {
     func stop() {
         work?.cancel()
         work = nil
+        end()
+    }
+
+    private func end() {
         isDrawing = false
         beside.removeFromSuperview()
+        didEnd()
     }
 
     /// The last size counts. One that was only wanted for a moment is never laid out.
@@ -57,8 +64,7 @@ final class PageFit {
             Task { await page.keepPlace() }
             await page.didRenderCurrentSize()
             guard wanted == size, work == nil else { return }
-            isDrawing = false
-            beside.removeFromSuperview()
+            end()
         }
     }
 

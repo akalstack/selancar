@@ -27,6 +27,8 @@ final class PagesView: NSView {
     var oldPicture: (CGImage, TabID) -> Void = { _, _ in }
     /// The sidebar or the panel slides over a part of the pages that goes away.
     var keepsOld = false
+    /// The sidebar at the left slides away from them.
+    var isUncovered = false
     /// Something in view is not drawn at its size yet.
     var isFitting: Bool { hosts.contains { !$0.isHidden && $0.isFitting } }
 
@@ -107,7 +109,7 @@ final class PagesView: NSView {
             host.arrange(
                 tab: id, page: isPictured ? nil : shell.tab?.page, frame: area, rest: layout.pageRest,
                 offset: layout.view == .chat ? -layout.pageRest.width : 0, isHidden: layout.view == .start,
-                keepsOld: keepsOld, movement)
+                keepsOld: keepsOld, isUncovered: isUncovered, movement)
             host.setPlace(
                 layout.hasCards && layout.view == .page ? .card : .sheet, with: movement.spring)
             // The toolbar has its address now, in the same place.

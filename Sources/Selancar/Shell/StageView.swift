@@ -896,6 +896,7 @@ final class StageView: NSView, ShellStage {
         if !isSameWindow || layout.view != .page { oldSheet.forget() }
         oldSheet.follow(layout, with: spring)
         pages.keepsOld = opens
+        pages.isUncovered = spring != nil && isSameWindow && layout.view == .page && old.sidebar.maxX > layout.sidebar.maxX
     }
 
     /// How long a panel that closes waits for the page below it, in seconds. After that the page's own color is there.

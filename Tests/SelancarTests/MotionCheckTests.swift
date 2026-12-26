@@ -51,6 +51,30 @@ extension AppTests {
             try await expectRest()
         }
 
+        /// Until it has drawn its new width it still shows the old one. At its new place that would leave a white strip at the
+        /// other side, where nothing covers it.
+        @Test func `a slow page stays where it was until it has drawn what the sidebar covered`() async throws {
+            _ = await page("reef")
+            let page = try #require(store.activePage?.engine as? PaintedPage), stage = window.stage
+            func left() -> CGFloat? {
+                guard let whole = stage.layer?.presentation(), let layer = page.view.layer?.presentation() else { return nil }
+                return whole.convert(layer.bounds, from: layer).minX
+            }
+            let before = layout.page.minX
+            page.pause = 0.3
+            shell.toggleSidebar(from: .pointer)
+            #expect(layout.page.minX < before - 100)
+            var seen: [CGFloat] = []
+            while host.isFitting, seen.count < 200 {
+                CATransaction.flush()
+                if host.isFitting, let left = left() { seen.append(left) }
+                try await Task.sleep(for: .milliseconds(8))
+            }
+            #expect(seen.count > 5 && seen.allSatisfy { abs($0 - before) < 1 }, "\(before): \(Set(seen).sorted())")
+            await window.rest()
+            #expect(left().map { abs($0 - layout.page.minX) < 1 } == true, "and then it is at its place")
+        }
+
         /// The first time a panel opens it is built, and it sets off only after that. What stood there must not go before.
         @Test func `the old picture of the page waits for a panel that sets off late`() async throws {
             _ = await page("reef")

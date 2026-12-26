@@ -101,9 +101,10 @@ final class PageHostView: SurfaceView {
     ///   - rest: The size the page has at the end of the movement.
     ///   - offset: How far the page waits outside, beside a full chat.
     ///   - keepsOld: Something slides over the part of the page that goes away.
+    ///   - isUncovered: Something at the left slides away from the page, which reaches farther to the left then.
     func arrange(
         tab: TabID?, page model: PageModel?, frame: CGRect, rest: CGSize, offset: CGFloat = 0, isHidden hides: Bool,
-        keepsOld: Bool = false, _ movement: Movement
+        keepsOld: Bool = false, isUncovered: Bool = false, _ movement: Movement
     ) {
         letGo()
         let isNew = model?.engine !== page
@@ -129,6 +130,8 @@ final class PageHostView: SurfaceView {
         content.move(to: CGRect(origin: CGPoint(x: offset, y: 0), size: sizing.size), with: movement.spring)
         overlay.fill(CGRect(origin: .zero, size: rest))
         if !fit.isWaiting { settled = frame } else if keepsOld { look(as: settled) }
+        if fit.isWaiting, isUncovered, drawnAt == nil, frame.width > settled.width { drawnAt = settled.minX }
+        stayInPlace()
         if isNew, let tab, let model { showPicture(of: tab, until: model) }
         if self.model !== model {
             self.model = model
@@ -159,6 +162,24 @@ final class PageHostView: SurfaceView {
         hold("bounds.size", NSValue(size: CGSize(width: old.width - frame.width, height: old.height - frame.height)))
     }
     private static let held = "held."
+
+    /// Where the left edge of the page is in what it has drawn last. The page gets wider to the left when the sidebar goes,
+    /// and until it is drawn anew there would be an empty strip at its right, where nothing covers it.
+    private var drawnAt: CGFloat?
+
+    /// Until then what is drawn stays where it was, and what is missing is below the sidebar.
+    private func stayInPlace() {
+        let key = Self.held + "drawn"
+        content.layer?.removeAnimation(forKey: key)
+        guard let drawnAt, drawnAt > frame.minX else { return }
+        let animation = CABasicAnimation(keyPath: "position.x")
+        (animation.fromValue, animation.toValue) = (drawnAt - frame.minX, drawnAt - frame.minX)
+        animation.isAdditive = true
+        animation.fillMode = .backwards
+        // It is let go before. This is only for an engine that says nothing at all.
+        animation.duration = 1
+        content.layer?.add(animation, forKey: key)
+    }
 
     private func letGo() { for keyPath in ["position", "bounds.size"] { layer?.removeAnimation(forKey: Self.held + keyPath) } }
 
@@ -297,13 +318,20 @@ final class PageHostView: SurfaceView {
             fit.change(page, to: size, keepsOld: keepsOld)
         }
     }
-    private lazy var fit = PageFit(in: content) { [weak self] page, size, before in
-        guard let self, self.page === page else { return }
-        if let before, let tab = pane.tab { (superview as? PagesView)?.oldPicture(before, tab) }
-        letGo()
-        settled = frame
-        setPageSize(size)
-    }
+    private lazy var fit = {
+        let fit = PageFit(in: content) { [weak self] page, size, before in
+            guard let self, self.page === page else { return }
+            if let before, let tab = pane.tab { (superview as? PagesView)?.oldPicture(before, tab) }
+            letGo()
+            settled = frame
+            setPageSize(size)
+        }
+        fit.didEnd = { [weak self] in
+            self?.drawnAt = nil
+            self?.stayInPlace()
+        }
+        return fit
+    }()
 
     var placeInView: PagesView.Place? {
         guard !isHidden, !isHeld, let tab = pane.tab, let page else { return nil }

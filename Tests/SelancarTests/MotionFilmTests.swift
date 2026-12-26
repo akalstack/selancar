@@ -234,7 +234,7 @@ extension AppTests {
                 }
                 #expect(bare(film) == [], "\(name), quickly, beside \(beside)")
                 await window.rest()
-                #expect(stage.oldSheet.isHidden)
+                try await until("the old picture to go") { stage.oldSheet.isHidden }
             }
         }
 
