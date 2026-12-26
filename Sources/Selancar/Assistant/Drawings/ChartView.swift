@@ -64,7 +64,10 @@ struct ChartView: View {
     }
 
     private var standing: some View {
-        Chart(marks) { mark in
+        // Worked out once. Asked again for every mark, 400 rows held up the chat for a second.
+        let marks = marks, first = marks.first?.id, places = places, ticks = ticks
+        func x(_ row: Int) -> PlottableValue<Double> { .value(chart.about, places?[row] ?? Double(row)) }
+        return Chart(marks) { mark in
             let name = chart.series[mark.series].name
             let color = Theme.chart(mark.series)
             switch chart.kind {
@@ -86,7 +89,7 @@ struct ChartView: View {
                     .foregroundStyle(color.opacity(chosen == nil || chosen == mark.row ? 1 : 0.55))
                     .accessibilityLabel(label(mark.row, name)).accessibilityValue(chart.written(mark.value))
             }
-            if mark.id == marks.first?.id, let chosen, chart.kind == .line {
+            if mark.id == first, let chosen, chart.kind == .line {
                 RuleMark(x: x(chosen)).foregroundStyle(Theme.quiet.opacity(0.5)).lineStyle(StrokeStyle(lineWidth: 1))
                     .accessibilityHidden(true)
             }
@@ -144,8 +147,6 @@ struct ChartView: View {
         .chartXScale(range: .plotDimension(endPadding: 56))
         .frame(height: plotHeight)
     }
-
-    private func x(_ row: Int) -> PlottableValue<Double> { .value(chart.about, places?[row] ?? Double(row)) }
 
     private func label(_ row: Int, _ name: String) -> String {
         [chart.labels[row], name].filter { !$0.isEmpty }.joined(separator: ", ")

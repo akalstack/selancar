@@ -122,6 +122,7 @@ struct TabArea: View {
                     shell: shell, arrangement: arrangement(in: area.size), visible: visible(in: area.size), place: place,
                     scroller: scroller, isCut: isCut
                 )
+                .equatable()
                 .padding(.trailing, -end)
                 .modifier(LiveOffset(offset: CGPoint(x: 0, y: scroller.slide), live: nil, name: "list"))
                 .background(alignment: .topLeading) { ListGround(scroller: scroller) }

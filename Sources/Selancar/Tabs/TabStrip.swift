@@ -847,6 +847,17 @@ private struct EmptyTile: View {
 }
 
 /// Said until a tab is pinned, or until it is closed. Over the tile it says what letting go does.
+/// The same list in the same room. SwiftUI of macOS 26 cannot compare an arrangement of any kind, and built the whole list
+/// again whenever the sidebar or the panel moved.
+extension TabStrip: Equatable {
+    static func == (one: TabStrip, two: TabStrip) -> Bool {
+        one.shell === two.shell && one.place === two.place && one.scroller === two.scroller && one.visible == two.visible
+            && one.isCut == two.isCut
+            && one.arrangement as? VerticalTabArrangement == two.arrangement as? VerticalTabArrangement
+            && one.arrangement as? HorizontalTabArrangement == two.arrangement as? HorizontalTabArrangement
+    }
+}
+
 private struct PinHint: View {
     let takes: Bool
     let close: () -> Void

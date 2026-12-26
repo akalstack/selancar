@@ -98,13 +98,11 @@ extension AppTests {
         }
 
         @Test func `the largest chart does not slow the chat`() throws {
-            func time(_ count: Int) -> Duration {
-                let rows = (0..<count).map { "\($0), \($0 % 17), \($0 % 5), \($0 % 11)" }.joined(separator: "\n")
-                return ContinuousClock().measure { _ = shown("```chart\ntype: line\nX, A, B, C\n\(rows)\n```") }
-            }
-            let quarter = time(100), whole = time(400)
-            // A slow Mac may take longer, but four times as much never takes more than eight times as long.
-            #expect(whole < max(.seconds(3), quarter * 8), "\(whole), and \(quarter) for a quarter of it")
+            let rows = (0..<400).map { "\($0), \($0 % 17), \($0 % 5), \($0 % 11)" }.joined(separator: "\n")
+            let clock = ContinuousClock()
+            let time = clock.measure { _ = shown("```chart\ntype: line\nX, A, B, C\n\(rows)\n```") }
+            // 0.07 seconds on a Mac of 2024. It took over one while each mark worked out all the others again.
+            #expect(time < .seconds(1), "\(time)")
         }
 
         @Test func `it is saved as a picture, a PDF and an SVG without anything active in it`() throws {

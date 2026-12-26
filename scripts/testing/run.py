@@ -355,7 +355,12 @@ def program(command, log, silence=SILENCE, env=None, beat=None, waits=False):
                     where_it_hangs(process.pid, f"{os.path.splitext(log)[0]}-hangs.txt")
                     return None
     finally:
-        # Also helpers that stayed behind.
+        # Also helpers that stayed behind, and what has a group of its own.
+        for one in all_started_by(process.pid)[1:] if process.poll() is None else []:
+            try:
+                os.kill(one, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
         try:
             os.killpg(process.pid, signal.SIGKILL)
         except (ProcessLookupError, PermissionError):
@@ -364,13 +369,22 @@ def program(command, log, silence=SILENCE, env=None, beat=None, waits=False):
         running.discard(process)
 
 
-def where_it_hangs(group, path):
-    """What the largest process of a silent run is doing, for its log. Afterwards nobody can find out any more."""
-    listed = subprocess.run(["ps", "-axo", "pgid=,rss=,pid="], capture_output=True, text=True).stdout.splitlines()
-    mine = [(int(size), pid) for owner, size, pid in map(str.split, listed) if owner == str(group)]
-    if mine and shutil.which("sample"):
+def all_started_by(first):
+    """It and everything below it. "swift test" gives the process with the tests a group of its own."""
+    listed = subprocess.run(["ps", "-axo", "pid=,ppid="], capture_output=True, text=True).stdout.splitlines()
+    parents = [tuple(map(int, line.split())) for line in listed]
+    found = [first]
+    for one in found:
+        found += [pid for pid, parent in parents if parent == one]
+    return found
+
+
+def where_it_hangs(first, path):
+    """What the tests of a silent run are doing, for its log. Afterwards nobody can find out any more."""
+    # The last one is what all the others wait for.
+    if shutil.which("sample"):
         try:
-            subprocess.run(["sample", max(mine)[1], "1", "-file", path], capture_output=True, timeout=40)
+            subprocess.run(["sample", str(all_started_by(first)[-1]), "1", "-file", path], capture_output=True, timeout=40)
         except subprocess.TimeoutExpired:
             pass
 
