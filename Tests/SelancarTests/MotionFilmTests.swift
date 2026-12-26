@@ -177,13 +177,13 @@ extension AppTests {
                 move.back(shell)
                 let after = places(), passed = CACurrentMediaTime() - looked
                 // Until it is turned around it goes on, and a slow Mac takes a while for that: a surface makes a twelfth of its
-                // way in 7 ms at most.
+                // way in 7 ms at most. The 60 points below are one picture more, because where it was can be as old as that.
                 let onItsWay = 400 * passed * 12
                 for (view, now) in after where moving.contains(view) {
                     guard let old = before[view] else { continue }
                     let jump = max(abs(now.midX - old.midX), abs(now.midY - old.midY))
                     // Another tab is simply there, see below.
-                    #expect(jump < max(60, onItsWay) || move == .newTab, "\(move), \(passed) s: \(old) to \(now)")
+                    #expect(jump < 60 + onItsWay || move == .newTab, "\(move), \(passed) s: \(old) to \(now)")
                 }
                 await window.rest()
                 // Without the new page or the pages beside each other, another one can be in view.
