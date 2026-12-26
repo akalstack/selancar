@@ -264,6 +264,13 @@ final class WebKitPage: NSObject, @MainActor ReaderPage {
         configuration.afterScreenUpdates = true
         configuration.rect = CGRect(x: 0, y: 0, width: 1, height: 1)
         _ = try? await webView.takeSnapshot(configuration: configuration)
+        // What is drawn is on the screen a little later. Until then it still shows the page as it was.
+        let shown = NSSelectorFromString("_doAfterNextPresentationUpdate:")
+        guard webView.responds(to: shown) else { return }
+        await withCheckedContinuation { (waiting: CheckedContinuation<Void, Never>) in
+            let end: @convention(block) () -> Void = { waiting.resume() }
+            webView.perform(shown, with: end)
+        }
     }
 
     func close() {
