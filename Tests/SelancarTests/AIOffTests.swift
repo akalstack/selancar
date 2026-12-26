@@ -156,6 +156,17 @@ extension AppTests {
             for (place, items) in await aiItems() { #expect(items.isEmpty, "\(place): \(items)") }
         }
 
+        @Test func `the list of tabs never says that nothing matches while it closes`() async throws {
+            shell.ai.set(.all)
+            shell.store.open(URL(string: "https://example.com")!, from: .keyboard)
+            shell.togglePicker(.tabs)
+            #expect(!shell.picker.hasNoTab)
+            shell.picker.query = "zzqq"
+            try await until("the words, while it is open") { shell.picker.hasNoTab }
+            shell.closePicker()
+            #expect(!shell.picker.hasNoTab)
+        }
+
         @Test func `Return in the untouched address bar goes to the address, not to a row`() async throws {
             let address = URL(string: "https://example.com/here")!
             shell.store.open(URL(string: "https://other.com")!, from: .keyboard)

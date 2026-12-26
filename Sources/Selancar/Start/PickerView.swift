@@ -235,7 +235,7 @@ private struct TabRows: View {
 
     var body: some View {
         let picker = shell.picker
-        if picker.rows.isEmpty {
+        if picker.hasNoTab {
             Text(say("No tab matches")).words(13).foregroundStyle(Theme.quiet)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {

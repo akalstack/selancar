@@ -34,6 +34,8 @@ final class PickerModel {
     fileprivate(set) var searchesSkills = false
     /// What was looked for in the skills. Without a match, the list says so.
     fileprivate(set) var lookedFor = ""
+    /// Not while it closes: it still fades then, and its rows are gone already.
+    var hasNoTab: Bool { kind != nil && rows.isEmpty }
     var hasNoSkill: Bool { kind == .skills && skills.isEmpty && !lookedFor.isEmpty }
     fileprivate(set) var connectors: [ConnectorChoice] = []
     /// The sites for Full access, while the person confirms them.
