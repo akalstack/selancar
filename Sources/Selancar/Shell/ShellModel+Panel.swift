@@ -16,7 +16,23 @@ enum PanelContent: Equatable {
 final class TaskSearch {
     /// The field is there only while somebody searches.
     var isOpen = false
-    var query = ""
+    var query = "" {
+        didSet {
+            following?.cancel()
+            guard !query.isEmpty else { return followNow() }
+            following = Task { [weak self] in
+                await Frame.isOnScreen()
+                if !Task.isCancelled { self?.followNow() }
+            }
+        }
+    }
+    /// What the rows are for. The letter is on the screen before they change.
+    private(set) var sought = ""
+    @ObservationIgnored private var following: Task<Void, Never>?
+    /// A row was chosen for this text already, by a key that did not wait for the rows.
+    @ObservationIgnored var chosenFor: String?
+    /// A key that is about the rows needs those of the newest text.
+    func followNow() { if sought != query { sought = query } }
     var selection: ChatID?
     /// The keys are in the list, also while the chats beside it change.
     @ObservationIgnored var isBrowsing = false

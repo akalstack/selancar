@@ -80,7 +80,6 @@ struct TaskList: View {
     let chats: ChatController
     let rows: TaskRows
     @Environment(MotionSettings.self) private var motion
-    @FocusState private var isSearching: Bool
     @State private var held: Held?
     @State private var deleted: TaskItem?
 
@@ -93,7 +92,7 @@ struct TaskList: View {
         var before: [ChatID]
     }
 
-    private var board: TaskBoard { TaskBoard(chats.tasks, order: chats.taskOrder, query: shell.taskSearch.query) }
+    private var board: TaskBoard { TaskBoard(chats.tasks, order: chats.taskOrder, query: shell.taskSearch.sought) }
 
     var body: some View {
         let _ = WorkCount.built("TaskList")
@@ -109,9 +108,9 @@ struct TaskList: View {
             }
             // The AI button of the toolbar lies in the corner.
             .padding(.leading, 16).padding(.trailing, ShellLayout.button + Corner.gap * 2).frame(height: ShellLayout.chatHeader)
-            if search.isOpen { field(board, search).padding(.horizontal, 10).padding(.bottom, 8) }
+            if search.isOpen { TaskField(shell: shell, chats: chats).padding(.horizontal, 10).padding(.bottom, 8) }
             if board.items.isEmpty {
-                if !search.query.isEmpty {
+                if !search.sought.isEmpty {
                     Text(say("Nothing found")).words(13).foregroundStyle(Theme.quiet).padding(.horizontal, 16).padding(.top, 8)
                 }
                 Spacer(minLength: 0)
@@ -136,53 +135,6 @@ struct TaskList: View {
         }
     }
 
-    private func field(_ board: TaskBoard, _ search: TaskSearch) -> some View {
-        HStack(spacing: 7) {
-            Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
-                .accessibilityHidden(true)
-            PromptField(say("Search tasks"), text: Bindable(search).query, prompt: say("Search tasks"))
-                .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)
-                .autocorrectionDisabled()
-                .focused($isSearching).onAppear { isSearching = true }
-                .onChange(of: search.query) {
-                    search.byKeys = true
-                    search.selection =
-                        search.query.isEmpty ? shell.view == .chat ? shell.chatID : nil : self.board.items.first?.id
-                }
-                .onSubmit { if let id = search.selection { shell.openChat(id, from: .keyboard) } }
-                .onKeyPress(keys: [.downArrow, .upArrow]) { press in
-                    let step = press.key == .downArrow ? 1 : -1
-                    if press.modifiers.contains(.option), let id = search.selection {
-                        shell.moveTask(id, by: step)
-                    } else {
-                        select(step, in: board)
-                    }
-                    return .handled
-                }
-                .onExitCommand {
-                    if search.query.isEmpty { shell.endTaskSearch() } else { search.query = "" }
-                }
-        }
-        .padding(.horizontal, 10).frame(height: 30)
-        .background(Rounded(8).fill(Theme.field))
-        .overlay {
-            if DisplayNeeds.shared.increasesContrast {
-                Rounded(8).strokeBorder(Theme.strongEdge)
-            }
-        }
-    }
-
-    private func select(_ step: Int, in board: TaskBoard) {
-        let ids = board.items.map(\.id), search = shell.taskSearch
-        guard !ids.isEmpty else { return }
-        let now = search.selection.flatMap(ids.firstIndex)
-        search.byKeys = true
-        search.selection = ids[now.map { min(max($0 + step, 0), ids.count - 1) } ?? (step > 0 ? 0 : ids.count - 1)]
-        guard let id = search.selection, let item = board.items.first(where: { $0.id == id }) else { return }
-        shell.announce("\(item.title), \(item.state.words)")
-        shell.browse(to: id)
-    }
-
     private func list(_ board: TaskBoard, _ search: TaskSearch) -> some View {
         ScrollViewReader { scroll in
             ScrollView(.vertical) {
@@ -202,7 +154,7 @@ struct TaskList: View {
                 .padding(.horizontal, 6)
                 .padding(.bottom, 10)
                 // While somebody types, what is found is there at once, as in every other list.
-                .animation(search.query.isEmpty ? motion.move(.entry) : nil, value: board.lines.map(\.id))
+                .animation(search.sought.isEmpty ? motion.move(.entry) : nil, value: board.lines.map(\.id))
             }
             .onChange(of: search.selection) {
                 if search.byKeys, let id = search.selection { scroll.scrollTo(TaskBoard.Line.ID.task(id)) }
@@ -284,6 +236,79 @@ struct TaskList: View {
                 shell.cancelHold = nil
                 withAnimation(motion.move(.drop)) { held = nil }
             }
+    }
+}
+
+/// The search of the list. A letter builds only this, and the rows come after it.
+private struct TaskField: View {
+    let shell: ShellModel
+    let chats: ChatController
+    @FocusState private var isSearching: Bool
+
+    private var board: TaskBoard { TaskBoard(chats.tasks, order: chats.taskOrder, query: shell.taskSearch.sought) }
+
+    /// A key before the rows are there means the rows of the newest text.
+    private func catchUp() {
+        let search = shell.taskSearch
+        guard search.sought != search.query else { return }
+        search.followNow()
+        search.chosenFor = search.sought
+        search.byKeys = true
+        search.selection = board.items.first?.id
+    }
+
+    var body: some View {
+        let search = shell.taskSearch
+        HStack(spacing: 7) {
+            Sign("magnifyingglass").font(.system(size: 12, weight: .medium)).foregroundStyle(Theme.symbol)
+                .accessibilityHidden(true)
+            PromptField(say("Search tasks"), text: Bindable(search).query, prompt: say("Search tasks"))
+                .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink)
+                .autocorrectionDisabled()
+                .focused($isSearching).onAppear { isSearching = true }
+                .onChange(of: search.sought) {
+                    defer { search.chosenFor = nil }
+                    guard search.chosenFor != search.sought else { return }
+                    search.byKeys = true
+                    search.selection =
+                        search.sought.isEmpty ? shell.view == .chat ? shell.chatID : nil : board.items.first?.id
+                }
+                .onSubmit {
+                    catchUp()
+                    if let id = search.selection { shell.openChat(id, from: .keyboard) }
+                }
+                .onKeyPress(keys: [.downArrow, .upArrow]) { press in
+                    catchUp()
+                    let step = press.key == .downArrow ? 1 : -1
+                    if press.modifiers.contains(.option), let id = search.selection {
+                        shell.moveTask(id, by: step)
+                    } else {
+                        select(step)
+                    }
+                    return .handled
+                }
+                .onExitCommand {
+                    if search.query.isEmpty { shell.endTaskSearch() } else { search.query = "" }
+                }
+        }
+        .padding(.horizontal, 10).frame(height: 30)
+        .background(Rounded(8).fill(Theme.field))
+        .overlay {
+            if DisplayNeeds.shared.increasesContrast {
+                Rounded(8).strokeBorder(Theme.strongEdge)
+            }
+        }
+    }
+
+    private func select(_ step: Int) {
+        let board = board, ids = board.items.map(\.id), search = shell.taskSearch
+        guard !ids.isEmpty else { return }
+        let now = search.selection.flatMap(ids.firstIndex)
+        search.byKeys = true
+        search.selection = ids[now.map { min(max($0 + step, 0), ids.count - 1) } ?? (step > 0 ? 0 : ids.count - 1)]
+        guard let id = search.selection, let item = board.items.first(where: { $0.id == id }) else { return }
+        shell.announce("\(item.title), \(item.state.words)")
+        shell.browse(to: id)
     }
 }
 

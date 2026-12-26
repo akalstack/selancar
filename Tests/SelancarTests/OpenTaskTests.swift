@@ -320,6 +320,30 @@ extension AppTests {
             await shell.profile.end()
         }
 
+        @Test func `a letter in the search builds no row, and an arrow right after it chooses from the new rows`() async throws {
+            let ids = ["Birch", "Alder1", "Alder2", "Alder3"].map { task($0, page: false, running: false).chat }
+            shell.openList(from: .keyboard)
+            shell.searchTasks()
+            try await until("the field") { window.firstResponder is NSTextView }
+            await window.rest()
+            func key(_ text: String, _ code: UInt16) throws {
+                window.sendEvent(
+                    try #require(
+                        NSEvent.keyEvent(
+                            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                            windowNumber: window.windowNumber, context: nil, characters: text, charactersIgnoringModifiers: text,
+                            isARepeat: false, keyCode: code)))
+            }
+            for letter in "alder" { try key(String(letter), 200) }
+            #expect(shell.taskSearch.query == "alder" && shell.taskSearch.sought.isEmpty, "the letters do not wait for the rows")
+            let found = TaskBoard(chats.tasks, order: chats.taskOrder, query: "alder").items.map(\.id)
+            #expect(found.count == 3 && !found.contains(ids[0]))
+            try key("\u{F701}", 125)
+            #expect(shell.taskSearch.sought == "alder" && shell.taskSearch.selection == found[1])
+            await window.rest()
+            #expect(shell.taskSearch.selection == found[1], "and it stays there")
+        }
+
         // MARK: Beside a full chat
 
         @Test func `beside a full chat the list stays as it is while one task after the other is chosen`() async throws {
