@@ -151,6 +151,13 @@ extension BrowserHands {
     func shoot(
         _ tab: TabID, _ element: UInt64? = nil, of chat: String? = nil
     ) async -> Result<ReplayPicture, ReplayStep.Missing> {
+        // Made after the step, when nothing of the core waits for it any more: the window may be gone by now, or go meanwhile.
+        do { return try await whileOpen { await $0.shootOpen(tab, element, of: chat) } } catch { return .failure(.closed) }
+    }
+
+    private func shootOpen(
+        _ tab: TabID, _ element: UInt64?, of chat: String?
+    ) async -> Result<ReplayPicture, ReplayStep.Missing> {
         guard (try? mayLook(tab)) != nil, let page = try? page(tab) else { return .failure(.closed) }
         await know(tab, page)
         var spot: CGRect?

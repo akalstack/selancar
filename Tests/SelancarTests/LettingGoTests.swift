@@ -125,6 +125,28 @@ extension AppTests {
         }
 
         /// A page on its way can keep the store for a moment. On a slow Mac this ended the whole app.
+        /// Pictures for Replay are made after a step, when nothing of the core waits for them any more.
+        @Test func `what AI still does when its window is gone ends without a crash`() async throws {
+            weak var profile: ProfileAI?
+            let tab = TabID()
+            let hands: BrowserHands = try await {
+                let (shell, window) = testWindow(ai: .temporary())
+                shell.ai.set(.all)
+                profile = shell.profile
+                let hands = try #require(shell.center?.hands)
+                await shell.profile.end()
+                shell.shutDown()
+                window.close()
+                return hands
+            }()
+            try await until("the profile to be gone") { profile == nil }
+            guard case .failure(.closed) = await hands.shoot(tab) else { return #expect(Bool(false), "a picture of nothing") }
+            hands.turns[tab] = PersonsTurn(chat: "a")
+            hands.turns[tab]?.isOpen = true
+            hands.endTurns(of: "a")
+            await pause(0.1)
+        }
+
         @Test func `what still loads when its window is gone arrives nowhere`() async throws {
             let first = center.open(nil)
             weak var shell: ShellModel?

@@ -77,7 +77,8 @@ struct AgentWork {
 final class BrowserHands {
     unowned let host: ProfileAI
     unowned let center: AICenter
-    private weak var openHost: ProfileAI?
+    /// The same while there still is one. What goes on by itself after a step asks this.
+    private(set) weak var openHost: ProfileAI?
     private weak var openCenter: AICenter?
     var chats: ChatController? { host.chats }
     let signIns = SignIns()

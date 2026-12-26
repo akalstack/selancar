@@ -66,7 +66,7 @@ extension BrowserHands {
         turns[tab] = next
         next.listening = Task { [weak self, weak next] in
             while !Task.isCancelled {
-                guard let page = self?.host.model(tab)?.page?.engine as? any PageActions, let words = next?.before,
+                guard let page = self?.openHost?.model(tab)?.page?.engine as? any PageActions, let words = next?.before,
                     let list = try? PageReader.list(Array(words))
                 else { return }
                 // It ends as soon as something was typed, or when the page went on to another one.
@@ -111,7 +111,9 @@ extension BrowserHands {
 
     /// A task ended in the middle of it, so nobody else takes the tab back.
     func endTurns(of chat: String) {
-        for (tab, turn) in turns where turn.isOpen && turn.chat == chat && !turn.isOfSignIn { Task { try? await takeBack(tab) } }
+        for (tab, turn) in turns where turn.isOpen && turn.chat == chat && !turn.isOfSignIn {
+            Task { try? await whileOpen { _ = try await $0.takeBack(tab) } }
+        }
     }
 
     private func hide(_ turn: PersonsTurn, in page: any PageActions, as script: String) async -> Bool {

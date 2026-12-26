@@ -47,13 +47,15 @@ private final class HiddenPage: PageEngineDelegate, PageGuardian {
             throw BrowserError.NotPossible(reason: say("Pages cannot be read yet."))
         }
         engine.load(url)
-        // The engine says that it is loading a moment later.
+        // The engine says that it is loading a moment later, and on a busy Mac much later. Until then the empty page it began
+        // with is there, which must not be taken for this one.
+        func isThere() -> Bool { page.documentURL.map { $0.scheme != "about" } ?? false }
         try await Task.sleep(for: .milliseconds(80))
         let start = ContinuousClock.now
-        while engine.state.isLoading || page.documentURL == nil {
+        while engine.state.isLoading || !isThere() {
             try check()
             let time = ContinuousClock.now - start
-            if page.documentURL != nil, time > .seconds(10) { break }
+            if isThere(), time > .seconds(10) { break }
             if time > .seconds(25) { throw BrowserError.CouldNotLoad(reason: say("It took too long.")) }
             try await Task.sleep(for: .milliseconds(100))
         }
