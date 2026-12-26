@@ -423,7 +423,7 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - **It is always clear which one is open,** also when page and window are both dark or both light: a soft edge runs around its free sides, stronger with Increase Contrast.
 - **The other tabs** lie on the ground of the window with only icon and name. Under the pointer they get a soft round background that does not touch the toolbar. A thin line stands between two of them, but not beside the open one or one with a background.
 - **Sizes:** the row is 40 points high and a tab 34, up to 240 wide, all equal. The first one begins right after the window buttons and the profile, in full screen at the edge.
-- **The close button is at the right end of the tab,** as in the sidebar and in Chrome. It always shows on the open tab, and on others under the pointer. Its place is kept free, so the name never changes. This replaces the cross that took the place of the icon.
+- **The close button is at the right end of the tab,** as in the sidebar and in Chrome. It always shows on the open tab, and on others under the pointer. The name makes room for it, see below. This replaces the cross that took the place of the icon.
 - **Many tabs** shrink together. Below about 90 points only the open tab keeps its close button, then the names go and the icons stay. The open tab never gets smaller than its icon, a few letters and its button. When even icons do not fit, the row scrolls with a soft edge, and the open tab always comes into view.
 - **When tabs are closed one after the other with the pointer,** the others keep their width until the pointer leaves the row, so the next close button is under it.
 - **The button for a new tab stands right beside the last tab,** and at the end of the row when they scroll. Behind it is the button that tidies them. At least 60 points at the right stay empty to move the window. A double click there does what the Mac's title bar does.
@@ -435,15 +435,15 @@ Decided on 2026-12-23. Work and personal use stay apart, and going from one to t
 - With one tab the row stays, so the page does not jump.
 - **Not taken over from Chrome:** the gray field around the address, the row of bookmarks and the buttons at the right end. Our address keeps its domain and title, bookmarks are in the command window and the new tab, and extensions have their one button.
 
-- **The name of a tab never changes its look** (the owner, 2026-12-25: "text should not change when hover or clicked just like chrome, only background change").
+- **The letters of a tab never change their look** (the owner, 2026-12-25: "text should not change when hover or clicked just like chrome, only background change").
   - Every tab has the same weight, size, ink and place for its name: open or not, under the pointer, pressed, selected, dragged or just clicked. Only the background says which is which, and it has to be clear enough for that alone, in every theme and with Increase Contrast.
   - The background changes at once when the pointer comes or goes. Nothing fades across the letters.
-  - A long name fades out at the end, always at the same point. In the sidebar that is before the place of the close button, which is kept free, so the name is the same with and without it.
+  - **A long name uses the whole tab** and fades out at its end (the owner, 2026-12-26: "why not use fully width with hovering then it move the width of it and still show the shadow?"). While the close button is there, the name fades out before it, in a tenth of a second. The letters stay where they are. This replaces the place that was always kept free.
   - The same holds for the rows of tasks and chats in the AI panel and for groups.
 - **Close button in a tab**, decided on 2026-12-23: a small quiet cross that belongs to the row, not a second box in it.
   - It appears when the pointer is on the tab, as large as the site's icon and as far from the right edge as the icon is from the left. Its soft round background shows only when the pointer is on the cross itself.
   - The place to click is larger than what is drawn, as high as the tab.
-  - The title does not change when it appears: its place is free already, in the sidebar and with tabs on top.
+  - Only the end of a long title makes room when it appears, in the sidebar and with tabs on top. Beside a mark for sound its place stays free, so the mark does not move under the pointer.
   - Every small button inside a row looks the same: groups, downloads, history, files in a message and lists.
 - Both tab layouts have the same features, including groups, pins, dragging and the Continue card.
 - **Width of the address bar,** changed on 2026-12-25: it begins right after back, forward and reload, and has all the room up to the buttons at the end of the row, in both layouts. **Open, the field and its list are as wide as the bar at rest** (the owner, 2026-12-25), however wide the window is; the limit of 900 points is gone, because a wide bar that got shorter with a click looked broken. It follows the window, the sidebar and the AI panel smoothly, and its left edge stays where it is.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Names of tabs use the whole tab,** and only make room for the close button while it is there
+- **Typing in the search of Settings is quick from the first letter**
 - **Closing a window cannot end Selancar any more:** a page that still loaded at that moment could do that
 - **Large charts in answers are quick:** one with 400 points held up the chat for a second
 - **Slow motion is gone** from Settings and from the View menu

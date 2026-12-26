@@ -5,7 +5,8 @@ import Testing
 @testable import Selancar
 
 extension AppTests {
-    /// The name of a tab looks the same whatever happens to it. Only what lies behind it changes.
+    /// The letters of a tab look the same whatever happens to it. What lies behind them changes, and the end of a long name
+    /// makes room for the cross.
     @Suite struct TabNameTests: MotionRoom {
         let shell: ShellModel
         let window: BrowserWindow
@@ -29,14 +30,20 @@ extension AppTests {
         private func place(_ id: TabID) throws -> CGRect {
             let tabs = window.stage.tabs, frames = TabArea.arrangement(for: shell).frames(store.outline)
             let frame = try #require(frames.tabs[id]).offsetBy(dx: tabs.frame.minX, dy: tabs.frame.minY)
-            // Beside the icon, and before what comes at the end.
-            return CGRect(x: frame.minX + 34, y: frame.minY + 4, width: frame.width - 66, height: frame.height - 8)
+            // Beside the icon, and before the part that makes room.
+            return CGRect(x: frame.minX + 34, y: frame.minY + 4, width: frame.width - 34 - 48, height: frame.height - 8)
+        }
+
+        /// The last letters before the cross.
+        private func end(_ id: TabID) throws -> CGRect {
+            let place = try place(id)
+            return CGRect(x: place.maxX + 8, y: place.minY, width: 11, height: place.height)
         }
 
         /// How strong each pixel of the words is: 0 is what lies behind them, 1 the ink.
-        private func ink(of id: TabID) async throws -> [Double] {
+        private func ink(_ place: CGRect) async throws -> [Double] {
             await window.rest()
-            let picture = try #require(Camera.picture(of: window.windowNumber)), place = try place(id)
+            let picture = try #require(Camera.picture(of: window.windowNumber))
             let scale = CGFloat(picture.width) / window.frame.width
             let part = try #require(
                 picture.cropping(
@@ -54,7 +61,7 @@ extension AppTests {
         }
 
         @Test(arguments: TabLayout.allCases, [NSAppearance.Name.aqua, .darkAqua])
-        func `the name of a tab stays the same below the pointer, when it is chosen and when it is pressed`(
+        func `a name uses the whole tab, and only its end makes room for the cross`(
             _ layout: TabLayout, _ side: NSAppearance.Name
         ) async throws {
             shell.look.set(layout)
@@ -62,7 +69,8 @@ extension AppTests {
             shell.look.setTakesPageColor(false)
             defer { shell.look.setTakesPageColor(true) }
             window.appearance = NSAppearance(named: side)
-            let first = await page("a-reef-with-a-long-name-that-has-to-end-somewhere"), second = await page("bay")
+            let first = await page("reef"), second = await page("bay")
+            (store.models[first]?.page?.engine as? BlankPage)?.rename(String(repeating: "HMHMHMHM", count: 12))
             store.select(second, from: .keyboard)
             let pointer = RealPointer(in: window)
             await pointer.move(to: nil)
@@ -70,23 +78,27 @@ extension AppTests {
             // A slow Mac shows them a while after the window has come to rest.
             var plain: [Double] = []
             try await until("words, as macOS shows them") {
-                plain = (try? await ink(of: first)) ?? []
+                plain = (try? await ink(middle)) ?? []
                 return plain.contains { $0 > 0.5 }
             }
-            func check(_ what: Comment) async throws {
-                let now = try await ink(of: first)
+            let end = try end(first), whole = try await ink(end).reduce(0, +)
+            #expect(whole > 1, "a long name goes on to the end of the tab")
+            func check(_ what: Comment, makesRoom: Bool) async throws {
+                let rest = try await ink(end).reduce(0, +)
+                #expect(makesRoom ? rest < whole * 0.6 : rest > whole * 0.9, "\(what): \(rest) of \(whole)")
+                let now = try await ink(middle)
                 try #require(now.count == plain.count)
                 let far = zip(now, plain).map { abs($0 - $1) }.max() ?? 0
                 #expect(far < 0.12, what)
             }
             await pointer.move(to: CGPoint(x: middle.midX, y: middle.midY))
-            try await check("below the pointer")
+            try await check("below the pointer", makesRoom: true)
             store.select(first, from: .pointer)
-            try await check("chosen, below the pointer")
+            try await check("chosen, below the pointer", makesRoom: true)
             await pointer.move(to: nil)
-            try await check("chosen")
+            try await check("chosen", makesRoom: layout == .horizontal)
             store.selection.toggle(try #require(store.outline.row(of: second)), in: store.outline, active: first)
-            try await check("selected with another one")
+            try await check("selected with another one", makesRoom: layout == .horizontal)
         }
     }
 

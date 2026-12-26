@@ -1002,8 +1002,11 @@ private struct TabCell: View {
                     .words(13).foregroundStyle(Theme.ink).lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                    // A long one fades out at the end, before the place of the cross.
-                    .mask { TitleFade(room: showsSound ? 0 : max(0, closeRoom(in: size.width) - 8)) }
+                    // A long one fades out at the end of the tab, and before the cross while that is there. No letter moves.
+                    .mask {
+                        TitleFade(room: showsSound || !showsClose(in: size.width) ? 0 : max(0, closeRoom(in: size.width) - 8))
+                            .animation(Self.crossFade, value: isHovering)
+                    }
                     .opacity(showsTitle ? 1 : 0)
                 if showsTitle, showsSound {
                     // The mark itself lies above the row, because it takes clicks. The cross stands beside it.
@@ -1045,7 +1048,7 @@ private struct TabCell: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
                 // It fades for the pointer alone. With another tab this one gets narrower at once, and a cross that still faded
                 // would lie on the tab beside it.
-                .animation(.easeOut(duration: 0.1), value: isHovering)
+                .animation(Self.crossFade, value: isHovering)
                 if showsSound, !isPinned, tab.size.width > 72 {
                     SoundMark(isMuted: isMuted, isPlaying: page?.hasSound == true) { shell.store.setMuted(!isMuted, model.id) }
                         // Beside the place of the cross, also while there is none, so it never moves.
@@ -1119,12 +1122,14 @@ private struct TabCell: View {
 
     /// From the edge of the tab to its icon, and from the cross to the other edge.
     private static func edge(isPart: Bool) -> CGFloat { isPart ? 7 : 9 }
+    /// The cross comes and goes for the pointer, and the name makes room for it.
+    private static let crossFade = Animation.easeOut(duration: 0.1)
     /// A narrower tab on top has no cross, unless it is the open one.
     private static let leastWithClose: CGFloat = 90
     private func hasClose(in width: CGFloat) -> Bool {
         !isPinned && width > 60 && (isInSidebar || isActive || width >= Self.leastWithClose)
     }
-    /// Always free at the end of a tab that can have a cross.
+    /// What the cross takes from the end of a tab. A mark for sound stands beside it and never moves, so there it stays free.
     private func closeRoom(in width: CGFloat) -> CGFloat { hasClose(in: width) ? Self.edge(isPart: isPart) + closeSize : 0 }
     private var closeSize: CGFloat { shell.look.tabSize == .compact ? RowButton.compact : RowButton.size }
 
@@ -1247,9 +1252,9 @@ private struct TabCell: View {
     }
 }
 
-/// A title that is too long fades out at the end of its row, always at the same point.
+/// A title that is too long fades out at the end of its row.
 struct TitleFade: View {
-    /// For the cross, also while it is not there.
+    /// For the cross.
     var room: CGFloat = 0
     private static let length: CGFloat = 16
 
