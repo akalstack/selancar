@@ -199,7 +199,7 @@ nonisolated struct Film {
 
     /// The picture with the fault lies beside the logs, for the first thirty. The one of a failed test shows the window as it
     /// is afterwards.
-    private func keep(_ picture: Picture) {
+    func keep(_ picture: Picture) {
         guard let folder = ProcessInfo.processInfo.environment["SELANCAR_TEST_PICTURES"], let image = picture.image
         else { return }
         let number = Self.kept.withLock { count in

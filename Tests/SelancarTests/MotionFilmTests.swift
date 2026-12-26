@@ -212,7 +212,9 @@ extension AppTests {
             func bare(_ film: Film) -> [String] {
                 film.pictures.compactMap { picture in
                     let seen = film.area(in: inside) { Film.difference(picture.squares[$0], ground) < 0.1 }
-                    return seen.count == 0 ? nil : "\(Int(picture.time * 1000)) ms: \(seen.count) squares in \(seen.frame)"
+                    guard seen.count > 0 else { return nil }
+                    film.keep(picture)
+                    return "\(Int(picture.time * 1000)) ms: \(seen.count) squares in \(seen.frame)"
                 }
             }
             let list = { shell.isListOpen ? shell.closeList(from: .pointer) : shell.openList(from: .pointer) }
