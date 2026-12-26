@@ -84,6 +84,7 @@ extension AppTests {
             for (words, found) in [("notion", "Notion"), ("office", "Office"), (theme.name, theme.name)] {
                 let settings = SettingsModel()
                 settings.query = words
+                try await until("what the search finds") { !settings.isSeeking }
                 let tree = await AccessibilityTree.checkWindow(
                     "Settings, \(words)",
                     SettingsView(shell: shell, center: WindowCenter(), model: settings).frame(width: 900, height: 1600)

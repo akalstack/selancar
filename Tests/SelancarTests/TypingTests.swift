@@ -111,6 +111,31 @@ extension AppTests {
             #expect(searches.isEmpty, "\(searches)")
         }
 
+        @Test func `a letter in the search of Settings builds no page, and what it finds follows`() async throws {
+            shell.openSettings(.search)
+            await window.rest()
+            let settings = try #require(shell.settingsTab)
+            settings.search()
+            // However slow this Mac is, the letters come before that.
+            settings.model.patience = .seconds(5)
+            await window.rest()
+            try #require(window.firstResponder is NSText)
+            WorkCount.start()
+            _ = WorkCount.take()
+            for letter in "ram" {
+                key(String(letter))
+                await Frame.isOnScreen()
+            }
+            let work = WorkCount.take()
+            WorkCount.stop()
+            #expect(settings.model.query == "ram" && settings.model.sought.isEmpty)
+            #expect(work.views["SettingsView", default: 0] == 0, "\(work.views)")
+            try await until("all pages", sees: { settings.model.reached }) { !settings.model.isSeeking }
+            #expect(settings.model.sought == "ram")
+            settings.model.query = ""
+            #expect(settings.model.sought.isEmpty && !settings.model.isSeeking, "without words its page is there at once")
+        }
+
         // MARK: Keys that come before the rows
 
         @Test func `Return goes where the text says, also when no row is there yet`() async throws {

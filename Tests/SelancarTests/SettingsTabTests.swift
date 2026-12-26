@@ -21,6 +21,7 @@ extension AppTests {
         private func words(_ page: SettingsPage, searching query: String = "", width: CGFloat = 900) async -> AccessibilityTree {
             let model = SettingsModel(page)
             model.query = query
+            try? await until("what the search finds") { !model.isSeeking }
             return await AccessibilityTree.checkWindow(
                 "Settings \(page) \(query)",
                 SettingsView(shell: shell, center: WindowCenter(), model: model).frame(width: width, height: 4000)

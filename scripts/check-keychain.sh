@@ -26,7 +26,8 @@ run() {
   local app_id=$! tries=0
   while kill -0 "$app_id" 2>/dev/null; do
     tries=$((tries + 1))
-    [ "$tries" -lt 60 ] || { kill "$app_id"; echo "FAIL  the app did not end. Does macOS ask for the Keychain?" >&2; exit 1; }
+    # A step takes 5 to 25 s, depending on what else the Mac does.
+    [ "$tries" -lt 180 ] || { kill "$app_id"; echo "FAIL  the app did not end. Does macOS ask for the Keychain?" >&2; exit 1; }
     sleep 0.5
   done
 }

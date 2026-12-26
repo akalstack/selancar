@@ -10,11 +10,13 @@ mkdir -p "$out"
 port=8127
 while nc -z 127.0.0.1 "$port" 2>/dev/null; do port=$((port + 1)); done
 python3 Tools/demo/server.py "$port" & server=$!
-trap 'kill $server 2>/dev/null || true' EXIT INT TERM
+# macOS starts nothing whose log would lie on another disk, so it is written here first.
+said="$(mktemp -d)"
+trap 'kill $server 2>/dev/null || true; rm -rf "$said"' EXIT INT TERM
 app="$(cd "${APP:-build/Selancar.app}" && pwd)"
 rm -f "$out/$name.json" "$out/$name.log"
 # Opened as the Finder does it, see bench.sh. The first time macOS checks the app, and `open` may give up before that ends.
-open -n -F -o "$PWD/$out/$name.log" --stderr "$PWD/$out/$name.log" "$app" --args \
+open -n -F -o "$said/log" --stderr "$said/log" "$app" --args \
   --type-bench "$PWD/$out/$name.json" --pages "http://127.0.0.1:$port" "$@" || true
 pid=""; tries=0
 while [ -z "$pid" ] && [ ! -s "$out/$name.json" ]; do
@@ -22,5 +24,5 @@ while [ -z "$pid" ] && [ ! -s "$out/$name.json" ]; do
   sleep 0.1; pid="$(pgrep -f "MacOS/Selancar --type-bench $PWD/$out/$name.json" || true)"
 done
 while [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
-cat "$out/$name.log" 2>/dev/null || true
+cp "$said/log" "$out/$name.log" 2>/dev/null && cat "$out/$name.log"
 [ -s "$out/$name.json" ]

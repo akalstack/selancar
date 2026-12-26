@@ -109,7 +109,7 @@ struct SettingsView: View {
 
     var body: some View {
         let _ = WorkCount.built("SettingsView")
-        let query = model.query.trimmingCharacters(in: .whitespaces)
+        let query = model.sought
         GeometryReader { area in
             let isNarrow = area.size.width < Self.roomForList
             // One layout that changes, so nothing typed is lost while the window gets narrower.
@@ -131,14 +131,14 @@ struct SettingsView: View {
                                 if query.isEmpty {
                                     SettingsForm(page: model.page, query: nil) { content(of: model.page) }.id(model.page)
                                 } else {
-                                    ForEach(SettingsPage.allCases) { page in
+                                    ForEach(SettingsPage.allCases.prefix(model.reached)) { page in
                                         if page == .gallery {
                                             GalleryFound(shell: shell, model: gallery, query: query)
                                         } else {
                                             SettingsForm(page: page, query: query) { content(of: page, isSearch: true) }
                                         }
                                     }
-                                    if found == 0 {
+                                    if found == 0, model.reached == SettingsPage.allCases.count {
                                         Text(say("Nothing found for “\(query)”. Try another word.")).words(13)
                                             .foregroundStyle(Theme.quiet).padding(.leading, 14).padding(.top, 18)
                                     }

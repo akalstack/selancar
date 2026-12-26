@@ -7,7 +7,15 @@ import SwiftUI
 @Observable
 final class SettingsModel {
     fileprivate(set) var page = SettingsPage.general
-    var query = ""
+    var query = "" { didSet { seek() } }
+    /// What the pages are searched for. A letter shows at once, and this follows when no other one comes.
+    private(set) var sought = ""
+    /// How many pages the search has looked through. All of them at once would hold back what is typed next.
+    private(set) var reached = 0
+    var isSeeking: Bool { sought != Self.words(query) || !sought.isEmpty && reached < SettingsPage.allCases.count }
+    /// How long no other letter may come before the search begins.
+    @ObservationIgnored var patience = Duration.milliseconds(150)
+    @ObservationIgnored private var seeking: Task<Void, Never>?
     /// Comes into view once the page is there.
     var place: SettingsPlace?
     /// Counts up when the search should have the keyboard.
@@ -19,6 +27,27 @@ final class SettingsModel {
     func open(_ page: SettingsPage) {
         query = ""
         show(page)
+    }
+
+    private static func words(_ query: String) -> String { query.trimmingCharacters(in: .whitespaces) }
+
+    private func seek() {
+        let next = Self.words(query)
+        seeking?.cancel()
+        guard !next.isEmpty else {
+            (sought, reached) = ("", 0)
+            return
+        }
+        guard isSeeking else { return }
+        seeking = Task { [weak self] in
+            try? await Task.sleep(for: self?.patience ?? .zero)
+            guard !Task.isCancelled else { return }
+            self?.sought = next
+            while let self, !Task.isCancelled, reached < SettingsPage.allCases.count {
+                reached += 1
+                await Frame.isOnScreen()
+            }
+        }
     }
 }
 
