@@ -1029,7 +1029,9 @@ private struct TabCell: View {
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                .animation(.easeOut(duration: 0.1), value: showsClose(in: tab.size.width))
+                // It fades for the pointer alone. With another tab this one gets narrower at once, and a cross that still faded
+                // would lie on the tab beside it.
+                .animation(.easeOut(duration: 0.1), value: isHovering)
                 if showsSound, !isPinned, tab.size.width > 72 {
                     SoundMark(isMuted: isMuted, isPlaying: page?.hasSound == true) { shell.store.setMuted(!isMuted, model.id) }
                         // Beside the place of the cross, also while there is none, so it never moves.
