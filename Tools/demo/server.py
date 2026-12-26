@@ -43,7 +43,7 @@ import sys
 import threading
 import time
 import urllib.parse
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 
 import ads
 import articles
@@ -56,6 +56,7 @@ import media
 import replay
 import signin
 import shops
+from quick import QuickServer
 
 COLORS = ["#0b7a75", "#c2492b", "#3d5a98", "#8a5a00", "#6b4d8f", "#2f7d3b", "#a23b63", "#4a5a5e"]
 NAMES = ["Tide tables", "Board shapes", "Reef map", "Wind forecast", "Travel notes", "Swell history", "Wax guide", "Beach log"]
@@ -519,7 +520,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-class Server(ThreadingHTTPServer):
+class Server(QuickServer):
     # Many tabs ask at once.
     request_queue_size = 64
 

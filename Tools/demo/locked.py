@@ -12,6 +12,7 @@ import sys
 import threading
 
 import server as pages
+from quick import QuickServer
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -37,7 +38,7 @@ def serve(name, port, handler):
             f"/CN={name}.example")
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
     context.load_cert_chain(certificate, key)
-    made = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
+    made = QuickServer(("127.0.0.1", port), handler)
     made.socket = context.wrap_socket(made.socket, server_side=True)
     threading.Thread(target=made.serve_forever).start()
     return openssl("rsa", "-in", key, "-pubout", "-outform", "DER")

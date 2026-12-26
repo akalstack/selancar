@@ -10,6 +10,8 @@ import socketserver
 import sys
 import threading
 
+from quick import QuickServer
+
 port, pages, log = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 wanted = "Basic " + base64.b64encode(b"reef:tide-made-up-secret").decode()
 lock = threading.Lock()
@@ -118,4 +120,4 @@ class Server(socketserver.ThreadingTCPServer):
 
 
 threading.Thread(target=Server(("127.0.0.1", port + 1), Socks).serve_forever, daemon=True).start()
-http.server.ThreadingHTTPServer(("127.0.0.1", port), Proxy).serve_forever()
+QuickServer(("127.0.0.1", port), Proxy).serve_forever()

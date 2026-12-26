@@ -15,8 +15,10 @@ import subprocess
 import sys
 import time
 import uuid
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs
+
+from quick import QuickServer
 
 EMAIL, PASSWORD, ROUNDS = "made-up@vault.example", "made-up vault password", 600000
 USER = "8d1f1f8a-3f0e-4c8e-9d8a-000000000001"
@@ -161,7 +163,7 @@ FOLDER = sys.argv[2]
 own, cert = os.path.join(FOLDER, "vault-own.pem"), os.path.join(FOLDER, "vault-cert.pem")
 openssl("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", own, "-out", cert, "-days", "2", "-subj", "/CN=localhost")
 public = openssl("rsa", "-pubout", "-outform", "DER", data=open(own, "rb").read())
-server = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler)
+server = QuickServer(("127.0.0.1", int(sys.argv[1])), Handler)
 context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
 context.load_cert_chain(cert, own)
 server.socket = context.wrap_socket(server.socket, server_side=True)

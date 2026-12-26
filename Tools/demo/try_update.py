@@ -13,6 +13,8 @@ import time
 import urllib.parse
 from pathlib import Path
 
+from quick import QuickServer
+
 ID = "com.akalstack.selancar.updatetest"
 HOME = Path.home() / "Library"
 #: Everything the test app leaves on this Mac. Nothing else has this name.
@@ -224,7 +226,7 @@ def picture(name):
     return f"shot:{pictures / name};" if pictures else ""
 
 
-server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Server)
+server = QuickServer(("127.0.0.1", 0), Server)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 address = f"http://127.0.0.1:{server.server_port}"
 app = work / "app/Selancar Update Test.app"

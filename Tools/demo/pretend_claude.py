@@ -7,7 +7,9 @@ and uses no plan, no key and nothing of the person's own settings.
 The check writes <folder>/claude.json with the program and the home folder it connected. What Claude Code says goes to
 <folder>/claude.log."""
 import json, os, re, subprocess, sys, threading, time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+
+from quick import QuickServer
 
 folder, port, pages = sys.argv[1], int(sys.argv[2]), sys.argv[3]
 parent = os.getppid()
@@ -80,7 +82,7 @@ class Model(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 
-threading.Thread(target=ThreadingHTTPServer(("127.0.0.1", port), Model).serve_forever, daemon=True).start()
+threading.Thread(target=QuickServer(("127.0.0.1", port), Model).serve_forever, daemon=True).start()
 place = os.path.join(folder, "claude.json")
 while not os.path.exists(place):
     if os.getppid() != parent: sys.exit()

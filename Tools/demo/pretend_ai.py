@@ -17,7 +17,9 @@ import re
 import sys
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler
+
+from quick import QuickServer
 
 # How long it thinks before each step of a scene. PACE=1 leaves time to look.
 PACE = float(os.environ.get("PACE", "0"))
@@ -336,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
-class Server(ThreadingHTTPServer):
+class Server(QuickServer):
     daemon_threads = True
 
 
