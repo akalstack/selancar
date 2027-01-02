@@ -32,3 +32,5 @@ AI and connectors can put a card together from Nua's own parts. They describe it
 ## How others learn it
 - **AI:** the tool `make_card` in the group of results under `more_tools`, with the parts and one example in its description.
 - **Connectors:** Nua names the version and the catalog in its MCP capabilities, as the standard's guide for MCP describes. A tool answers with an embedded resource of the type `application/a2ui+json`, or names its layout in `_meta`, which Nua reads with `resources/read`. Tools only meant for the app are hidden from AI.
+
+**Why a reader of our own, and not A2UISwiftCore:** the official core (looked at in version 0.14.0) is about 31,000 lines of Swift with two dependencies and a build plugin, and its interface changed with each version so far. It would also read text from outside in the app, and not in the core that owns the chats and the gate.

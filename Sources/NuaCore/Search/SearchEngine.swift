@@ -23,7 +23,7 @@ public struct SearchEngine: Hashable, Sendable, Identifiable, Codable {
     public static let ready = [google, duckDuckGo, bing, brave, ecosia, startpage]
 
     /// Whether it proposes searches to a browser like this one. Read in each one's own files and terms on 2026-12-25, see
-    /// docs/stage-4ag-findings.md.
+    /// docs/services.md.
     public enum Offer: Equatable, Sendable {
         case address(String)
         /// It publishes no address for that, or its terms speak against it.

@@ -10,8 +10,7 @@
 - [Look at it](#look-at-it)
 - [Measure it](#measure-it)
 - [A test that fails now and then](#a-test-that-fails-now-and-then)
-- [What was measured](#what-was-measured)
-- [Where the ideas come from](#where-the-ideas-come-from)
+- [How long it takes](#how-long-it-takes) and [on GitHub](#on-github)
 
 ## What there is
 
@@ -45,7 +44,7 @@ The groups of `scripts/testing/map.ini` are files, so a new test file or a new f
 4. The AI core and the window tests, side by side. Window tests wait most of the time, so there is a process for each core but one, from six to nine, with one test at a time in each. Up to three of them first get the files of `[in pairs]` in the map, which film something or count what is done while it moves, so never more than three films at once, and then take part in the rest. The runner deals the files out by how long they took the last time, so that all end at about the same time. Long films are in several files, because a file is never divided. `NUA_LANES` sets another number of processes.
 5. The files of `[alone]`, with no other window test beside them: they measure how long something takes, or need the whole Mac.
 
-**Waiting is what costs time**, not computing: on 2026-12-28 a process computed for a third of its time, and more than half of all time went into `window.rest()`. So the fades of a test window take a twentieth of their usual time. A test about a fade or a movement sets `shell.motion.override(.full)`, and all plays as it does for a person.
+**Waiting is what costs time**, not computing. So the fades of a test window take a twentieth of their usual time. A test about a fade or a movement sets `shell.motion.override(.full)`, and all plays as it does for a person.
 
 **A display that sleeps.** macOS then has only empty pictures of all windows, whatever our code does. So the runner turns the display on and keeps it on while windows are tested. The screen may be locked and stays so. If it stays dark all the same, what is in `[awake]` in the map is left out, named at the end as "NOT RUN" with the command for later, and `make test-all` does not count as passed.
 
@@ -91,7 +90,7 @@ Somebody works on this Mac while tests run. Nothing of them may appear, sound, o
 
 Rules for a new check:
 
-- **What a person does is checked in a real tab of Nua, with the real control**: the pointer on the button, the key of the shortcut. `element.click()` in a script, `page.engine.load` or a window that Chromium draws by itself prove something else, and missed a crash on 2026-12-31.
+- **What a person does is checked in a real tab of Nua, with the real control**: the pointer on the button, the key of the shortcut. `element.click()` in a script, `page.engine.load` or a window that Chromium draws by itself prove something else, and have missed a crash.
 - **Something new that macOS could ask or show** gets a stand-in in `HandsOff` first.
 - **What macOS loads for Nua through a proxy** (`URLSession`) takes `NoProxyQuestions` as its delegate, or macOS asks the person for the password.
 - **`page` and `page(of:)`** never end the run. A page that is missing fails that one check.
@@ -195,7 +194,13 @@ days.at("2026-12-01T09:00").await;
 
 - **A signed app belongs on the internal disk for its check.** From another disk macOS first asks the person whether it may read there, and behind a locked screen its video encoder waits for that answer without an end. The part `codecs` then hangs.
 - **`calls` hangs at the microphone while macOS waits for an answer.** The permission counts for the app that started the check, such as a terminal, and the question can stand behind a locked screen. Chrome started from the same place hangs too. Unlock the Mac and answer it.
-- **macOS delays the timers of a program that runs behind a locked screen for hours.** A pause of 20 ms took 120 ms on 2026-12-28, so films played at half their speed and `codecs` said "stands still". `python3 -c "import time; t=time.time(); [time.sleep(.02) for _ in range(50)]; print(time.time()-t)"` should say about 1.2. When it says 5, what measures time has to wait.
+- **macOS delays the timers of a program that runs behind a locked screen for hours.** A pause of 20 ms can take 120 ms, so films play at half their speed and `codecs` says "stands still". `python3 -c "import time; t=time.time(); [time.sleep(.02) for _ in range(50)]; print(time.time()-t)"` should say about 1.2. When it says 5, what measures time has to wait.
+
+## Traps of macOS in a test
+
+- **The crash of SwiftUI on macOS 27** in [Known limits](roadmap.md#known-limits) ends the app with signal 11 and no crash report. Read the accessibility tree only when nothing moves any more (`AccessibilityTree.settled`).
+- **A locked Mac** marks web pages as hidden, and they may not draw. Chromium's hidden pages behave in another way than WebKit's, so a result from a locked screen counts only against another one from a locked screen.
+- **A folder of its own comes before anything else.** Window tests once read and wrote the real data folder, because they made a window before they asked for an empty one. Now only the start of the real app can choose the real folder (`AppFolders.isTheApp`), and `ScratchTests` checks it.
 
 ## Look at it
 
@@ -222,6 +227,9 @@ With options `make dev` makes an app of its own in `build/chromium-try`, without
 | `make memory` | What 100 sleeping tabs give back |
 | `make writes` | What each process and each file writes to the disk. Uses `build/chromium-arm64/Nua.app` and the internet. `ARGS="ai --seconds 300"` for one scene and longer |
 
+- **Count work first.** A calm Mac is not faster: single blocks are as long as under load, most likely because an idle Mac runs its processor slower. The counts of built views and laid out surfaces are the same at any load.
+- **The goal of 4 ms in [motion.md](motion.md#smoothness) is not met everywhere.** The first picture of something new, such as the command window or a list, took up to about 20 ms.
+
 ## A test that fails now and then
 
 It is a bug, in the test or in the app. Run it alone, then its group. Look for a fixed time, for something left by the test before it, and for a value read before it is there. The usual cure is `until`.
@@ -230,56 +238,9 @@ Does it only fail on GitHub? Its Macs are slower and do more at once. `NUA_FILM_
 
 If it cannot be found soon, the test goes into `[quarantine]` in `scripts/testing/map.ini`, with the reason and the date. It still runs and is still reported, but does not fail the run. Such a run is not remembered as passed. **The list is empty, and should stay that way.**
 
-## What was measured
+## How long it takes
 
-On 2026-12-23, on a Mac with 10 cores and 16 GB that other checkouts used too. So these are single runs and not a fair comparison.
-
-| What | Time |
-| --- | --- |
-| One file of rules, after a change | 7 s |
-| A mistake in a rule, until it is reported | 5 to 6 s |
-| One changed line in a rule or a view, all of `make test` | 180 to 190 s |
-| `make test-all`, 107 tests with a window, load 5 and 11 | 136 and 174 s |
-| `make test-all`, 173 tests with a window, load 6 to 18 | 294 to 656 s, with waiting for the screen |
-| `make test-all` for code that passed | 0.5 s |
-| Before all this: only the 107 tests with a window, without building and without the core | 127 s |
-
-Sixteen mistakes were put into the code, one at a time. `make test` caught fourteen. The other two changed nothing that a person or a measurement could notice, and `make test-all` did not see them either. One of the fourteen, "place order" no longer being an important click, was caught only after a test for it was added.
-
-On 2026-12-24 all 307 tests with a window, on the same Mac, load 4 to 15:
-
-| What | Time |
-| --- | --- |
-| One process, at the priority of a build | 1088 s |
-| One process, at the usual priority | 545 s |
-| Three processes, then those that measure | 216 s |
-
-On 2026-12-26 on the same Mac, which nobody else used:
-
-| What | Before | After |
-| --- | --- | --- |
-| All tests of the core | 66 s | 22 s, most of it real AI apps that start |
-| A changed line in the core, until the app can use it | about 170 s | 19 s |
-| 818 tests with a window, three processes against five, and those that count work two at a time | 542 s | about 370 s |
-| All of `make test` but what is only run by name, films looked at on all cores and in three files (2026-12-27) | about 18 min | 9 min 39 s |
-| The whole engine check, up to four apps side by side (2026-12-27) | about 23 min | 7 min 31 s |
-| Everything `make test` can choose, with building. The screen was locked, so without films and drags | 1102 s | 419 s |
-
-On 2026-12-31, with short waits for what the engine says, a time limit for each part and more checks in real tabs, the whole engine check took about 10 min on a Mac that others used too.
-
-On 2026-12-28 on the same Mac, all 920 tests with a window:
-
-| What | Before | After |
-| --- | --- | --- |
-| Films beside the other tests and nine processes, short fades, and `rest()` no longer waits for what it has seen | 474 to 480 s | 235 and 253 s |
-
-The whole job on GitHub's Mac, without waiting for one:
-
-| What | Before | After, 2026-12-28 |
-| --- | --- | --- |
-| Compiling the app and its tests | 545 s | 59 s with six changed files, 463 s without a kept build |
-| All tests with a window, three processes against six | 2178 s | 817 s |
-| The whole job | 50 min | 19 min with a kept build, 29 min without one |
+On an M4 with 10 cores and 16 GB: one file of rules 7 seconds, `make test-all` about 10 minutes, code that passed already half a second, and the whole engine check about 10 minutes more.
 
 ## On GitHub
 
@@ -291,26 +252,10 @@ The whole job on GitHub's Mac, without waiting for one:
 
 The job for a Mac is still there, by hand: `gh workflow run ci.yml --ref main`. It may wait for hours. What is good to know about it:
 
-- **It runs everything**, one job on one Mac: all repositories of an account share its few free Macs, and on 2026-12-26 each job waited 10 to 60 minutes for one. A failure does not stop the steps after it, so one wait tells everything.
-- **With macOS 26 and its Xcode**, not `xcode-27`: GitHub gave up on four of nine such jobs, because it had no Mac for them for half an hour. The Mac you work on has Xcode 27, so only this job tries the older one. What only macOS 27 has stands behind `#if compiler(>=6.4)`.
+- **It runs everything**, one job on one Mac: all repositories of an account share its few free Macs. A failure does not stop the steps after it, so one wait tells everything.
+- **With macOS 26 and its Xcode**, not `xcode-27`, because GitHub rarely has a Mac for that one. The Mac you work on has Xcode 27, so only this job tries the older one. What only macOS 27 has stands behind `#if compiler(>=6.4)`.
 - **The core stays on a Mac**, although Rust runs on Linux: it uses the sandbox, the signatures and the archives of macOS, and its tests look at exactly those.
 - **It goes on from its last build**, as your own checkout does: main keeps `.build`, and `scripts/testing/kept_build.py` gives every file that is the same to the last byte the time it had then, so the compiler takes only the others for changed. Swift 6.3 has no cache of compiled files that would do this. When Xcode, `Package.swift` or `scripts/swift.sh` changes, it begins anew.
 - **Only main writes the caches**, of the finished core, of Rust, of the app and of how long each test took. Pull requests read them. A run started by hand on another branch keeps its own.
 - **What a hanging test was doing** is in the logs as `…-hangs.txt`, and the picture in which something flashed as `film-….png`.
 - Its Macs have three cores, a screen 1024 points wide, and ask for less motion and transparency. Tests set what they need themselves (`DisplayNeeds`), so none may read it from the Mac.
-
-## Where the ideas come from
-
-Only ideas were taken, no code.
-
-- [Swift Testing](https://github.com/swiftlang/swift-testing/tree/main/Sources/Testing/Testing.docc): time limits, one test at a time only where something is shared, arguments instead of loops, and its event stream as what the runner reads.
-- [Chromium](https://github.com/chromium/chromium/blob/main/ui/gfx/scoped_animation_duration_scale_mode.h): one switch for how long animations take in tests. Most of its tests have none, and some a twentieth of the usual time.
-- [WebKit](https://github.com/WebKit/WebKit/blob/main/Tools/Scripts/webkitpy/layout_tests/controllers/layout_test_runner.py): one pool of processes for all kinds of tests, with the longest first.
-- [cargo-nextest](https://nexte.st): say which test is slow or hangs and end it with everything it started. Its retries were left out on purpose, because they hide a flaky test.
-- [Firefox](https://github.com/mozilla-firefox/firefox/blob/main/AGENTS.md): `mach test --auto` chooses by what changed, and long output goes to a file instead of being run twice.
-- [Chromium](https://github.com/chromium/chromium/blob/main/docs/testing/on_disabling_tests.md): a test that is switched off needs a reason and somebody who brings it back.
-- [Servo](https://github.com/servo/servo/blob/main/Cargo.toml): a profile of its own for every day, between a debug build and what is published.
-- [Zed](https://github.com/zed-industries/zed/blob/main/.config/nextest.toml): the longest tests begin first.
-- [DuckDuckGo for Mac](https://github.com/duckduckgo/apple-browsers): building and testing in one job, and a cache of what was compiled that only main writes. Its retries were left out, for the same reason as above.
-- [Ladybird](https://github.com/LadybirdBrowser/ladybird): a cache of finished builds, and what needs no Mac runs on Linux.
-- [Ghostty](https://github.com/ghostty-org/ghostty/blob/main/AGENTS.md) and [CodexBar](https://github.com/steipete/CodexBar/blob/main/AGENTS.md): a short AGENTS.md with commands first, and one test by name while working.

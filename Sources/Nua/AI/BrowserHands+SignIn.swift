@@ -3,7 +3,8 @@ import NuaAI
 import NuaCore
 import NuaEngine
 
-/// Signing in with a login the person saved. AI hears whether it worked, and nothing else. See docs/stage-4j-findings.md.
+/// Signing in with a login the person saved. AI hears whether it worked, and nothing else. See
+/// "Sign in for AI" in docs/ai-core.md.
 extension BrowserHands {
     struct SignInPart: Decodable {
         /// "password", "name", or why there is nothing for it.

@@ -188,11 +188,15 @@ A button that copies turns its symbol into a check for two seconds (`CopyButton`
 
 ## Movement
 
-The names are in `Motion.swift`, see [motion-check.md](motion-check.md). Going to another tab, chat or profile is instant. What opens, closes or makes room uses a spring. A change of color takes 0.12 s or less.
+The names are in `Motion.swift`, see [motion.md](motion.md). Going to another tab, chat or profile is instant. What opens, closes or makes room uses a spring. A change of color takes 0.12 s or less.
 
 A page never moves, stretches or fades when something opens or closes beside it (`PageFit`). It has its size at the click, and so has the toolbar on the same sheet. The panel or the sidebar slides in over what was there: until it has arrived, the old picture of the page stays (`OldSheetView`), so bare ground is never seen. Closing, it leaves over the finished page, and waits for that at most 0.1 s (`StageView.holdPanels`). A new tab and a full chat have nothing that must be laid out by a site, so they make room as one piece, in step with the panel. By keyboard all of it is there at once.
 
 Between a page and the full chat one edge moves and all else stands still (`MotionToken.edge`, `ChatSurface.cross`). What changes in place there does it as one picture: views that belong together lie in a `StillView`, which never moves, and that dissolves.
+
+**Never put moving content inside glass.** With the tabs inside it, macOS drew all of the glass again for every change, and a dragged tab moved only every 53 ms. With the glass as a layer of its own behind the tabs it was 17 ms. The count of missed frames did not show this: the screen refreshed on time while the tab moved in steps. `make bench` reports both.
+
+**No blinking cursor and no moving light for long.** macOS drew the window again on every refresh for a blinking cursor alone. So the cursor of an input rests after ten seconds, and the light of a new tab rests too.
 
 ## What never changes
 

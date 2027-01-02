@@ -2,7 +2,7 @@
 //!
 //! They are text of strangers, so only a few kinds of rules are taken from them: whether an address is asked for, or not.
 //! Nothing in a list can run, hide a part of a page or change one. Chromium compares the addresses, see
-//! docs/stage-4af-findings.md; this file makes what it reads.
+//! docs/chromium.md; this file makes what it reads.
 //!
 //! It needs no AI, and works without one.
 

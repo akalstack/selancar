@@ -1,8 +1,7 @@
 # The AI core
 
-Everything about AI that is not interface lives in `core/`, written in Rust: chats, connections to AI, the browser actions, and the permission gate. The Mac app uses it as the Swift module `NuaAI`. Section 5 of [the plan](PLAN.md) says what it has to do. This page says how it does it, how the app connects, and which choices were made.
+Everything about AI that is not interface lives in `core/`, written in Rust: chats, connections to AI, the browser actions, and the permission gate. The Mac app uses it as the Swift module `NuaAI`. [decisions.md](decisions.md#ai) says what it has to do. This page says how it does it, how the app connects, and which choices were made.
 
-- [State](#state)
 - [Build and test](#build-and-test)
 - [Parts](#parts)
 - [How the app uses it](#how-the-app-uses-it)
@@ -14,19 +13,6 @@ Everything about AI that is not interface lives in `core/`, written in Rust: cha
 - [Chats on disk](#chats-on-disk)
 - [Choices made](#choices-made)
 - [Known limits](#known-limits)
-
-## State
-
-As of 2026-12-23, on an Apple silicon Mac:
-
-| AI | Own tools proven off | Whole task with a pretend model | Real task with the owner's login |
-| --- | --- | --- | --- |
-| Claude Code 2.1.354 | Yes | Yes | Yes, with Haiku |
-| Codex 0.179.0 | Yes | Yes | Not yet: the plan's limit is used up until 2027-01-05. Login, models, usage and the limit message work |
-| OpenCode 2.6.6 | Yes | Yes | Not yet: the free models were at their limit or did not answer. Models and the limit message work |
-| OpenAI-style API | Has none | Yes | Not tried, needs a key |
-| Anthropic-style API | Has none | Yes | Not tried, needs a key |
-| Ollama | Has none | Yes | Not tried, no model is installed here |
 
 ## Build and test
 
@@ -49,7 +35,7 @@ cd core && cargo test --test it real_claude_code -- --ignored --nocapture
 
 `build-apple.sh` makes two things that are not in git: `core/NuaAI/NuaAIFFI.xcframework` and `core/NuaAI/Sources/NuaAI/NuaAI.swift`.
 
-On the Mac where this was built, Rust sits in `/Volumes/Drive/DeveloperData/selancar-rust`, and `git config nua.rust` points to it. Its `built` folder holds finished builds and can be removed at any time. Each checkout builds in its own `core/target`, because Cargo mixes up checkouts that share one. To undo everything, remove that folder and run `git config --unset nua.rust`.
+Rust may sit in another folder: `git config nua.rust <folder>`, where the folder holds `rustup/` and `cargo/`. Its `built` folder holds finished builds and can be removed at any time. Each checkout builds in its own `core/target`, because Cargo mixes up checkouts that share one. To undo it, run `git config --unset nua.rust`.
 
 ## Parts
 
@@ -102,7 +88,7 @@ try await engine.shareTabs(chat: chat, tabs: [tab])          // the page in view
 try await engine.send(chat: chat, text: "…", attachments: [], delivery: .whenDone)
 ```
 
-The app does this in `Sources/Nua/AI`: `AICore` holds the core for all profiles, `ProfileAI` everything of one profile for all its windows, `AICenter` its engine, `CoreChats` turns its events into what the chat shows, and `BrowserHands` is the `Browser`. What it needs from a page is in the [Stage 2 findings](stage-2-findings.md#what-an-engine-must-support).
+The app does this in `Sources/Nua/AI`: `AICore` holds the core for all profiles, `ProfileAI` everything of one profile for all its windows, `AICenter` its engine, `CoreChats` turns its events into what the chat shows, and `BrowserHands` is the `Browser`.
 
 Everything that can take time is `async` and runs on the core's own threads, so all of it may be called from the main thread. The few calls without `async` (`stop`, `answer`, `pause`, `unpause`, `attachmentPath`) only touch memory.
 
@@ -123,6 +109,10 @@ Everything that can take time is `async` and runs on the core's own threads, so 
 - **Settings:** mark everything about AI, permissions, passwords, privacy and security as `protected`. The core also refuses keys with such words, but the app knows better.
 
 **`pageMay`** is asked by the app, not by the core. While a tab belongs to the AI, and for ten seconds after its last action, the app holds back a navigation to another site, a download, or a wish for camera, files or other apps, or a question of the page itself, and calls `pageMay`. Nothing may run in a page that waits for the answer to its own question, not even `facts`. A card may open, so `perform` must not wait for the answer. Without this, a button could carry private text to another site by itself.
+
+**Why pages are read with our own reader.** Chromium's reader was compared on 27 pages and taken out again. It loses the names of fields inside their labels, entries of lists, and what only reacts to a click. It also lets more words through that nobody can see, and those are where attacks on AI come from. Chromium's accessibility tree has the names, but is 2 to 9 times as large and lets hidden words through as well.
+
+Three kinds of hidden words still reach AI on purpose: words for screen readers, words behind the page, and what a click unfolds.
 
 ### What the app connects
 
@@ -210,10 +200,31 @@ The tool `send_forms` ([forms.rs](../core/src/broker/forms.rs)) sends 2 to 4 fil
 
 ### Macros
 
-`check_macro_step` judges one step of a macro without a chat: free, only after a yes, or never. It uses the same `needs` and `question` as everything else here. When a chat runs a macro (`run_macro`), the app asks `macro_step_may` before each step, and the rules of that chat hold: its mode, its answers, its fence, and what it has read. It is refused when no macro runs in that tab. More in [the findings](stage-4e-findings.md).
+`check_macro_step` judges one step of a macro without a chat: free, only after a yes, or never. It uses the same `needs` and `question` as everything else here. When a chat runs a macro (`run_macro`), the app asks `macro_step_may` before each step, and the rules of that chat hold: its mode, its answers, its fence, and what it has read. It is refused when no macro runs in that tab.
+
+- The steps and the runner are in the app, not in the core, because a macro has to work while AI is off.
+- A thing is found by its role and name, then by the words around it, then by its place. Classes and paths change with every release of a site. Two that fit equally well count as "not found": a wrong guess on an important button is worse than a stop.
+- A yes for a macro is no yes for its steps.
+- **Refuse optional cookies** and **Close newsletter boxes** need chosen sites, or they would press buttons nobody has seen. A cookie button that sends a form is left alone, because it looks like any other form.
+- With WebKit a script makes the clicks, and some sites ignore those.
 
 ### In a routine
-Nobody may be watching, so the gate is stricter: only the routine's own sites, never Full access, no settings, no other tabs and no new routines. What is important asks each time. See [the findings](stage-4b-findings.md#what-holds-it-back).
+Nobody may be watching, so the gate is stricter: only the routine's own sites, never Full access, no settings, no other tabs and no new routines. What is important asks each time.
+
+- No card can add a site to a routine, not even with a yes. One that AI suggests always begins with reading only and without connectors.
+- A run that was cut off starts again once, and only if it had done nothing but read. A macro is not repeated, because nobody wrote down how far it came and it could order twice.
+- What was missed while the Mac was off or asleep runs once, however many times it was.
+- A notification never has words of a page or a question, because it can show on a locked screen.
+
+### Connectors
+
+- What a server says about a tool is a claim. A tool runs by itself only when the server says it reads, the words in its name fit that, and it is the same as when the person last saw it. Otherwise it asks.
+- A connector cannot ask the AI or the person for anything by itself (sampling, elicitation, roots). That would be a way around the gate.
+- The old transport with two addresses (HTTP and SSE, from 2024) is not supported.
+
+### What only the person sees
+
+What the person types in their own turn stays in memory until the tab closes, only so that it can be hidden from AI. A word shorter than four letters is not hidden when the page repeats it, because half of the page would go too. An address with such a word is cut down to its site.
 
 ## Skills, memory and notes
 
@@ -225,7 +236,7 @@ Nobody may be watching, so the gate is stricter: only the routine's own sites, n
 - **Cards for results** (`cards.rs`) are not either. What the person chooses in one is a message with `Message::card`, and a site named in it is not one the person brought in, since its words are the card's.
 - **Cards made of parts** (`a2ui.rs`) follow the same rule, whether AI or a connector made them. A press also names the state of the card the person saw. See [a2ui.md](a2ui.md).
 
-`tests/it/tricks.rs` has the hostile tests for this. More is in [the findings](stage-4d-findings.md).
+`tests/it/tricks.rs` has the hostile tests for this.
 
 ## AI apps
 
@@ -258,7 +269,7 @@ With their own folders the person's normal login takes no part and is not change
 | Codex | `codex app-server` with a thread of isolated dynamic tools and no environment | Codex's own pipe |
 | Grok Build | The maker's SDK in a Node that may start no program and see no file outside an empty folder. Only calls of added tools are allowed in the request | Our helper's own pipe |
 | Antigravity | `agy acp` with an agent of ours that leaves the standard parts out, and an empty folder for settings and chats that goes with the chat | Private tool server (MCP) |
-| Muse | `muse serve --preset empty` without shell, writing and session log. **Not tried**, it is not installed here | Private tool server (MCP) |
+| Muse | `muse serve --preset empty` without shell, writing and session log. **Not tried** with the real program | Private tool server (MCP) |
 
 **Why Codex does not use MCP:** with an MCP server, Codex still offers its model `exec_command`, `apply_patch` and web search, even without an environment. That was tested. With isolated dynamic tools it offers ours and nothing else, and no server is needed that another program could try to reach. This interface is marked as experimental, so an update may change it. The check below would then notice and Codex would become unavailable.
 
@@ -272,7 +283,7 @@ While a chat runs there is a second guard: if an app names a tool that is not ou
 
 **OpenCode keeps sessions in its own database.** The core deletes its session when the chat's app ends. After a crash it does so the next time OpenCode is used or a chat is deleted.
 
-**Antigravity keeps three tools of its own**, `manage_task`, `list_resources` and `read_resource`. The owner allowed exactly these three on 2026-12-24, for Antigravity alone. Files, commands and the web are gone. What the three reach was tried with the real 1.6.2 and 1.6.4, a pretend model, an empty folder, a made-up key, and a file inside and one outside:
+**Antigravity keeps three tools of its own**, `manage_task`, `list_resources` and `read_resource`. Exactly these three are allowed, and for Antigravity alone. Files, commands and the web are gone. What the three reach was tried with the real 1.6.2 and 1.6.4, a pretend model, an empty folder, a made-up key, and a file inside and one outside:
 
 | Tool | What it is for | What came back |
 | --- | --- | --- |
@@ -314,14 +325,14 @@ Models that run another AI app inside OpenCode (Claude Agent) are left out, sinc
 
 ## What the providers' terms say
 
-Read on 2026-12-23 and again on 2026-12-28. This is not legal advice. The owner decided on 2026-12-28 to go by it without a lawyer and without letters, and accepts the small risks that are left.
+Read on 2026-12-23 and again on 2026-12-28. This is how we read them, not legal advice.
 
 **To take a provider out,** put its name into `WITHDRAWN` in `core/src/store.rs` and publish a new version. It is then neither started nor looked for, it is in no list, chats with it say that it is off, and everything else goes on. What the person chose is kept.
 
-**Anthropic, Claude Code: in 0.1.0, within narrow limits.**
+**Anthropic, Claude Code: within narrow limits.**
 - [Legal and compliance](https://code.claude.com/docs/en/legal-and-compliance.md) lets a person sign in to the unmodified program with their own plan. Developers of other products should use API keys, and may not offer the Claude login or route requests through plans for their users. The name and the logo may not be used as own branding.
 - [Using the Agent SDK with a plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan) says that use by third-party apps counts against the limits of the plan.
-- So Nua keeps to this: it starts only the program the person installed, unchanged. It never starts a sign-in, and only names the command for Terminal. It reads, stores and passes on no token. A key from the person is an equal choice. No text says that a plan is included. The name and Claude's logo stand only beside the choice of AI, to tell one from another, never as part of Nua's own look. Anthropic's page does not offer the logo for this. The owner decided on 2026-12-28 to keep it, as other open apps such as T3 Code do; if Anthropic objects, `ProviderIcon` shows a plain symbol instead.
+- So Nua keeps to this: it starts only the program the person installed, unchanged. It never starts a sign-in, and only names the command for Terminal. It reads, stores and passes on no token. A key from the person is an equal choice. No text says that a plan is included. The name and Claude's logo stand only beside the choice of AI, to tell one from another, never as part of Nua's own look.
 
 **OpenAI, Codex: looks allowed.**
 - The [app server](https://learn.chatgpt.com/docs/app-server.md) is described as the way to build Codex into your own product, including its login and approvals. For automated workflows they recommend an API key.
@@ -333,7 +344,7 @@ Read on 2026-12-23 and again on 2026-12-28. This is not legal advice. The owner 
 
 **Meta, Muse Code: the same narrow way.** The [login of a plan](https://dev.meta.ai/docs/muse-code/subscriptions) is "for use with Muse Code only". Nua starts the unmodified Muse Code and never reads its login. Plans begin in Contributor mode, in which Meta may train on the content. Settings says so.
 
-**Grok Build: as the SDK is meant, a small risk accepted.** The [SDK](https://cursor.com/docs/api/sdk/typescript) is made for calling the agent from other code and has a sign-in for other products. Its licence says "All rights reserved. Use is subject to Cursor's Terms of Service", and nothing there expressly allows or forbids what Nua does. So Nua passes nothing of it on: the person gets it from the maker with a click, it is not changed, and they sign in themselves.
+**Grok Build: as the SDK is meant.** The [SDK](https://cursor.com/docs/api/sdk/typescript) is made for calling the agent from other code and has a sign-in for other products. Its licence says "All rights reserved. Use is subject to Cursor's Terms of Service", and nothing there expressly allows or forbids what Nua does. So Nua passes nothing of it on: the person gets it from the maker with a click, it is not changed, and they sign in themselves.
 
 **For all of them:** the app names these programs only to say what runs, and never suggests that a plan is part of Nua. Their logos only show which is which. Where each comes from is in [Resources/Providers](../Resources/Providers/README.md). APIs and local models have no such question.
 
@@ -379,13 +390,54 @@ Measured on 2026-12-24 with version 2.6.7: it starts in 0.2 seconds, and the fir
 - **Waits although it was to be sent now:** a skill, because it is a task of its own, and files for our own loop. The list says why.
 
 ## Other AI apps in Nua
-Claude Code in a terminal and other apps can work here, once the person connected them. `src/outside` has the parts: `callers` says who is there, `bridge` is the small program `selancar-mcp`, `talk` the protocol. `engine/outside.rs` gives each connection a chat of its own (`Record.outside`), and every step of it goes through the same broker as those of an AI app that Nua starts. `ToolSet.outside` picks the tools. The app opens the door with `Core.open_door` and says who signed a program (`OutsideWatcher.program`). [stage-4g-findings.md](stage-4g-findings.md) has what this protects against and what not.
+Claude Code in a terminal and other apps can work here, once the person connected them. `src/outside` has the parts: `callers` says who is there, `bridge` is the small program `selancar-mcp`, `talk` the protocol. `engine/outside.rs` gives each connection a chat of its own (`Record.outside`), and every step of it goes through the same broker as those of an AI app that Nua starts. `ToolSet.outside` picks the tools. The app opens the door with `Core.open_door` and says who signed a program (`OutsideWatcher.program`).
+
+- The other app starts our small program, which talks to Nua through a socket in a private folder. Nothing listens on the network, and a web page cannot reach it.
+- The other app's settings hold only the path of a **pass**, never the secret, because people copy and publish such settings. Both sides prove that they know the secret, and neither sends it.
+- macOS says which program is there and who signed it. What an app calls itself is never used. A stolen pass does not help another program.
+- An AI app that Nua itself started gets nothing here, or it would have a second set of tools.
+- They never get the tools for notes, memory or uploading.
+
+**What it cannot stop,** because a program of a person can do what the person can:
+
+- A program that starts the allowed app with orders of its own.
+- An app that runs in Node or Python. macOS sees only Node, so any other script that finds the pass looks the same. The card says so.
+- Code put into a program that is not signed with a hardened runtime.
+
+So the gate does not trust an app that is inside either. It has the same gate and cards, and a lasting yes for Nua's own AI does not count for it.
 
 ### Replay
 `Browser.perform` gets the id of the step, and the app keeps a small picture under it (`Sources/Nua/Replay`, `ReplayFiles` in `NuaCore`). The core knows nothing of the pictures, so no AI can get one.
 
+- A cover is as wide as the page and has one color from around it. It is never a blur, and it never shows how long a word was. A typed secret is always the same number of dots.
+- The page is asked where its private parts are before the picture and after it. When something moved in between, there is no picture.
+- A frame of another site that holds something private or does not answer is covered, with all frames of the same site.
+- **What cannot be known:** a private text that a page draws as a picture or on a canvas, a changed form of it such as the last four digits, and what another site says about it. Whether a covered text has one line or more can be seen.
+
 ### Sign in for AI
-The tool `sign_in` takes only a tab. The core asks the app with `Browser.sign_in`, and the app looks at the page, the saved logins and the permissions of the person. `Ask` opens a card (`QuestionKind::SignIn`), which only the app closes with `turn_done`. The names on the card come from the app and never go through the core. [stage-4j-findings.md](stage-4j-findings.md) has what each hostile case meets.
+The tool `sign_in` takes only a tab. The core asks the app with `Browser.sign_in`, and the app looks at the page, the saved logins and the permissions of the person. `Ask` opens a card (`QuestionKind::SignIn`), which only the app closes with `turn_done`. The names on the card come from the app and never go through the core.
+
+AI hears whether it worked, and nothing else. The tool takes no address, name or text, so nothing that gives AI orders can choose where a password goes.
+
+| What could go wrong | What stops it |
+| --- | --- |
+| A lookalike address | A login counts only for exactly the saved scheme, name and port |
+| A connection somebody can listen to | Only `https`, and never when the certificate has a problem |
+| A frame, also one of the same site | Only the page itself gets anything |
+| The page changes after the check | The script compares the address in the same moment in which it writes |
+| A form that sends elsewhere | It has to send to the same site over `https`. One that would put the password into the address is sent as `post` |
+| A field nobody sees, or a form for a new password | It gets nothing |
+| AI reads the password from the page | The tab is closed for every AI before it is written, and opens after it is hidden. It then stays hidden in texts, addresses, pictures and Replay, also backwards or in base64 |
+| A password too short to hide | One with fewer than 6 characters is only for the person |
+| A locked account | Two tries for a site and four sign-ins in a task. After a failed one the card comes again |
+| Auto or Full access | Neither skips the question. Only a permission given with Touch ID or the Mac's password counts |
+| A routine | Only where the person chose **Always Here** |
+| A site where most is at stake, such as a bank or mail (`DelicateSites`) | Only **Once**, and never in a routine. A site that is missing on the list is treated like any other |
+| Another program writes itself a permission | **Always Here** lies in a part of the Keychain that only Nua can use. A build without our signature does not offer it |
+
+Not in this version: other AI apps, private windows, Apple Passwords and extensions. There the person signs in.
+
+**What stays open:** a site that is taken over can send its own password anywhere, as when a person types it. A page can show a changed form nobody thinks of, such as every second letter. If a site puts a password into its address, Nua keeps it out of the history and away from AI, but it may be in the saved state of the open tab.
 
 ## APIs and the own agent loop
 
@@ -420,16 +472,14 @@ Each chat has its own folder with one JSON file and copies of its attachments. O
 
 A chat that changes its AI is given to the new one as text. Where the messages were local before and would now go online, `sendsChatOnline` tells the app.
 
-Not encrypted beyond FileVault. The plan does not ask for more, and the browser's history is stored the same way.
+Not encrypted beyond FileVault. The browser's history is stored the same way.
 
 ## Choices made
-
-Where the plan left room, this was chosen:
 
 | Choice | Why |
 | --- | --- |
 | Buying, signing in and deleting an account have only **Allow once** and **Don't allow** | A mistake there cannot be taken back |
-| **Allow once** for ordinary clicks covers that site for the task | The plan says it asks once for each site |
+| **Allow once** for ordinary clicks covers that site for the task | It asks once for each site, not for each click |
 | Answers to a card count only for exactly what the card showed | A page could change the button behind an open card |
 | Codex thinks with "medium" if nothing is chosen | The person's own setting is made for code and can use up a plan quickly |
 | An AI app stays ready for five minutes after an answer | The next message starts at once, and memory is free afterwards |
@@ -445,3 +495,6 @@ All dependencies are MIT, Apache-2.0, BSD, ISC, Zlib, Unicode or MPL-2.0, which 
 - The list of important words helps, but a page can call its buy button "Next". The form around it, its price and its fields are checked as well. Still, only the app's facts can be as good as the page is honest.
 - A signed-in site is known only as well as the app knows it.
 - While OpenCode waits for a busy provider, it tries again by itself for up to some minutes. The chat shows "Thinking" during that time.
+- A page can send something that stands nowhere on it, because its script decides. A shop can charge another amount than its page says. The card shows what the page shows and holds, and no browser can know more before it happens.
+- Tests for people (captchas) are recognised as their makers document them. This was only tried on made-up copies.
+- AI goes through the person's own address, so it stays below about 100 pages of a site in five minutes, where common firewalls begin to stop. The numbers are in `SitePace.swift`. Nothing imitates a person: the pointer goes straight to its target.

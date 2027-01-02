@@ -1,19 +1,22 @@
 # Everyday sites
-What was really tried, and what only looks right on test pages. Signing in, a call with others and a payment need the owner's accounts, and nothing here signs in anywhere. "By you" means that it waits for the owner. Update the line when somebody tried it.
 
-| Site | What it needs | Tried with test pages on this Mac | The site itself |
+What was tried, and what only looks right on test pages. Signing in, a call with others and a payment need real accounts, so nobody here has tried most of these sites. **If you use one of them in Nua, [tell us](https://github.com/akalstack/nua/issues) how it went,** and the line gets changed.
+
+| Site | What it needs | Tried with test pages | The site itself |
 | --- | --- | --- | --- |
-| Google Meet | Camera, microphone, sharing the screen | Pretended devices, changing them in a call, sharing a tab | Not tried. By you |
-| Zoom in the browser | The same, and its own video code | As above | Not tried. By you |
-| WhatsApp Web | Pairing with a phone, notifications, voice messages | Recording, and signing up for push messages, see [notifications](stage-4x-notifications.md) | Not tried. By you |
-| YouTube | H.264 or VP9, Media Source, full screen, the media player | MP4, HLS and Media Source | Not tried |
-| Spotify | Protected sound (Widevine) | Does not play in our Chromium. The Mac's own engine plays FairPlay only | Not tried. By you |
-| Netflix | Protected video | A tab with the Mac's own engine, with made-up protected video | Not tried. By you |
-| Google Docs | Typing, the clipboard, printing | Typing, copying and printing on test pages | Not tried. By you |
-| A bank | Passkeys, one-time codes, a strict check of the browser | Passkeys with a pretended key, codes from Apple Passwords | Not tried. By you |
-| A shop | Addresses, cards, Apple Pay | Addresses and cards in made-up forms. Apple Pay is only in the Mac's own engine | Not tried. By you |
+| Google Meet | Camera, microphone, sharing the screen | Pretended devices, changing them in a call, sharing a tab | Not tried |
+| Zoom in the browser | The same, and its own video code | As above | Not tried |
+| WhatsApp Web | Pairing with a phone, notifications, voice messages | Recording, and signing up for push messages | Not tried |
+| YouTube | H.264 or VP9, Media Source, full screen, the media player | MP4, HLS and Media Source | Plays, without signing in |
+| Spotify | Protected sound | Made-up protected video | Has played, with Protected playback |
+| Apple TV | Protected video | As above | Has played, with Protected playback |
+| Netflix | Protected video | As above | Not tried |
+| Google Docs | Typing, the clipboard, printing | Typing, copying and printing | Not tried |
+| A bank | Passkeys, one-time codes, a strict check of the browser | Passkeys with a pretended key, codes | Not tried |
+| A shop | Addresses, cards, Apple Pay | Addresses and cards in made-up forms. Apple Pay is only in the engine of macOS | Not tried |
 
 ## What only a person can try
+
 macOS asks for some of this in windows of its own, or it needs a thing that is plugged in.
 
 - The preview with a real camera, a headset that is taken off in a call, and AirPods
