@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.1
+
+**Tidier**
+- Words, menus, switches and buttons of a row in Settings, the Gallery and small windows end on one line, and a field stands as close to its button everywhere
+- A hint in an empty field begins where your own words will begin
+- The cards of the Gallery are equally wide and keep their distance, also in a small window
+- In the smallest window, the shortcuts on a new tab have room below the input
+- On top of the page, the first tab of a group stands as close to the name of the group as the other tabs to each other
+- The editors for skills, routines, Quick Links and search engines look like the rest: one title, equally wide fields, our own switches and a thin scroll bar
+- With Increase Contrast, the search of Settings has a line around it as all other fields do
+
+**Fixed**
+- **The plus key zooms in on every keyboard.** With some layouts only the key for "=" did
+- When you look for commands on a page of Nua, such as Settings, the command bar no longer shows an address that means nothing to you
+- AI reads the name of a menu on a page without all the choices in it. A long list could hide what the menu was for. Routines you already have go on working
+- OpenCode and other AI apps get more time to start, so they no longer fail to answer on a busy Mac
+- **All tasks** says what will be there while it is still empty
+
 ## 0.2.0
 
 **Selancar is now Nua.** Nua is Irish for "new", and said "NOO-ah". It is the same browser by the same people. Everything stays where you left it: tabs, bookmarks, passwords, passkeys, extensions, chats and settings.

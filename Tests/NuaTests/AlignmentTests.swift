@@ -48,6 +48,20 @@ extension AppTests {
             #expect(abs(try first("") - first("HHH")) <= 1.5)
         }
 
+        @available(macOS 15, *)
+        @Test func `a button in Settings stands 16 points beside its field`() throws {
+            func edge(_ row: some View) throws -> ClosedRange<CGFloat> {
+                try ink(row.labeledContentStyle(CalmRowStyle()), CGSize(width: 300, height: 40))
+            }
+            let field = try edge(
+                LabeledContent {
+                    Color.clear.frame(width: 80, height: 20)
+                } label: {
+                    Color.black.frame(maxWidth: .infinity).frame(height: 20)
+                })
+            #expect(abs(field.upperBound - 204) <= 0.5, "\(field)")
+        }
+
         @Test(arguments: [150.0, 190, 320]) func `a large card of the Gallery is never wider than its place`(width: Double) {
             let entry = GalleryEntry()
             let card = NSHostingController(rootView: SkillPicture(entry: entry, example: "Compare the three laptops in my tabs"))

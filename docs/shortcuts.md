@@ -26,6 +26,6 @@
 | Cmd+F, Cmd+G | Find in page, next place |
 | Cmd+D, Cmd+Option+B | Bookmark the page, show bookmarks |
 | Cmd+Y, Cmd+Shift+J | History, downloads |
-| Cmd+=, Cmd+-, Cmd+0 | Zoom, which each site remembers |
+| Cmd+= or Cmd++, Cmd+-, Cmd+0 | Zoom, which each site remembers |
 
 Every key can be changed in **Settings > Shortcuts**.

@@ -252,7 +252,7 @@ private struct SettingsSearchField: View {
                 .onExitCommand { model.query = "" }
         }
         .padding(.horizontal, 10).frame(height: 32)
-        .background(Rounded(Theme.buttonRadius).fill(Theme.field))
+        .background { QuietField() }
         .onChange(of: model.searches) { isSearching = true }
     }
 }

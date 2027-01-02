@@ -227,9 +227,9 @@ private struct CalmFormStyle: FormStyle {
 }
 
 @available(macOS 15, *)
-private struct CalmRowStyle: LabeledContentStyle {
+struct CalmRowStyle: LabeledContentStyle {
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 2) {
                 // The first text is the name, and what follows is about it.
                 Group(subviews: configuration.label) { parts in
@@ -238,7 +238,7 @@ private struct CalmRowStyle: LabeledContentStyle {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            Spacer(minLength: 16)
             // Several controls stand closer to each other than to the words.
             HStack(spacing: 8) { configuration.content }.words(13).foregroundStyle(Theme.ink)
         }
