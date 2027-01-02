@@ -128,5 +128,5 @@ for file in files:
         picture.resize(SMALL, Image.LANCZOS).save(to / "share.jpg", quality=86)
 END
 ls -l "$to"
-# A new picture under an old name stays away from a phone for a day, see _headers. Then it needs another name.
+# A new picture under an old name stays away from a phone for a day, see _headers. Then index.html has to ask for its next number, as in "?2".
 if [ "$to" = website/images ]; then node scripts/site-sharp.mjs; fi

@@ -1,6 +1,11 @@
 """A made-up trip to the waves, for the pictures of the website: tides, a surf school and an article, each a site of its own.
 scripts/site-pictures.sh gives them their names. Nothing here exists, and nothing is sent."""
 
+# The arrow of a list. Chromium's own stands against the edge as soon as a page gives the list a look of its own.
+# It fills its picture from side to side, so it is as far from the edge as the words are on the other side.
+ARROW = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cstyle%3Epath{fill:none;stroke:%235d6b80;"
+         "stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}@media(prefers-color-scheme:dark){path{stroke:%2397a5bb}}%3C/style%3E"
+         "%3Cpath d='M.75 1.25 6 6.5l5.25-5.25'/%3E%3C/svg%3E")
 HEAD = """<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width"><title>%s</title>
 <link rel=icon href="data:image/svg+xml,%s"><style>
 :root{color-scheme:light dark;--ink:light-dark(#142033,#e9eff8);--soft:light-dark(#5d6b80,#97a5bb);--line:light-dark(#dfe5ee,#26303f);
@@ -10,10 +15,12 @@ main{max-width:760px;margin:auto;padding:44px 40px 80px}h1{font-size:38px;line-h
 h2{font-size:20px;letter-spacing:-.01em;margin:36px 0 10px}p{margin:0 0 14px}.soft{color:var(--soft)}a{color:var(--tint)}
 button,.button{font:600 16px system-ui;padding:11px 20px;border:0;border-radius:10px;background:var(--tint);color:light-dark(#fff,#0b1119);text-decoration:none;display:inline-block}
 input,select{font:16px system-ui;width:100%%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--wash);color:inherit}
+select{appearance:none;padding-right:36px;background:var(--wash) url("ARROW") no-repeat right 12px center}
+input:focus-visible,select:focus-visible,button:focus-visible,.button:focus-visible{outline:2px solid var(--tint);outline-offset:2px}
 label{display:block;font-weight:600;margin:0 0 6px}
 ul.rows{list-style:none;padding:0;margin:18px 0}ul.rows li{display:flex;gap:20px;align-items:center;padding:16px 0;border-top:1px solid var(--line)}
 ul.rows div{flex:1}ul.rows b{display:block}td,th{text-align:left;padding:10px 0;border-top:1px solid var(--line)}th{color:var(--soft);font-weight:500}table{width:100%%;border-collapse:collapse}
-</style>"""
+</style>""".replace("ARROW", ARROW.replace("%", "%%"))
 
 
 def icon(color, shape):
