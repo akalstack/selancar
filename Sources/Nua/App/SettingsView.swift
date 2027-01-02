@@ -204,7 +204,7 @@ private struct SettingsList: View {
 
     var body: some View {
         let _ = WorkCount.built("SettingsList")
-        let layout = isNarrow ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+        let layout = isNarrow ? AnyLayout(HStackLayout(spacing: 16)) : AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
         layout {
             SettingsSearchField(model: model)
             if isNarrow {

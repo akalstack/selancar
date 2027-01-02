@@ -347,8 +347,8 @@ struct SkillAddress: View {
                 )
             )
             .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
-            PromptField(say("Address"), text: $address, prompt: "https://github.com/…", inset: 6).textFieldStyle(.roundedBorder)
-                .labelsHidden().focused($isFocused).autocorrectionDisabled()
+            PromptField(say("Address"), text: $address, prompt: "https://github.com/…").quietField()
+                .focused($isFocused).autocorrectionDisabled()
             HStack {
                 if let problem = skills.problem {
                     Text(problem).words(12).foregroundStyle(Theme.warning).fixedSize(

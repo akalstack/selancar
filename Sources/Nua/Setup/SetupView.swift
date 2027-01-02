@@ -8,7 +8,7 @@ struct SetupView: View {
     let model: SetupModel
     @Environment(MotionSettings.self) private var motion
 
-    private static func inset(_ size: CGSize) -> CGFloat { size.width < 1000 ? 22 : 40 }
+    private static func inset(_ size: CGSize) -> CGFloat { size.width < 1180 ? 22 : 40 }
 
     /// Where the words and the choices are.
     private static func sheet(in size: CGSize) -> CGRect {
@@ -185,14 +185,15 @@ private struct Buttons: View {
         ViewThatFits(in: .horizontal) {
             row(title())
             row(title(isShort: true))
+            row(title(isShort: true), hasDots: false)
         }
     }
 
-    private func row(_ words: String) -> some View {
+    private func row(_ words: String, hasDots: Bool = true) -> some View {
         HStack(spacing: 8) {
             // The arrow itself stands on the left edge of the words above.
-            way
-            Spacer()
+            way(hasDots)
+            Spacer(minLength: 0)
             if model.step != .ready, model.step != .search, !(model.step == .bring && model.hasImported),
                 // What was chosen there stays.
                 !(model.step == .pins && !model.pins.isEmpty)
@@ -206,11 +207,11 @@ private struct Buttons: View {
     }
 
     /// Back, and how far it is.
-    private var way: some View {
+    private func way(_ hasDots: Bool) -> some View {
         HStack(spacing: 8) {
             IconButton(symbol: "chevron.left", label: say("Back"), iconSize: 12) { model.back() }.padding(.leading, -11)
             HStack(spacing: 5) {
-                ForEach(model.steps.dropFirst(), id: \.self) { step in
+                ForEach(hasDots ? Array(model.steps.dropFirst()) : [], id: \.self) { step in
                     Capsule().fill(step == model.step ? Theme.accent : Theme.hairline)
                         .frame(width: step == model.step ? 16 : 6, height: 6)
                 }

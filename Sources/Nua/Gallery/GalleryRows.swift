@@ -151,13 +151,12 @@ struct GalleryRow<Trailing: View>: View {
                 HStack(spacing: 12) {
                     GalleryIcon(entry: entry, connectors: shell.center?.connectors, size: iconSize)
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            Text(entry.title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
-                            if entry.isBeta { GalleryTag(text: say("Beta")) }
-                            if saysKind { GalleryTag(text: entry.kind) }
+                        // Who made it stands there as a whole or not at all. Its page always says it.
+                        ViewThatFits(in: .horizontal) {
                             if let item = entry.item, entry.skill == nil, entry.connector == nil {
-                                Text(item.makerWords).words(11).foregroundStyle(Theme.quiet).lineLimit(1).layoutPriority(-1)
+                                name(makerWords: item.makerWords)
                             }
+                            name()
                         }
                         Text(line ?? entry.line).words(12)
                             .foregroundStyle(isWarning ? Theme.warning : Theme.quiet).lineLimit(1)
@@ -178,6 +177,15 @@ struct GalleryRow<Trailing: View>: View {
         .pointed { isHovering = $0 }
         .accessibilityElement(children: .contain)
         .id(place)
+    }
+
+    private func name(makerWords: String? = nil) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(entry.title).words(13, .medium).foregroundStyle(Theme.ink).lineLimit(1)
+            if entry.isBeta { GalleryTag(text: say("Beta")) }
+            if saysKind { GalleryTag(text: entry.kind) }
+            if let makerWords { Text(makerWords).words(11).foregroundStyle(Theme.quiet).lineLimit(1) }
+        }
     }
 }
 
@@ -335,12 +343,15 @@ struct SkillPicture: View {
             Spacer(minLength: 8)
             HStack(alignment: .top, spacing: 10) {
                 GalleryIcon(entry: entry, connectors: nil, size: 32, isStrong: true)
+                // No wider than the card: three stand beside each other in a window that may be narrow.
                 VStack(alignment: .leading, spacing: 7) {
-                    ForEach([118.0, 84, 100], id: \.self) { Capsule().fill(color.opacity(0.28)).frame(width: $0, height: 5) }
+                    ForEach([118.0, 84, 100], id: \.self) {
+                        Capsule().fill(color.opacity(0.28)).frame(maxWidth: $0).frame(height: 5)
+                    }
                 }
                 .padding(.top, 2)
-                Spacer(minLength: 0)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16).frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(color.opacity(0.13).color(palette))

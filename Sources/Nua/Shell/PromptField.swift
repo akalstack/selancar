@@ -12,12 +12,10 @@ struct PromptField: View {
     var isSecret = false
     /// Where the text of the field begins: at the end of the row in a form.
     var alignment = Alignment.leading
-    /// Between the edge of the field and its text, for a field with a border.
-    var inset: CGFloat = 0
 
     init(
         _ title: String, text: Binding<String>, prompt: String, axis: Axis = .horizontal, isSecret: Bool = false,
-        at alignment: Alignment = .leading, inset: CGFloat = 0
+        at alignment: Alignment = .leading
     ) {
         self.title = title
         _text = text
@@ -25,7 +23,6 @@ struct PromptField: View {
         self.axis = axis
         self.isSecret = isSecret
         self.alignment = alignment
-        self.inset = inset
     }
 
     var body: some View {
@@ -42,7 +39,7 @@ struct PromptField: View {
         .accessibilityLabel(title)
         .overlay(alignment: alignment) {
             if text.isEmpty {
-                Text(prompt).foregroundStyle(Theme.quiet).lineLimit(1).padding(.horizontal, inset)
+                Text(prompt).foregroundStyle(Theme.quiet).lineLimit(1)
                     .allowsHitTesting(false).accessibilityHidden(true)
             }
         }

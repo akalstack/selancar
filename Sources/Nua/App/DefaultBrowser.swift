@@ -119,13 +119,13 @@ struct DefaultBrowserSettings: View {
         Section {
             SettingRow(say("Default browser"), detail) {
                 if let earlier = browser.offer.earlier, browser.isMine {
-                    Button(say("Back to \(earlier.name)")) { Task { await browser.goBack() } }
-                    Button(say("Keep", meaning: "stay with it")) { browser.close() }
+                    Button(say("Back to \(earlier.name)")) { Task { await browser.goBack() } }.fixedSize()
+                    Button(say("Keep", meaning: "stay with it")) { browser.close() }.fixedSize()
                 } else if browser.isMine {
                     Text("Nua").foregroundStyle(Theme.quiet)
                 } else {
-                    Button(say("Try It for a Week")) { Task { await browser.tryForAWeek() } }
-                    Button(say("Make Default…")) { Task { await browser.ask() } }.accessibilityLabel(
+                    Button(say("Try It for a Week")) { Task { await browser.tryForAWeek() } }.fixedSize()
+                    Button(say("Make Default…")) { Task { await browser.ask() } }.fixedSize().accessibilityLabel(
                         say("Make Nua the default browser"))
                 }
             }

@@ -494,7 +494,7 @@ private struct PrivateContent: View {
         }
         VStack(alignment: .leading, spacing: 4) {
             if !field.label.isEmpty { CardNote(text: say("The page calls it “\(field.label)”")) }
-            PromptField(say("Private"), text: $text, prompt: say("Only the page gets it"), isSecret: true, inset: 10)
+            PromptField(say("Private"), text: $text, prompt: say("Only the page gets it"), isSecret: true)
                 .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).onSubmit(fill)
                 .padding(.horizontal, 10).frame(height: 32)
                 .background(Rounded(Theme.buttonRadius).fill(Theme.input).strokeBorder(Theme.hairline))
@@ -546,10 +546,9 @@ private struct SignInContent: View {
                 }
                 .accessibilityElement(children: .combine)
             } else {
-                Picker(say("Login"), selection: $chosen) {
+                ChoiceMenu(say("Login"), selection: $chosen) {
                     ForEach(logins) { Text(name($0)).tag(Optional($0.id)) }
                 }
-                .pickerStyle(.menu).labelsHidden().fixedSize().accessibilityLabel(say("Login"))
             }
         }
         CardNote(text: problem ?? note, isWarning: problem != nil)
@@ -608,7 +607,7 @@ private struct ConnectorContent: View {
             if !words.about.isEmpty { CardNote(text: words.isReviewed ? words.about : say("AI says: “\(words.about)”")) }
         }
         if words.needsKey {
-            PromptField(ask.title, text: $key, prompt: ask.prompt, isSecret: true, inset: 10)
+            PromptField(ask.title, text: $key, prompt: ask.prompt, isSecret: true)
                 .textFieldStyle(.plain).words(13).foregroundStyle(Theme.ink).onSubmit(setUp).accessibilityLabel(ask.title)
                 .padding(.horizontal, 10).frame(height: 32)
                 .background(Rounded(Theme.buttonRadius).fill(Theme.input).strokeBorder(Theme.hairline))

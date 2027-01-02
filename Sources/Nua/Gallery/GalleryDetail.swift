@@ -200,7 +200,6 @@ struct GalleryBox<Content: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).words(13, .semibold).foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
             content
-            Spacer(minLength: 0)
         }
         .padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).card()
     }
@@ -570,7 +569,7 @@ private struct ConnectorParts: View {
     private func field(
         _ title: String, _ text: Binding<String>, _ prompt: String, isSecret: Bool = true, _ done: @escaping () -> Void
     ) -> some View {
-        PromptField(title, text: text, prompt: prompt, isSecret: isSecret, inset: 10).textFieldStyle(.plain)
+        PromptField(title, text: text, prompt: prompt, isSecret: isSecret).textFieldStyle(.plain)
             .autocorrectionDisabled().onSubmit(done).accessibilityLabel(title).quietField(height: 32)
     }
 }

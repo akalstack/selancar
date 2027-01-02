@@ -21,6 +21,19 @@ struct GroupHeading: View {
     /// Of the dot, from the left end of the row. The line of the group stands below it.
     static let dotMiddle: CGFloat = 19
 
+    /// How wide each name is on top, so the first tab follows its label as closely as one tab the other.
+    static func widths(in shell: ShellModel) -> [TabGroup.ID: CGFloat] {
+        let groups = shell.store.tabs.groups
+        guard !groups.isEmpty else { return [:] }
+        let font = Typeface.font(12, .semibold, in: shell.space.look.style.font)
+        return Dictionary(
+            groups.map { group in
+                // While it gets a new one there is room to write.
+                if shell.store.renamedGroup == group.id { return (group.id, 128) }
+                return (group.id, (group.name as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 1)
+            }, uniquingKeysWith: { first, _ in first })
+    }
+
     private var group: TabGroup? { shell.store.tabs[group: id] }
     private var mark: AgentMark? { shell.chats?.mark(in: id) }
 

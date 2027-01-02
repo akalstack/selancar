@@ -239,7 +239,8 @@ private struct CalmRowStyle: LabeledContentStyle {
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            configuration.content.words(13).foregroundStyle(Theme.ink)
+            // Several controls stand closer to each other than to the words.
+            HStack(spacing: 8) { configuration.content }.words(13).foregroundStyle(Theme.ink)
         }
     }
 }

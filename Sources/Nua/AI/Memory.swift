@@ -179,7 +179,7 @@ struct MemoryPage: View {
             Text(say("Memory")).words(15, .semibold).foregroundStyle(Theme.ink)
                 .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 10).accessibilityAddTraits(.isHeader)
             HStack(spacing: 8) {
-                PromptField(say("New memory"), text: $new, prompt: say("I am vegetarian"), inset: 10)
+                PromptField(say("New memory"), text: $new, prompt: say("I am vegetarian"))
                     .quietField(height: 30).onSubmit(add)
                 Button(say("Add"), action: add).disabled(new.trimmed.isEmpty)
             }

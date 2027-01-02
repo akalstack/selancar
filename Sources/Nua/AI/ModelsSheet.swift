@@ -107,7 +107,7 @@ struct ModelsSheet: View {
                 .opacity(query.isEmpty ? 1 : 0).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 if renamed == model.id {
-                    PromptField(say("Own name"), text: $name, prompt: source.realTitle(of: model), inset: 10)
+                    PromptField(say("Own name"), text: $name, prompt: source.realTitle(of: model))
                         .quietField().focused($isNaming).onSubmit { rename(model, source) }.onAppear { isNaming = true }
                 } else {
                     Text(source.title(of: model)).words(13).foregroundStyle(model.isHidden ? Theme.quiet : Theme.ink).lineLimit(1)
@@ -251,7 +251,7 @@ private struct AddByID: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                PromptField(say("ID of another model"), text: $id, prompt: say("Add a model by its exact ID"), inset: 10)
+                PromptField(say("ID of another model"), text: $id, prompt: say("Add a model by its exact ID"))
                     .quietField().onSubmit(test).disabled(work != nil)
                 if work != nil {
                     ProgressView().controlSize(.small).accessibilityLabel(say("Trying it…"))

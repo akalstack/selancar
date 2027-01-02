@@ -29,6 +29,9 @@ struct ChoiceMenu<Value: Hashable, Choices: View>: View {
                 }
             }
             .menuStyle(.button).buttonStyle(.plainWords).menuIndicator(.hidden).fixedSize()
+            // What lights up below the pointer reaches out, so its words end on the same line as a button or a switch.
+            // With Increase Contrast that ground is always seen, and is what has to end there.
+            .padding(.horizontal, DisplayNeeds.shared.increasesContrast ? 0 : -WordButtonStyle.bareInset)
             .accessibilityLabel { chosen in
                 Text(title)
                 chosen

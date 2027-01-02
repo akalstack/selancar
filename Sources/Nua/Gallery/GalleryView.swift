@@ -365,7 +365,7 @@ struct GalleryKinds: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 24) {
             ChoiceMenu(say("What is shown"), selection: Binding(get: { part }, set: { model.open(address($0)) })) {
                 ForEach(parts, id: \.self) { Text($0 == .discover ? say("All") : $0.title).tag($0) }
             }

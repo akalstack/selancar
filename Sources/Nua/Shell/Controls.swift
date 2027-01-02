@@ -65,6 +65,8 @@ struct WordButtonStyle: ButtonStyle {
     var isMain = false
     /// Only words at rest, for a menu. What it is on ends where the words do.
     var isBare = false
+    /// Around the words of a bare one.
+    static let bareInset: CGFloat = 8
 
     func makeBody(configuration: Configuration) -> some View {
         Drawn(configuration: configuration, isMain: isMain, isBare: isBare)
@@ -83,7 +85,7 @@ struct WordButtonStyle: ButtonStyle {
             let shape = Rounded(Theme.buttonRadius)
             PressStyle(scale: 0.97, radius: Theme.buttonRadius).makeBody(configuration: configuration)
                 .words(12.5, isBare ? .regular : .medium).foregroundStyle(ink).lineLimit(1)
-                .padding(.horizontal, isBare ? 8 : 12).frame(height: 28)
+                .padding(.horizontal, isBare ? WordButtonStyle.bareInset : 12).frame(height: 28)
                 .background {
                     if isMain {
                         shape.fill(Theme.accent)

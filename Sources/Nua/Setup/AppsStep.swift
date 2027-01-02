@@ -20,8 +20,9 @@ struct AppsStep: View {
                             AIAppRow(center: center, provider: app, isShort: true).words(13)
                                 // Room for two lines from the beginning, so an answer moves nothing.
                                 .padding(.vertical, 6).frame(minHeight: 58, alignment: .center)
+                                .overlay(alignment: .top) { if app != model.apps.first { line } }
                         }
-                        others(center)
+                        others(center).overlay(alignment: .top) { line }
                     }
                     .padding(.horizontal, 13).padding(.vertical, 4).card()
                 }
@@ -38,6 +39,9 @@ struct AppsStep: View {
             }
         }
     }
+
+    /// As between all choices of the setup: from the words to the edge of the card.
+    private var line: some View { Theme.hairline.frame(height: 1).padding(.trailing, -13) }
 
     private func others(_ center: AICenter) -> some View {
         HStack(spacing: 10) {

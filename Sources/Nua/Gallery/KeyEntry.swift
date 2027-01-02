@@ -85,10 +85,10 @@ struct KeyHelpLines: View {
     @ViewBuilder private func controls(_ address: URL) -> some View {
         Button(ask.make) { open(address) }.accessibilityIdentifier("key.make")
         if ask.ways.count > 1 {
-            Picker(ask.isToken ? say("What the token may do") : say("What the key may do"), selection: $chosen) {
+            ChoiceMenu(ask.isToken ? say("What the token may do") : say("What the key may do"), selection: $chosen) {
                 ForEach(Array(ask.ways.enumerated()), id: \.offset) { index, way in Text(way.title).tag(index) }
             }
-            .pickerStyle(.menu).labelsHidden().fixedSize()
+            .padding(.leading, 8)
         }
     }
 }
@@ -106,7 +106,7 @@ struct KeyEntry: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                PromptField(ask.title, text: $key, prompt: ask.prompt, isSecret: true, inset: 10)
+                PromptField(ask.title, text: $key, prompt: ask.prompt, isSecret: true)
                     .textFieldStyle(.plain).autocorrectionDisabled().onSubmit(send).accessibilityLabel(ask.title)
                     .accessibilityIdentifier("key.field").quietField(height: 32)
                 Button(say("Connect"), action: send).buttonStyle(.main).disabled(key.trimmed.isEmpty || isBusy)

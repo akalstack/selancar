@@ -137,7 +137,7 @@ struct AIAppRow: View {
     private var codeField: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                PromptField(say("Code from Google's page"), text: $code, prompt: say("Paste the code from the page"), inset: 10)
+                PromptField(say("Code from Google's page"), text: $code, prompt: say("Paste the code from the page"))
                     .quietField().onSubmit(giveCode).disabled(gaveCode)
                 if gaveCode {
                     ProgressView().controlSize(.small).accessibilityLabel(say("Signing in"))
@@ -256,7 +256,7 @@ struct AIAppRow: View {
     private func keyRow(_ ask: KeyAsk) -> some View {
         HStack(spacing: 8) {
             PromptField(
-                say("API key for \(provider.title)"), text: $key, prompt: ask.prompt, isSecret: true, inset: 10
+                say("API key for \(provider.title)"), text: $key, prompt: ask.prompt, isSecret: true
             )
             .quietField().focused($isInField).onSubmit(tryKey).onExitCommand(perform: leaveField).disabled(isTrying)
             if isTrying {

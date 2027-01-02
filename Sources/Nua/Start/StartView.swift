@@ -47,7 +47,8 @@ struct StartView: View {
                         }
                         .frame(width: min(input.width, 460)).padding(.top, 8)
                     }
-                    if tab.showsShortcuts, card.size.height > 480 {
+                    // The smallest window has room for one row, but not below the words of a private one.
+                    if tab.showsShortcuts, card.size.height > (shell.space.isPrivate ? 540 : 420) {
                         StartShortcutRow(shell: shell, isOnPicture: isOnPicture).frame(maxWidth: input.width)
                     }
                 }

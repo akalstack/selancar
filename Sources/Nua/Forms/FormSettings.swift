@@ -17,7 +17,7 @@ struct FormSettings: View {
                     delete(item.id)
                 }
             }
-            SettingRow(say("Addresses"), say("With phone and email. Offered in forms, and saved only after you say yes")) {
+            SettingRow(say("Add an address"), say("With phone and email. Offered in forms, and saved only after you say yes")) {
                 Button(say("Add…")) { address = SavedAddress() }.accessibilityLabel(say("Add an address"))
             }
         } header: {
@@ -34,7 +34,7 @@ struct FormSettings: View {
                 }
             }
             SettingRow(
-                say("Payment cards"), say("Touch ID or the password of the Mac each time. The code on the back is never saved")
+                say("Add a payment card"), say("Touch ID or the password of the Mac each time. The code on the back is never saved")
             ) {
                 Button(say("Add…")) { card = Self.newCard() }.accessibilityLabel(say("Add a payment card"))
             }

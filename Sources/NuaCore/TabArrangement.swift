@@ -337,6 +337,8 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
     public var active: TabID?
     /// How wide the tabs were before some were closed with the pointer. They stay so while it is on the bar.
     public var kept: CGFloat?
+    /// How wide the name of each group is in the letters of the window. Without it the width is guessed.
+    public var names: [TabGroup.ID: CGFloat] = [:]
 
     /// The curve where the open tab meets the toolbar, on each side of it.
     public static let flare: CGFloat = 8
@@ -357,12 +359,14 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
 
     /// - Parameter width: Of the bar. Tabs that do not fit scroll.
     public init(
-        width: CGFloat, size: TabSize = .comfortable, extra: CGFloat = 0, active: TabID? = nil, kept: CGFloat? = nil
+        width: CGFloat, size: TabSize = .comfortable, extra: CGFloat = 0, active: TabID? = nil, kept: CGFloat? = nil,
+        names: [TabGroup.ID: CGFloat] = [:]
     ) {
         self.width = width
         self.extra = extra
         self.active = active
         self.kept = kept
+        self.names = names
         height = size == .compact ? 24 : 28
     }
 
@@ -371,10 +375,11 @@ public struct HorizontalTabArrangement: TabArrangement, Equatable {
         return Self.inset + (count == 0 ? 0 : CGFloat(count) * (icon + gap) - gap + sectionGap)
     }
 
-    /// Wide enough for its label, which is measured roughly: names are short, and cut off when they are not.
+    /// Wide enough for its label. A long name is cut off.
     private func headingWidth(_ row: TabOutline.Row) -> CGFloat {
         switch row {
-        case .group(_, let name, let isFolded, _): min(max(CGFloat(name.count) * 7.4, 10), 128) + (isFolded ? 58 : 24)
+        case .group(let id, let name, let isFolded, _):
+            min(max(names[id] ?? CGFloat(name.count) * 7.4, 10), 128) + (isFolded ? 58 : 24)
         case .earlier: 104
         case .unit, .heading, .newTab: 0
         }

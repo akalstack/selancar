@@ -95,7 +95,7 @@ struct TabArea: View {
         case .horizontal:
             return HorizontalTabArrangement(
                 width: max(0, layout.tabBar.width), size: layout.tabSize, extra: shell.canTidy ? TidyButton.width : 0,
-                active: shell.store.activeID, kept: shell.keptTabWidth)
+                active: shell.store.activeID, kept: shell.keptTabWidth, names: GroupHeading.widths(in: shell))
         }
     }
 
