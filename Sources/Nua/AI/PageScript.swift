@@ -176,13 +176,24 @@ enum PageScript {
           const byIDs = (e, name) => (e.getAttribute(name) || '').split(/\s+/).filter(Boolean)
             .map(id => e.getRootNode().getElementById?.(id)).filter(Boolean).map(l => l.innerText || l.textContent).join(' ');
 
+          // A label can go around its field. What can be chosen or written there is not its name.
+          const labelWords = label => {
+            if (!label.querySelector('select, textarea, datalist')) return label.innerText || label.textContent;
+            const walk = label.ownerDocument.createTreeWalker(label, NodeFilter.SHOW_TEXT), words = [];
+            while (walk.nextNode()) {
+              const around = walk.currentNode.parentElement;
+              if (!around.closest('select, textarea, datalist, script, style') && isShown(around)) words.push(walk.currentNode.data);
+            }
+            return words.join(' ');
+          };
+
           /// What VoiceOver would say, and the words on it when those are different. A page cannot call a button
           /// "Next" for one of them only.
           const nameOf = e => {
             const isField = e.matches('input, textarea, select') && !['button', 'submit', 'reset', 'image'].includes(e.type);
             const names = [byIDs(e, 'aria-labelledby') || e.getAttribute('aria-label')];
             if (isField) {
-              names.push([...(e.labels || [])].map(l => clean(l.innerText || l.textContent, 200)).join(' '));
+              names.push([...(e.labels || [])].map(l => clean(labelWords(l), 200)).join(' '));
               names.push(e.placeholder, e.title);
               if (!names.some(n => n && n.trim())) names.push(e.name || e.id);
             } else if (e.tagName === 'INPUT') {

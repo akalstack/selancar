@@ -29,6 +29,9 @@ PAGES = {
 <iframe src="http://other.example:PORT/page/1" width=300 height=60></iframe><x-letter style="display:block;width:200px;height:30px"></x-letter>
 <textarea aria-label=Message>Look</textarea><button>Send</button></form>
 <script>customElements.define('x-letter', class extends HTMLElement { constructor() { super(); this.attachShadow({ mode: 'closed' }).innerHTML = 'secret words'; } });</script>""",
+    "choices": """<form action=/thanks><label>Coast <select name=coast><option>North<option selected>South<option>West</select></label>
+<label><input type=checkbox name=tide checked> High tide only</label>
+<label>Message <textarea name=m>Bring wax.</textarea></label><button>Send</button></form>""",
     "long": """<form action=/thanks><label>To <input name=to value="friend@mail.example"></label><textarea aria-label=Message id=m></textarea><button>Send</button></form>
 <script>document.getElementById('m').value = 'Wave after wave. '.repeat(3000) + 'THE END';</script>""",
     # Another one gets it once the person has read the card: the page waits until the pointer comes.

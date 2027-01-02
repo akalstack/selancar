@@ -56,6 +56,12 @@ extension EngineCheck {
             "what cannot be read is named",
             Set(closed?.gaps.map(\.kind) ?? []) == [.drawing, .frame, .closed]
                 && closed?.gaps.contains { $0.what.contains("other.example") } == true, told(closed))
+        let choices =
+            await letter("choices")?.parts.filter { $0.kind != .account }.map { "\($0.label): \($0.text)" } ?? []
+        check(
+            "a menu or a text inside its label does not belong to the name of the field",
+            choices == ["Coast: South", "High tide only: on", "Message: Bring wax."],
+            choices.joined(separator: "; "))
         let long = await letter("long")
         check(
             "a long text says how much of it is missing",

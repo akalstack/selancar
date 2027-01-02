@@ -66,6 +66,8 @@ extension PageScript {
         const fitsName = (e, names, pattern) => {
           const quick = partsOf(quickName(e));
           const parts = quick.some(p => names.has(p) || pattern.has(numberless(p))) ? quick : e.matches('input, textarea, select') || e.getAttribute('aria-labelledby') || !quick.length ? partsOf(nameOf(e)) : quick;
+          // Routines from before 0.2.1 know a menu in its label by all its choices too.
+          if (e.matches('select, textarea') && e.labels) parts.push(...[...e.labels].map(l => plain(clean(l.innerText || l.textContent, 200))).filter(Boolean));
           return parts.some(p => names.has(p)) ? 2 : parts.some(p => numberless(p) && pattern.has(numberless(p))) ? 1 : 0;
         };
         const numberless = text => text.replace(/\d+/g, '').replace(/\s+/g, ' ').trim();

@@ -38,7 +38,6 @@ What is open, and what may come. No dates: Nua is young, and this changes. What 
 - A SOCKS5 proxy with a password does not work, because Chromium cannot sign in there
 - H.264 with 10 bits or full color does not play
 - Install as App makes Chromium's own window, without AI and without our toolbar
-- When a site puts a menu of choices inside its label, the card that asks before sending shows all the choices as the name of the field. The value is right
 - On macOS 27, SwiftUI can crash while a text field comes in and something asks for its name. Seen once in about 40 test runs, inside Apple's code
 - What AI may misread is under [Known limits](ai-core.md#known-limits) of the AI core
 
