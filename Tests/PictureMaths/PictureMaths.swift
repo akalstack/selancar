@@ -31,6 +31,18 @@ public struct PictureMaths: Sendable {
             .allSatisfy { squares[$0].w > 0.5 }
     }
 
+    /// Now and then macOS hands out a picture of which a part is not drawn yet, while nothing in the window changed. As the last
+    /// one of a film it would be how everything ended. It is such a one when a picture taken after it is again as the one
+    /// before it. What really changed late is still there later, and counts.
+    public func endsWithBadPicture(_ pictures: [[SIMD4<Float>]], later: [SIMD4<Float>]) -> Bool {
+        guard let last = pictures.last, let before = pictures.dropLast().last else { return false }
+        return !isSame(last, before) && isSame(later, before)
+    }
+
+    private func isSame(_ one: [SIMD4<Float>], _ two: [SIMD4<Float>]) -> Bool {
+        zip(one, two).allSatisfy { Self.difference($0, $1) < 0.004 }
+    }
+
     /// Larger squares, each the middle of all it covers.
     public func coarse(_ squares: [SIMD4<Float>], _ factor: Int) -> [SIMD4<Float>] {
         let wide = columns / factor, high = rows / factor

@@ -72,6 +72,15 @@ extension AppTests {
             #expect(!maths.isWhole(moved))
         }
 
+        @Test func `an unfinished picture at the end of a film is known, and a late change is none`() {
+            let maths = PictureMaths(columns: 6, rows: 4, square: 8), calm = [SIMD4<Float>](repeating: [1, 1, 1, 1], count: 24)
+            var other = calm
+            for column in 0..<6 { other[18 + column] = [0, 0, 0, 1] }
+            #expect(maths.endsWithBadPicture([calm, calm, other], later: calm))
+            #expect(!maths.endsWithBadPicture([calm, calm, other], later: other))
+            #expect(!maths.endsWithBadPicture([calm, other, calm], later: calm))
+        }
+
         /// The toolbar, and the open tab on top, have the color of the page below them until the next page is drawn. The one of
         /// the theme never shows in between, also when a page is seen for the first time.
         @Test(arguments: TabLayout.allCases) func `the bar goes from the color of one page to the next`(

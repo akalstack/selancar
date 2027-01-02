@@ -142,7 +142,10 @@ nonisolated struct Film {
         }.value
         let maths = PictureMaths(columns: columns, rows: rows, square: 8)
         // Not what the app did, see `isWhole`. More than a few of them would be, and then they count.
-        let whole = all.filter { maths.isWhole($0.squares) }
+        var whole = all.filter { maths.isWhole($0.squares) }
+        if let later = now(of: window)?.pictures.first?.squares, maths.endsWithBadPicture(whole.map(\.squares), later: later) {
+            whole.removeLast()
+        }
         return Film(pictures: all.count - whole.count <= 3 ? whole : all, columns: columns, rows: rows)
     }
 
