@@ -1,114 +1,97 @@
-# Nua
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="design/logo/nua/lockup/horizontal-on-dark.svg">
+    <img src="design/logo/nua/lockup/horizontal-color.svg" alt="Nua" height="72">
+  </picture>
+</p>
 
-The calm browser that works with your own AI. Free, open source. For Mac, by akalstack.
+<p align="center">The calm browser that works with your own AI. Free, open source, for the Mac.</p>
 
-Nua, said "NOO-ah", is Irish for "new". It was called Selancar until version 0.1.2. [A few places](docs/name.md) keep the old name, where somebody would lose something otherwise.
+<p align="center">
+  <a href="https://selancar-downloads.akalstack.com/Nua-0.2.0-arm64.dmg"><b>Download 0.2.0 for Mac</b></a>
+  &nbsp;·&nbsp; <a href="https://nua.akalstack.com">Website</a>
+  &nbsp;·&nbsp; <a href="CHANGELOG.md">What is new</a>
+</p>
 
-**Version 0.2.0 is a beta.** [Download it for Macs with Apple silicon](https://selancar-downloads.akalstack.com/Nua-0.2.0-arm64.dmg), or build it yourself. It browses with Nua's own build of Chromium, or, without that build, with the engine that comes with macOS. The [changelog](CHANGELOG.md) says what it does and what does not work yet, and the [complete plan](docs/PLAN.md) what comes when. What was measured and what was not tested is in the findings of each stage in [docs](docs).
+<p align="center"><sub>A beta, for Macs with Apple silicon and macOS 14 or later. 175 MB.</sub></p>
 
-It is young, and much will still change. AI answers with Claude Code, Codex or OpenCode if they are installed, or with a local model or API you add in Settings. Large added models work through [OpenCode](https://github.com/anomalyco/opencode) (MIT license), which Nua can fetch after you click.
+<p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="website/images/task-card-dark-close.webp">
+  <source media="(max-width: 600px)" srcset="website/images/task-card-light-close.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="website/images/task-card-dark-2x.webp">
+  <img src="docs/images/task-card-light.webp" alt="AI filled in a form for a surf lesson. Before it sends the booking, Nua shows what is in it and asks: Buy, Change or Don't buy.">
+</picture>
+</p>
 
-## Run it
+## What it does
 
-You need a Mac with Apple silicon, macOS 14 or later, Xcode with Swift 6.2 or later, and Rust 1.98 or later for the AI part ([rustup.rs](https://rustup.rs)). Intel may follow.
+**Your own AI.** Nua sells no AI. It works with Claude Code, Codex, OpenCode, Muse, Grok Build and Antigravity, with an API key, or with a model that stays on your Mac. Ask about the page you read, or hand over a task. You can also turn all of it off, and the rest is still a whole browser.
+
+**It asks before it matters.** AI works in tabs of its own while you go on. Before it buys, sends or deletes something, Nua shows you what is about to happen and waits for your yes, unless you gave it full access for that task. Paying always asks. AI can sign in for you without ever seeing your password.
+
+**Replay.** Afterwards you can go through the task step by step, and see what was clicked and typed. Private fields are covered before a picture is kept.
+
+**Tabs that stay tidy.** In the sidebar or on top, with groups, pinned tabs and up to four pages side by side. Tabs you have not used for a while sleep. Bookmarks, history and open tabs come along from Chrome, Safari, Firefox, Arc, Dia and others.
+
+<p>
+<picture>
+  <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="website/images/split-dark-small.webp">
+  <source media="(max-width: 600px)" srcset="website/images/split-light-small.webp">
+  <source media="(prefers-color-scheme: dark)" srcset="website/images/split-dark-2x.webp">
+  <img src="docs/images/split-light.webp" alt="Two pages side by side in one window, with tabs and a tab group in the sidebar.">
+</picture>
+</p>
+
+**Themes.** A theme changes the whole window: colors, letters, corners and the picture behind a new tab. Take a ready one, or make your own from a photo or a few words.
+
+**Private.** No tracking, no usage statistics and no automatic crash reports. History, bookmarks and chats are files on your Mac. Ads and trackers are blocked. An online AI gets your question and the pages it works with, a model on your Mac keeps them there. The [privacy page](https://nua.akalstack.com/privacy) names every connection Nua makes.
+
+There is more: skills, macros, routines, extensions from the Chrome Web Store, and [`nua` for the terminal](docs/command.md).
+
+## What does not work yet
+
+Nua is young. Keep your other browser for banking.
+
+- **Apple Passwords** does not work until Apple allows it. Nua saves, fills in and imports passwords itself.
+- **Languages:** English and Indonesian.
+- **No Intel Macs, Windows, Linux or phones.**
+
+The [roadmap](docs/roadmap.md) says what may come next. If something feels wrong, [tell us](https://github.com/akalstack/nua/issues/new/choose).
+
+## Build it
+
+You need a Mac with Apple silicon, macOS 14 or later, Xcode with Swift 6.2 or later, and [Rust](https://rustup.rs) 1.98 or later.
 
 ```sh
-git clone git@github.com:akalstack/nua.git
+git clone https://github.com/akalstack/nua.git
 cd nua
 make dev
 ```
 
-`make dev` builds from source and starts the app. The first build takes a few minutes, most of it for the AI part. After that only what changed is built. Open a page straight away with `make dev ARGS="https://example.com"`.
-
-With a finished build of our Chromium in `CHROMIUM_ROOT`, the app runs on it. The first build takes hours, so `make dev` never starts that by itself. It only builds small changes to it: see [docs/chromium.md](docs/chromium.md). Without one, pages show with WebKit, which comes with macOS, and `make dev` says so. `make dev ARGS="--webkit"` always uses that.
-
-| Command | What it does |
-| --- | --- |
-| `make dev` | Build from source and run |
-| `make build` | Build `build/Nua.app` for Apple silicon |
-| `make test` | Test what your change touches ([more](docs/testing.md)) |
-| `make test-all` | Test everything, once when a part of the work is done |
-| `make check` | Compile, and check that the layers stay apart |
-| `make lint`, `make format` | Check or fix the code style |
-| `make bench` | Play every movement and measure the frame timing |
-| `make memory` | Measure how much memory 100 sleeping tabs give back |
-| `make try-update` | Update a test app from a server on this Mac, also with a wrong signature and a broken download |
-| `make release` | Practice a release: dmg and feed, without an account ([more](docs/releasing.md)) |
-| `make demo` | Serve local test pages |
-| `make clean` | Remove everything that was built |
-
-An app you build yourself is not signed by a registered developer. Build it on the Mac you run it on, and macOS opens it without questions. It does not look for updates: get the newest code and build again.
-
-`make bench` records the app's window, so macOS asks to allow Screen Recording for your terminal.
-
-## In the terminal
-
-`nua markdown example.com` takes a page as Markdown without opening a window. There is also text, HTML, links, a picture, a PDF, values by CSS selectors, and a browser for Playwright and Puppeteer. Install it in Settings > General. [More](docs/command.md)
-
-## Shortcuts
-
-| Keys | Action |
-| --- | --- |
-| Cmd+T | New tab |
-| Cmd+L | Edit the current address |
-| Cmd+Shift+P | Commands |
-| Cmd+W, Cmd+Shift+T | Close tab, reopen it. A pinned tab only closes its page and stays |
-| Cmd+1 to Cmd+8, Cmd+9 | Go to a tab, go to the last one |
-| Ctrl+Tab, Ctrl+Shift+Tab | Next, previous tab |
-| Shift+click, Cmd+click | Select several tabs |
-| Shift+click on a link | Look at it over the page. Cmd+Return keeps it as a tab, Escape closes it |
-| Cmd+Option+T | Go to the tab list. Then arrows, Shift, Space, Return, Delete and Escape |
-| Ctrl+Cmd+Up, Ctrl+Cmd+Down | Move the tab |
-| Ctrl+Cmd+G | New group with the tab or the selected tabs |
-| Ctrl+Cmd+Shift+F | Fold or open the group |
-| Cmd+Option+\ | Open side by side |
-| Ctrl+Cmd+Option+arrows | Move the page in split view |
-| Ctrl+Cmd+=, Ctrl+Cmd+-, Ctrl+Cmd+0 | Page wider, narrower, all equal |
-| Cmd+Shift+D | Pin or unpin the tab |
-| Cmd+S | Show or hide the sidebar |
-| Cmd+E | Open or close the AI panel |
-| Cmd+[ and Cmd+], Cmd+R | Back and forward, reload |
-| Cmd+Shift+C | Copy the address |
-| Cmd+N, Cmd+Shift+N | New window, new private window |
-| Cmd+F, Cmd+G | Find in page, next place |
-| Cmd+D, Cmd+Option+B | Bookmark the page, show bookmarks |
-| Cmd+Y, Cmd+Shift+J | History, downloads |
-| Cmd+=, Cmd+-, Cmd+0 | Zoom, which each site remembers |
-
-Every key can be changed in **Settings > Shortcuts**.
-
-## How it is put together
+The first build takes a few minutes. You need no Apple Developer account. Pages show with WebKit, which comes with macOS, until you [build our Chromium](docs/chromium.md). That takes hours, and what depends on it, such as extensions, is missing without it. `make help` lists all commands.
 
 | Folder | What is in it |
 | --- | --- |
-| `Sources/NuaCore` | Tabs, addresses, the command bar's results and the window's geometry. No interface code, covered by unit tests |
-| `Sources/NuaEngine` | The protocol every web engine must follow |
-| `Sources/NuaWebKit` | The WebKit engine, for working without a Chromium build. The only place that may import WebKit |
-| `Sources/NuaChromium` | The Chromium engine. The only place that may use the bridge |
-| `chromium` | The bridge's C++ side, our patches to Chromium and its build settings |
-| `Sources/NuaAssistant` | The protocol an AI must follow, and the demo that pretends to be one |
-| `Sources/Nua` | The app, in SwiftUI. AppKit is used for the window, for the large surfaces that move, and for text that is typed or streamed |
-| `website` | The website, online at [nua.akalstack.com](https://nua.akalstack.com) |
-| `Tools` | The frame meter and the local test pages |
+| `Sources/Nua` | The app, in SwiftUI and AppKit |
+| `Sources/NuaCore` | Tabs, groups, addresses, import. No interface |
+| `Sources/NuaEngine`, `NuaWebKit`, `NuaChromium` | What the app needs from a web engine, and the two that do it |
+| `core` | The AI part, in Rust. Every action of an AI passes its permission gate |
+| `chromium` | Our bridge to Chromium, and our patches |
+| `gallery` | Skills, connectors and themes of the Gallery |
+| `website` | [nua.akalstack.com](https://nua.akalstack.com) |
+| `docs` | [How things work, and why](docs/README.md) |
 
-Every spring is in one file, `Sources/Nua/Motion/Motion.swift`.
+## Help
 
-**Why a Swift package and not an Xcode project?** A package is a short text file that people can read and review, and it builds with one command, without opening Xcode. It has no project file to generate or to cause merge conflicts. The cost is a small script, `scripts/build.sh`, that puts the app bundle together and joins the two architectures. You can still open the folder in Xcode.
-
-**Why macOS 14?** It is the first version with the SwiftUI features the motion depends on: springs that take over the speed of a drag, and precise observation, so only what changed is drawn again.
-
-## Contributing
-
-Sites that open with Protected playback are in [lists/protected-playback.json](lists/protected-playback.json). A site gets in with [this form](https://github.com/akalstack/nua/issues/new?template=protected_site.yml): under `sites` once somebody saw it play, under `offers` with a source that says its videos are protected.
-
-Bug reports and feedback on how the motion feels are welcome. Outside code cannot be accepted yet: [CONTRIBUTING.md](CONTRIBUTING.md) explains why. Please report security problems [privately](SECURITY.md).
-
-## Inspired by
-
-Nua learned from browsers we like: [Dia](https://www.diabrowser.com) for its calm window and for AI beside the page, [Safari](https://www.apple.com/safari/) for its few buttons and its feeling of belonging on the Mac, and [Chrome](https://www.google.com/chrome/) for tabs that simply work. We took ideas from them, not their code, icons or artwork. Nua is not connected with or endorsed by any of them.
+Bug reports, ideas and feedback on how the motion feels are very welcome. Code from outside cannot be accepted yet: [CONTRIBUTING.md](CONTRIBUTING.md) says why. Please report security problems [privately](SECURITY.md).
 
 ## License
 
 [GPL-3.0](LICENSE). The code may be copied under that license. The Nua name may not be used for other products.
 
-The titles of setup use [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans), under the [SIL Open Font License](Resources/Fonts/PlusJakartaSans-OFL.txt). Updates use [Sparkle](https://sparkle-project.org), under the MIT license. How to talk to Apple Passwords was learned from [icloud-passwords-firefox](https://github.com/au2001/icloud-passwords-firefox) (Apache-2.0) and apwlib (MIT); the code is our own. The Gallery checks its list with [ed25519-dalek](https://github.com/dalek-cryptography/curve25519-dalek), under the BSD 3-Clause license.
+Nua is built on [Chromium](https://www.chromium.org/Home/). Updates use [Sparkle](https://sparkle-project.org) (MIT). Large titles use [Plus Jakarta Sans](https://github.com/tokotype/PlusJakartaSans) ([SIL Open Font License](Resources/Fonts/PlusJakartaSans-OFL.txt)). How to talk to Apple Passwords was learned from [icloud-passwords-firefox](https://github.com/au2001/icloud-passwords-firefox) (Apache-2.0) and apwlib (MIT); the code is our own. The licenses of the AI part are in [AI-core-LICENSES.txt](Resources/AI-core-LICENSES.txt).
+
+Nua learned from browsers we like, above all [Dia](https://www.diabrowser.com), Safari and Chrome. We took ideas from them, not code, icons or artwork, and Nua is not connected with any of them.
+
+<sub>Nua, said "NOO-ah", is Irish for "new". It was called Selancar until version 0.1.2, and [a few names](docs/name.md) still say so.</sub>
