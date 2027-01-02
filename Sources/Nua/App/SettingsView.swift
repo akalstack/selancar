@@ -578,11 +578,13 @@ struct ShortcutField: View {
                         .foregroundStyle(isRecording ? Theme.accent : Theme.quiet)
                 }
             }
-            .padding(.horizontal, isRecording ? 8 : 4).frame(minWidth: 40, minHeight: 28, alignment: .trailing)
+            .padding(.horizontal, 8).frame(minWidth: 40, minHeight: 28, alignment: .trailing)
             .background(Rounded(Theme.buttonRadius).fill(isRecording ? Theme.selected : isHovering ? Theme.hover : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle(scale: 0.98))
+        // Its words end where the other controls do.
+        .padding(.trailing, -8)
         .pointed { isHovering = $0 }
         .background { if isRecording { KeyCatcher(press: press) } }
         .accessibilityValue(isRecording ? say("Waiting for keys") : label ?? say("None"))

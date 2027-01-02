@@ -343,8 +343,9 @@ struct CommandBarRow: View, Equatable {
     /// Where a page is from stands beside its title, so two pages with one title can be told apart.
     private var site: String? {
         switch item.action {
-        case .switchTo(let id): shell.store.tabs[id]?.url?.siteName
-        case .openPage(let url): url.siteName
+        // Settings and the other pages of Nua have a name and no site.
+        case .switchTo(let id): shell.store.tabs[id]?.url.flatMap { $0.isOwnPage ? nil : $0.siteName }
+        case .openPage(let url): url.isOwnPage ? nil : url.siteName
         default: nil
         }
     }

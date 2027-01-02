@@ -31,7 +31,15 @@ struct SkillEditor: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let suggestion { compare(suggestion) } else { form }
+            if let suggestion {
+                compare(suggestion)
+            } else {
+                Text(draft.skill == nil ? say("New skill") : say("Change the skill")).words(17, .semibold)
+                    .foregroundStyle(Theme.ink).accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, Theme.formEdge + 14).padding(.top, 22)
+                form
+            }
             HStack(spacing: 10) {
                 Text(problem ?? note).words(12).foregroundStyle(problem == nil ? Theme.quiet : Theme.warning)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("skill.note")
@@ -88,14 +96,16 @@ struct SkillEditor: View {
                             }
                         }
                     }
-                    Toggle(say("Starts as soon as it is chosen"), isOn: $draft.text.atOnce)
+                    SwitchRow(title: say("Starts as soon as it is chosen"), detail: "", isOn: draft.text.atOnce) {
+                        draft.text.atOnce = $0
+                    }
                 } footer: {
                     Text(say("AI sees the name and when to use it. It reads the rest only when it uses the skill."))
                         .modifier(SettingsFooter())
                 }
                 Section(say("What AI should do")) {
                     TextEditor(text: $draft.text.text).words(13).scrollContentBackground(.hidden)
-                        .frame(minHeight: 190).accessibilityLabel(say("What AI should do"))
+                        .slimScrollBar().padding(.leading, -5).frame(minHeight: 190).accessibilityLabel(say("What AI should do"))
                 }
                 if shell.center != nil {
                     Section {

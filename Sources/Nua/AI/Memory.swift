@@ -206,7 +206,7 @@ struct MemoryPage: View {
                 Spacer()
                 Button(say("Done"), action: close).buttonStyle(.main).keyboardShortcut(edited == nil ? .defaultAction : nil)
             }
-            .padding(16)
+            .padding(.horizontal, 20).padding(.vertical, 16)
         }
         .removalNotice(shell)
         .frame(width: 480, height: 520)

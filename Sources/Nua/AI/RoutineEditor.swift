@@ -197,7 +197,7 @@ struct RoutineEditor: View {
                     say("Describe it"), text: $draft.sentence, prompt: say("Every weekday at 9, tell me what is new on…"),
                     axis: .vertical
                 )
-                .labelsHidden().multilineTextAlignment(.leading).lineLimit(1...4).accessibilityIdentifier("routine.sentence")
+                .quietArea(1...4).accessibilityIdentifier("routine.sentence")
                 Button(say("Fill In")) { Task { await read() } }
                     .disabled(isReading || draft.sentence.trimmingCharacters(in: .whitespaces).isEmpty)
             }

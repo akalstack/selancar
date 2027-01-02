@@ -111,9 +111,9 @@ struct TaskList: View {
             .padding(.leading, 16).padding(.trailing, ShellLayout.button + Corner.gap * 2).frame(height: ShellLayout.chatHeader)
             if search.isOpen { TaskField(shell: shell, chats: chats).padding(.horizontal, 10).padding(.bottom, 8) }
             if board.items.isEmpty {
-                if !search.sought.isEmpty {
-                    Text(say("Nothing found")).words(13).foregroundStyle(Theme.quiet).padding(.horizontal, 16).padding(.top, 8)
-                }
+                Text(search.sought.isEmpty ? say("Chats and tasks you start will be here") : say("Nothing found"))
+                    .words(13).foregroundStyle(Theme.quiet).fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16).padding(.top, 8)
                 Spacer(minLength: 0)
             } else {
                 list(board, search)

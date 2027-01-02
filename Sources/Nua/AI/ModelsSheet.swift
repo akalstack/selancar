@@ -132,7 +132,8 @@ struct ModelsSheet: View {
                 .help(isNeeded ? say("New chats begin with it. Choose another model for them first.") : "")
             }
         }
-        .frame(minHeight: 40)
+        // The list goes four points further out than what is above and below it.
+        .padding(.horizontal, 4).frame(minHeight: 40)
         .contextMenu { choices(model, source, isNeeded) }
         .accessibilityElement(children: .contain)
         .accessibilityActions {

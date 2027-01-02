@@ -84,9 +84,11 @@ struct QuickLinkForm: View {
                     }
                 }
                 SettingField(
-                    say("Name"), text: Binding(get: { name }, set: { (name, hasOwnNames) = ($0, true) }), prompt: say("Orders"))
+                    say("Name"), text: Binding(get: { name }, set: { (name, hasOwnNames) = ($0, true) }), prompt: say("Orders"),
+                    width: 330)
                 SettingField(
-                    say("Short word"), text: Binding(get: { word }, set: { (word, hasOwnNames) = ($0, true) }), prompt: "order"
+                    say("Short word"), text: Binding(get: { word }, set: { (word, hasOwnNames) = ($0, true) }), prompt: "order",
+                    width: 330
                 )
                 .autocorrectionDisabled()
             } footer: {

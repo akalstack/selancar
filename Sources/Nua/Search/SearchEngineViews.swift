@@ -222,7 +222,7 @@ struct SearchEngineForm: View {
     @State private var problem: SearchEngine.Problem?
 
     var body: some View {
-        SheetForm(title: engine == nil ? say("Add a search engine") : say("Change the search engine"), width: 500) {
+        SheetForm(title: engine == nil ? say("Add a search engine") : say("Change the search engine"), width: 540) {
             Section {
                 SettingField(say("Name"), text: $name, prompt: "Wikipedia", width: 330)
                 SettingField(

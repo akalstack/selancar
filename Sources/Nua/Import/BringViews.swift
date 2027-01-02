@@ -211,7 +211,7 @@ struct BringRows: View {
                 }
                 .disabled(model.isWorking)
             }
-            .padding(.leading, 13).padding(.trailing, 8).frame(height: 44)
+            .padding(.horizontal, 13).frame(height: 44)
             .card()
             if let note = model.note { self.note(note) }
         }
