@@ -7,7 +7,7 @@ import WebKit
 
 @testable import Nua
 
-/// A click on a task always opens its chat, whatever is in view. The table is in docs/PLAN.md under "Tasks".
+/// A click on a task always opens its chat, whatever is in view. The table is in docs/decisions.md.
 extension AppTests {
     @Suite struct OpenTaskTests {
         private let shell: ShellModel

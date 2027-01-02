@@ -102,7 +102,7 @@ class Choosing(unittest.TestCase):
 
     def test_words_need_nothing(self):
         self.assertEqual(self.needs("README.md"), [])
-        self.assertEqual(self.needs("docs/PLAN.md"), [])
+        self.assertEqual(self.needs("docs/roadmap.md"), [])
 
     def test_a_built_app_is_only_suggested(self):
         groups, suggested, _ = self.map.needs("scripts/sign.sh")

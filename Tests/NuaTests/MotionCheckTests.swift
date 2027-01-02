@@ -7,8 +7,8 @@ import Testing
 
 @testable import Nua
 
-/// Movements that are stopped, turned around or not seen, and what lights up below the pointer. The list of all movements is
-/// in docs/motion-check.md.
+/// Movements that are stopped, turned around or not seen, and what lights up below the pointer. The rules are in
+/// docs/motion.md.
 extension AppTests {
     @Suite struct MotionCheckTests: MotionRoom {
         let shell: ShellModel
