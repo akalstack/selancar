@@ -28,7 +28,7 @@
 
 **Your own AI.** Nua sells no AI. It works with Claude Code, Codex, OpenCode, Muse, Grok Build and Antigravity, with an API key, or with a model that stays on your Mac. Ask about the page you read, or hand over a task. You can also turn all of it off, and the rest is still a whole browser.
 
-**It asks before it matters.** AI works in tabs of its own while you go on. Before it buys, sends or deletes something, Nua shows you what is about to happen and waits for your yes, unless you gave it full access for that task. Paying always asks. AI can sign in for you without ever seeing your password.
+**It asks before it matters.** AI works in tabs of its own while you go on. Before it buys, sends or deletes something, Nua shows you what is about to happen and waits for your yes. You can give it full access for one task, but buying, signing in and deleting an account always ask. AI can sign in for you without ever seeing your password.
 
 **Replay.** Afterwards you can go through the task step by step, and see what was clicked and typed. Private fields are covered before a picture is kept.
 
