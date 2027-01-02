@@ -239,8 +239,9 @@ final class MainMenu: NSObject, NSMenuItemValidation, NSMenuDelegate {
     /// every shortcut and holds up the next frames by about 100 ms while it does.
     func handleShortcut(_ event: NSEvent) -> Bool {
         guard var shortcut = Shortcut(event: event) else { return false }
-        // Whoever presses Command and "+" holds Shift on most keyboards.
-        if shortcut == Shortcut("=", [.shift, .command]), shell.look.shortcuts.command(for: shortcut) == nil {
+        // Whoever presses Command and "+" holds Shift on many keyboards. Others, and the number pad, have a key for it.
+        let isPlus = [Shortcut("=", [.shift, .command]), Shortcut("+"), Shortcut("+", [.shift, .command])].contains(shortcut)
+        if isPlus, shell.look.shortcuts.command(for: shortcut) == nil {
             shortcut = Shortcut("=")
         }
         if let command = shell.look.shortcuts.command(for: shortcut) {

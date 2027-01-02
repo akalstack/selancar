@@ -669,6 +669,15 @@ extension AppTests {
             #expect(store.tabs.tabs.count == count + 1)
         }
 
+        /// Many keyboards have a key for it, without Shift, and so has the number pad.
+        @Test func `the plus key zooms in, unless the person gave it to something else`() {
+            open(1)
+            #expect(menu.handleShortcut(AIOffTests.press("+", .command)) && store.activePage?.engine.zoom == 1.1)
+            shell.look.changeShortcuts { $0.set(Shortcut("+"), for: .newTab) }
+            let count = store.tabs.tabs.count
+            #expect(menu.handleShortcut(AIOffTests.press("+", .command)) && store.tabs.tabs.count == count + 1)
+        }
+
         @Test func `every command runs in every place without trouble`() {
             for prepare in [
                 {}, { _ = open(3) }, { shell.openSideBySide(Array(store.tabs.tabs.suffix(2).map(\.id)), from: .keyboard) },
