@@ -2,13 +2,15 @@
 
 ## Outside code is not accepted yet
 
-Contributors will first have to agree that akalstack may also use their code under other licenses. That agreement has to be checked by a lawyer first. A [draft](docs/contributor-agreement-draft.md) shows where it is going. Until it is ready, please do not open pull requests with code: they will be closed, however good they are.
+Contributors will first have to agree that akalstack may also use their code under other licenses. You would keep your copyright, and Nua stays under the GPL. That agreement is not ready yet. Until it is, please do not open pull requests with code: they will be closed, however good they are.
 
 Very welcome now:
 
 - **Bug reports**, with the steps and your macOS version.
 - **Feedback on motion.** Say which movement, what you did and what felt wrong. Slow motion (Cmd+Option+M) helps.
-- **Ideas**, after a look at the [plan](docs/PLAN.md).
+- **Ideas**, after a look at the [roadmap](docs/roadmap.md) and at [what was decided](docs/decisions.md).
+- **Trying what we cannot**, such as your bank, a real TV or VoiceOver. [The list](docs/roadmap.md#not-tried-yet).
+- **Sites with protected videos.** Those that open with Protected playback are in [lists/protected-playback.json](lists/protected-playback.json). A site gets in with [this form](https://github.com/akalstack/nua/issues/new?template=protected_site.yml): under `sites` once somebody saw it play, under `offers` with a source that says its videos are protected.
 
 ## Build it
 

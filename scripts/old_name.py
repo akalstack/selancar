@@ -21,8 +21,7 @@ SAID = re.compile("selancar", re.I)
 # Files that are about the old name, or tell what was. Every line of them may say it.
 WHOLE = {
     "The names themselves, each with its reason": r"scripts/old_name\.py|Sources/NuaCore/OldName\.swift|core/src/old_name\.rs|chromium/nua/old_name\.h|docs/name\.md",
-    "What was found and released back then": r"docs/(stage-.*|release-.*)\.md",
-    "The logo of before": r"design/logo/(README\.md|nua/REPLACE\.md|final/.*|directions/.*|animation/selancar-settle\.svg)",
+    "The logo of before": r"design/logo/(README\.md|final/.*|directions/.*|animation/selancar-settle\.svg)",
     "The address of before, which leads to the new one": r"website-old/.*",
 }
 
@@ -32,7 +31,6 @@ RULES = [
     ("The key of cookies and passwords", r"Selancar Safe Storage", None),
     ("Its account in the Keychain", r'kDefaultAccountName\[\] = "Selancar"', r"chromium/patches/components-os_crypt.*"),
     ("Sites installed as apps", r"Selancar Apps(\.localized)?", r"chromium/patches/chrome-browser-web_applications.*|Sources/Nua/Development/EngineCheck\+Apps\.swift|docs/.*"),
-    ("Where the data is", r"Application Support/Selancar\b", None),
     ("Where Chromium has its data, inside the folder of ours", r"CrProductDirName -string Selancar\b", r"scripts/chromium/bundle\.sh"),
     ("The address of the feed, the downloads and the Gallery, and the store behind it", r"selancar-downloads\b", None),
     ("The counter in front of it, and what it counted so far", r"selancar[-_]count(er|s)\b", r"counter/wrangler\.jsonc|scripts/counts\.py|docs/.*"),
@@ -61,14 +59,13 @@ RULES = [
 
     ("What an app from before the new name reads, when the test updates one", r'data\["Selancar(TakesOptions|TestAI)"\]', r"Tools/demo/try_update\.py"),
     ("The sentence that tells of the new name", r"Selancar is now Nua|Selancar, the older version of Nua|Selancar sekarang bernama Nua|Selancar, versi lama dari Nua|used it as Selancar|before the new name", r"Sources/Nua/App/.*|Tests/NuaTests/EverydayTests\.swift|Languages/id\.json|Tools/demo/try_update\.py"),
-    ("Words about the name", r"was called Selancar|the old name, Selancar|its name from before, \"selancar\"|It was Selancar before", r"README\.md|AGENTS\.md|website/index\.html|Sources/NuaCore/(OurName|Command/RobotsRules)\.swift|docs/PLAN\.md|scripts/.*"),
+    ("Words about the name", r"was called Selancar|the old name, Selancar|its name from before, \"selancar\"|It was Selancar before", r"README\.md|AGENTS\.md|website/index\.html|Sources/NuaCore/(OurName|Command/RobotsRules)\.swift|scripts/.*"),
     ("What older versions brought", r".*", r"CHANGELOG\.md"),
     ("Who drew the pictures", r"<photoshop:Credit>Selancar</photoshop:Credit>", r"Resources/Themes/.*"),
     ("The Indonesian word for surfing, on a made-up page of a shop", r"Papan selancar", r"Tools/demo/shops\.py"),
 
     ("Folders on the owner's Mac. Another name would mean hours of building, or a key that nobody finds", r"DeveloperData/selancar-(chromium|rust|release)\b(-(\$v|[\d.]+))?|\.ramu-signing/selancar/(Selancar\.provisionprofile)?", None),
     ("What lies in the Chromium that all checkouts share, also older ones", r"selancar-made-from|\[ ! -d selancar \] \|\| ours=selancar|rm -rf selancar\b", r"scripts/chromium/.*|scripts/dev\.sh"),
-    ("The owner's own words, and a heading in what was found back then", r"movement of the selancar icon|#tests-reached-the-real-selancar-folder", r"docs/(PLAN|DEFERRED)\.md"),
 ]
 # These have no words for people inside, and random bytes can look like anything.
 PICTURES = re.compile(r"\.(png|webp|jpe?g|icns|car|woff2?|ttf|otf|ico|mp4|gif|pdf)$")

@@ -4,7 +4,7 @@ The mark is a lowercase n made of two simple shapes: a straight stem and one sof
 
 ![Nua app icon](icon-1024.png)
 
-The owner chose it on 31 December 2026 from three proposals. The other two were a disc with a thin arc of light, and two leaves from one root. The S in `../final/` is kept as history. [REPLACE.md](REPLACE.md) says which file takes the place of which.
+The older logo, an S of two drops, is in [`../final/`](../README.md).
 
 ## Geometry
 
@@ -87,7 +87,7 @@ The name is set in Plus Jakarta Sans Bold with 2% tighter spacing and converted 
 
 ## Motion
 
-The stem comes up, then the arch comes to it. It takes 0.9 seconds and plays once. With Reduce Motion on, the mark only fades in. The owner has not seen this motion yet.
+The stem comes up, then the arch comes to it. It takes 0.9 seconds and plays once. With Reduce Motion on, the mark only fades in.
 
 ## Do not
 
@@ -96,13 +96,3 @@ The stem comes up, then the arch comes to it. It takes 0.9 seconds and plays onc
 - Swap the colors of stem and arch, or make the background a bright blue.
 - Put the color mark on a photo or busy background. Use black or white.
 - Add your own shadow, gloss or rounded corners to the icon layers.
-
-## Similar marks
-
-A quick look at websites and App Store pictures on 31 December 2026:
-
-- **Close in idea, and the same name:** Nua Security, a cybersecurity company, uses a lone lowercase n of a stem and an arch. Theirs is black on white and angular, its parts touch at a corner, and its right leg is slanted.
-- Nubank writes a white "nu" on purple.
-- None of the other marks found for the name Nua is close. No logo was found for NUA Platform Ltd in the UK.
-
-**This is not a trademark check.** Have one done, Nua Security above all, before the name and the icon are made public.

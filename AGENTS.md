@@ -1,6 +1,6 @@
 # For AI agents working on Nua
 
-A browser for Mac with Apple silicon: Swift, SwiftUI and AppKit, an AI core in Rust in `core/`, and our own Chromium in `chromium/`. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules of the code, [docs/PLAN.md](docs/PLAN.md) the plan, [docs/DEFERRED.md](docs/DEFERRED.md) what waits for the owner.
+A browser for Mac with Apple silicon: Swift, SwiftUI and AppKit, an AI core in Rust in `core/`, and our own Chromium in `chromium/`. [CONTRIBUTING.md](CONTRIBUTING.md) has the rules of the code, [docs/decisions.md](docs/decisions.md) what was decided and why, [docs/roadmap.md](docs/roadmap.md) what is open, and [docs/README.md](docs/README.md) leads to the rest.
 
 ## Layers
 

@@ -22,5 +22,5 @@ body:
   - type: input
     id: commit
     attributes:
-      label: Commit
-      description: "`git rev-parse --short HEAD`"
+      label: Version of Nua
+      description: "Nua > About Nua. If you built it yourself, `git rev-parse --short HEAD`"
