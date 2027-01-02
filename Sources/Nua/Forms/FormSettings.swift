@@ -34,7 +34,8 @@ struct FormSettings: View {
                 }
             }
             SettingRow(
-                say("Add a payment card"), say("Touch ID or the password of the Mac each time. The code on the back is never saved")
+                say("Add a payment card"),
+                say("Touch ID or the password of the Mac each time. The code on the back is never saved")
             ) {
                 Button(say("Add…")) { card = Self.newCard() }.accessibilityLabel(say("Add a payment card"))
             }
