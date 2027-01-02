@@ -1,6 +1,25 @@
 # Releasing Nua
 
-0.1.0 is out since 2026-12-30. What was checked and published, and how to take it back, is in [release-0.1.0.md](release-0.1.0.md). `scripts/release.sh` prepares a release and never uploads one. Publishing needs the owner's yes each time.
+`scripts/release.sh` prepares a release and never uploads one. Only akalstack publishes, and each time somebody has to say yes to it first. Everything here but the practice needs its accounts and keys.
+
+- [What is out](#what-is-out)
+- [Practice](#practice-without-any-account)
+- [Every release](#every-release), with [the counter](#the-counter), [the Gallery's list](#the-gallerys-list) and [what to do when one is bad](#when-a-release-is-bad)
+- [Following Chromium's security releases](#following-chromiums-security-releases)
+- [How many people use it](#how-many-people-use-it)
+- [What is in an app with Chromium](#what-is-in-an-app-with-chromium)
+- [How updates work in the app](#how-updates-work-in-the-app)
+
+## What is out
+
+| Version | Day | Commit | Build | SHA-256 of the disk image |
+| --- | --- | --- | --- | --- |
+| [0.2.0](https://github.com/akalstack/nua/releases/tag/v0.2.0) | 2027-01-01 | `69e10857` | 885 | `a1ee47b7cc902ec8424102889443ca72e7f2785baaad23b2f176a1ce59559783` |
+| [0.1.2](https://github.com/akalstack/nua/releases/tag/v0.1.2) | 2026-12-30 | `43666291` | 828 | `6ff0888d5f6f5a9a7bf95a7ff9393c3844cc629aa3e0554ab4eea2e5bf1701aa` |
+| [0.1.1](https://github.com/akalstack/nua/releases/tag/v0.1.1) | 2026-12-30 | `7606782b` | 822 | `c8bfbb27a4239c5222952214648c2f807ad9eea45ba8eb48358baa8f4eda25b0` |
+| [0.1.0](https://github.com/akalstack/nua/releases/tag/v0.1.0) | 2026-12-30 | `ef33bd0b` | 805 | `9a54541f0a80980761cc233f1a7470fead9171b87c15e50160ed826e6df636e6` |
+
+All of them have Chromium 160.0.8195.88. The way back from 0.2.0 is in [name.md](name.md#the-way-back).
 
 ## Practice, without any account
 
@@ -14,8 +33,6 @@ Both work with a signing key that exists only while they run. The result of a dr
 
 ## Once, before the first release
 
-These need the owner.
-
 1. **Apple Developer account.** Create a "Developer ID Application" certificate in it. `security find-identity -v -p codesigning` then shows its name.
 2. **Notarization.** Either a key of App Store Connect in a file, as below, or `xcrun notarytool store-credentials nua`, which asks for the account and keeps it in the Keychain under that name. Then `NUA_NOTARY_PROFILE=nua` takes the place of the three lines with `NOTARY`.
 3. **The key for updates.** Every Nua only accepts updates signed with it.
@@ -23,7 +40,7 @@ These need the owner.
    swift scripts/update-key.swift ~/somewhere-safe/nua-update-key   # prints the public key
    ```
    Keep the file outside the repository, with a copy in a second safe place. **If it is lost,** older versions can only be updated by hand. **If it is stolen,** somebody could sign an update, though they would also need a place in our feed.
-   The real one was made on 2026-12-24. Its public half is `sWduOOWNJco5g/R8r7LZHvsDkICnP9Rdotwhc7ez8J4=`. Never make another one after the first release.
+   The public half of ours is `sWduOOWNJco5g/R8r7LZHvsDkICnP9Rdotwhc7ez8J4=`. It must stay the same, or no installed Nua can be updated.
 4. **An address** for the feed and the files. It is `https://selancar-downloads.akalstack.com/`, a store on Cloudflare (R2) named `selancar-downloads`. It must never change, because every installed Nua asks there. The website is at `https://nua.akalstack.com`.
 
 ## Every release
@@ -38,7 +55,7 @@ export NUA_KEY_FILE=~/somewhere-safe/nua-update-key
 export NUA_UPDATE_KEY="sWduOOWNJco5g/R8r7LZHvsDkICnP9Rdotwhc7ez8J4="
 export NUA_FEED_URL=https://selancar-downloads.akalstack.com/appcast.xml
 export NUA_DOWNLOADS_URL=https://selancar-downloads.akalstack.com/
-export NUA_SAFE_BROWSING_KEY="$(cat ~/.ramu-signing/selancar/safe-browsing-key)"    # never in the repository
+export NUA_SAFE_BROWSING_KEY="$(cat ~/somewhere-safe/safe-browsing-key)"    # never in the repository
 export NUA_OLD_RELEASES=~/nua-releases    # the dmg files of the last three versions, not for the first one
 scripts/with-signature.sh scripts/release.sh        # with the certificate, which is in a keychain only meanwhile
 ```
@@ -52,7 +69,7 @@ The commit has to be clean. The app and the dmg go to Apple's notary service and
 - [ ] The build did **not** say that it cannot warn of dangerous sites, and Google's test pages are stopped: `make test ONLY=engine/dangerous` with a build for this Mac that has the key. The one that `scripts/release.sh` leaves in `build/` takes no orders from a check. A new folder needs about 100 seconds until it has the list
 - [ ] `make build`, `make test-all FORCE=1`, the whole engine check and `make try-update` pass **on a Mac of ours**, on exactly the commit of the release. A green mark on GitHub does not count: nothing there runs on a Mac by itself
 - [ ] CHANGELOG names the version and says what changed in plain words
-- [ ] `docs/DEFERRED.md` and "What does not work yet" on the website are still true
+- [ ] "What does not work yet" on the website and in the README, and [the roadmap](roadmap.md), are still true
 - [ ] `website/privacy.html` still lists every connection the app makes, and says what `counter/` counts
 - [ ] `scripts/release.sh` ends without an error
 - [ ] The Gallery's list is signed again when `gallery/` changed, and is ready in `build/gallery/`
@@ -63,7 +80,7 @@ The commit has to be clean. The app and the dmg go to Apple's notary service and
 
 ### Publish
 
-Only with the owner's yes. The files first and `appcast.xml` last, because the feed must not name a file that does not exist yet. One file can have up to 300 MB.
+The files first and `appcast.xml` last, because the feed must not name a file that does not exist yet. One file can have up to 300 MB.
 
 ```sh
 v=0.2.0
@@ -85,7 +102,7 @@ Then put the link into the website and deploy it, see [its README](../website/RE
 
 ### The counter
 
-Online since 2026-12-30, see [what was looked at](release-0.1.0.md#the-counter). Again only when `counter/` changed. Only with the owner's yes. **The website goes online first**, because its privacy page says what is counted. People load files while it is changed: look at everything below right after the deploy, and take it back at once when anything differs.
+Online since 2026-12-30. Deploy it again only when `counter/` changed. **The website goes online first**, because its privacy page says what is counted. People load files while it is changed: look at everything below right after the deploy, and take it back at once when anything differs.
 
 ```sh
 node --test counter/*.test.js                                               # what is written down, pieces, and a counter that fails
@@ -112,10 +129,10 @@ cd ..
 
 ### The Gallery's list
 
-It goes online with 0.1.0, and later whenever `gallery/` changed. No new Nua is needed for that. Only with the owner's yes.
+It goes online whenever `gallery/` changed. No new Nua is needed for that.
 
 ```sh
-python3 scripts/gallery.py --sign ~/.ramu-signing/selancar/gallery-key --out build/gallery    # prints the public key: it has to be the one in Info.plist
+python3 scripts/gallery.py --sign ~/somewhere-safe/gallery-key --out build/gallery    # prints the public key: it has to be the one in Info.plist
 cd build/gallery
 for f in $(find themes -type f 2>/dev/null) gallery.json gallery.json.sig; do                  # the list comes after the files it names
   wrangler r2 object put "selancar-downloads/gallery/$f" --file "$f" --remote
@@ -132,19 +149,18 @@ Put the older `appcast.xml` back, so nobody else gets the bad version. Nua never
 
 ## Following Chromium's security releases
 
-This starts with 0.1.0. Chromium's fixes are public the day they come out, so a browser that is late is an easy target.
+Chromium's fixes are public the day they come out, so a browser that is late is an easy target.
 
 - **Watch** the "Stable Channel Update for Desktop" posts on [chromereleases.googleblog.com](https://chromereleases.googleblog.com). A new stable version usually comes every week.
 - **Within 72 hours** for a fix that is already used in attacks. The post says "an exploit exists in the wild". Leave everything else out of that release.
 - **Within a week** for the other security fixes.
 - **How:** "Move to a newer Chromium" in [chromium.md](chromium.md), then `scripts/check-engine.sh`, then this checklist.
-- **Who:** two people should be able to do it, so that a holiday does not stop it. Until then the owner decides who watches.
 
 ## How many people use it
 
 `counter/` stands in front of the disk image and the update list and writes one entry for each: `download`, `update` (Nua loaded a newer one itself) or `check`, and the version. Cloudflare adds the time. Nothing else is kept: no address, not even a scrambled one, no country, no id and not the whole name of the program that asked. The app sends nothing for this. The version of a check is in the name that Sparkle always sent, `Nua/0.1.0 Sparkle/2.11.0`, and `make test ONLY=updates` looks that it stays so. A small update, a `.delta`, does not pass the counter and is not counted. The checks show which versions are in use.
 
-Once, by the owner: in Cloudflare's dashboard make an API token with **Account Analytics: Read** and nothing more. Save it in `~/.ramu-signing/selancar/counts-token` with the rights 0600. The number of the account is on the dashboard's first page.
+Once: in Cloudflare's dashboard make an API token with **Account Analytics: Read** and nothing more. Save it in a file with the rights 0600, and name that in `NUA_COUNTS_TOKEN_FILE`. The number of the account is on the dashboard's first page.
 
 ```sh
 export NUA_CLOUDFLARE_ACCOUNT=...
@@ -162,33 +178,25 @@ How to read them:
 
 Why it is done this way: Cloudflare's own numbers go back about a month, can be estimates and do not know the version that asks. Analytics Engine costs nothing up to 100,000 entries a day, and writing one does not hold up the answer. A database would need an update for every request and could be the thing that breaks a download.
 
-## What changes with Chromium
+## What is in an app with Chromium
 
-The release and update parts were built with it in mind. `NUA_CHROMIUM=arm64 scripts/release.sh` packs our build into the app.
+`NUA_CHROMIUM=arm64 scripts/release.sh` packs our build into the app.
 
-| | With WebKit | With Chromium |
-| --- | --- | --- |
-| App on disk | 29 MB, when it was for both kinds of Mac | 626 MB for Apple silicon |
-| Download | 14 MB | 168 MB |
-| Making the dmg | seconds | 1 min 20 s |
-| Small update, only our own part changed a little | small | 6 KB, made in 4 s |
-
-Both sizes are of 0.1.0, measured on 28 December 2026. The rest was measured on 23 December 2026 on an M4 with an older build. How big the small update to a **new Chromium** is has not been measured.
+The app takes 626 MB on the disk and about 175 MB as a download. Without Chromium it was 29 and 14 MB. A small update is about 2 MB when little changed, and about 16 MB from 0.1.2 to 0.2.0. How large one to a **new Chromium** is has not been measured.
 
 - **Only for Apple silicon.** Intel may follow. It would then be an app of its own with its own feed address, such as `appcast-x64.xml`, because one app for both would be a download of about 300 MB.
-- **Updating works.** An app with Chromium inside was updated by `scripts/try-update.sh` on this Mac, and came back with its tabs.
-- **Signing.** `scripts/sign.sh` signs everything nested by itself, helper apps too. The helpers that draw pages and graphics need the right to make machine code while they run. It is in `Resources/Entitlements/`, under the names of the helpers. If they are renamed, for example to "Nua Helper", rename those files too, or pages will probably stay blank. Tried with the real certificate on 23 December 2026, without sending it to Apple. `scripts/with-signature.sh <command>` runs a command with the certificate in a keychain that exists only while it runs. `NUA_SIGN_TIME=none` leaves out Apple's time stamp, which is only for builds that stay on this Mac.
-- **Its own part of the Keychain.** **Always Here** of Sign in for AI lies where only Nua can read and write. macOS starts an app with that right only when it carries a profile from Apple that fits its certificate. `scripts/sign.sh` takes it from `~/.ramu-signing/selancar/Selancar.provisionprofile` (`NUA_PROFILE` names another place), and `scripts/rights.py` looks whether it fits: the certificate, the app, the date and the part of the Keychain. When something is missing or does not fit, the app is made without the right and starts as before, only without **Always Here**. A real release stops instead. The profile never goes into the repository.
+- **Signing.** `scripts/sign.sh` signs everything nested by itself, helper apps too. The helpers that draw pages and graphics need the right to make machine code while they run. It is in `Resources/Entitlements/`, under the names of the helpers. If they are renamed, for example to "Nua Helper", rename those files too, or pages will probably stay blank. `scripts/with-signature.sh <command>` runs a command with the certificate in a keychain that exists only while it runs. `NUA_SIGN_TIME=none` leaves out Apple's time stamp, which is only for builds that stay on this Mac.
+- **Its own part of the Keychain.** **Always Here** of Sign in for AI lies where only Nua can read and write. macOS starts an app with that right only when it carries a profile from Apple that fits its certificate. `scripts/sign.sh` takes it from the place that `NUA_PROFILE` names, and `scripts/rights.py` looks whether it fits: the certificate, the app, the date and the part of the Keychain. When something is missing or does not fit, the app is made without the right and starts as before, only without **Always Here**. A real release stops instead. The profile never goes into the repository.
 - **Renewing the profile.** It belongs to one certificate. Before that one ends in December 2027, or when there is a new one: sign in to Apple's developer page, open **Certificates, Identifiers & Profiles**, choose **Profiles**, make a new one of the kind **Developer ID** for `com.akalstack.selancar` with the new certificate, and save it in that place with the rights 0600. The team has to stay the same, because the part of the Keychain has its name in it.
 - **The Keychain.** Cookies and passwords are locked with a key named "Selancar Safe Storage". macOS gives it only to apps with our signature, so an app that is signed for this Mac only makes macOS ask. Tests use a pretend keychain. `scripts/check-keychain.sh` looks at the real one, and lets a second program try to get into the part that is only for Nua.
 - **Room while updating.** Sparkle unpacks the new app beside the old one. For a moment that takes about 1.4 GB.
 - **Memory of older versions.** `generate_appcast` unpacks every older dmg to make small updates. Three older versions, still for both kinds of Mac, needed about 5 GB in the temporary folder.
-- **The list of dangerous sites and files.** The key of `NUA_SAFE_BROWSING_KEY` goes into the app's `Info.plist` and only to Google's service for this list. It can be read out of the app, so it is limited at Google to `safebrowsing.googleapis.com`. Looked at on 2026-12-28: Chromium asks only that host, for its lists and for single entries (version 5, and version 4 for some), and both answer with this limit. Google's [terms](https://developers.google.com/safe-browsing/terms) allow **only what is not commercial**, so a paid plan needs Web Risk or an agreement first. They also ask that a warning only suspects, names Google and links to its advisory, and that Settings says that the list has gaps. The app does so. Without a key nothing is asked, nothing is warned of, and Settings says so. With one, Chromium keeps the list on this Mac and sends the first bytes of a scrambled address only when one looks like an entry. Chromium's other reports, which contain whole addresses, are off in our build: those about downloads, about passwords and of its own model for traps.
+- **The list of dangerous sites and files.** The key of `NUA_SAFE_BROWSING_KEY` goes into the app's `Info.plist` and only to Google's service for this list. It can be read out of the app, so it is limited at Google to `safebrowsing.googleapis.com`. Chromium asks only that host, for its lists and for single entries (version 5, and version 4 for some), and both answer with this limit. Google's [terms](https://developers.google.com/safe-browsing/terms) allow **only what is not commercial**, so a paid plan needs Web Risk or an agreement first. They also ask that a warning only suspects, names Google and links to its advisory, and that Settings says that the list has gaps. The app does so. Without a key nothing is asked, nothing is warned of, and Settings says so. With one, Chromium keeps the list on this Mac and sends the first bytes of a scrambled address only when one looks like an entry. Chromium's other reports, which contain whole addresses, are off in our build: those about downloads, about passwords and of its own model for traps.
 - **Rights for hardware.** Bluetooth and USB are for signing in with a phone or a security key. macOS asks before the first use of Bluetooth.
 
 ### Widevine, once there is a contract
 
-Nothing of this is on today, and nobody has been asked. It waits for the owner, see [what is deferred](DEFERRED.md#stage-4x). The steps as castLabs and Chromium describe them, not tried:
+Nothing of this is on today. The steps as castLabs and Chromium describe them, not tried:
 
 1. The contract and the check by Google's partner, which also says how each build is signed.
 2. `enable_widevine = true` in `chromium/args/common.gn`, and a new build. Chromium then fetches Google's module as a component of its own. It is never copied out of Chrome and never put into this repository.
