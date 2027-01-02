@@ -1,7 +1,8 @@
 # Shared settings for the Chromium scripts. Source it, do not run it.
 # Everything big lives outside this repository, in one folder that can be deleted as a whole.
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-CHROMIUM_ROOT="${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}"
+# Exported, because HOME is another one below and the scripts that are started from here have to find the same place.
+export CHROMIUM_ROOT="$("$repo/scripts/chromium/root.sh")"
 CHROMIUM_VERSION="${CHROMIUM_VERSION:-$(cat "$repo/chromium/VERSION")}"
 src="$CHROMIUM_ROOT/src"
 logs="$CHROMIUM_ROOT/logs"

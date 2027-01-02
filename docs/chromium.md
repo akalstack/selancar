@@ -4,14 +4,14 @@ Nua shows pages with its own build of Chromium. Without it, `make dev` uses WebK
 
 ## What it needs
 - A Mac with Apple silicon and Xcode (tried with 27.3). 16 GB of memory works with four to six compilers at once.
-- About 70 GB on a fast disk for the source and one architecture, 85 GB with both. Everything goes into one folder outside this repository. Set `CHROMIUM_ROOT` to choose it.
+- About 70 GB on a fast disk for the source and one architecture, 85 GB with both. Everything goes into one folder outside this repository. `git config nua.chromium <folder>` names it once for this checkout, `CHROMIUM_ROOT` for one command, and without either it is `nua-chromium` in your home folder.
 - Several hours. The scripts can be stopped at any time and continue where they were.
 
 Nothing is installed on the system. Apple's Metal compiler is the one thing Xcode does not include: `fetch.sh` saves a copy in the same folder and mounts it for a build. If it was not installed before, it is removed from the system again.
 
 ## Build it
 ```sh
-export CHROMIUM_ROOT=/path/with/space/nua-chromium
+git config nua.chromium /path/with/space/nua-chromium
 scripts/chromium/fetch.sh          # the source of the version in chromium/VERSION, without history
 scripts/chromium/patch.sh          # puts our files and patches into it
 scripts/chromium/build.sh arm64    # or x64; JOBS=6 for more compilers at once, when the Mac does nothing else
@@ -26,7 +26,7 @@ For plain Chromium, leave out `patch.sh` and start `src/out/arm64/Chromium.app`.
 
 An app with Chromium inside uses it. `--webkit` makes it use WebKit instead. An app made with `make build` has no Chromium and always uses WebKit.
 
-**`make dev` uses a finished build, and knows whether it is from this code.** It looks in `CHROMIUM_ROOT`, joins the build with the new app in `build/chromium-dev`, and starts that. Before that it compares `chromium/VERSION`, `args`, `patches` and `nua` with what the build was made from (`scripts/chromium/fit.sh`, a tenth of a second when it fits):
+**`make dev` uses a finished build, and knows whether it is from this code.** It looks in that folder, joins the build with the new app in `build/chromium-dev`, and starts that. Before that it compares `chromium/VERSION`, `args`, `patches` and `nua` with what the build was made from (`scripts/chromium/fit.sh`, a tenth of a second when it fits):
 
 | What it finds | What it does |
 | --- | --- |

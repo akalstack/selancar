@@ -64,7 +64,7 @@ RULES = [
     ("Who drew the pictures", r"<photoshop:Credit>Selancar</photoshop:Credit>", r"Resources/Themes/.*"),
     ("The Indonesian word for surfing, on a made-up page of a shop", r"Papan selancar", r"Tools/demo/shops\.py"),
 
-    ("Folders on the owner's Mac. Another name would mean hours of building, or a key that nobody finds", r"DeveloperData/selancar-(chromium|rust|release)\b(-(\$v|[\d.]+))?|\.ramu-signing/selancar/(Selancar\.provisionprofile)?", None),
+    ("Folders on the owner's Mac. Another name would mean hours of building, or a key that nobody finds", r"\.ramu-signing/selancar/(Selancar\.provisionprofile)?", None),
     ("What lies in the Chromium that all checkouts share, also older ones", r"selancar-made-from|\[ ! -d selancar \] \|\| ours=selancar|rm -rf selancar\b", r"scripts/chromium/.*|scripts/dev\.sh"),
 ]
 # These have no words for people inside, and random bytes can look like anything.

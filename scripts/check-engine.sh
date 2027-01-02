@@ -44,13 +44,13 @@ cat > "$home/apple.json" <<'END'
 ]}
 END
 # uBlock Origin Lite, unpacked. Left out when it is not there.
-blocker="${AD_BLOCKER:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/extensions/ubol}"
+blocker="${AD_BLOCKER:-$(scripts/chromium/root.sh)/extensions/ubol}"
 [ -d "$blocker" ] && set -- --ad-blocker "$blocker" "$@"
 # Made-up extensions with panels, one that controls pages and one that groups tabs.
 python3 -B Tools/demo/extensions.py "$home/extensions"
 set -- --window-extensions "$home/extensions" "$@"
 # Bitwarden, unpacked, with a made-up server and vault. The real servers are never reached.
-bitwarden="${BITWARDEN:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/extensions/bitwarden}"
+bitwarden="${BITWARDEN:-$(scripts/chromium/root.sh)/extensions/bitwarden}"
 names=""; vault=""; trusted=""
 case " $* " in *bitwarden*) if [ -d "$bitwarden" ]; then
   python3 -B Tools/demo/vault.py $((${CHECK_PORT:-8126} + 7)) "$home" & vault=$!
@@ -108,7 +108,7 @@ esac
 # would have to allow a search. Chromium believes its certificate.
 # scripts/chromium/build.sh arm64 third_party/openscreen/src/cast/standalone_receiver:cast_receiver makes it.
 case " $* " in *" cast "*)
-  receiver="${CAST_RECEIVER:-${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/src/out/arm64/cast_receiver}"
+  receiver="${CAST_RECEIVER:-$(scripts/chromium/root.sh)/src/out/arm64/cast_receiver}"
   (cd "$home" && "$receiver" -g > /dev/null 2>&1) || true
   "$receiver" -v -x -p "$home/generated_root_cast_receiver.key" -d "$home/generated_root_cast_receiver.crt" \
     "${CAST_INTERFACE:-bridge100}" > "build/check/cast-receiver.log" 2>&1 & other=$!

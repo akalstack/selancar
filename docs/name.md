@@ -36,7 +36,7 @@ The browser was called Selancar until version 0.1.2. Since 0.2.0 it is Nua, whic
 | `selancar-command-`, `selancar-private-`, `selancar-video-` and `selancar-opencode-` in the temporary folder | A start removes by these names what an older one left when it ended suddenly |
 | `selancar-counter`, `selancar_counts`, and the Worker `selancar` of `website-old/` | They run at Cloudflare under these names, and the numbers so far are there |
 
-Some scripts look for Chromium, Rust and keys in folders that still have the old name. Each can be told another one, such as with `CHROMIUM_ROOT`.
+Some scripts look for keys in a folder that still has the old name. Each can be told another one, such as with `NUA_PROFILE`.
 
 What tells of the past keeps its words: older entries of the changelog, and the old logo.
 

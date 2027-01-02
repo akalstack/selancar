@@ -123,7 +123,7 @@ struct ReturnTests {
     }
 
     @Test(arguments: [
-        "try access lioclaw agent", "try to open the staging dashboard", "try sign in to the reef shop",
+        "try access surfclub agent", "try to open the staging dashboard", "try sign in to the reef shop",
         "try find a cheaper flight",
         "log in to reef.example and download the invoice", "sign in to the tide portal then check my orders",
         "access the staging server and check logs", "open reef.example and find the opening hours",

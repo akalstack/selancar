@@ -6,7 +6,7 @@
 //   node scripts/site-sharp.mjs https://nua.akalstack.com
 //   ALL=1 lists every picture, not only the smallest ratio. ONLY=390 takes one width.
 // Needs our Chromium or Chrome. CHROME names another one.
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -15,7 +15,7 @@ import { extname, join, normalize } from 'node:path'
 const folder = new URL('../website/', import.meta.url).pathname
 const app = [
   process.env.CHROME,
-  '/Volumes/Drive/DeveloperData/selancar-chromium/src/out/arm64/Chromium.app/Contents/MacOS/Chromium',
+  execFileSync(new URL('chromium/root.sh', import.meta.url).pathname).toString().trim() + '/src/out/arm64/Chromium.app/Contents/MacOS/Chromium',
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/usr/bin/google-chrome',
 ].find((file) => file && existsSync(file))

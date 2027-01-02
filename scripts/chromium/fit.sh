@@ -9,8 +9,9 @@
 set -euo pipefail
 main() {
 arch="${1:-arm64}"
-[ -d "${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/src/out/$arch/Chromium.app" ] || {
-  echo "There is no Chromium in ${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}."; exit 3; }
+root="$("$(dirname "$0")/root.sh")"
+[ -d "$root/src/out/$arch/Chromium.app" ] || {
+  echo "There is no Chromium in $root."; exit 3; }
 person=1
 [ -t 0 ] && [ -t 1 ] || person=
 for name in AI_AGENT AGENT CI CLAUDECODE CLAUDE_CODE_ENTRYPOINT CODEX_SANDBOX CODEX_THREAD_ID CURSOR_AGENT GEMINI_CLI OPENCODE; do

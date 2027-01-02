@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds a debug app and runs it. Quit with Cmd+Q or Ctrl+C.
 #
-# With a finished Chromium in CHROMIUM_ROOT the app runs on it. When that is not from this code, a small change is built
+# With a finished Chromium in its folder (scripts/chromium/root.sh) the app runs on it. When that is not from this code, a small change is built
 # first, and for a large one this says what to run and stops, see scripts/chromium/fit.sh. Without a Chromium, and with
 # --webkit, the app uses WebKit. An old engine is never used without a word.
 #
@@ -12,7 +12,7 @@ cd "$(dirname "$0")/.."
 plain=build/Nua.app/Contents/MacOS/Selancar
 webkit() { scripts/build.sh --debug; exec "$plain" --my-data "$@"; }
 for word in "$@"; do [ "$word" != --webkit ] || webkit "$@"; done
-out="${CHROMIUM_ROOT:-/Volumes/Drive/DeveloperData/selancar-chromium}/src/out/arm64"
+out="$(scripts/chromium/root.sh)/src/out/arm64"
 fits=0; scripts/chromium/fit.sh arm64 || fits=$?
 if [ "$fits" = 3 ]; then
   echo "So pages are shown with WebKit. How to get one: docs/chromium.md"
