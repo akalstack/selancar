@@ -234,7 +234,8 @@ async fn play(heard: Arc<Mutex<Heard>>, out: UnboundedSender<Vec<u8>>, asks: Vec
         if out.send(frame(0, &part(2, question))).is_err() {
             return;
         }
-        for _ in 0..200 {
+        // On a busy Mac a step can take long, and what comes after the end is not seen. Together they have a limit, below.
+        for _ in 0..1500 {
             if lock(&heard).over.contains(&id) {
                 break;
             }
@@ -273,7 +274,7 @@ pub async fn offered_tools(launch: &Launch) -> Result<Vec<String>, Problem> {
     let service = httpd::serve(|peer| peer.ip().is_loopback(), move |request| answer_as_maker(request, keep.clone(), asks.clone())).await.map_err(failed)?;
 
     let mut grok = Connection::open(launch, "pretend", Some(&format!("127.0.0.1:{}", service.port))).await?;
-    let result = tokio::time::timeout(Duration::from_secs(50), say_ok(&mut grok)).await;
+    let result = tokio::time::timeout(Duration::from_secs(150), say_ok(&mut grok)).await;
     grok.end().await;
     let was_called = result.unwrap_or_else(|_| Err(Problem::new(ProblemKind::Other, say!("{name} did not answer in time.", name = display_name(KIND)))))?;
 

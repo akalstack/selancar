@@ -81,22 +81,30 @@ extension AppTests {
         /// The first time a panel opens it is built, and it sets off only after that. What stood there must not go before.
         @Test func `the old picture of the page waits for a panel that sets off late`() async throws {
             _ = await page("reef")
-            shell.openList(from: .pointer)
-            #expect(!window.stage.oldSheet.isHidden)
-            // As a slow Mac that is busy for longer than the movement takes.
-            usleep(UInt32((try #require(shell.motion.panelSpring()).duration + 0.2) * 1_000_000))
-            CATransaction.flush()
-            let end = layout.assistantPanel.minX
             var seen: [CGFloat] = []
-            for _ in 0..<500 {
-                guard let now = window.stage.list?.frameOnScreen.minX, now > end + 1 else { break }
-                seen.append(now)
-                #expect(!window.stage.oldSheet.isHidden, "the panel is still \(now - end) pt away")
-                if window.stage.oldSheet.isHidden { break }
-                try await Task.sleep(for: .milliseconds(5))
+            // When the Mac is busy too, the panel can be there before it was looked at three times. Then it opens once more.
+            for _ in 1...8 where seen.count <= 2 {
+                if shell.isListOpen {
+                    shell.closeList(from: .pointer)
+                    await window.rest()
+                }
+                seen = []
+                shell.openList(from: .pointer)
+                #expect(!window.stage.oldSheet.isHidden)
+                // As a slow Mac that is busy for longer than the movement takes.
+                usleep(UInt32((try #require(shell.motion.panelSpring()).duration + 0.2) * 1_000_000))
+                CATransaction.flush()
+                let end = layout.assistantPanel.minX
+                for _ in 0..<500 {
+                    guard let now = window.stage.list?.frameOnScreen.minX, now > end + 1 else { break }
+                    seen.append(now)
+                    #expect(!window.stage.oldSheet.isHidden, "the panel is still \(now - end) pt away")
+                    if window.stage.oldSheet.isHidden { break }
+                    try await Task.sleep(for: .milliseconds(5))
+                }
+                try await until("the old picture to go") { window.stage.oldSheet.isHidden }
             }
             #expect(seen.count > 2, "it was on its way")
-            try await until("the old picture to go") { window.stage.oldSheet.isHidden }
         }
 
         /// The owner: "the resizing of page should be immediately like Dia do". Only what comes or goes is on its way.

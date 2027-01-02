@@ -49,7 +49,8 @@ impl Pipe {
                 }
             }
         };
-        tokio::time::timeout(Duration::from_secs(30), wait)
+        // The first one waits for the start of the program. One that ends says so at once, so this is only for one that hangs.
+        tokio::time::timeout(Duration::from_secs(90), wait)
             .await
             .unwrap_or_else(|_| Err(Problem::new(ProblemKind::AppEnded, say!("{name} did not answer in time.", name = super::display_name(kind)))))
     }

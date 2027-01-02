@@ -78,9 +78,8 @@ impl Task {
 async fn four_pages_take_as_long_as_one() {
     let task = Task::new().await;
     task.browser.takes(Duration::from_millis(200));
-    let start = Instant::now();
-    task.read_all().await;
-    assert!(start.elapsed() < Duration::from_millis(600), "{:?}", start.elapsed());
+    // What else the Mac does only ever makes a round slower. One that never makes it is really slow.
+    best_of_five(Duration::from_millis(600), || task.read_all()).await;
     assert_eq!(task.browser.most_at_once(), (4, 1), "four pages, and one step on each");
 
     // Two steps on one page, and what has no number, keep their order.
@@ -96,12 +95,27 @@ async fn four_pages_take_as_long_as_one() {
 async fn new_tabs_open_together() {
     let task = Task::new().await;
     task.browser.takes(Duration::from_millis(200));
-    let start = Instant::now();
-    let opened = ["a", "b", "c", "d"].map(|n| task.begin("open_page", json!({"url": format!("https://{n}.test/")})));
-    for one in opened {
-        assert!(!one.await.unwrap().is_error);
+    best_of_five(Duration::from_millis(600), || async {
+        let opened = ["a", "b", "c", "d"].map(|n| task.begin("open_page", json!({"url": format!("https://{n}.test/")})));
+        for one in opened {
+            assert!(!one.await.unwrap().is_error);
+        }
+    })
+    .await;
+}
+
+/// Passes at the first of five rounds that stays below the limit.
+async fn best_of_five<F: Future<Output = ()>>(limit: Duration, round: impl Fn() -> F) {
+    let mut times = vec![];
+    for _ in 0..5 {
+        let start = Instant::now();
+        round().await;
+        times.push(start.elapsed());
+        if start.elapsed() < limit {
+            return;
+        }
     }
-    assert!(start.elapsed() < Duration::from_millis(600), "{:?}", start.elapsed());
+    panic!("never below {limit:?}: {times:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

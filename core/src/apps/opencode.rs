@@ -90,7 +90,8 @@ impl Connection {
                 }
             }
         };
-        let base = tokio::time::timeout(Duration::from_secs(30), address)
+        // It says at once when it ends. This is only for one that hangs: on a busy Mac a good start took over 20 seconds.
+        let base = tokio::time::timeout(Duration::from_secs(90), address)
             .await
             .map_err(|_| Problem::new(ProblemKind::AppEnded, say!("OpenCode did not start in time.")))??;
         let http = reqwest::Client::builder()
